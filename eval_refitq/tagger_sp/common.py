@@ -81,16 +81,20 @@ if TIER == "slim":
 # track's parameters, fit quality, resolution, IT hits); L3 = "trackmva" (+ track-MVA scores).
 # Controls: L2' / L3' = "track" / "trackmva" on IIII (the same slots filled from the OT track,
 # OT-only MVA heads) -> separates "more features" from "better tracks".
+# Branch L1h = "heads" (user): "baseline" + the track-quality heads WITHOUT the "track" inputs -- the case where
+# the track's own parameters cannot be carried from the tracks through PF / PUPPI / Correlator Layer 2
+# clustering to the jet inference, but the per-track head outputs can; L1h' = "heads" on IIII (OT-only heads).
 VARIANTS = {
     "baseline": ["baseline"],
     "track": ["baseline", "track", "trkquality", "vertexdxy_pv", "trackres"],
     "trackmva": ["baseline", "track", "trkquality", "vertexdxy_pv", "trackres", HEAD_GROUP],
+    "heads": ["baseline", HEAD_GROUP],
 }
 # jointly trained track-quality heads (joint_heads.py): the "track" inputs + the six heads of one head version
 # (reference = uncoupled, A = outputs apart, B = errors apart), each from its own jet caches (jets_dir)
 JOINT_VERSIONS = ("ref", "A", "B")
 VARIANTS.update({f"joint_{v}": VARIANTS["track"] + ["trackjoint"] for v in JOINT_VERSIONS})
-LEVEL = {"baseline": 1, "track": 2, "trackmva": 3, **{f"joint_{v}": 3 for v in JOINT_VERSIONS}}
+LEVEL = {"baseline": 1, "track": 2, "trackmva": 3, "heads": "1h", **{f"joint_{v}": 3 for v in JOINT_VERSIONS}}
 
 def sample_dir(sample: str, mask: str) -> str:
     return os.path.join(CANON[BASELINE_MASK if mask == BASELINE_MASK else "sp"], SAMPLES[sample][0])
