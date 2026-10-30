@@ -256,16 +256,16 @@ def cell_metrics(d, W):
 
 # ------------------------------------------------------------------ loading
 def load_trials():
-    """{(variant, mask): {seed: test predictions}} of every trial of the current build's samples (dev files
-    with a tag suffix and stale files of another sample set ignored)."""
+    """{(variant, mask): {seed: test predictions}} of every current trial (dev files with a tag suffix, and stale
+    files of another sample set or of other inputs -- common.stale_reason -- ignored)."""
     P = {}
     for f in sorted(glob.glob(os.path.join(C.OUT, "preds", "*.npz"))):
         m = re.fullmatch(r"([AI]{4})_(\w+?)_s(\d+)\.npz", os.path.basename(f))
         if not m or m.group(2) not in C.VARIANTS:
             continue              # dev runs carry a tag suffix
         d = np.load(f)
-        if [str(x) for x in d["samples"]] != C.built_samples(m.group(1)):
-            continue              # stale: an earlier run's sample set
+        if C.stale_reason(m.group(2), m.group(1), d):
+            continue              # stale: an earlier run's sample set or inputs
         P.setdefault((m.group(2), m.group(1)), {})[int(m.group(3))] = {
             "prob": d["prob"].astype(np.float64), "label": d["label"], "pt": d["pt"], "eta": d["eta"],
             "sample": d["sample"], "samples": [str(x) for x in d["samples"]],

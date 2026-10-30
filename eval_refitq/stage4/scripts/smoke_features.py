@@ -16,9 +16,9 @@ f, cfg = paths[view]
 MODELS = "/Users/nmangane/smartpixels/ngtagger-train/eval_refitq/stage3/models"
 bdt_json = f"{MODELS}/refitq_{cfg}_conifer.json" if cfg else None
 
-cases = [["baseline"], ["baseline", "vertexdxy_pv"]]
+cases = [["baseline"], ["baseline", "vertexdz_pv"]]
 if cfg:
-    cases += [["baseline", "refitbdt"], ["baseline", "refitbdt", "vertexdxy_pv"]]
+    cases += [["baseline", "refitbdt"], ["baseline", "refitbdt", "vertexdz_pv"]]
 
 for groups in cases:
     ds = prepare_dataset([f], feature_groups=groups, seed=0,
@@ -33,9 +33,9 @@ for groups in cases:
         nz = col[col != 0]
         print(f"  refit_bdt_score: nonzero frac {np.mean(col!=0):.3f} "
               f"range [{nz.min():.3f},{nz.max():.3f}] mean {nz.mean():.3f}" if len(nz) else "  all-zero")
-    if "vtxpv_dxy" in names:
-        i = names.index("vtxpv_dxy")
+    if "vtxpv_dz" in names:
+        i = names.index("vtxpv_dz")
         col = X[:, :, i]
         nz = col[col != 0]
-        print(f"  vtxpv_dxy: nonzero frac {np.mean(col!=0):.3f} "
+        print(f"  vtxpv_dz: nonzero frac {np.mean(col!=0):.3f} "
               f"range [{nz.min():.3f},{nz.max():.3f}]" if len(nz) else "  all-zero")

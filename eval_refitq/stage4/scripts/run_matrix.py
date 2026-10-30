@@ -2,7 +2,11 @@
 
 Axis A (config view): 1111 (AAAA refit), 1100 (AAII refit), 0000 (OT-only, no refit).
 Axis B (per-constituent features):
-  baseline | +refitbdt | +vertexdxy_pv | +both   (refitbdt N/A for 0000).
+  baseline | +refitbdt | +vertexdz_pv | +both   (refitbdt N/A for 0000).
+  The third arm keeps its recorded label "vertexdxy". Its recorded results (stage4_summary*.json) used the
+  former group "vertexdxy_pv": vtxpv_dxy (= the track's own d0; L1 has no transverse PV) and vtxpv_dz. Since
+  2026-10-30 the group is "vertexdz_pv" (vtxpv_dz only), so a rerun would differ. The input nanos
+  (cmssw/work/spxsmoke) no longer exist.
 Several-shot (N seeds), keep best val AUC + report spread. Per-flavor one-vs-rest
 AUC + accuracy on a held-out test split. Saves incrementally to stage4_summary.json.
 
@@ -201,10 +205,10 @@ def main():
     plan = []
     for view in ["1111", "1100", "0000"]:
         plan.append((view, ["baseline"], f"{view}__baseline"))
-        plan.append((view, ["baseline", "vertexdxy_pv"], f"{view}__vertexdxy"))
+        plan.append((view, ["baseline", "vertexdz_pv"], f"{view}__vertexdxy"))
         if VIEWS[view]["cfg"]:
             plan.append((view, ["baseline", "refitbdt"], f"{view}__refitbdt"))
-            plan.append((view, ["baseline", "refitbdt", "vertexdxy_pv"], f"{view}__both"))
+            plan.append((view, ["baseline", "refitbdt", "vertexdz_pv"], f"{view}__both"))
 
     for view, groups, key in plan:
         if which not in ("all", view, key):
@@ -220,7 +224,7 @@ def main():
         key = "1111__both__chargehead"
         if key not in summary["cells"] or "--force" in sys.argv:
             print(f"[run] {key} (charge head)", flush=True)
-            run_cell(summary, "1111", ["baseline", "refitbdt", "vertexdxy_pv"],
+            run_cell(summary, "1111", ["baseline", "refitbdt", "vertexdz_pv"],
                      key, seeds=[1, 2], n_files=n_files, epochs=epochs,
                      charge_head=True)
 

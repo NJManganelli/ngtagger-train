@@ -442,13 +442,15 @@ def main():
                 "L2'/L3' (IIII)",
         "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "variants": {"A": "ladder inputs (track / trackmva)",
-                     "B": "trk_d0, vtxpv_dxy and the PuppiCand dxy (re-encoded) taken wrt GenVtx (x, y): "
+                     "B": "trk_d0 and the PuppiCand dxy (re-encoded) taken wrt GenVtx (x, y): "
                           "d0 - (x_PV sin phi_trk - y_PV cos phi_trk); every track of the event",
                      "C": "A + trk_d0sig = d0[um] / exp(trkmva_log_sd0) (frozen track-MVA head; 0 without a track)",
                      "D": "B + C (significance of the true-PV d0)"},
-        "d0_slots": {"changed_in_B": ["trk_d0 (track)", "vtxpv_dxy (vertexdxy_pv; = trk_d0)",
+        "d0_slots": {"changed_in_B": ["trk_d0 (track)",
                                       "dxy (baseline: PuppiCand hwDxy = F(|floor(d0*256)|)/64 cm, table "
                                       "puppi_dxy_lut.json, exact on every charged constituent)"],
+                     "note": "the study's recorded trainings (before 2026-10-30) also had vtxpv_dxy (group "
+                             "vertexdxy_pv), an exact copy of trk_d0, changed in B like trk_d0; since removed",
                      "unchanged": ["trk_sig_d0 (KF covariance)", "trackmva heads (d0 withheld; window routing by "
                                    "|d0| from the origin kept)"]},
         "recipes": {"linout": "PRIMARY. The ladder's DeepSetHGQ2 with the ReLU on the class logits (Dense_out_jetID) "
@@ -506,8 +508,9 @@ def main():
             "PV transverse position (GenVtx x, y). The beamspot sits at the origin (GenVtx mean ~1 um, spread ~10 / 5-6 um), so",
             "today's L1 d0 is d0 wrt the beamspot; the new information is the PV offset, whose projection on a track",
             "(x sin phi - y cos phi) has RMS 8.5 um, vs refit d0 sigma68 24-55 um by |eta| (AAAA prompt HS) and OT 476 um.",
-            "Variants: A ladder inputs (L2 track / L3 trackmva); B d0 wrt the true PV in trk_d0, vtxpv_dxy and the PF/PUPPI",
-            "  candidate dxy (re-encoded), every track of the event; C A + d0/sigma_hat(d0) (frozen track-MVA head); D B + C.",
+            "Variants: A ladder inputs (L2 track / L3 trackmva); B d0 wrt the true PV in trk_d0 and the PF/PUPPI candidate",
+            "  dxy (re-encoded), every track of the event; C A + d0/sigma_hat(d0) (frozen track-MVA head); D B + C.",
+            "  (Trainings before 2026-10-30 also had vtxpv_dxy, an exact copy of trk_d0, changed in B like trk_d0.)",
             "Protocol: ladder v2 split, inputs, hyperparameters, class weights, matched WPs (menu = udsg fake rate "
             f"{fr_menu:.3f}), 10 seeds.",
             "RECIPE: the ladder's DeepSetHGQ2 puts a ReLU on the class logits; jets with all logits <= 0 get an exactly uniform",

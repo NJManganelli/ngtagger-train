@@ -69,7 +69,7 @@ PT_MIN, ETA_MAX = 15.0, 2.4
 ETA_BINS = [0.0, 1.1, 1.8, 2.4]
 PT_BINS = [15, 25, 40, 70, 1e9]
 
-GROUPS_ALL = ["baseline", "track", "trkquality", "vertexdxy_pv", "trackres", "trackmva"]
+GROUPS_ALL = ["baseline", "track", "trkquality", "vertexdz_pv", "trackres", "trackmva"]
 # the slim tier carries the CMSSW-computed reference heads (*_head_*): the "plus track-quality heads" cell reads them
 # ("trackheads", the deployed path) instead of fitting the Python heads
 HEAD_GROUP = "trackheads" if TIER == "slim" else "trackmva"
@@ -81,13 +81,18 @@ if TIER == "slim":
 # track's parameters, fit quality, resolution, IT hits); L3 = "trackmva" (+ track-MVA scores).
 # Controls: L2' / L3' = "track" / "trackmva" on IIII (the same slots filled from the OT track,
 # OT-only MVA heads) -> separates "more features" from "better tracks".
+# DUPLICATE INPUT REMOVED 2026-10-30 (physicist): until then "track" and "trackmva" also had vtxpv_dxy (group
+# "vertexdxy_pv"), an exact copy of trk_d0. Every "track" / "trackmva" training since this study began (2026-09-30)
+# carries it: the canon_v2 ladder, canon_v5 jobs 1 and 2, the d0 upper-bound and joint-heads studies, and the first
+# slim-tier run. Their prediction files record those inputs, so trial_select / analyze treat them as stale
+# (stale_reason): they can only be re-analysed with the code they were made with.
 # Branch L1h = "heads" (user): "baseline" + the track-quality heads WITHOUT the "track" inputs -- the case where
 # the track's own parameters cannot be carried from the tracks through PF / PUPPI / Correlator Layer 2
 # clustering to the jet inference, but the per-track head outputs can; L1h' = "heads" on IIII (OT-only heads).
 VARIANTS = {
     "baseline": ["baseline"],
-    "track": ["baseline", "track", "trkquality", "vertexdxy_pv", "trackres"],
-    "trackmva": ["baseline", "track", "trkquality", "vertexdxy_pv", "trackres", HEAD_GROUP],
+    "track": ["baseline", "track", "trkquality", "vertexdz_pv", "trackres"],
+    "trackmva": ["baseline", "track", "trkquality", "vertexdz_pv", "trackres", HEAD_GROUP],
     "heads": ["baseline", HEAD_GROUP],
 }
 # jointly trained track-quality heads (joint_heads.py): the "track" inputs + the six heads of one head version
@@ -178,6 +183,20 @@ def built_samples(mask: str) -> list[str]:
 
     with open(manifest_path(mask)) as f:
         return list(json.load(f)["samples"])
+
+
+def stale_reason(variant: str, mask: str, d) -> str | None:
+    """Why a prediction file `d` of train.py is not a current training of (variant, mask): another sample set (an
+    earlier run), or inputs other than VARIANTS[variant] resolves to today (e.g. trainings with the duplicate
+    vtxpv_dxy). None if it is current."""
+    from ngtagger.data.features import resolve_feature_groups
+
+    samples = [str(x) for x in d["samples"]]
+    if samples != built_samples(mask):
+        return f"samples {samples}"
+    if [str(x) for x in d["features"]] != resolve_feature_groups(VARIANTS[variant]):
+        return "other inputs than the current input set"
+    return None
 
 
 def split_table(sample: str, evids: dict[int, np.ndarray]) -> dict[int, np.ndarray]:

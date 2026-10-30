@@ -3,9 +3,10 @@
   python eval_refitq/tagger_sp/trial_select.py           -> OUT/selection.json
   prints "TOPUP <mask> <variant>" for every cell that needs more trials (run_all.sh reads them)
 
-Inputs: train.py's prediction files OUT/preds/<mask>_<variant>_s<seed>.npz of the current build's samples
-(dev files with a tag suffix and stale files of another sample set are ignored); only their validation part
-(val_prob, val_label, val_closs) is read, never the test part.
+Inputs: train.py's prediction files OUT/preds/<mask>_<variant>_s<seed>.npz of the current build's samples and the
+variant's current inputs (dev files with a tag suffix, and stale files of another sample set or of other inputs --
+common.stale_reason -- are ignored); only their validation part (val_prob, val_label, val_closs) is read, never the
+test part.
 
 Per trial:
   FAILED     the validation loss or outputs are not finite, or the trial is DEGENERATE on the validation
@@ -57,8 +58,9 @@ def load_val(pdir):
         if not m or m.group(2) not in C.VARIANTS:
             continue
         d = np.load(f)
-        if [str(x) for x in d["samples"]] != C.built_samples(m.group(1)):
-            print(f"  ignored (stale: samples {[str(x) for x in d['samples']]}): {os.path.basename(f)}")
+        why = C.stale_reason(m.group(2), m.group(1), d)
+        if why:
+            print(f"  ignored (stale: {why}): {os.path.basename(f)}")
             continue
         P.setdefault((m.group(2), m.group(1)), {})[int(m.group(3))] = {
             "prob": d["val_prob"].astype(np.float64), "label": d["val_label"], "closs": float(d["val_closs"])}

@@ -16,7 +16,7 @@
            Saved as a framework bundle (trackmva.save_bundle) under OUT/mva/<mask>/; a
            held-out check on the TEST events' tracks is written next to it.
 3. jets    per file: ngtagger.data.nano.load_jets with every feature group (baseline,
-           track, trkquality, vertexdxy_pv, trackres, trackmva via the bundle), constituents from
+           track, trkquality, vertexdz_pv, trackres, trackmva via the bundle), constituents from
            L1SC4NGJetCands (slot < 16) -> L1ExtPuppiCand -> l1TrackIdx -> L1TSmartPixelsExtTrack,
            labels.label_jets (8 classes), features.build_features. Kept: labelled jets
            (framework `keep`); the study acceptance is applied at training time.

@@ -190,7 +190,7 @@ def main():
             if current:
                 print(f"{name}: exists, skipped", flush=True)
                 continue
-            print(f"{name}: stale prediction file (another sample set or split), retrained", flush=True)
+            print(f"{name}: stale prediction file (another sample set, split or input list), retrained", flush=True)
         order = np.concatenate([tr_idx[np.random.default_rng(seed).permutation(len(tr_idx))], va_idx])
         ds = {
             "X_train": X[order], "y_train": y[order], "pt_train": D["target_pt"][order],
