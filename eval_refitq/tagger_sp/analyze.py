@@ -493,7 +493,7 @@ def short(lab):
 
 def step_note(steps):
     return ("Steps: " + "; ".join(f"{short(lab)} = {lab.split('  ', 1)[1]}" for lab, _, _ in steps)
-            + ". Cell: difference of the deployed taggers (mean of the best 3 trials) ± (event bootstrap ⊕ "
+            + ". Each entry: difference of the deployed taggers (mean of the best 3 trials) ± (event bootstrap ⊕ "
             "trial spread) (significance); the two error parts are listed separately in summary.json.")
 
 
@@ -585,7 +585,7 @@ def plot_rocs(pdf, P, STK=None):
             hl.setdefault(lab, h)
     fig.legend(list(hl.values()), list(hl), loc="lower center", ncol=6, frameon=False,
                title="scenario (IIII = OT baseline)")
-    fig.suptitle("Efficiency vs mistag on the test set (deployed tagger of each cell). Dotted: the matched "
+    fig.suptitle("Efficiency vs mistag on the test set (deployed tagger of each training). Dotted: the matched "
                  "working points; grey: < 10 background test jets", fontsize=10)
     fig.tight_layout(rect=(0, 0.06, 1, 0.97))
     pdf.savefig(fig)
@@ -724,7 +724,7 @@ def main():
         "n_bootstrap": a.boot, "jet_counts_train_test": N, "track_mva_heldout": mva,
         "cells": cells, "steps": L,
         "working_points": {
-            "definition": "matched fake rates, ties split (ngtagger.definitions.matched_wp): every cell's deployed "
+            "definition": "matched fake rates, ties split (ngtagger.definitions.matched_wp): every training's deployed "
                           "tagger gets the threshold on D at which the background (udsg; tau: light+gluon jets) "
                           "fraction of its own test jets in acceptance equals the target exactly, recomputed in "
                           "every replicate. 'menu' = the udsg fake rate of the stock menu cut bTagScore > 0.15 on "
@@ -764,7 +764,7 @@ def main():
                 "(early stopping, trial screen and choice only).",
                 f"Jets: SC4 NG (L1puppiJetSC4NG), reco pT > {C.PT_MIN:g} GeV, |eta| < {C.ETA_MAX:g}; <= 16 constituents (framework cap).",
                 "Labels (framework labels.py, identical in every scenario): b charm light gluon tau+ tau- muon electron.",
-                "Tagger (every cell): framework DeepSetHGQ2 with upstream's ReLU on the class logits; framework loss, class",
+                "Tagger (every training): framework DeepSetHGQ2 with upstream's ReLU on the class logits; framework loss, class",
                 "weighting and callbacks; batch 128 / lr 1e-3. CPU.",
                 "Input sets: baseline = upstream hardware inputs; track = + the constituent track's parameters, fit quality,",
                 "  resolution and IT hits; trackmva = + the stored CMSSW track-quality heads (trkhead_*: P(clean), log sigma_hat",
@@ -772,7 +772,7 @@ def main():
                 *(["  heads = baseline + the same stored heads, WITHOUT the track inputs (the case where the track's own",
                    "  parameters cannot follow the candidates through PF, PUPPI and Correlator Layer 2 clustering to the jets)."]
                   if heads_steps else []),
-                f"TRIALS (a reduced TEST run): {n_first} per cell (+{n_top} if fewer than 3 kept); failed = degenerate on the",
+                f"TRIALS (a reduced TEST run): {n_first} per training (+{n_top} if fewer than 3 kept); failed = degenerate on the",
                 "  validation jets; outliers by a robust rule; the DEPLOYED tagger = mean softmax of the 3 kept trials with the",
                 "  lowest validation loss (single best beside it).",
                 "HEADLINE: with vs without SmartPixels per mask at equal inputs = deployed tagger on the mask minus on IIII.",
@@ -791,10 +791,10 @@ def main():
                 f"Samples: {samples} combined. Split by event identity, identical in all masks: {C.TEST_FRACTION:.0%} test (TTbar",
                 "test events only from f03-f10: f01/f02 trained the cluster-angle CNN); validation = a fixed "
                 f"{C.VAL_FRACTION:.0%} of the training",
-                "events, the same for every trial, cell and mask (early stopping, trial screen and choice only).",
+                "events, the same for every trial, training and mask (early stopping, trial screen and choice only).",
                 f"Jets: SC4 NG (L1puppiJetSC4NG), reco pT > {C.PT_MIN:g} GeV, |eta| < {C.ETA_MAX:g}; <= 16 constituents (framework cap).",
                 "Labels (framework labels.py, identical in every scenario): b charm light gluon tau+ tau- muon electron.",
-                "Tagger (every cell): framework DeepSetHGQ2 with upstream's ReLU on the class logits; framework loss, class",
+                "Tagger (every training): framework DeepSetHGQ2 with upstream's ReLU on the class logits; framework loss, class",
                 "weighting and callbacks; batch 128 / lr 1e-3 (the stock 2048 / 1e-2 does not learn on ~5k jets). CPU.",
                 "Input sets: baseline = upstream hardware inputs; track = + the constituent track's parameters, fit quality,",
                 "  resolution and IT hits; trackmva = + track-quality head outputs (gradient-boosted, fitted per scenario on",
@@ -802,7 +802,7 @@ def main():
                 *(["  heads = baseline + the same head outputs, WITHOUT the track inputs (the case where the track's own",
                    "  parameters cannot follow the candidates through PF, PUPPI and Correlator Layer 2 clustering to the jets)."]
                   if heads_steps else []),
-                "TRIALS (training policy): 10 per cell (+10 if fewer than 3 kept); failed = degenerate on the validation jets",
+                "TRIALS (training policy): 10 per training (+10 if fewer than 3 kept); failed = degenerate on the validation jets",
                 "  (> 1% identical outputs or a working-point threshold on a tie block); outliers by a robust rule; the",
                 "  DEPLOYED tagger = mean softmax of the 3 kept trials with the lowest validation loss (single best beside it).",
                 "HEADLINE: with vs without SmartPixels per mask at equal inputs = deployed tagger on the mask minus on IIII.",
@@ -818,10 +818,10 @@ def main():
                  " ".join(map(str, x["sel"]["deployed_seeds"])),
                  " ".join(f"{x['sel']['trials'][str(s)]['val_closs']:.3f}" for s in x["sel"]["deployed_seeds"]),
                  x["sel"]["flag"] or ""] for (v, m), x in sorted(P.items())]
-        table_page(pdf, "Trials per cell: launched, failed, outliers, kept, deployed (chosen on validation jets)",
-                   ["cell", "launched", "failed", "outliers", "kept", "deployed seeds", "their validation loss", "flag"],
+        table_page(pdf, "Trials per training: launched, failed, outliers, kept, deployed (chosen on validation jets)",
+                   ["training", "launched", "failed", "outliers", "kept", "deployed seeds", "their validation loss", "flag"],
                    rows, note="Failed = degenerate on the validation jets (the d0 study's screen); outliers: robust "
-                              "z of the validation loss or b vs udsg AUC beyond 3.5 (cells with >= 5 non-failed).")
+                              "z of the validation loss or b vs udsg AUC beyond 3.5 (trainings with >= 5 non-failed trials).")
         rows = []
         for mask in [m for m in C.MASKS if m in N]:
             for s, cc in N[mask].items():
@@ -847,7 +847,7 @@ def main():
         for k in KEY_METRICS:
             rows.append([k] + [fmt_step(LB.get(m, {}).get(lab, {}).get("incl", {}).get(k))
                                for lab, _, _ in main_steps for m in SP_MASKS])
-        table_page(pdf, "HEADLINE with the single best trial per cell (instead of the best-3 ensemble)",
+        table_page(pdf, "HEADLINE with the single best trial per training (instead of the best-3 ensemble)",
                    ["metric"] + [f"{lab.split('  ')[0].split('-')[0]}: {m}" for lab, _, _ in main_steps
                                  for m in SP_MASKS], rows, fontsize=6.0 if len(main_steps) <= 3 else 4.8,
                    note="Error = event bootstrap ⊕ kept-trial SD (one model's spread).")
@@ -917,7 +917,7 @@ def main():
                                     + [fmt_step(L[mask].get(lab, {}).get(reg, {}).get(k)) for lab, _, _ in steps])
                 table_page(pdf, title, ["region", "metric", "L0 (IIII) abs."] + [short(lab) for lab, _, _ in steps],
                            rows, fontsize=4.8,
-                           note=step_note(steps) + " Efficiencies at the INCLUSIVE matched working point of each cell.")
+                           note=step_note(steps) + " Efficiencies at the INCLUSIVE matched working point of each training.")
         for n in WP_PAIRS:
             rows = []
             for c in [c for c in [(v, m) for v in C.VARIANTS for m in C.MASKS] if c in M]:
@@ -929,16 +929,16 @@ def main():
                     flag = " [unreachable]" if nb < 1 else (" [<10 bkg jets]" if nb < 10 else "")
                     row += [fmt(*e) + flag, fmt(t[0], None, 4)]
                 rows.append(row)
-            hdr = ["cell"] + [f"{wp_title(x)}: {k}" for x in MISTAGS for k in ("eff", "threshold on D")]
-            table_page(pdf, f"Working points per cell: {n} (deployed tagger; eff ± event bootstrap)", hdr,
+            hdr = ["training"] + [f"{wp_title(x)}: {k}" for x in MISTAGS for k in ("eff", "threshold on D")]
+            table_page(pdf, f"Working points per training: {n} (deployed tagger; eff ± event bootstrap)", hdr,
                        rows, fontsize=6,
-                       note="Threshold = D value at which the background fraction of the cell's own test jets equals "
+                       note="Threshold = D value at which the background fraction of the training's own test jets equals "
                             "the target (ties split). [unreachable]: n_bkg x mistag < 1 test jet; [<10 bkg jets]: "
                             "the point rests on < 10 background jets.")
         cl = [c for c in [(v, m) for v in C.VARIANTS for m in C.MASKS] if c in M]
         for chunk in (KEY_METRICS + ["b_vs_light_auc", "c_vs_light_auc"], ALL_AUCS):
             rows = [[k] + [fmt(*cells[f"{c[0]}@{c[1]}"]["deployed"]["incl"][k]) for c in cl] for k in chunk]
-            table_page(pdf, "Absolute inclusive values per cell (deployed tagger ± event bootstrap)", ["metric"]
+            table_page(pdf, "Absolute inclusive values per training (deployed tagger ± event bootstrap)", ["metric"]
                        + [f"{c[0]}@{c[1]}" for c in cl], rows, fontsize=5.3)
         plot_rocs(pdf, P, STK)
         if mva:
