@@ -205,7 +205,8 @@ def load_jets(
       - "refitbdt": the on-the-fly Stage-3 refit-quality conifer score of the
         constituent's SmartPixels-refit track (needs refit_config + refit_bdt_json).
       - "vertexdz_pv": the constituent track's longitudinal offset from the
-        emulated primary vertex (track z0 - the first L1Vertex z0).
+        emulated primary vertex (track z0 - the first L1Vertex z0); 0 for a
+        constituent without a track.
       - "trackres": the track fit's sigma(d0), sigma(z0) (sqrt of the covariance) and the
         number of accepted IT hits (0 when the track table has none: OT-only tracks).
       - "trackmva": the per-track resolution-quality MVA heads of the
@@ -327,13 +328,14 @@ def load_jets(
         for name, col in vtx.items():
             const[name] = ak.broadcast_arrays(ak.Array(col), const["pt"])[0]
     if "vertexdz_pv" in groups:
-        # the constituent track's z0 minus the first L1Vertex's z0 (0 when the event has none); a constituent
-        # without a track gathers z0 = 0, so it gets -z0(PV)
+        # the constituent track's z0 minus the first L1Vertex's z0 (vertex z0 0 when the event has none); 0 for a
+        # constituent without a track (user, 2026-11-02), which would otherwise carry -z0(PV)
         z0t = crossref_gather(cands, events[track_table], nested_idx, link_idx_field, "z0")
+        has_trk = _gather2(cands[link_idx_field], nested_idx) >= 0
         pv_z0 = ak.firsts(events[vertex_table]["z0"], axis=1)
         pv_z0 = ak.fill_none(pv_z0, 0.0)
         pv_b = ak.broadcast_arrays(pv_z0, const["pt"])[0]
-        const["vtxpv_dz"] = z0t - pv_b
+        const["vtxpv_dz"] = ak.where(has_trk, z0t - pv_b, 0.0)
     if "refitbdt" in groups:
         from ngtagger.data.refit_bdt_feature import refit_bdt_per_constituent
 

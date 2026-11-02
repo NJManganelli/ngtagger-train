@@ -38,7 +38,8 @@ FEATURE_GROUPS = {
     # time from the extended-track table via ngtagger.train.nnvtx; needs
     # 5-parameter d0, i.e. track_table=L1TExtTrack)
     "vertexdxy": ["vtx_dx", "vtx_dy", "vtx_dxsig", "vtx_dysig"],
-    # the constituent track's longitudinal offset from the emulated PV (track z0 - the first L1Vertex z0).
+    # the constituent track's longitudinal offset from the emulated PV (track z0 - the first L1Vertex z0); 0 for a
+    # constituent without a track.
     # Until 2026-10-30 this group was "vertexdxy_pv" and also held vtxpv_dxy: L1 has no transverse PV position
     # (the beamspot is taken as (0, 0)), so that was the track's own d0, a copy of trk_d0. Removed as a duplicate.
     "vertexdz_pv": ["vtxpv_dz"],

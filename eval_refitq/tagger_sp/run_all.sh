@@ -21,6 +21,11 @@ SAMPLES=("${@:-ttbar}")
 PY=${TAGGER_PY:-/Users/nmangane/smartpixels/ngtagger-train/.pixi/envs/default/bin/python}
 D=eval_refitq/tagger_sp
 OUT=$($PY -c "import sys; sys.path.insert(0, '$D'); import common as C; print(C.OUT)") || exit 1
+# an output on an external volume needs that volume mounted: never create /Volumes/<name>/... on the internal disk
+case $OUT in
+  /Volumes/*) V=/Volumes/$(echo "$OUT" | cut -d/ -f3)
+              mount | grep -q " on $V (" || { echo "tagger: $V is not mounted (output $OUT); set TAGGER_SP_OUT" >&2; exit 1; } ;;
+esac
 LOG=$OUT/logs
 mkdir -p "$LOG"
 TAG=$(IFS=_; echo "${SAMPLES[*]}")

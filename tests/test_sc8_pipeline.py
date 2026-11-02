@@ -143,8 +143,8 @@ def test_load_jets_tables(tmp_path, tables, fname):
 
 
 def test_load_jets_vertexdz_pv(tmp_path):
-    """"vertexdz_pv" = the constituent track's z0 minus the first L1Vertex z0, and nothing else (its former
-    vtxpv_dxy was a copy of trk_d0 and is gone)."""
+    """"vertexdz_pv" = the constituent track's z0 minus the first L1Vertex z0, 0 for a constituent without a
+    track, and nothing else (its former vtxpv_dxy was a copy of trk_d0 and is gone)."""
     from ngtagger.data.features import build_features
     from ngtagger.data.nano import load_jets
 
@@ -155,8 +155,8 @@ def test_load_jets_vertexdz_pv(tmp_path):
     X, names = build_features(jets, const, n_const=8, feature_groups=["baseline", "vertexdz_pv"])
     assert "vtxpv_dxy" not in names and names[-1] == "vtxpv_dz"
     dz = X[:, :2, -1].reshape(n, 2, 2)[0]          # event 0: (jet, constituent)
-    # jet 0: cand 0 (track 0, z0 0.01), cand 1 (no track: z0 0); jet 1: cand 2 (track 1, z0 -0.02), cand 3
-    assert dz == pytest.approx(np.array([[0.01 - 0.5, -0.5], [-0.02 - 0.5, -0.5]]))
+    # jet 0: cand 0 (track 0, z0 0.01), cand 1 (no track); jet 1: cand 2 (track 1, z0 -0.02), cand 3 (no track)
+    assert dz == pytest.approx(np.array([[0.01 - 0.5, 0.0], [-0.02 - 0.5, 0.0]]))
 
 
 @pytest.mark.parametrize("tables,fname", _TABLE_SETS)
