@@ -8,7 +8,7 @@
 #                                                       trial screen and choice (trial_select.py); 10 more
 #                                                       trials for cells with fewer than 3 kept; analysis
 #   eval_refitq/tagger_sp/run_all.sh all SAMPLES...     build, then train
-# SAMPLES: ttbar [htt]. TAGGER_SP_TIER=slim: the slim tagger tier (slimtier.py; ttbar only). TRIAL_SEEDS / TOPUP_SEEDS:
+# SAMPLES: ttbar [htt]. TAGGER_SP_TIER=slim: the slim tagger tier (slimtier.py; ttbar and htt). TRIAL_SEEDS / TOPUP_SEEDS:
 # the trials per cell (default 10 + a top-up of 10). CELL_VARIANTS: the input sets trained (default all four: baseline track
 # trackmva heads; e.g. CELL_VARIANTS=heads adds those cells to an existing output -- the other cells' trials are kept, and
 # the selection and analysis cover every cell). Outputs under common.OUT; logs in OUT/logs (run.log: one line per step, ends with

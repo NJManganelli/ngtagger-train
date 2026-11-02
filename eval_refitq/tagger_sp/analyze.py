@@ -87,7 +87,7 @@ def stock_reference():
     sc, lab = [], []
     for s, n, _ in man["files"]:
         d = np.load(os.path.join(C.cache_dir("jets"), C.tag(s, C.BASELINE_MASK, n) + ".npz"))
-        sel = d["is_test"] & (d["pt"] > C.PT_MIN) & (np.abs(d["eta"]) < C.ETA_MAX) & C.event_filter(d["evid"])[d["entry"]]
+        sel = d["is_test"] & (d["pt"] > C.PT_MIN) & (np.abs(d["eta"]) < C.ETA_MAX) & C.event_filter(s, d["evid"])[d["entry"]]
         sc.append(d["stock_bTagScore"][sel])
         lab.append(d["label"][sel])
     sc, lab = np.concatenate(sc), np.concatenate(lab)
@@ -444,7 +444,7 @@ def stock_wp(ev, cnt):
         b, lab, key = [], [], []
         for s, n, _ in man["files"]:
             d = np.load(os.path.join(C.cache_dir("jets"), C.tag(s, mask, n) + ".npz"))
-            sel = d["is_test"] & (d["pt"] > C.PT_MIN) & (np.abs(d["eta"]) < C.ETA_MAX) & C.event_filter(d["evid"])[d["entry"]]
+            sel = d["is_test"] & (d["pt"] > C.PT_MIN) & (np.abs(d["eta"]) < C.ETA_MAX) & C.event_filter(s, d["evid"])[d["entry"]]
             b.append(d["stock_bTagScore"][sel])
             lab.append(d["label"][sel])
             key.append(C.event_key(man["samples"].index(s), n, d["evid"][d["entry"][sel]]))
@@ -620,29 +620,35 @@ def plot_steps(pdf, L, mask, steps, what, regs_or_keys, xlabels, title, ylabel):
     plt.close(fig)
 
 
-SLIM_DATASET = ("/RelValTTbar_14TeV/CMSSW_20_1_0_pre2-PU_150X_mcRun4_realistic_v1_STD_D121_RegeneratedGS_PU_"
-                "20260917_163358_RV24-v1/GEN-SIM-DIGI-RAW")
 SLIM_HEADS = ("the stored CMSSW track-quality heads (reference heads v2p6pre1), read from the slim files as the "
               "trkhead_* inputs: P(clean) and log sigma_hat of d0, z0, tanL, 1/R and phi; SmartPixels masks from "
               "L1TSmartPixelsExtTrack_head_*, IIII from L1TExtTrack_head_* at the track's l1TrackIdx")
 
 
-def slim_inputs(n_test_events):
-    """The slim tier's inputs as recorded by its frozen inventory (slimtier.freeze)."""
+def slim_inputs(ev, samples):
+    """The slim tier's inputs as recorded by its frozen inventories (slimtier.freeze), per sample; `ev` = the test-event
+    keys (common.event_key)."""
     import hashlib
 
     import slimtier
 
-    ip = slimtier.inventory_path()
-    inv = json.load(open(ip))
-    return {"tier": "slim tagger tier (SPTaggerTier, refit v3; one CRAB task per mask)", "dataset": SLIM_DATASET,
-            "base": inv["base"], "frozen": inv["frozen"],
+    n_test = np.bincount(C.key_sample_idx(ev), minlength=len(samples))
+    out = {"tier": "slim tagger tier (SPTaggerTier, refit v3; one CRAB task per sample and mask)",
+           "pairing": "within each sample, masks paired by (run, lumi, event); only the sample's events present in every "
+                      "mask are used; every key carries the sample",
+           "track_heads": SLIM_HEADS, "samples": {}}
+    for i, s in enumerate(samples):
+        ip = slimtier.inventory_path(s)
+        inv = json.load(open(ip))
+        out["samples"][s] = {
+            "dataset": inv["dataset"], "root": inv["root"], "frozen": inv["frozen"],
             "usable_files": {m: len(x["usable"]) for m, x in inv["masks"].items()},
             "rejected_files": {m: len(x["rejected"]) for m, x in inv["masks"].items()},
-            "events_common_to_all_masks": inv["common_events"], "n_test_events": int(n_test_events),
-            "inventory": ip, "inventory_sha256": hashlib.sha256(open(ip, "rb").read()).hexdigest(),
-            "pairing": "masks paired by (run, lumi, event); only the events present in every mask are used",
-            "track_heads": SLIM_HEADS}
+            "events_common_to_all_masks": inv["common_events"], "runs": inv["runs"],
+            "identities_also_in_another_sample": inv["identities_also_in_another_sample"],
+            "n_test_events": int(n_test[i]),
+            "inventory": ip, "inventory_sha256": hashlib.sha256(open(ip, "rb").read()).hexdigest()}
+    return out
 
 
 def nominal_boot(m):
@@ -698,6 +704,9 @@ def main():
              for (v, m) in P}
     head = {mask: {lab.split("  ")[1]: L[mask][lab]["incl"] for lab in HEAD_LABEL.values() if lab in L[mask]}
             for mask in L}
+    sample_regs = [r for r in regs if r.startswith("sample:")]
+    head_by_sample = {mask: {lab.split("  ")[1]: {r: L[mask][lab][r] for r in sample_regs}
+                             for lab in HEAD_LABEL.values() if lab in L[mask]} for mask in L}
     head_best = {mask: {lab.split("  ")[1]: {k: LB[mask][lab]["incl"][k] for k in KEY_METRICS}
                         for lab in HEAD_LABEL.values() if lab in LB.get(mask, {})} for mask in LB}
     summary = {
@@ -705,10 +714,11 @@ def main():
                  "OT-only control IIII" if C.TIER == "slim" else
                  "SmartPixels L1 jet multiclass tagging on canon_v5 (refit v3): deployed taggers vs the OT baseline"),
         "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "samples": samples,
-        "inputs": (slim_inputs(len(ev)) if C.TIER == "slim" else
+        "inputs": (slim_inputs(ev, samples) if C.TIER == "slim" else
                    {"sp_masks": C.CANON["sp"], "IIII": C.CANON[C.BASELINE_MASK]}),
         "acceptance": {"pt_min_GeV": C.PT_MIN, "abs_eta_max": C.ETA_MAX},
-        "split": ({"method": "splitmix64 hash of (run, lumi, event) (slimtier.is_test / is_val): stable as files arrive",
+        "split": ({"method": "per sample, a splitmix64 hash of (run, lumi, event) with the sample's own seeds "
+                             "(slimtier.is_test / is_val; TTbar's seeds are the first run's): stable as files arrive",
                    "test_fraction": C.TEST_FRACTION, "validation_fraction_of_training_events": C.VAL_FRACTION,
                    "n_test_events": int(len(ev))} if C.TIER == "slim" else
                   {"test_fraction": C.TEST_FRACTION, "validation_fraction_of_training_events": C.VAL_FRACTION,
@@ -720,7 +730,7 @@ def main():
         "headline_definition": "per SP mask and input set: deployed tagger on the mask minus deployed tagger on "
                                "IIII (inclusive test set); diff, boot_err (paired event bootstrap), seed_err "
                                "(trial spread)",
-        "headline": head, "headline_single_best": head_best,
+        "headline": head, "headline_single_best": head_best, "headline_by_sample": head_by_sample,
         "n_bootstrap": a.boot, "jet_counts_train_test": N, "track_mva_heldout": mva,
         "cells": cells, "steps": L,
         "working_points": {
@@ -752,16 +762,18 @@ def main():
             n_first = max(sum(1 for t in x["sel"]["seeds"] if t < 10) for x in P.values())
             n_top = max(sum(1 for t in x["sel"]["seeds"] if t >= 10) for x in P.values())
             text_page(pdf, "SmartPixels L1 jet tagging on the grid slim tagger tier: retrained taggers vs the OT-only control", [
-                "Input: the grid-produced slim tagger tier (SPTaggerTier, refit v3), one CRAB task per IT active-layer mask:",
-                "  AAAA, AAAI, IAAA (SmartPixels (SP) tracks feed the L1 vertex, PF, PUPPI and SC4 NG jets; A/I = IT layer",
+                "Input: the grid-produced slim tagger tier (SPTaggerTier, refit v3), one CRAB task per sample and IT active-layer",
+                "  mask: AAAA, AAAI, IAAA (SmartPixels (SP) tracks feed the L1 vertex, PF, PUPPI and SC4 NG jets; A/I = IT layer",
                 "  group active/inactive) and IIII (the OT-only control: OT passthrough, OT heads only).",
-                f"Dataset: {SLIM_DATASET}",
-                f"Files: {si['base']}",
-                f"  usable per mask {si['usable_files']}, rejected {si['rejected_files']} (frozen {si['frozen']}).",
-                f"Events paired across masks by (run, lumi, event): {si['events_common_to_all_masks']} events common to every mask; "
-                f"{si['n_test_events']} test events.",
-                f"Split: a 64-bit hash of (run, lumi, event): {C.TEST_FRACTION:.0%} test, validation {C.VAL_FRACTION:.0%} of the rest "
-                "(early stopping, trial screen and choice only).",
+                *[ln for s, x in si["samples"].items() for ln in (
+                    f"{s}: {x['dataset']}",
+                    f"  usable files per mask {x['usable_files']}, rejected {sum(x['rejected_files'].values())} (frozen "
+                    f"{x['frozen']});",
+                    f"  {x['events_common_to_all_masks']} events common to every mask, {x['n_test_events']} of them test events.")],
+                "Events paired across masks by (run, lumi, event) within each sample; every key carries the sample. The",
+                "  samples are trained together (framework class and pT weights) and reported together and per sample.",
+                f"Split: per sample, a 64-bit hash of (run, lumi, event) with the sample's own seed: {C.TEST_FRACTION:.0%} test,",
+                f"  validation {C.VAL_FRACTION:.0%} of the rest (early stopping, trial screen and choice only).",
                 f"Jets: SC4 NG (L1puppiJetSC4NG), reco pT > {C.PT_MIN:g} GeV, |eta| < {C.ETA_MAX:g}; <= 16 constituents (framework cap).",
                 "Labels (framework labels.py, identical in every scenario): b charm light gluon tau+ tau- muon electron.",
                 "Tagger (every training): framework DeepSetHGQ2 with upstream's ReLU on the class logits; framework loss, class",
@@ -851,6 +863,16 @@ def main():
                    ["metric"] + [f"{lab.split('  ')[0].split('-')[0]}: {m}" for lab, _, _ in main_steps
                                  for m in SP_MASKS], rows, fontsize=6.0 if len(main_steps) <= 3 else 4.8,
                    note="Error = event bootstrap ⊕ kept-trial SD (one model's spread).")
+        if len(sample_regs) > 1:          # several samples: the headline in each (AUCs: thresholds play no part)
+            ks = ["b_vs_udsg_auc", "c_vs_udsg_auc", "tau_vs_jet_auc", "macro_auc"]
+            rows = [[v, k] + [fmt_step(L.get(m, {}).get(HEAD_LABEL[v], {}).get(r, {}).get(k))
+                              for r in ["incl"] + sample_regs for m in SP_MASKS]
+                    for v in variants for k in ks]
+            table_page(pdf, "HEADLINE per sample: SmartPixels minus IIII (deployed taggers trained on all samples)",
+                       ["input set", "metric"] + [f"{r.replace('sample:', '')}: {m}" for r in ["incl"] + sample_regs
+                                                  for m in SP_MASKS], rows, fontsize=5.0,
+                       note="Each region's AUC uses only its own test jets. Differences ± (event bootstrap ⊕ trial "
+                            "spread) (significance). 'incl' = all samples together.")
         if STK:
             ks = ["b_eff@cut", "udsg_mistag@cut"] + [f"b_eff@{pct(x)}" for x in MISTAGS]
             rows = [[m, f"{STK[m]['n_b']} / {STK[m]['n_udsg']}"] + [fmt(*STK[m][k]) for k in ks]

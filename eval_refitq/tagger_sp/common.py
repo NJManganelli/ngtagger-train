@@ -36,7 +36,8 @@ import os
 import numpy as np
 
 # TAGGER_SP_TIER: "canonical" (the canon_v5 / canon_v4 nanos, below) or "slim" (the grid-produced slim tagger tier,
-# slimtier.py: its own file inventory, event pairing across masks, hash splits and the stored CMSSW track heads)
+# slimtier.py: per sample (ttbar, htt) its own file inventory, event pairing across masks and hash splits; the stored
+# CMSSW track heads)
 TIER = os.environ.get("TAGGER_SP_TIER", "canonical")
 if TIER not in ("canonical", "slim"):
     raise ValueError(f"TAGGER_SP_TIER {TIER!r}")
@@ -143,11 +144,9 @@ def freeze_fileset(samples) -> dict:
     calls it once at the start, so files finishing mid-run cannot split the masks)."""
     import json
 
-    if TIER == "slim":                               # its own inventory (complete files, markers, common events)
-        if list(samples) != ["ttbar"]:
-            raise ValueError("the slim tier holds TTbar only")
-        inv = slim().freeze()
-        return {m: [u["job"] for u in inv["masks"][m]["usable"]] for m in MASKS}
+    if TIER == "slim":                # per sample, its own inventory (complete files, markers, common events)
+        out = slim().freeze(list(samples))
+        return {s: {m: [u["job"] for u in inv["masks"][m]["usable"]] for m in inv["masks"]} for s, inv in out.items()}
     fs = {s: sorted(set.intersection(*(set(n for n, _ in files(s, m)) for m in MASKS))) for s in samples}
     os.makedirs(os.path.dirname(fileset_path()), exist_ok=True)
     with open(fileset_path(), "w") as f:
@@ -161,7 +160,7 @@ def study_files(sample: str, mask: str) -> list[tuple[int, str]]:
     import json
 
     if TIER == "slim":
-        return slim().frozen_files(mask)
+        return slim().frozen_files(sample, mask)
     if os.path.exists(fileset_path()):
         common = set(json.load(open(fileset_path()))[sample])
     else:
@@ -203,8 +202,8 @@ def split_table(sample: str, evids: dict[int, np.ndarray]) -> dict[int, np.ndarr
     """{file number: bool test mask in the file's entry order}, from each file's (n, 3)
     (run, lumi, event) array. The choice is made on the events sorted by identity, so it
     is the same set of events in every mask whatever the entry order."""
-    if TIER == "slim":                               # a hash of the identity: stable as files arrive
-        return {n: slim().is_test(e) for n, e in evids.items()}
+    if TIER == "slim":                               # a hash of the identity (per sample): stable as files arrive
+        return {n: slim().is_test(sample, e) for n, e in evids.items()}
     order = {n: np.lexsort(e.T[::-1]) for n, e in evids.items()}      # entry indices, sorted by id
     test = {n: np.zeros(len(e), bool) for n, e in evids.items()}
     if sample == "ttbar":
@@ -227,7 +226,7 @@ def val_table(sample: str, evids: dict[int, np.ndarray], test: dict[int, np.ndar
     TRAINING events (not in `test`), chosen on the events sorted by identity, so it is the same set
     of events in every mask, cell and trial."""
     if TIER == "slim":
-        return {n: slim().is_val(e) & ~test[n] for n, e in evids.items()}
+        return {n: slim().is_val(sample, e) & ~test[n] for n, e in evids.items()}
     order = {n: np.lexsort(e.T[::-1]) for n, e in evids.items()}
     val = {n: np.zeros(len(e), bool) for n, e in evids.items()}
     pool = [(n, i) for n in sorted(evids) for i in order[n] if not test[n][i]]
@@ -239,20 +238,31 @@ def val_table(sample: str, evids: dict[int, np.ndarray], test: dict[int, np.ndar
 
 
 def event_key(sample_idx, fileno, evid):
-    """int64 key of (sample, file, lumi, event) -- unique within the study. The slim tier keys by identity only
-    (its job numbers do not identify the same events in another mask)."""
+    """int64 key of (sample, file, lumi, event) -- unique within the study (one run per sample). The slim tier keys by
+    (sample, lumi, event) (its job numbers do not identify the same events in another mask); the sample keeps an
+    identity that repeats across samples apart."""
     evid = np.asarray(evid, np.int64)
     if TIER == "slim":
         fileno = 0
+    sr = np.unique(np.column_stack([np.broadcast_to(np.asarray(sample_idx, np.int64), (len(evid),)), evid[:, 0]]),
+                   axis=0)
+    if len(np.unique(sr[:, 0])) != len(sr):
+        raise ValueError("event_key leaves out the run: one run per sample")
     if (evid[:, 2] >= 10**7).any() or (evid[:, 1] >= 10**6).any():
         raise ValueError("event / lumi number beyond the key range")
     return ((np.asarray(sample_idx, np.int64) * 100 + fileno) * 10**6 + evid[:, 1]) * 10**7 + evid[:, 2]
 
 
-def event_filter(evid) -> np.ndarray:
-    """Per (run, lumi, event): used by the study? The slim tier uses only the events present in every mask."""
+def key_sample_idx(key) -> np.ndarray:
+    """The sample index of event_key keys."""
+    return np.asarray(key, np.int64) // (100 * 10**13)
+
+
+def event_filter(sample: str, evid) -> np.ndarray:
+    """Per (run, lumi, event) of `sample`: used by the study? The slim tier uses only the sample's events present in
+    every mask."""
     evid = np.asarray(evid, np.int64).reshape(-1, 3)
-    return slim().in_common(evid) if TIER == "slim" else np.ones(len(evid), bool)
+    return slim().in_common(sample, evid) if TIER == "slim" else np.ones(len(evid), bool)
 
 
 def tag(sample: str, mask: str, n: int) -> str:

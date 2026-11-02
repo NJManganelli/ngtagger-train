@@ -209,25 +209,27 @@ def refuse_truth_heads(t, mask):
 
 
 def main_slim(a):
-    """The slim tier (common.TIER == "slim"): the frozen usable files of the mask (slimtier.freeze, run first), the
-    hash split by event identity, and the jet caches with the STORED CMSSW heads (no Python heads are fitted). Masks are
-    paired later, by event identity (common.event_filter). The truth-input guard runs on every file."""
-    if a.samples != ["ttbar"]:
-        raise ValueError("the slim tier holds TTbar only")
-    fs = C.study_files("ttbar", a.mask)
-    if not fs:
-        raise FileNotFoundError(f"no usable slim-tier files for {a.mask}")
+    """The slim tier (common.TIER == "slim"): per sample, the frozen usable files of the mask (slimtier.freeze, run
+    first), the sample's hash split by event identity, and the jet caches with the STORED CMSSW heads (no Python heads
+    are fitted). Masks are paired later, within each sample, by event identity (common.event_filter). The truth-input
+    guard runs on every file."""
     sha = "slimtier:stored-heads:v1"
-    for n, p in fs:
-        t = uproot.open(p)["Events"]
-        tm.refuse_truth_inputs(t, C.FAMILY, "", base_only(a.mask))
-        refuse_truth_heads(t, a.mask)
-        ev = event_ids(p)
-        build_jets("ttbar", a.mask, n, p, None, sha, C.split_table("ttbar", {n: ev})[n])
+    files = []
+    for s in a.samples:
+        fs = C.study_files(s, a.mask)
+        if not fs:
+            raise FileNotFoundError(f"no usable slim-tier {s} files for {a.mask}")
+        for n, p in fs:
+            t = uproot.open(p)["Events"]
+            tm.refuse_truth_inputs(t, C.FAMILY, "", base_only(a.mask))
+            refuse_truth_heads(t, a.mask)
+            ev = event_ids(p)
+            build_jets(s, a.mask, n, p, None, sha, C.split_table(s, {n: ev})[n])
+            files.append([s, n, p])
+        log(f"slim {s} {a.mask}: {len(fs)} files")
     with open(C.manifest_path(a.mask), "w") as f:
-        json.dump({"samples": ["ttbar"], "tier": "slim", "files": [["ttbar", n, p] for n, p in fs],
+        json.dump({"samples": a.samples, "tier": "slim", "files": files,
                    "bundle_sha": sha, "created": time.strftime("%Y-%m-%dT%H:%M:%S%z")}, f, indent=1)
-    log(f"slim {a.mask}: {len(fs)} files")
 
 
 def main():
