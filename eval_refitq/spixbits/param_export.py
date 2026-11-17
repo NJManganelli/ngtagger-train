@@ -148,7 +148,7 @@ def main():
     import param_closure as PC
     import study as ST
     ap = argparse.ArgumentParser()
-    ap.add_argument("--version", choices=("v1", "v2", "p2"), default="v2")
+    ap.add_argument("--version", choices=("v1", "v2", "p2", "p4"), default="v2")
     ap.add_argument("--scen", nargs="+", default=list(ST.SCENARIOS))
     ap.add_argument("--allocs", nargs="+", default=None)
     ap.add_argument("--files", type=int, nargs="+", default=list(ST.SCAN_FILES))
@@ -156,7 +156,7 @@ def main():
     ap.add_argument("--out", default="", help="default: the parametrization folder for scan version 1, its v2/ for version 2")
     a = ap.parse_args()
     import subprocess
-    out = Path(a.out) if a.out else {"v1": OUT, "v2": OUT / "v2", "p2": OUT / "prompt_v2"}[a.version]
+    out = Path(a.out) if a.out else {"v1": OUT, "v2": OUT / "v2", "p2": OUT / "prompt_v2", "p4": OUT / "prompt_v2_from4744"}[a.version]
     out.mkdir(parents=True, exist_ok=True)
     XS.VERSION = a.version
     root = Path(a.root) if a.root else XS.out_root()

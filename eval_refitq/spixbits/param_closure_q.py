@@ -50,7 +50,7 @@ def main():
         return max(j.wait() for j in jobs)
     XS.VERSION = RQ.VERSION
     root = XS.out_root()
-    assert a.heads in ("", "enlarged") and (not a.heads or RQ.VERSION == "p2")
+    assert a.heads in ("", "enlarged") and (not a.heads or RQ.VERSION in ("p2", "p4"))
     hroot = Path(str(RQ.ROOT) + "_enlarged") if a.heads else RQ.ROOT    # the heads' own split: its test events among the scan's
     S = dict(np.load(hroot / "event_split.npz"))
     held = RQ.event_key(*S["evid"][S["test"]].T)

@@ -58,7 +58,7 @@ os.environ.setdefault("TAGGER_SP_OUT", "/Volumes/WDMac/smartpixels_scratch/tagge
 VERSION = os.environ.get("SPIXBITS_Q_VERSION", "v2")
 ROOT = Path(os.environ.get("SPIXBITS_Q_ROOT", "") or Path.home() / (     # SPIXBITS_Q_ROOT: another folder (development tests)
     "smartpixels/scratch_local/spixbits/heads_retrained_per_quantization"
-    + {"v2": "", "p2": "_prompt", "p2x": "_prompt_enlarged"}[VERSION]))
+    + {"v2": "", "p2": "_prompt", "p4": "_prompt", "p2x": "_prompt_enlarged"}[VERSION]))      # p4: for the joint classifier test only
 P2X_FILES = (1, 2, 3, 101, 102, 103, 104, 105, 107, 108)     # ext_scan.P2X_FILES (checked in `one`): H->tautau file n = 100 + n
 REFERENCE = "implemented_now"
 LEFT_OUT = ("alloc_4444_wholesensor",)                # physicist, 2026-11-13: no further work on the whole-sensor scenario
@@ -122,7 +122,7 @@ def load_tracks(root, scen, files, name):
     for f in files:
         ver = XS.VERSION
         if VERSION == "p2x":                 # a further file: the scan (p2x or p2y) that ran this quantization scenario on it
-            ver = "p2" if f not in P2X_FILES else next(v for v in ("p2x", *XS.ENLARGED_LATER) if name in XS.SETS[v])
+            ver = XS.scan_of(name, f in P2X_FILES)
         r = Path(XS.ROOTS[ver]) if VERSION == "p2x" else root
         wait_for(r / "truth" / f"{scen}_f{f:02d}_truth.npz")
         T.append(dict(np.load(r / "truth" / f"{scen}_f{f:02d}_truth.npz")))

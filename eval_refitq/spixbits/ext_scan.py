@@ -66,12 +66,26 @@ SETS = {"v1": SHIPPED, "v2": SHIPPED_V2, "p2": [x for x in SHIPPED_V2 if x != "a
 UP_SCAN = ["up_y_7b", "up_y_5b", "up_y_6b", "up_x_float", "up_beta_float", "up_alpha_float", "up_y_float", "up_y_8b", "up_y_9b", "up_y_10b", "up_y_11b",
            "up_x_5b", "up_x_6b", "up_x_7b", "up_x_8b", "up_x_9b", "up_beta_5b", "up_beta_6b", "up_beta_7b", "up_alpha_5b", "up_alpha_6b", "up_alpha_7b"]
 SETS["p2z"] = UP_SCAN
-ENLARGED_LATER = ("p2y", "p2z")       # scenarios added to the enlarged sample after p2x
+# "p4" / "p4z" (physicist, 2026-11-17): the second upward scan, from 4/7/4/4: each of x, beta, alpha raised alone with y
+# held at 7 bits and the other two at 4. These scenarios are new: "p4" = they and "implemented now" on the five scan
+# files (the parametrization is fitted on it: parametrization/prompt_v2_from4744); "p4z" = each on the further files,
+# one per unit like p2z. In the order the tagger runs take them: the top point of each parameter first.
+Y7_SCAN = (["y7_up_x_float", "y7_up_beta_float", "y7_up_alpha_float"] + [f"y7_up_x_{b}b" for b in (5, 6, 7, 8, 9)]
+           + [f"y7_up_beta_{b}b" for b in (5, 6, 7)] + [f"y7_up_alpha_{b}b" for b in (5, 6, 7)])
+SETS["p4"] = ["implemented_now"] + Y7_SCAN
+SETS["p4z"] = Y7_SCAN
+ENLARGED_LATER = ("p2y", "p2z", "p4z")       # scenarios added to the enlarged sample after p2x
 ONLY = os.environ.get("SPIXBITS_EXT_ONLY", "").split()
 
 
 def arms_per_unit(version):
-    return 1 if version == "p2z" else ARMS_PER_UNIT
+    return 1 if version in ("p2z", "p4z") else ARMS_PER_UNIT
+
+
+def scan_of(name, further):
+    """The scan version that holds a quantization scenario of the prompt enlarged sample: on the five scan files
+    (further = False) or on the further files."""
+    return next(v for v in ((("p2x",) + ENLARGED_LATER) if further else ("p2", "p4")) if name in SETS[v])
 ROOTS = {"v1": None, "v2": "/Volumes/WDMac/smartpixels_scratch/spixbits/ext_v2",    # v1: the internal disk (ST.LOCAL / "ext")
          "p2": "/Volumes/WDMac/smartpixels_scratch/spixbits/prompt_tracks_v2",
          "p2x": "/Volumes/WDMac/smartpixels_scratch/spixbits/prompt_tracks_v2x",
@@ -81,6 +95,8 @@ ROOTS = {"v1": None, "v2": "/Volumes/WDMac/smartpixels_scratch/spixbits/ext_v2",
          "x3": "/Volumes/WDMac/smartpixels_scratch/spixbits/ext_v3"}
 COLLECTIONS = {"v1": "extended", "v2": "extended", "p2": "prompt", "p2x": "prompt", "p2y": "prompt", "p2z": "prompt", "p3": "prompt",
                "x3": "extended"}
+ROOTS.update(p4="/Volumes/WDMac/smartpixels_scratch/spixbits/prompt_tracks_v4", p4z="/Volumes/WDMac/smartpixels_scratch/spixbits/prompt_tracks_v4z")
+COLLECTIONS.update(p4="prompt", p4z="prompt")
 SURFACE_VERSIONS = ("p3", "x3")
 TP_EXTRA = ("pdgId", "vz", "phi")          # beside the replay's tracking-particle columns, for the K0S flag
 

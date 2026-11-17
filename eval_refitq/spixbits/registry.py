@@ -13,7 +13,7 @@ import sys
 SUBAREA_UM = 2400.0
 # the order the scan works through (the rerun with the pT-ranked cap, physicist 2026-11-11): fixed points, up-scans,
 # allocations, down-scans, controls, the bending-angle-only family. (The first scan's order is frozen with its outputs.)
-GROUP_ORDER = ("priority", "fixed", "scan_up", "allocations", "scan_down", "controls", "bending")
+GROUP_ORDER = ("priority", "fixed", "scan_up", "allocations", "scan_down", "controls", "bending", "scan_up_y7")
 
 
 def step(bits):
@@ -134,6 +134,15 @@ def build():
     # today's sensor-only IL1 width: SmartPixels y 2.0 / 3.1, x 7.6 / 12.3 (code review MEDIUM 3); read on the forced refit
     add("forecast_network_float", "controls", pos_err_scale_x=7.6 / 12.3, pos_err_scale_y=2.0 / 3.1)
     add("forecast_bending_float", "controls", "F", "F", 0, "F", pos_err_scale_x=7.6 / 12.3, pos_err_scale_y=2.0 / 3.1)
+    # the physicist's second up-scan (2026-11-17): from 4/7/4/4 (y at 7 bits, the optimum of the first up-scan), each of
+    # x, beta, alpha raised alone towards its limit, y held at 7 bits and the other two at 4 bits. Appended last: the
+    # order of every earlier entry is unchanged.
+    for bits in (5, 6, 7, 8, 9, "F"):
+        add(f"y7_up_x_{bits}b" if bits != "F" else "y7_up_x_float", "scan_up_y7", bits, 7, 4, 4)
+    for bits in (5, 6, 7, "F"):
+        add(f"y7_up_beta_{bits}b" if bits != "F" else "y7_up_beta_float", "scan_up_y7", 4, 7, 4, bits)
+    for bits in (5, 6, 7, "F"):
+        add(f"y7_up_alpha_{bits}b" if bits != "F" else "y7_up_alpha_float", "scan_up_y7", 4, 7, bits, 4)
     names = [r["name"] for r in R]
     assert len(set(names)) == len(names)
     return {"what": "arm registry of the SmartPixels output-bits refit study (PLAN.md section 5)",

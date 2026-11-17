@@ -11,7 +11,8 @@
   "allocations",
   "scan_down",
   "controls",
-  "bending"
+  "bending",
+  "scan_up_y7"
  ],
  "arms": [
   {
@@ -2903,6 +2904,342 @@
     "flag": "onesided",
     "pos_err_scale_x": 0.6178861788617885,
     "pos_err_scale_y": 0.6451612903225806
+   }
+  },
+  {
+   "name": "y7_up_x_5b",
+   "group": "scan_up_y7",
+   "smartpixels_frame": "x 75um / y 18.75um / alpha 4b / beta 4b",
+   "code_frame": "localY 75um / localX 18.75um / code beta 4b / code alpha 4b",
+   "position_range": "sub-area (2.4 mm)",
+   "spec": {
+    "step_x_um": 75.0,
+    "step_y_um": 18.75,
+    "angles": "network",
+    "cap": "pt",
+    "send": [
+     "alpha",
+     "beta"
+    ],
+    "pos_err": "sizeblind",
+    "ang_err": "linktable",
+    "bits_alpha": 4,
+    "bits_beta": 4,
+    "range": "link",
+    "window_add": true,
+    "flag": "onesided"
+   }
+  },
+  {
+   "name": "y7_up_x_6b",
+   "group": "scan_up_y7",
+   "smartpixels_frame": "x 37.5um / y 18.75um / alpha 4b / beta 4b",
+   "code_frame": "localY 37.5um / localX 18.75um / code beta 4b / code alpha 4b",
+   "position_range": "sub-area (2.4 mm)",
+   "spec": {
+    "step_x_um": 37.5,
+    "step_y_um": 18.75,
+    "angles": "network",
+    "cap": "pt",
+    "send": [
+     "alpha",
+     "beta"
+    ],
+    "pos_err": "sizeblind",
+    "ang_err": "linktable",
+    "bits_alpha": 4,
+    "bits_beta": 4,
+    "range": "link",
+    "window_add": true,
+    "flag": "onesided"
+   }
+  },
+  {
+   "name": "y7_up_x_7b",
+   "group": "scan_up_y7",
+   "smartpixels_frame": "x 18.75um / y 18.75um / alpha 4b / beta 4b",
+   "code_frame": "localY 18.75um / localX 18.75um / code beta 4b / code alpha 4b",
+   "position_range": "sub-area (2.4 mm)",
+   "spec": {
+    "step_x_um": 18.75,
+    "step_y_um": 18.75,
+    "angles": "network",
+    "cap": "pt",
+    "send": [
+     "alpha",
+     "beta"
+    ],
+    "pos_err": "sizeblind",
+    "ang_err": "linktable",
+    "bits_alpha": 4,
+    "bits_beta": 4,
+    "range": "link",
+    "window_add": true,
+    "flag": "onesided"
+   }
+  },
+  {
+   "name": "y7_up_x_8b",
+   "group": "scan_up_y7",
+   "smartpixels_frame": "x 9.375um / y 18.75um / alpha 4b / beta 4b",
+   "code_frame": "localY 9.375um / localX 18.75um / code beta 4b / code alpha 4b",
+   "position_range": "sub-area (2.4 mm)",
+   "spec": {
+    "step_x_um": 9.375,
+    "step_y_um": 18.75,
+    "angles": "network",
+    "cap": "pt",
+    "send": [
+     "alpha",
+     "beta"
+    ],
+    "pos_err": "sizeblind",
+    "ang_err": "linktable",
+    "bits_alpha": 4,
+    "bits_beta": 4,
+    "range": "link",
+    "window_add": true,
+    "flag": "onesided"
+   }
+  },
+  {
+   "name": "y7_up_x_9b",
+   "group": "scan_up_y7",
+   "smartpixels_frame": "x 4.6875um / y 18.75um / alpha 4b / beta 4b",
+   "code_frame": "localY 4.6875um / localX 18.75um / code beta 4b / code alpha 4b",
+   "position_range": "sub-area (2.4 mm)",
+   "spec": {
+    "step_x_um": 4.6875,
+    "step_y_um": 18.75,
+    "angles": "network",
+    "cap": "pt",
+    "send": [
+     "alpha",
+     "beta"
+    ],
+    "pos_err": "sizeblind",
+    "ang_err": "linktable",
+    "bits_alpha": 4,
+    "bits_beta": 4,
+    "range": "link",
+    "window_add": true,
+    "flag": "onesided"
+   }
+  },
+  {
+   "name": "y7_up_x_float",
+   "group": "scan_up_y7",
+   "smartpixels_frame": "x F / y 18.75um / alpha 4b / beta 4b",
+   "code_frame": "localY F / localX 18.75um / code beta 4b / code alpha 4b",
+   "position_range": "sub-area (2.4 mm)",
+   "spec": {
+    "step_x_um": null,
+    "step_y_um": 18.75,
+    "angles": "network",
+    "cap": "pt",
+    "send": [
+     "alpha",
+     "beta"
+    ],
+    "pos_err": "sizeblind",
+    "ang_err": "linktable",
+    "bits_alpha": 4,
+    "bits_beta": 4,
+    "range": "link",
+    "window_add": true,
+    "flag": "onesided"
+   }
+  },
+  {
+   "name": "y7_up_beta_5b",
+   "group": "scan_up_y7",
+   "smartpixels_frame": "x 150um / y 18.75um / alpha 4b / beta 5b",
+   "code_frame": "localY 150um / localX 18.75um / code beta 4b / code alpha 5b",
+   "position_range": "sub-area (2.4 mm)",
+   "spec": {
+    "step_x_um": 150.0,
+    "step_y_um": 18.75,
+    "angles": "network",
+    "cap": "pt",
+    "send": [
+     "alpha",
+     "beta"
+    ],
+    "pos_err": "sizeblind",
+    "ang_err": "linktable",
+    "bits_alpha": 4,
+    "bits_beta": 5,
+    "range": "link",
+    "window_add": true,
+    "flag": "onesided"
+   }
+  },
+  {
+   "name": "y7_up_beta_6b",
+   "group": "scan_up_y7",
+   "smartpixels_frame": "x 150um / y 18.75um / alpha 4b / beta 6b",
+   "code_frame": "localY 150um / localX 18.75um / code beta 4b / code alpha 6b",
+   "position_range": "sub-area (2.4 mm)",
+   "spec": {
+    "step_x_um": 150.0,
+    "step_y_um": 18.75,
+    "angles": "network",
+    "cap": "pt",
+    "send": [
+     "alpha",
+     "beta"
+    ],
+    "pos_err": "sizeblind",
+    "ang_err": "linktable",
+    "bits_alpha": 4,
+    "bits_beta": 6,
+    "range": "link",
+    "window_add": true,
+    "flag": "onesided"
+   }
+  },
+  {
+   "name": "y7_up_beta_7b",
+   "group": "scan_up_y7",
+   "smartpixels_frame": "x 150um / y 18.75um / alpha 4b / beta 7b",
+   "code_frame": "localY 150um / localX 18.75um / code beta 4b / code alpha 7b",
+   "position_range": "sub-area (2.4 mm)",
+   "spec": {
+    "step_x_um": 150.0,
+    "step_y_um": 18.75,
+    "angles": "network",
+    "cap": "pt",
+    "send": [
+     "alpha",
+     "beta"
+    ],
+    "pos_err": "sizeblind",
+    "ang_err": "linktable",
+    "bits_alpha": 4,
+    "bits_beta": 7,
+    "range": "link",
+    "window_add": true,
+    "flag": "onesided"
+   }
+  },
+  {
+   "name": "y7_up_beta_float",
+   "group": "scan_up_y7",
+   "smartpixels_frame": "x 150um / y 18.75um / alpha 4b / beta F",
+   "code_frame": "localY 150um / localX 18.75um / code beta 4b / code alpha F",
+   "position_range": "sub-area (2.4 mm)",
+   "spec": {
+    "step_x_um": 150.0,
+    "step_y_um": 18.75,
+    "angles": "network",
+    "cap": "pt",
+    "send": [
+     "alpha",
+     "beta"
+    ],
+    "pos_err": "sizeblind",
+    "ang_err": "linktable",
+    "bits_alpha": 4,
+    "bits_beta": null,
+    "range": "link",
+    "window_add": true,
+    "flag": "onesided"
+   }
+  },
+  {
+   "name": "y7_up_alpha_5b",
+   "group": "scan_up_y7",
+   "smartpixels_frame": "x 150um / y 18.75um / alpha 5b / beta 4b",
+   "code_frame": "localY 150um / localX 18.75um / code beta 5b / code alpha 4b",
+   "position_range": "sub-area (2.4 mm)",
+   "spec": {
+    "step_x_um": 150.0,
+    "step_y_um": 18.75,
+    "angles": "network",
+    "cap": "pt",
+    "send": [
+     "alpha",
+     "beta"
+    ],
+    "pos_err": "sizeblind",
+    "ang_err": "linktable",
+    "bits_alpha": 5,
+    "bits_beta": 4,
+    "range": "link",
+    "window_add": true,
+    "flag": "onesided"
+   }
+  },
+  {
+   "name": "y7_up_alpha_6b",
+   "group": "scan_up_y7",
+   "smartpixels_frame": "x 150um / y 18.75um / alpha 6b / beta 4b",
+   "code_frame": "localY 150um / localX 18.75um / code beta 6b / code alpha 4b",
+   "position_range": "sub-area (2.4 mm)",
+   "spec": {
+    "step_x_um": 150.0,
+    "step_y_um": 18.75,
+    "angles": "network",
+    "cap": "pt",
+    "send": [
+     "alpha",
+     "beta"
+    ],
+    "pos_err": "sizeblind",
+    "ang_err": "linktable",
+    "bits_alpha": 6,
+    "bits_beta": 4,
+    "range": "link",
+    "window_add": true,
+    "flag": "onesided"
+   }
+  },
+  {
+   "name": "y7_up_alpha_7b",
+   "group": "scan_up_y7",
+   "smartpixels_frame": "x 150um / y 18.75um / alpha 7b / beta 4b",
+   "code_frame": "localY 150um / localX 18.75um / code beta 7b / code alpha 4b",
+   "position_range": "sub-area (2.4 mm)",
+   "spec": {
+    "step_x_um": 150.0,
+    "step_y_um": 18.75,
+    "angles": "network",
+    "cap": "pt",
+    "send": [
+     "alpha",
+     "beta"
+    ],
+    "pos_err": "sizeblind",
+    "ang_err": "linktable",
+    "bits_alpha": 7,
+    "bits_beta": 4,
+    "range": "link",
+    "window_add": true,
+    "flag": "onesided"
+   }
+  },
+  {
+   "name": "y7_up_alpha_float",
+   "group": "scan_up_y7",
+   "smartpixels_frame": "x 150um / y 18.75um / alpha F / beta 4b",
+   "code_frame": "localY 150um / localX 18.75um / code beta F / code alpha 4b",
+   "position_range": "sub-area (2.4 mm)",
+   "spec": {
+    "step_x_um": 150.0,
+    "step_y_um": 18.75,
+    "angles": "network",
+    "cap": "pt",
+    "send": [
+     "alpha",
+     "beta"
+    ],
+    "pos_err": "sizeblind",
+    "ang_err": "linktable",
+    "bits_alpha": null,
+    "bits_beta": 4,
+    "range": "link",
+    "window_add": true,
+    "flag": "onesided"
    }
   }
  ]

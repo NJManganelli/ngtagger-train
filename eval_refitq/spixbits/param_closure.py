@@ -300,6 +300,6 @@ if __name__ == "__main__":
     ap.add_argument("--root", default="")
     ap.add_argument("--out", default="")
     ap.add_argument("--no-classifier", action="store_true")
-    ap.add_argument("--version", choices=("v1", "v2", "p2"), default="v2", help="which per-track scan the tables are fitted on "
+    ap.add_argument("--version", choices=("v1", "v2", "p2", "p4"), default="v2", help="which per-track scan the tables are fitted on "
                     "(v1, v2: the extended collection; p2: the prompt collection, the baseline)")
     run(ap.parse_args())
