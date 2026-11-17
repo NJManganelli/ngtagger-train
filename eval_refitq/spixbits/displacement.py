@@ -43,14 +43,25 @@ SHAPE_MIN_TRACKS = 50
 
 # per crossed surface, from the refit-hit table (none is a truth column: refuse_truth_columns)
 HIT_COLUMNS = ["hitAccepted", "projResX", "projResY", "pullX", "pullY", "pullAlpha", "pullBeta", "windowMult"]
-SLOT_SETS = {"full": ["res_x", "res_y", "pull_x", "pull_y", "pull_alpha", "pull_beta"],
-             "magnitudes": ["abs_pull_x", "abs_pull_y", "abs_pull_alpha", "abs_pull_beta"]}
+SLOT_SETS = {"full": ["res_x", "res_y", "pull_x", "pull_y", "pull_alpha", "pull_beta", "window_mult"],
+             "magnitudes": ["abs_pull_x", "abs_pull_y", "abs_pull_alpha", "abs_pull_beta", "window_mult"],
+             # the start-radius head (third version): the absolute pulls and four stored quantities the earlier versions did
+             # not read: the hit's chi2 increment, the margin to the runner-up cluster, the price of skipping the hit, the
+             # projection uncertainty in x and y
+             "start": ["abs_pull_x", "abs_pull_y", "abs_pull_alpha", "abs_pull_beta", "chi2_inc", "margin", "skip_price",
+                       "proj_sig_x", "proj_sig_y"]}
+PER_CROSSING = ("window_mult", "skip_price", "proj_sig_x", "proj_sig_y")     # defined for a crossing with or without an accepted hit
+START_HIT_COLUMNS = ["hitAccepted", "pullX", "pullY", "pullAlpha", "pullBeta", "chi2IncX", "chi2IncY", "chi2IncAlpha", "chi2IncBeta",
+                     "selChi2Margin", "skipPrice", "projSigX", "projSigY"]
+R_FLOOR = 0.01                # cm: the floor of the start radius (third version's target t = ln(max(r, R_FLOOR)))
+FIXED_THRESHOLDS = (R_FLOOR, 0.03, 0.1, 0.3, 1.0)      # cm: the cumulative model's thresholds inside the first surface; the
+                                                       # first is the floor itself (the target has a point mass there)
 SUMMARY_NAMES = ["n_crossed", "first_without_hit", "crossed_before_first_hit", "radius_first_hit"]
 M_PI, M_K0S = 0.13957, 0.497611
 
 
 def slot_names(kind: str = "full") -> list[str]:
-    return ["radius", "is_disc", "accepted"] + SLOT_SETS[kind] + ["window_mult"]
+    return ["radius", "is_disc", "accepted"] + SLOT_SETS[kind]
 
 
 def input_names(kind: str = "full") -> list[str]:
@@ -61,11 +72,16 @@ def hits_from_table(cols: dict, kind: str = "full") -> dict:
     """The per-hit quantities of slot_inputs from the refit-hit table's columns {column of HIT_COLUMNS: flat array}
     (-999 = none)."""
     v = lambda c: np.where(np.asarray(cols[c], np.float64) <= -998, np.nan, np.asarray(cols[c], np.float64))
-    out = {"accepted": np.asarray(cols["hitAccepted"], np.float64), "window_mult": v("windowMult")}
+    out = {"accepted": np.asarray(cols["hitAccepted"], np.float64)}
+    if kind != "start":
+        out["window_mult"] = v("windowMult")
     if kind == "full":
         out.update(res_x=v("projResX"), res_y=v("projResY"), pull_x=v("pullX"), pull_y=v("pullY"), pull_alpha=v("pullAlpha"), pull_beta=v("pullBeta"))
     else:
         out.update({f"abs_pull_{n}": np.abs(v(f"pull{n.capitalize()}")) for n in ("x", "y", "alpha", "beta")})
+    if kind == "start":
+        out.update(chi2_inc=np.nansum([v(f"chi2Inc{n}") for n in ("X", "Y", "Alpha", "Beta")], 0), margin=v("selChi2Margin"),
+                   skip_price=v("skipPrice"), proj_sig_x=v("projSigX"), proj_sig_y=v("projSigY"))
     return out
 
 
@@ -102,9 +118,9 @@ def hit_table(track_table: str) -> str:
     return track_table.replace("Track", "RefitHit")
 
 
-def refuse_truth_columns(tree, table: str) -> None:
+def refuse_truth_columns(tree, table: str, columns=None) -> None:
     """Refuse a refit-hit input column whose title marks it as truth."""
-    for c in HIT_COLUMNS + ["layer", "trackIdx"]:
+    for c in (columns or HIT_COLUMNS) + ["layer", "trackIdx"]:
         if "TRUTH" in (tree[f"{table}_{c}"].title or "").upper():
             raise RuntimeError(f"{table}_{c} is a truth column: not an input")
 
@@ -152,7 +168,7 @@ def slot_inputs(mask: str, tanl, z0, hit_track, hit_layer, hits: dict, kind: str
     acc = np.where(exists, np.nan_to_num(take("accepted")), np.nan)                           # crossed, no entry: no hit
     hit = acc > 0
     per = [radii, np.where(exists, (codes > 10).astype(np.float64), np.nan), acc] + [
-        np.where(hit, take(c), np.nan) for c in SLOT_SETS[kind]] + [take("window_mult")]
+        take(c) if c in PER_CROSSING else np.where(hit, take(c), np.nan) for c in SLOT_SETS[kind]]
     nc = np.minimum(n_crossed, N_SLOTS).astype(np.float64)
     j = np.arange(N_SLOTS)[None, :]
     first_miss = np.where(exists & ~hit, j, N_SLOTS).min(1)
@@ -211,3 +227,52 @@ def radius_range(P, radii, mask: str, shape, quantiles=QUANTILES):
 def assemble(X_heads, abs_d0, sigma_d0, slots):
     """The second version's input matrix: the track-quality heads' inputs, |d0|, |d0| / sigma(d0), the per-surface inputs."""
     return np.column_stack([X_heads, abs_d0, abs_d0 / np.maximum(sigma_d0, 1e-6), slots]).astype(np.float32)
+
+
+# ---------------------------------------------------------------- the start-radius head (third version) ----
+def start_thresholds(radii, mask: str):
+    """(n, T) thresholds R [cm] of the cumulative model per track, ascending, NaN-padded: the fixed ones inside the first
+    surface, then the track's own crossing radii of the active surfaces (a detector scenario without SmartPixels surfaces:
+    the nominal barrel radii instead, as generic thresholds)."""
+    n = len(radii)
+    r = np.tile(R_BARREL, (n, 1)) if "A" not in mask else np.asarray(radii, np.float64)
+    R = np.column_stack([np.tile(FIXED_THRESHOLDS, (n, 1)), r])
+    return R
+
+
+def threshold_inputs(X_track, slots, radii, R, kind: str = "start"):
+    """The cumulative model's inputs for one threshold R per track (n,): the track's inputs, ln R, the per-surface inputs,
+    per surface ln(crossing radius / R) (its sign says inside or outside R), and what the hits say on either side of R:
+    crossed surfaces inside R, of them without an accepted hit, accepted hits inside R, accepted hits outside R."""
+    R = np.asarray(R, np.float64)
+    k = len(slot_names(kind))
+    acc = slots[:, 2:k * N_SLOTS:k] if slots.shape[1] else np.zeros((len(slots), N_SLOTS))      # no per-surface inputs: no hits
+    with np.errstate(invalid="ignore", divide="ignore"):
+        rel = np.log(radii / R[:, None])
+        inside, hit = radii < R[:, None], acc > 0
+    extra = np.column_stack([np.log(R), inside.sum(1), (inside & ~hit).sum(1), (inside & hit).sum(1), (~inside & hit).sum(1)])
+    return np.column_stack([X_track, slots, rel, extra]).astype(np.float32)
+
+
+def threshold_input_names(n_track: int, kind: str = "start"):
+    return ([f"track_{i}" for i in range(n_track)] + input_names(kind) + [f"s{j + 1}_ln_radius_over_R" for j in range(N_SLOTS)]
+            + ["ln_R", "crossed_inside_R", "crossed_inside_R_without_hit", "hits_inside_R", "hits_outside_R"])
+
+
+def start_quantiles(S, R, quantiles=QUANTILES):
+    """ln of the start radius at the given cumulative probabilities (n, len(quantiles)) from the curve S (n, T) = P(start
+    radius > R) at the thresholds R (n, T; ascending, the first = R_FLOOR, NaN-padded). The curve is made to fall with R
+    (running minimum) and ends at 0 at R_MAX. 1 - S at the floor is the probability of "at or inside the floor": a
+    quantile inside it is the floor; beyond, the curve is read linearly in ln R between thresholds."""
+    n = len(S)
+    lnR = np.column_stack([np.log(np.where(np.isfinite(R), R, R_MAX)), np.full(n, np.log(R_MAX))])     # padded thresholds sit at R_MAX
+    F = 1.0 - np.minimum.accumulate(np.column_stack([np.where(np.isfinite(R), S, 0.0), np.zeros(n)]), 1)   # cumulative probability
+    out = np.empty((n, len(quantiles)))
+    idx = np.arange(n)
+    for i, q in enumerate(quantiles):
+        j = np.minimum((F < q).sum(1), F.shape[1] - 1)                          # first threshold with F >= q
+        k = np.maximum(j - 1, 0)
+        w = np.where(j > 0, np.clip((q - F[idx, k]) / np.maximum(F[idx, j] - F[idx, k], 1e-12), 0.0, 1.0), 1.0)
+        out[:, i] = lnR[idx, k] + w * (lnR[idx, j] - lnR[idx, k])
+    return out
+
