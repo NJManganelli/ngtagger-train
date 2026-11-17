@@ -66,6 +66,10 @@ FEATURE_GROUPS = {
     "trackdisp1": ["trkdisp_v1p1", "trkdisp_v1p2", "trkdisp_v1p3", "trkdisp_v1p4"],
     # and the first version's regressed ln(production radius / cm) alone (the other half of the same test)
     "trackdisp1r": ["trkdisp_v1lnr"],
+    # the start-radius head (third version; eval_refitq/spixbits/start_radius.py): ln of the low (16 %), median and high
+    # (84 %) points of the start radius, floor 0.01 cm; "trackstart": the cumulative form, "trackstartq": the quantile form
+    "trackstart": ["trkdisp_st_lo", "trkdisp_st_med", "trkdisp_st_hi"],
+    "trackstartq": ["trkdisp_sq_lo", "trkdisp_sq_med", "trkdisp_sq_hi"],
 }
 
 

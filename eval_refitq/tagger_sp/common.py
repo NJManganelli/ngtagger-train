@@ -154,6 +154,16 @@ if COLLECTION == "prompt":
     LEVEL.update(trackrange=4, trackrangep=4, trackband=4, tracklnr=4)
     if not QUANT:
         GROUPS_ALL = GROUPS_ALL + DISP_GROUPS
+# The start-radius head (third version), trained on the slim tagger tier itself, out of fold (start_radius_slim.py): input
+# sets "trackstart" (+ low, median, high ln r of the cumulative form) and "trackstartq" (of the quantile form). Every
+# detector scenario including IIII; today's tracks only.
+START_GROUPS = ["trackstart", "trackstartq"]
+if COLLECTION == "prompt":
+    VARIANTS["trackstart"] = VARIANTS["trackmva"] + ["trackstart"]
+    VARIANTS["trackstartq"] = VARIANTS["trackmva"] + ["trackstartq"]
+    LEVEL.update(trackstart=4, trackstartq=4)
+    if TIER == "slim" and not QUANT:
+        GROUPS_ALL = GROUPS_ALL + START_GROUPS
 
 
 def groups_for(mask: str) -> list[str]:

@@ -316,6 +316,12 @@ def analyze(a):
         sc = {"min P(class >= 1) of the two tracks": (both_disp, pre),
               "min P(class holding R) of the two tracks": (agree, pre),
               "min P(class >= 1), ranges overlap and hold R": (both_disp, pre & inside)}
+        start = OUT.parent.parent / "start_radius" / C.COLLECTION / f"oof_{mask}.npz"      # the start-radius head, out of fold (start_radius.py oof)
+        if start.exists():
+            Z = np.load(start)
+            s1, med = Z["beyond_first"].astype(np.float64)[to], Z["Q"].astype(np.float64)[to, 1]
+            sc.update({"start-radius head: min P(beyond the first surface) of the two tracks": (np.minimum(s1[i], s1[j]), pre),
+                       "start-radius head: min quoted median ln r of the two tracks": (np.minimum(med[i], med[j]), pre)})
         res["masks"][mask] = {w: {n: curve(s, sel, w) for n, (s, sel) in sc.items()} for w in ("all", "test")}
         res["masks"][mask]["ranges overlap and hold R, alone"] = {w: stage(pre & inside, w) for w in ("all", "test")}
         print(C.COLLECTION, mask, "done", flush=True)

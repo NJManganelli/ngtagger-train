@@ -4,7 +4,7 @@ its helix did the track's charged particle begin? (d0 / sigma(d0) asks another q
 projected helix to the beam line.)
 
   [TAGGER_SP_COLLECTION=prompt TAGGER_SP_OUT=/Volumes/WDMac/smartpixels_scratch/tagger_v5_prompt/heads_input] \\
-      python start_radius.py train | report  [--masks IIII AAAA AAAI IAAA] [--trials 5]
+      python start_radius.py train | report | oof  [--masks IIII AAAA AAAI IAAA] [--trials 5]
   (without the two variables: the extended collection)
 
 Study tier, stored columns only, "implemented now"; the heads' sample (canon_v5 TTbar files 1-3, 5, 7-10 and seven
@@ -50,6 +50,8 @@ OUT = Path.home() / "smartpixels/scratch_local/spixbits/start_radius" / C.COLLEC
 MASKS = ["IIII", "AAAA", "AAAI", "IAAA"]
 XGB = {"tree_method": "hist", "max_depth": 4, "eta": 0.1, "nthread": 2}
 ROUNDS = 150
+RISES = []                          # per cumulative prediction: (tracks, raw curves rising somewhere by > 1e-6, > 0.01, > 0.1)
+SLOT_KIND = "start"                 # the per-surface input list (the slim tier's training sets "start_ot")
 PROMPT_KEEP = 4                     # tracks produced inside R_FLOOR: one in four kept in the cumulative training, weight 4
 N_BOOT = 200
 BANDS = [("0.01-0.1 cm", 0.01, 0.1), ("0.1-1 cm", 0.1, 1.0), ("1 cm to the first surface", 1.0, None), ("beyond the first surface", None, None)]
@@ -138,7 +140,7 @@ def cumulative_rows(T, sel, thin_seed=None):
     for j in range(T["x_R"].shape[1]):
         ok = np.isfinite(T["x_R"][idx, j])
         k = idx[ok]
-        X.append(D.threshold_inputs(T["x_track"][k], T["x_slots"][k], T["x_radii"][k], T["x_R"][k, j]))
+        X.append(D.threshold_inputs(T["x_track"][k], T["x_slots"][k], T["x_radii"][k], T["x_R"][k, j], SLOT_KIND))
         y.append(T["x_r_prod"][k] > T["x_R"][k, j]), W.append(w[ok]), I.append(k)
     return np.concatenate(X), np.concatenate(y).astype(np.float32), np.concatenate(W), np.concatenate(I)
 
@@ -201,11 +203,17 @@ def train(a):
 
 
 def predict(mask, form, trial, T, sel):
-    """For the tracks `sel`: (Q (n, 3) low / median / high ln r, S1 = the score for "beyond the first crossed surface":
-    the cumulative form's P(r > r1); for the quantile form the median itself)."""
+    """predict_with for a stored trial."""
     import xgboost as xgb
     b = xgb.Booster()
     b.load_model(str(model_path(mask, form, trial)))
+    return predict_with(b, form, T, sel)
+
+
+def predict_with(b, form, T, sel):
+    """For the tracks `sel`: (Q (n, 3) low / median / high ln r, S1 = the score for "beyond the first crossed surface":
+    the cumulative form's P(r > r1); for the quantile form the median itself)."""
+    import xgboost as xgb
     idx = np.flatnonzero(sel)
     if form == "quantiles":
         Q = np.sort(b.predict(xgb.DMatrix(quantile_inputs(T)[idx])), 1)
@@ -214,9 +222,11 @@ def predict(mask, form, trial, T, sel):
     for j in range(S.shape[1]):
         ok = np.isfinite(T["x_R"][idx, j])
         k = idx[ok]
-        S[ok, j] = b.predict(xgb.DMatrix(D.threshold_inputs(T["x_track"][k], T["x_slots"][k], T["x_radii"][k], T["x_R"][k, j])))
+        S[ok, j] = b.predict(xgb.DMatrix(D.threshold_inputs(T["x_track"][k], T["x_slots"][k], T["x_radii"][k], T["x_R"][k, j], SLOT_KIND)))
+    rise = np.nanmax(np.diff(np.where(np.isfinite(S), S, np.nan), axis=1), axis=1, initial=0.0)      # the largest rise of the raw curve
+    RISES.append((len(idx), int((rise > 1e-6).sum()), int((rise > 0.01).sum()), int((rise > 0.1).sum())))
     r1 = np.where(np.isfinite(T["x_r1"][idx]), T["x_r1"][idx], D.R_MAX)
-    S1 = b.predict(xgb.DMatrix(D.threshold_inputs(T["x_track"][idx], T["x_slots"][idx], T["x_radii"][idx], r1)))
+    S1 = b.predict(xgb.DMatrix(D.threshold_inputs(T["x_track"][idx], T["x_slots"][idx], T["x_radii"][idx], r1, SLOT_KIND)))
     return D.start_quantiles(S, T["x_R"][idx]), np.where(np.isfinite(T["x_r1"][idx]), S1, 0.0)
 
 
@@ -296,6 +306,22 @@ def figures(P, w):
     return out
 
 
+def oof(a):
+    """Out-of-fold outputs of the cumulative form for every track of the files in use (five folds by event identity,
+    trial 0): for the pair finder's figure, where every event must be scored by a model that did not see it."""
+    for mask in [m for m in a.masks if m != "IIII"]:
+        T = load(mask)
+        use, ok = ~T["_left_out"], np.isfinite(T["x_t"])
+        fold = (T["x_key"] % 1000003) % 5
+        Q, S1 = np.full((len(ok), 3), np.nan), np.full(len(ok), np.nan)
+        for f in range(5):
+            b, _ = fit("cumulative", T, np.flatnonzero(use & ok & (fold != f)), np.flatnonzero(use & ok & (fold == f))[::10], 0)
+            te = use & (fold == f)
+            Q[te], S1[te] = predict_with(b, "cumulative", T, te)
+        np.savez_compressed(OUT / f"oof_{mask}.npz", Q=Q.astype(np.float32), beyond_first=S1.astype(np.float32))
+        print(C.COLLECTION, mask, "out-of-fold outputs written", flush=True)
+
+
 def report(a):
     res = {}
     for mask in a.masks:
@@ -337,11 +363,11 @@ def report(a):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("train", "report"))
+    ap.add_argument("cmd", choices=("train", "report", "oof"))
     ap.add_argument("--masks", nargs="+", default=MASKS)
     ap.add_argument("--trials", type=int, default=5)
     a = ap.parse_args()
-    {"train": train, "report": report}[a.cmd](a)
+    {"train": train, "report": report, "oof": oof}[a.cmd](a)
 
 
 if __name__ == "__main__":

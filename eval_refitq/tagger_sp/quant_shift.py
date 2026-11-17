@@ -59,6 +59,9 @@ HEAD_FIELDS = ["head_clean", "head_d0", "head_z0", "head_tanl", "head_rinv", "he
 # of a SmartPixels detector scenario): from the models in heads/displacement_v2/<detector scenario>/<window>/
 DISP_FIELDS = ["disp_lo", "disp_med", "disp_hi", "disp_p1", "disp_p2", "disp_p3", "disp_p4"] + [f"disp_v1p{k}" for k in range(1, 5)] + ["disp_v1lnr"]
 DISP_FLOOR_CM = 0.01                                    # the radii reach the tagger as ln(max(r, floor))
+# the start-radius head's out-of-fold outputs on the slim tagger tier (start_radius_slim.py): per file, in the track table's order
+START_DIR = os.environ.get("START_RADIUS_SLIM_DIR", "/Volumes/WDMac/smartpixels_scratch/start_radius_slim")
+START_FIELDS = [f"disp_{f}_{q}" for f in ("st", "sq") for q in ("lo", "med", "hi")]
 SHIFT_FIELDS = ["rInv", "tanL", "z0", "d0", "cov_d0_d0", "cov_z0_z0", "spixNAcceptedHits"]
 PAR = ("rInv", "phi", "tanL", "z0", "d0")
 MISSING = -999.0
@@ -158,6 +161,11 @@ def disp_models_v1(mask, window):
     return _CACHE[key]
 
 
+def start_fingerprint(mask):
+    """Identifies the start-radius outputs a jet cache was built with."""
+    return json.load(open(os.path.join(START_DIR, mask, "outputs.json")))["fingerprint"]
+
+
 def disp_fingerprint(mask):
     """Identifies the displacement models and definitions a jet cache was built with."""
     files = [os.path.join(disp_dir(mask, w), f) for w in ("prompt", "displaced") for f in ("classes.json", "shape.json")]
@@ -239,7 +247,8 @@ class TrackOverride:
         self.headset = C.HEADSET if headset is None else headset
         self.shift = bool(self.quant) and not self.base_only
         self.disp = any(g in C.groups_for(mask) for g in C.DISP_GROUPS)       # today's tracks, SmartPixels detector scenarios
-        self.fields = HEAD_FIELDS + (SHIFT_FIELDS if self.shift else []) + (DISP_FIELDS if self.disp else [])
+        self.start = any(g in C.groups_for(mask) for g in C.START_GROUPS)    # today's tracks on the slim tier, every detector scenario
+        self.fields = HEAD_FIELDS + (SHIFT_FIELDS if self.shift else []) + (DISP_FIELDS if self.disp else []) + (START_FIELDS if self.start else [])
 
     def columns(self, files, counts, max_events=None):
         if len(files) != 1:
@@ -322,6 +331,16 @@ class TrackOverride:
                 out[f"disp_p{k + 1}"] = P[:, k + 1:].sum(1)
                 out[f"disp_v1p{k + 1}"] = P1[:, k + 1:].sum(1)
             out["disp_v1lnr"] = lnr1
+        if self.start:
+            import re
+
+            job = int(re.search(r"taggertier_(\d+)\.root$", files[0]).group(1))
+            Z = np.load(os.path.join(START_DIR, self.mask, "outputs", f"f{job:03d}.npz"))
+            if max_events is not None or len(Z["cumulative"]) != int(np.sum(counts)):
+                raise RuntimeError(f"{files[0]}: the start-radius outputs are not this file's tracks")
+            for form, key in (("st", "cumulative"), ("sq", "quantiles")):
+                for i, q in enumerate(("lo", "med", "hi")):
+                    out[f"disp_{form}_{q}"] = Z[key][:, i]
         out["head_clean"] = sig(M[:, 0])
         for i, h in enumerate(HEAD_FIELDS[1:], start=1):
             out[h] = M[:, i]

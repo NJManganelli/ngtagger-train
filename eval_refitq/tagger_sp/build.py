@@ -234,6 +234,10 @@ def main_slim(a):
         import quant_shift
 
         sha += ":displacement-" + quant_shift.disp_fingerprint(a.mask)
+    if any(g in C.groups_for(a.mask) for g in C.START_GROUPS):        # and one with the start-radius head names its outputs
+        import quant_shift
+
+        sha += ":start-" + quant_shift.start_fingerprint(a.mask)
     for n, p in fs:
         t = uproot.open(p)["Events"]
         tm.refuse_truth_inputs(t, C.FAMILY, "", base_only(a.mask))

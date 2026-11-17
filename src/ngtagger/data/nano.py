@@ -55,6 +55,10 @@ TRACKRES_OPTIONAL = {"spixNAcceptedHits": "trk_nITHits"}
 DISP_NAMES = ["lo", "med", "hi", "p1", "p2", "p3", "p4", "v1p1", "v1p2", "v1p3", "v1p4", "v1lnr"]
 DISP_SENTINEL = {"lo": -6.0, "med": -6.0, "hi": -6.0, **{c: -1.0 for c in DISP_NAMES[3:11]}, "v1lnr": -5.0}    # -5: the first version's value
 DISP_GROUPS = ("trackdisp", "trackdispp", "trackdisp1", "trackdisp1r")
+# "trackstart" / "trackstartq" groups: the start-radius head's outputs per track (ln of low, median, high; >= ln 0.01)
+START_NAMES = ["st_lo", "st_med", "st_hi", "sq_lo", "sq_med", "sq_hi"]
+START_SENTINEL = -6.0
+START_GROUPS = ("trackstart", "trackstartq")
 CLUSTER_BRANCHES = ["hOverE", "sigmaRRTot", "zBarycenter", "eMax", "sigmaZZ"]
 JET_BRANCHES = ["pt", "eta", "phi", "et"]
 GEN_BRANCHES = {
@@ -235,7 +239,11 @@ def load_jets(
     """
     groups = feature_groups or ["baseline"]
     need_trk_gather = any(g in groups for g in ("track", "trkquality", "refitbdt", "vertexdxy_pv",
-                                                "trackmva", "trackres", "trackjoint", "trackheads", *DISP_GROUPS))
+                                                "trackmva", "trackres", "trackjoint", "trackheads", *DISP_GROUPS,
+                                                *START_GROUPS))
+    if any(g in groups for g in START_GROUPS) and not (track_override is not None
+                                                       and all(f"disp_{c}" in track_override.fields for c in START_NAMES)):
+        raise ValueError("trackstart groups: the start-radius head's outputs are supplied per track by track_override")
     if any(g in groups for g in DISP_GROUPS) and not (track_override is not None
                                       and all(f"disp_{c}" in track_override.fields for c in DISP_NAMES)):
         raise ValueError("trackdisp groups: the displacement heads are supplied per track by track_override")
@@ -357,6 +365,11 @@ def load_jets(
         for c in DISP_NAMES:
             const[f"trkdisp_{c}"] = ak.values_astype(crossref_gather(cands, tracks, nested_idx, link_idx_field, f"disp_{c}",
                                                                      default=DISP_SENTINEL[c]), np.float32)
+    if any(g in groups for g in START_GROUPS):
+        tracks = events[track_table]
+        for c in START_NAMES:
+            const[f"trkdisp_{c}"] = ak.values_astype(crossref_gather(cands, tracks, nested_idx, link_idx_field, f"disp_{c}",
+                                                                     default=START_SENTINEL), np.float32)
     if "cluster" in groups:
         clusters = events[cluster_table]
         for name in CLUSTER_BRANCHES:

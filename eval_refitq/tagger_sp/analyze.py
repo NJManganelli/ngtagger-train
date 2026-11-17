@@ -117,7 +117,15 @@ if C.COLLECTION == "prompt":   # no stored heads there: the heads are computed o
               ("L4p-L3  + displacement heads: radius range and class probabilities", ("trackrangep", "M"), ("trackmva", "M")),
               ("L4p-L4  + class probabilities beside the radius range", ("trackrangep", "M"), ("trackrange", "M")),
               ("L4b-L3  + first-version class probabilities (fixed radii), without ln r", ("trackband", "M"), ("trackmva", "M")),
-              ("L4r-L3  + first-version regressed ln r alone", ("tracklnr", "M"), ("trackmva", "M"))]
+              ("L4r-L3  + first-version regressed ln r alone", ("tracklnr", "M"), ("trackmva", "M")),
+              ("L4s-L3  + start radius (low, median, high; cumulative form)", ("trackstart", "M"), ("trackmva", "M")),
+              ("L4q-L3  + start radius (low, median, high; quantile form)", ("trackstartq", "M"), ("trackmva", "M")),
+              ("L4s-L4r  start radius (cumulative form) against first-version ln r alone", ("trackstart", "M"), ("tracklnr", "M")),
+              ("L4q-L4r  start radius (quantile form) against first-version ln r alone", ("trackstartq", "M"), ("tracklnr", "M")),
+              ("L4s'-L3'  + start radius (cumulative form), OT tracks", ("trackstart", "IIII"), ("trackmva", "IIII")),
+              ("L4q'-L3'  + start radius (quantile form), OT tracks", ("trackstartq", "IIII"), ("trackmva", "IIII")),
+              ("L4s-L4s'  + start radius (cumulative form): SmartPixels - OT", ("trackstart", "M"), ("trackstart", "IIII")),
+              ("L4q-L4q'  + start radius (quantile form): SmartPixels - OT", ("trackstartq", "M"), ("trackstartq", "IIII"))]
 MAIN_STEPS = [x for x in STEPS if x[1][0] == x[2][0] and x[1][1] == "M" and x[2][1] == "IIII"]   # the with-vs-without-SmartPixels steps
 # jointly trained track-quality heads (joint_heads.py): reference (uncoupled), A (outputs apart), B (errors apart)
 JOINT_STEPS = [

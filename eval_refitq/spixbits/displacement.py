@@ -50,7 +50,11 @@ SLOT_SETS = {"full": ["res_x", "res_y", "pull_x", "pull_y", "pull_alpha", "pull_
              # projection uncertainty in x and y
              "start": ["abs_pull_x", "abs_pull_y", "abs_pull_alpha", "abs_pull_beta", "chi2_inc", "margin", "skip_price",
                        "proj_sig_x", "proj_sig_y"]}
-PER_CROSSING = ("window_mult", "skip_price", "proj_sig_x", "proj_sig_y")     # defined for a crossing with or without an accepted hit
+# where the projection from the outer tracker alone is stored (the slim tagger tier): the accepted hit's distance from that
+# projection in units of its uncertainty, and that uncertainty
+SLOT_SETS["start_ot"] = SLOT_SETS["start"] + ["ot_pull_x", "ot_pull_y", "proj_ot_sig_x", "proj_ot_sig_y"]
+PER_CROSSING = ("window_mult", "skip_price", "proj_sig_x", "proj_sig_y", "proj_ot_sig_x", "proj_ot_sig_y")   # defined for a crossing with or without an accepted hit
+START_OT_COLUMNS = ["recoLocalX", "recoLocalY", "projOTLocalX", "projOTLocalY", "projOTSigX", "projOTSigY"]
 START_HIT_COLUMNS = ["hitAccepted", "pullX", "pullY", "pullAlpha", "pullBeta", "chi2IncX", "chi2IncY", "chi2IncAlpha", "chi2IncBeta",
                      "selChi2Margin", "skipPrice", "projSigX", "projSigY"]
 R_FLOOR = 0.01                # cm: the floor of the start radius (third version's target t = ln(max(r, R_FLOOR)))
@@ -73,13 +77,17 @@ def hits_from_table(cols: dict, kind: str = "full") -> dict:
     (-999 = none)."""
     v = lambda c: np.where(np.asarray(cols[c], np.float64) <= -998, np.nan, np.asarray(cols[c], np.float64))
     out = {"accepted": np.asarray(cols["hitAccepted"], np.float64)}
-    if kind != "start":
+    if not kind.startswith("start"):
         out["window_mult"] = v("windowMult")
     if kind == "full":
         out.update(res_x=v("projResX"), res_y=v("projResY"), pull_x=v("pullX"), pull_y=v("pullY"), pull_alpha=v("pullAlpha"), pull_beta=v("pullBeta"))
     else:
         out.update({f"abs_pull_{n}": np.abs(v(f"pull{n.capitalize()}")) for n in ("x", "y", "alpha", "beta")})
-    if kind == "start":
+    if kind == "start_ot":
+        with np.errstate(invalid="ignore", divide="ignore"):
+            out.update({f"ot_pull_{n}": np.abs(v(f"recoLocal{n.upper()}") - v(f"projOTLocal{n.upper()}")) / v(f"projOTSig{n.upper()}") for n in ("x", "y")},
+                       proj_ot_sig_x=v("projOTSigX"), proj_ot_sig_y=v("projOTSigY"))
+    if kind.startswith("start"):
         out.update(chi2_inc=np.nansum([v(f"chi2Inc{n}") for n in ("X", "Y", "Alpha", "Beta")], 0), margin=v("selChi2Margin"),
                    skip_price=v("skipPrice"), proj_sig_x=v("projSigX"), proj_sig_y=v("projSigY"))
     return out
