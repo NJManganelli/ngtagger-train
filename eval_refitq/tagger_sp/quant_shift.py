@@ -28,8 +28,14 @@ Head sets (common.HEADSET): "quantization" = retrained on that quantization scen
 enlarged sample (those five files plus TTbar files 1, 2, 3 and H->tautau; 844 training events; first-pass quantization
 scenarios only); "detector" = retrained per detector scenario on today's prompt tracks with the full sample (canon_v5
 TTbar + H->tautau).
-Truth is used as the parametrization uses it (the OT track's particle: a cell variable and the hit-choice residual);
-no truth column becomes a tagger input.
+TRUTH ENTERS A QUANTIZATION-SCENARIO RUN, and the truth-input guard (trackmva.refuse_truth_inputs, which screens the
+head-input branches by title) cannot see it: the parametrization reads the OT track's particle (pt, tanL, phi0, z0, d0,
+charge). The probability that a track's hit choice changes depends on whether it has a particle and on its pull; and
+for a track in that "changed" state WITH a particle the shifted parameters are the particle's TRUE values plus a
+residual drawn from the scenario's response (spixbits_apply.apply; the design of statistics review 2). Those
+parameters reach the tagger as rInv, tanL, z0, d0 and, with re-encoded candidates, as the candidate's dxy and z0. So no
+truth column is copied into a tagger input, but for that share of tracks the tagger's track inputs are truth-anchored,
+and tracks with and without a particle are treated differently. "Implemented now" runs use no truth.
 """
 from __future__ import annotations
 

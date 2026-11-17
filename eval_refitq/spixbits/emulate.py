@@ -289,6 +289,9 @@ def base(ctx, geo, A, net, links, LT=None, defect=""):
     m = np.maximum(mi, 0)
     hw, hl = geo["hw"][m], geo["hl"][m]
     x, y = K["localX"].astype(np.float64), K["localY"].astype(np.float64)
+    # the 2.4 mm sub-areas are counted from the MODULE edge (not per sensor of a larger module, which is not a whole
+    # number of them: a narrow last sub-area exists at its far edge); a position beyond the module's edge is clipped
+    # into the edge sub-area
     tx, ty = (np.clip(np.floor((v + h_) / SUBAREA_CM), 0, 63) for v, h_ in ((x, hw), (y, hl)))
     B = {"hash": h, "x": x, "y": y, "x0": -hw + tx * SUBAREA_CM, "y0": -hl + ty * SUBAREA_CM,
          "phase_x": uniform(h, SALT["phase_localX"]), "phase_y": uniform(h, SALT["phase_localY"]),

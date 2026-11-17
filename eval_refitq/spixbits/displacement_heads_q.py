@@ -60,6 +60,8 @@ def event_key(run, lumi, event):
 
 def load(coll, mask, quant):
     """One quantization scenario's tracks: the two input matrices, the label, the split flags, the event key."""
+    if DH.C.TIER == "slim":      # the slim tagger tier carries the same (run, lumi, event) numbers for DIFFERENT physics events
+        raise SystemExit("the event split of the head trainings is the study tier's: do not run with TAGGER_SP_TIER=slim")
     sp = np.load(SPLIT)
     key_s = event_key(*sp["evid"].T)
     o = np.argsort(key_s)

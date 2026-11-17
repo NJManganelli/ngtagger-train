@@ -74,6 +74,8 @@ def tracks(mask):
     import awkward as ak
     import build as B
     import uproot
+    if C.TIER == "slim":      # the slim tagger tier carries the same (run, lumi, event) numbers for DIFFERENT physics events
+        raise SystemExit("the event split of the head trainings is the study tier's: do not run with TAGGER_SP_TIER=slim")
     T = DH.load(mask)
     man = json.load(open(C.manifest_path(mask)))
     ev, key, vtx, n_ev = [], [], [], 0

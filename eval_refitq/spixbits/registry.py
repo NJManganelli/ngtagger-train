@@ -2,7 +2,10 @@
 file the runner reads.
 
 An allocation is written x/y/alpha/beta in the SmartPixels frame: bits per output over the 2.4 mm sub-area (positions)
-or the link's range (angles); "F" = float, "0" = not sent. In the replay's code frame the SmartPixels x is localY, y is
+or the link's range (angles); "F" = float, "0" = not sent. For a position "N bits" is a STEP, 2.4 mm / 2^N, not an exact
+N-bit code: the emulation gives each cluster its own grid phase (emulate.quantize_position), so the error is uniform
+within +- step / 2 and the grid has 2^N + 1 positions across a sub-area (at 4 bits 1.6 % of the decoded positions lie
+outside the cluster's own sub-area). In the replay's code frame the SmartPixels x is localY, y is
 localX, alpha is the code's "beta" and beta (the bending angle) is the code's "alpha".
 
   python registry.py [out.json]
@@ -17,7 +20,8 @@ GROUP_ORDER = ("priority", "fixed", "scan_up", "allocations", "scan_down", "cont
 
 
 def step(bits):
-    """Step [um] of a sub-area position code with the given bits (a whole-sensor code with bits + 2)."""
+    """Step [um] of a sub-area position code with the given bits (a whole-sensor code with bits + 2): the quantization
+    step; with the per-cluster grid phase the code takes 2^bits + 1 values across a sub-area."""
     return None if bits in (None, "F") else SUBAREA_UM / 2 ** bits
 
 

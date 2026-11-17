@@ -91,6 +91,8 @@ def split():
     """(run, lumi, event) -> test / validation flag of the tagger study, for this version's files."""
     import build as B                                   # tagger_sp modules only: its `common` and the replay's share a name,
     import common as C                                  # so this command must not import the replay (study, ext_scan)
+    if C.TIER == "slim":      # the slim tagger tier carries the same (run, lumi, event) numbers for DIFFERENT physics events
+        raise SystemExit("the event split of the head trainings is the study tier's: do not run with TAGGER_SP_TIER=slim")
     man = json.load(open(C.manifest_path("AAAA")))
     ev, te, va, fn = [], [], [], []
     for s, off in (("ttbar", 0), ("htt", 100)):
