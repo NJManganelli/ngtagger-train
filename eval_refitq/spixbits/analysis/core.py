@@ -49,6 +49,7 @@ HITQ = ("y", "x", "beta", "alpha")  # stored order localX, localY, code alpha, c
 OT_ARM = "outer_tracker_only"
 CM2UM = 1.0e4
 VERSION = 4
+OT_VERSION = 3          # the outer-tracker-only pseudo-arm's own cache version (2: its d0 pulls, its b/c separation, its 100 um share)
 
 
 def registry():
@@ -257,6 +258,36 @@ def summarize(arm, A, T, W, P, ref_clusters, forced_trunc):
     pr = T.prompt
     stats["n_prompt"] = int(pr.sum())
     if ot:
+        # the outer-tracker track alone is a five-parameter fit: its d0 is a measurement (physicist's correction, 2026-11-17).
+        # Same definitions as for a quantization scenario below, on the track's own parameters and covariance diagonal.
+        tp = {}
+        for q, ci in (("d0", 4), ("z0", 3)):
+            sig = np.sqrt(np.maximum(T.ot_cov_diag[:, ci], 1e-30)) * CM2UM
+            rm, beyond, n = rms5(r[q][pr] / sig[pr])
+            tp[q] = {"rms_within_5": rm, "share_beyond_5": beyond, "n": n,
+                     "q68_over_0.9945": float(np.quantile(np.abs(r[q][pr] / sig[pr]), 0.68) / 0.9945), "median_sigma_um": float(np.median(sig[pr]))}
+            for i in range(3):
+                mm = pr & (T.ieta == i)
+                tp[q][ETA_NAMES[i]] = rms5(r[q][mm] / sig[mm])[0]
+        stats["track_pull"] = tp
+        d0 = np.abs(a[:, 4]) * CM2UM
+        sg = d0 / (np.sqrt(np.maximum(T.ot_cov_diag[:, 4], 1e-30)) * CM2UM)
+        bc = T.origin == 1
+        bcs = bc & (np.abs(T.tp_d0) * CM2UM < 200.0)
+        aucs = {}
+        for nm, sc, pos in (("abs_d0", d0, bc), ("abs_d0_over_sigma", sg, bc), ("abs_d0__true_below_200um", d0, bcs),
+                            ("abs_d0_over_sigma__true_below_200um", sg, bcs)):
+            pt, rp = boot_auc(sc.astype(np.float32), T.ev, pos, pr, W)
+            aucs[nm] = pt
+            out[f"auc_{nm}_reps"] = rp
+        stats["auc_bc_vs_prompt"] = aucs
+        stats["prompt_share_d0_off_by_more_than_100um"] = float((np.abs(r["d0"][pr]) > 100).mean())
+        pe = {"n": per_event(pr, T.ev, T.n_events), "tail100": per_event(pr & (np.abs(r["d0"]) > 100.0), T.ev, T.n_events)}
+        out["pe_names"] = np.array(list(pe))
+        out["pe"] = np.stack([pe[k] for k in pe])
+        big = np.abs(T.tp_d0) > 0.3            # the sign convention of d0, track against particle, where it can be seen: |true d0| > 3 mm
+        stats["d0_sign_check"] = {"n_true_d0_above_3mm": int(big.sum()), "correlation": float(np.corrcoef(a[big, 4], T.tp_d0[big])[0, 1]),
+                                  "same_sign_share": float(np.mean(np.sign(a[big, 4]) == np.sign(T.tp_d0[big])))}
         out["stats"] = json.dumps(stats)
         return out
     # forced refits (precision effect): the arm's measurements on the clusters "implemented now" accepted
@@ -443,7 +474,7 @@ def run(scens, only=None, log=print):
         if only:
             todo = [a for a in todo if a in only]
         for arm in todo:
-            sig = "ot-v%d" % VERSION if arm == OT_ARM else signature(disc[scen][arm])
+            sig = f"ot-v{VERSION}.{OT_VERSION}" if arm == OT_ARM else signature(disc[scen][arm])
             c = load_cache(scen, arm)
             if c is not None and str(c["signature"]) == sig:
                 continue

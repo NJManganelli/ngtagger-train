@@ -106,7 +106,18 @@ def table(scen, sc, res, ot):
         L.append(f"| {lib.PLAIN[arm]} | {d['allocation_x_y_alpha_beta']} | {lib.fmt(d['d0_w68_um'])} | {lib.fmt(d['z0_w68_um'])} | "
                  f"{lib.fmt_band(d['d0_ratio_to_implemented_now'])} | {lib.fmt_band(d['z0_ratio_to_implemented_now'])} | "
                  f"{lib.fmt_band(d['d0_ratio_to_network_float'])} | {lib.fmt_band(d['z0_ratio_to_network_float'])} | {d['refit_fraction']['value']:.4f} |")
-    L += [f"| outer tracker only (scale; its d0 is not a measurement) | – | – | {lib.fmt(ot['z0'])} | – | – | – | – | – |", ""]
+    L += [f"| outer tracker only (no refit: the five-parameter track fed into the refit) | – | {lib.fmt(ot['d0'])} | {lib.fmt(ot['z0'])} | – | – | – | – | – |", ""]
+    a = ot["auc_bc_vs_prompt"]
+    L += [f"Outer-tracker track alone, same prompt tracks and definitions (corrected 2026-11-17: its d0 is a measurement, the track is a "
+          f"five-parameter fit): prompt share with |d0 − truth| > 100 µm {ot['prompt_share_d0_off_by_more_than_100um']['value']:.4f} ± "
+          f"{ot['prompt_share_d0_off_by_more_than_100um']['sd']:.4f}; d0 pull RMS {ot['d0_pull_rms']:.2f}, z0 pull RMS {ot['z0_pull_rms']:.2f} "
+          f"(within ±5; shares beyond 5: {ot['track_pull_detail']['d0']['share_beyond_5']:.3f}, {ot['track_pull_detail']['z0']['share_beyond_5']:.3f}; "
+          f"median σ(d0) {ot['track_pull_detail']['d0']['median_sigma_um']:.0f} µm, σ(z0) {ot['track_pull_detail']['z0']['median_sigma_um']:.0f} µm); "
+          f"b/c daughters against prompt, area under the curve: by |d0| {lib.fmt(a['abs_d0'], 3)}, by |d0|/σ(d0) {lib.fmt(a['abs_d0_over_sigma'], 3)} "
+          f"(true |d0| < 200 µm: {lib.fmt(a['abs_d0__true_below_200um'], 3)}, {lib.fmt(a['abs_d0_over_sigma__true_below_200um'], 3)}). "
+          f"d0 residual = track minus particle, the two in the same sign convention (checked on the {ot['d0_sign_check']['n_true_d0_above_3mm']:,} "
+          f"tracks with |true d0| > 3 mm: correlation {ot['d0_sign_check']['correlation']:+.2f}, same sign for "
+          f"{100 * ot['d0_sign_check']['same_sign_share']:.0f} %).", ""]
     L += ["Why it moved, and honesty of the errors. Precision effect = the quantization scenario's measurements and errors on the clusters "
           "\"implemented now\" accepted, ÷ \"implemented now\". Hit-choice effect = free-running ÷ that (in quantization scenarios with the cap of "
           "three clusters per sub-area it includes the cap). Attachment = share of prompt tracks with a crossing cluster on their "
@@ -141,9 +152,16 @@ def main():
             continue
         res = {arm: arm_numbers(sc, arm) for arm in ARMS if sc.has(arm)}
         ot = {q: lib.val(*[sc.w(core.OT_ARM, q)[i] for i in (0, 2)]) for q in ("d0", "z0")}
+        st = sc.stats(core.OT_ARM)
+        ot.update(prompt_share_d0_off_by_more_than_100um=lib.frac(sc, core.OT_ARM, "tail100", "n"),
+                  d0_pull_rms=st["track_pull"]["d0"]["rms_within_5"], z0_pull_rms=st["track_pull"]["z0"]["rms_within_5"],
+                  track_pull_detail=st["track_pull"], d0_sign_check=st["d0_sign_check"],
+                  auc_bc_vs_prompt={k: lib.val(v, sc.c(core.OT_ARM)[f"auc_{k}_reps"].astype(float)) for k, v in st["auc_bc_vs_prompt"].items()})
         fl = flags(scen, res)
         allflags += fl
-        allres[scen] = {"population": sc.meta, "quantization_scenarios": res, "outer_tracker_only_z0_w68_um": ot["z0"], "flags": fl}
+        allres[scen] = {"population": sc.meta, "quantization_scenarios": res, "outer_tracker_only_z0_w68_um": ot["z0"],
+                        "outer_tracker_only_d0_w68_um": ot["d0"],
+                        "outer_tracker_only": {k: v for k, v in ot.items() if k not in ("d0", "z0")}, "flags": fl}
         L = table(scen, sc, res, ot)
         L += ["Flags:", ""] + ([f"- {f}" for f in fl] or ["- none"]) + [""]
         open(lib.RESULTS / f"fixed_points_{scen}.md", "w").write("\n".join(L))
