@@ -135,9 +135,9 @@ def arm_label(reg, name):
 
 
 PLAIN = {
-    "implemented_now": "implemented now",
-    "implemented_now_sizeblind": "implemented now, size-blind",
-    "implemented_now_newtable": "implemented now, new angle table",
+    "implemented_now": "unquantized, no cluster limit",
+    "implemented_now_sizeblind": "unquantized, no cluster limit, size-blind",
+    "implemented_now_newtable": "unquantized, no cluster limit, new angle table",
     "network_float": "network, float",
     "alloc_4444": "4/4/4/4, sub-area",
     "alloc_4444_wholesensor": "4/4/4/4, whole sensor",

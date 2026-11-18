@@ -33,6 +33,8 @@ if sys.argv[1:] == ["--family", "from4744"]:
              "alpha, beta\nscanned upward alone with y held at 7 bits")
 elif sys.argv[1:]:
     raise SystemExit(__doc__)
+# the reference's display name (physicist, 2026-11-17); the key "implemented now" stays in the stored json
+SHOWN = {"implemented now": "unquantized, no cluster limit"}
 MASKS = ["AAAA", "AAAI", "IAAA"]
 SETS = {"baseline": "candidates only", "candheads": "candidates + track-quality heads", "track": "+ track quantities",
         "trackmva": "+ track quantities and track-quality heads"}
@@ -85,7 +87,7 @@ def main():
          "more where fewer than three are kept, best three averaged, working point = each tagger's own light-jet fake rate.",
          "Entries: value (change ± error); the change is against the reference named in the table title, on the same test events with",
          "the same bootstrap replicates; error = paired event bootstrap ⊕ trial spread of both. \"short\" = fewer than three kept",
-         "trials after the top-up: not quoted. Reference values: \"implemented now\" and 4/4/4/4 in the first-pass file, 4/7/4/4",
+         "trials after the top-up: not quoted. Reference values: \"unquantized, no cluster limit\" and 4/4/4/4 in the first-pass file, 4/7/4/4",
          "in `tagger_1d_scan_prompt.md`.",
          "SmartPixels angles are placeholders: no design conclusion.", ""]
     for metric, mlab in list(METRICS.items()):
@@ -93,7 +95,7 @@ def main():
             for var, vlab in SETS.items():
                 if metric != "b_vs_light_eff@10%" and var != "track":
                     continue
-                L += [f"## {mlab}, input set \"{vlab}\", change against {ref}", "", "| scenario (x/y/alpha/beta bits) | AAAA | AAAI | IAAA |", "|---|---|---|---|"]
+                L += [f"## {mlab}, input set \"{vlab}\", change against {SHOWN.get(ref, ref)}", "", "| scenario (x/y/alpha/beta bits) | AAAA | AAAI | IAAA |", "|---|---|---|---|"]
                 for p in PARAMS:
                     for b in PARAMS[p]:
                         P = pts[f"{PREFIX}_{p}_{b}"]

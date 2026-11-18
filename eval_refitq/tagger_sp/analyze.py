@@ -674,7 +674,7 @@ SLIM_HEADS = ("the stored CMSSW track-quality heads (reference heads v2p6pre1), 
 if C.COLLECTION == "prompt":
     SLIM_HEADS = (f"track-quality heads computed off-line on the prompt tracks (quant_shift.py; head set {C.HEADSET!r}; IIII: the "
                   "OT-only heads on L1TTrack), filled into the trkhead_* inputs: P(clean) and log sigma_hat of d0, z0, tanL, "
-                  f"1/R and phi; quantization scenario {C.QUANT or 'implemented now'!r}, candidates' dxy and z0 {C.CANDIDATES!r}")
+                  f"1/R and phi; quantization scenario {C.QUANT or 'unquantized, no cluster limit'!r}, candidates' dxy and z0 {C.CANDIDATES!r}")
 
 
 def slim_inputs(n_test_events):

@@ -50,7 +50,7 @@ def conclusions(fp, sn, nf):
     def w(arm, q):
         return lambda A: f"{A['implemented_now'][q + '_w68_um']['value']:.0f} → {A[arm][q + '_w68_um']['value']:.0f} µm (× {r3(A[arm][q + '_ratio_to_implemented_now'])})" if arm in A else "missing"
 
-    C.append("**What a coarse cluster costs (prompt tracks, 68 % half-width, against what is implemented now).**")
+    C.append("**What a coarse cluster costs (prompt tracks, 68 % half-width, against the reference with nothing quantized and no cluster limit).**")
     C.append(f"- 16-bit cluster 4/4/4/4 with positions inside the 2.4 mm sub-area (150 µm steps): d0 {per(w('alloc_4444', 'd0'))}. z0 {per(w('alloc_4444', 'z0'))}.")
     C.append(f"- The same 4/4/4/4 over the whole 9.6 mm sensor (600 µm steps): d0 {per(w('alloc_4444_wholesensor', 'd0'))}. z0 {per(w('alloc_4444_wholesensor', 'z0'))}.")
     C.append(f"- Bending-angle only 6/6/0/4 inside the sub-area (37.5 µm steps, no α): d0 {per(w('alloc_6604', 'd0'))}. z0 {per(w('alloc_6604', 'z0'))}. "
@@ -60,14 +60,14 @@ def conclusions(fp, sn, nf):
     A = S[scs[0]]["quantization_scenarios"]
     C.append("")
     C.append("**Why it moves: precision, not hit choice.**")
-    C.append(f"- With the clusters held to those \"implemented now\" accepted, 4/4/4/4 already gives × {r3(A['alloc_4444']['d0_precision_effect'])} in d0 ({scs[0]}); letting the refit choose its own clusters adds × {A['alloc_4444']['d0_hit_choice_effect']['value']:.3f}. "
+    C.append(f"- With the clusters held to those \"unquantized, no cluster limit\" accepted, 4/4/4/4 already gives × {r3(A['alloc_4444']['d0_precision_effect'])} in d0 ({scs[0]}); letting the refit choose its own clusters adds × {A['alloc_4444']['d0_hit_choice_effect']['value']:.3f}. "
              f"On the whole sensor the hit-choice part is × {A['alloc_4444_wholesensor']['d0_hit_choice_effect']['value']:.3f} and the wrong-cluster share on the innermost surface rises from "
              f"{100 * A['implemented_now']['innermost_detail']['wrong_cluster']:.1f} % to {100 * A['alloc_4444_wholesensor']['innermost_detail']['wrong_cluster']:.1f} %.")
     C.append(f"- Coarser positions do not lose the correct cluster more often: the search window is widened by the quantization variance, and the correct cluster on the innermost surface is attached on "
              f"{100 * A['network_float']['correct_cluster_attached_innermost']['value']:.1f} % of tracks with float positions and {100 * A['alloc_4444']['correct_cluster_attached_innermost']['value']:.1f} % at 4/4/4/4 ({scs[0]}).")
     C.append("")
     C.append("**The network's angles at float precision change little.**")
-    C.append(f"- \"network, float\" against \"implemented now\": d0 {per(lambda A: '× ' + r3(A['network_float']['d0_ratio_to_implemented_now']))}; z0 {per(lambda A: '× ' + r3(A['network_float']['z0_ratio_to_implemented_now']))}. "
+    C.append(f"- \"network, float\" against \"unquantized, no cluster limit\": d0 {per(lambda A: '× ' + r3(A['network_float']['d0_ratio_to_implemented_now']))}; z0 {per(lambda A: '× ' + r3(A['network_float']['z0_ratio_to_implemented_now']))}. "
              f"In {scs[0]} the position error without cluster size alone gives × {A['implemented_now_sizeblind']['d0_ratio_to_implemented_now']['value']:.3f} in d0, and the cap of three clusters per sub-area "
              f"removes {100 * S[scs[0]]['population']['correct_cluster_dropped_by_cap_per_surface']['1'][0]:.1f} % of the correct clusters on barrel layer 1. The new angle-table recipe alone changes nothing measurable "
              f"(× {A['implemented_now_newtable']['d0_ratio_to_implemented_now']['value']:.3f}).")
@@ -165,8 +165,8 @@ def conclusions(fp, sn, nf):
         c = "b/c daughters, pT >= 5 GeV"
         if "network_float_allsent" in pz:
             f = lambda a, k="ratio_to_implemented_now": lib.fmt_band(pz[a][c][k])
-            C.append(f"- {s}: d0 ÷ \"implemented now\" in that cell: network, float {f('network_float')} ({pz['network_float'][c]['d0_w68_um']['value']:.1f} µm against {pz['implemented_now'][c]['d0_w68_um']['value']:.1f} µm); "
-                     f"network, float with all clusters sent {f('network_float_allsent')}; implemented now, size-blind {f('implemented_now_sizeblind')}; network, float on forced clusters {pz['network_float'][c]['forced_ratio_to_implemented_now']['value']:.3f}. "
+            C.append(f"- {s}: d0 ÷ \"unquantized, no cluster limit\" in that cell: network, float {f('network_float')} ({pz['network_float'][c]['d0_w68_um']['value']:.1f} µm against {pz['implemented_now'][c]['d0_w68_um']['value']:.1f} µm); "
+                     f"network, float with all clusters sent {f('network_float_allsent')}; unquantized, no cluster limit, size-blind {f('implemented_now_sizeblind')}; network, float on forced clusters {pz['network_float'][c]['forced_ratio_to_implemented_now']['value']:.3f}. "
                      f"All sent ÷ capped: {lib.fmt_band(pz['all_sent_over_capped']['network_float'][c])}."
                      + (f" Cap at random ÷ this scan's cap: {lib.fmt_band(pz['random_cap_over_capped']['network_float'][c])}; network, float with the cap at random {f('network_float_caprandom')}." if "random_cap_over_capped" in pz else "")
                      + f" For pT 2-5 GeV: network, float {lib.fmt_band(pz['network_float']['b/c daughters, pT 2-5 GeV']['ratio_to_implemented_now'])}, all clusters sent {lib.fmt_band(pz['network_float_allsent']['b/c daughters, pT 2-5 GeV']['ratio_to_implemented_now'])}.")
@@ -181,7 +181,7 @@ def conclusions(fp, sn, nf):
             done = True
             bd = min(pts.values(), key=lambda v: v["d0"]["value"])
             bz = min(pts.values(), key=lambda v: v["z0"]["value"])
-            C.append(f"- {s}: smallest d0 width: {bd['name']} ({bd['d0']['value']:.1f} µm, × {r3(bd['d0_ratio_to_implemented_now'])} of implemented now; best in {100 * bd['d0_share_of_replicas_best']:.0f} % of replicas); "
+            C.append(f"- {s}: smallest d0 width: {bd['name']} ({bd['d0']['value']:.1f} µm, × {r3(bd['d0_ratio_to_implemented_now'])} of unquantized, no cluster limit; best in {100 * bd['d0_share_of_replicas_best']:.0f} % of replicas); "
                      f"smallest z0 width: {bz['name']} ({bz['z0']['value']:.1f} µm, × {r3(bz['z0_ratio_to_implemented_now'])}; best in {100 * bz['z0_share_of_replicas_best']:.0f} % of replicas).")
     for s in scs:
         al = sn["detector_scenarios"].get(s, {}).get("allocations_16_bits", {}).get("points", {})
@@ -201,8 +201,8 @@ def conclusions(fp, sn, nf):
             C.append(f"- {s}: d0 against y: {d['y']['cells']['prompt, all']['reading']}. z0 against x: {d['x']['cells']['prompt, all']['reading']}.")
     C.append("")
     C.append("**Honesty of the errors.**")
-    C.append("- Correct-hit pull RMS is inside 1 ± 0.15 in every fixed-point quantization scenario with all surfaces pooled; on the discs the angle pulls of \"implemented now\" are " + f"{A['implemented_now']['hit_pull_rms_by_region']['discs']['beta']:.2f} (β) and {A['implemented_now']['hit_pull_rms_by_region']['discs']['alpha']:.2f} (α) in {scs[0]}" + ", outside the range (with the network's angles: " + f"{A['network_float']['hit_pull_rms_by_region']['discs']['beta']:.2f} and {A['network_float']['hit_pull_rms_by_region']['discs']['alpha']:.2f}" + "). "
-             "The d0 and z0 pull RMS are outside 1 ± 0.15 already in \"implemented now\" (" + per(lambda A: f"d0 {A['implemented_now']['d0_pull_rms']:.2f}, z0 {A['implemented_now']['z0_pull_rms']:.2f}") +
+    C.append("- Correct-hit pull RMS is inside 1 ± 0.15 in every fixed-point quantization scenario with all surfaces pooled; on the discs the angle pulls of \"unquantized, no cluster limit\" are " + f"{A['implemented_now']['hit_pull_rms_by_region']['discs']['beta']:.2f} (β) and {A['implemented_now']['hit_pull_rms_by_region']['discs']['alpha']:.2f} (α) in {scs[0]}" + ", outside the range (with the network's angles: " + f"{A['network_float']['hit_pull_rms_by_region']['discs']['beta']:.2f} and {A['network_float']['hit_pull_rms_by_region']['discs']['alpha']:.2f}" + "). "
+             "The d0 and z0 pull RMS are outside 1 ± 0.15 already in \"unquantized, no cluster limit\" (" + per(lambda A: f"d0 {A['implemented_now']['d0_pull_rms']:.2f}, z0 {A['implemented_now']['z0_pull_rms']:.2f}") +
              ") and every quantization scenario inherits this; by the letter of the plan every one carries the flag, so the flag does not single one out.")
     return C
 
@@ -210,7 +210,7 @@ def conclusions(fp, sn, nf):
 def headline(fp, sn):
     S = fp["detector_scenarios"]
     scs = list(S)
-    L = ["Prompt tracks, 68 % half-width in µm (ratio to \"implemented now\" of the same detector scenario). In-sample; placeholder angles.", "",
+    L = ["Prompt tracks, 68 % half-width in µm (ratio to \"unquantized, no cluster limit\" of the same detector scenario). In-sample; placeholder angles.", "",
          "| quantization scenario (x/y/α/β bits) | " + " | ".join(f"{s} d0" for s in scs) + " | " + " | ".join(f"{s} z0" for s in scs) + " |", "|---|" + "---|" * (2 * len(scs))]
     rows = [("implemented_now", None), ("network_float", None), ("alloc_4444", None), ("alloc_4444_wholesensor", None), ("alloc_6604", None), ("alloc_6604_wholesensor", None), ("bending_float", None)]
     for arm, _ in rows:
@@ -251,7 +251,7 @@ LIMITS = """- The angles are placeholders: the barrel-trained PixelAV network st
 - The d0-sign gate was dropped by the physicist (2026-11-11) as redundant with the first check; a same-sign share is a sanity number only.
 - Nothing downstream of the track is rebuilt: no particle flow, jets or tagger numbers.
 - First check, accepted by the physicist in the form "cluster choice with cluster-table inputs, arithmetic with CMSSW float positions": the nano's cluster table keeps 16 mantissa bits of the positions, which leaves one window-edge disagreement and an effect of at most 0.026 σ on the state, common to every quantization scenario.
-- Forced refits use the clusters "implemented now" accepted even where the cap of three would not have sent them; in capped quantization scenarios the hit-choice effect therefore includes the cap."""
+- Forced refits use the clusters "unquantized, no cluster limit" accepted even where the cap of three would not have sent them; in capped quantization scenarios the hit-choice effect therefore includes the cap."""
 
 NOT_RUN = """- Skip price re-derived at the 16-bit point (needs the cut fit; a separate run).
 - The direct network-position point above 50 GeV (helix + drawn network position residual).

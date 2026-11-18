@@ -31,7 +31,7 @@ def arm_numbers(sc, arm):
         d[f"{q}_w95_um"] = w95
         d[f"{q}_ratio_to_implemented_now"] = lib.ratio(sc, arm, "implemented_now", q)
         d[f"{q}_ratio_to_network_float"] = lib.ratio(sc, arm, "network_float", q)
-        # precision effect: the arm's measurements on the clusters "implemented now" accepted, over "implemented now";
+        # precision effect: the arm's measurements on the clusters "unquantized, no cluster limit" accepted, over "unquantized, no cluster limit";
         # hit-choice effect: free-running over forced (in capped arms: hit choice + cap availability)
         d[f"{q}_precision_effect"] = lib.ratio(sc, arm, "implemented_now", q, forced=True)
         d[f"{q}_hit_choice_effect"] = lib.ratio(sc, arm, arm, q, ref_forced=True)
@@ -62,7 +62,7 @@ def arm_numbers(sc, arm):
 
 
 def flags(scen, res):
-    """Things that look wrong, by the brief: an arm better than "implemented now" by more than its band; pull RMS
+    """Things that look wrong, by the brief: an arm better than "unquantized, no cluster limit" by more than its band; pull RMS
     outside 1 +- 0.15; a coarser fixed point better than a finer one."""
     out = []
     for arm, d in res.items():
@@ -70,12 +70,12 @@ def flags(scen, res):
         for q in ("d0", "z0"):
             r = d[f"{q}_ratio_to_implemented_now"]
             if arm != "implemented_now" and r["hi68"] < 1.0:
-                out.append(f"{scen}: {nm}: {q} is better than 'implemented now' by more than its 68 % band "
+                out.append(f"{scen}: {nm}: {q} is better than 'unquantized, no cluster limit' by more than its 68 % band "
                            f"(ratio {lib.fmt_band(r)}; {(1 - r['value']) / max(r['sd'], 1e-9):.1f} sd)")
             for cname, c in d[f"{q}_six_cells"].items():
                 r = c["ratio_to_implemented_now"]
                 if arm != "implemented_now" and r["value"] + 2 * r["sd"] < 1.0:
-                    out.append(f"{scen}: {nm}: {q} better than 'implemented now' by more than 2 sd in {cname} (ratio {lib.fmt_band(r)})")
+                    out.append(f"{scen}: {nm}: {q} better than 'unquantized, no cluster limit' by more than 2 sd in {cname} (ratio {lib.fmt_band(r)})")
             p = d[f"{q}_pull_rms"]
             if abs(p - 1) > 0.15:
                 out.append(f"{scen}: {nm}: {q} pull RMS {p:.2f} outside 1 ± 0.15")
@@ -100,7 +100,7 @@ def table(scen, sc, res, ot):
     L = [f"### {scen}: fixed points, prompt tracks (n = {sc.meta['origin_counts'][0]:,} of {sc.meta['n_tracks']:,} in the population; {sc.meta['n_events']} events)", ""]
     L += ["Widths: 68 % of |delivered − true| about zero, µm, ± bootstrap sd. Ratios with 68 % paired bootstrap bands. "
           "x = along the 50 µm pitch (z in the barrel, drives z0); y = along the 12.5 µm pitch (r-φ, drives d0); β = bending angle.", ""]
-    L += ["| quantization scenario | x/y/α/β bits | d0 [µm] | z0 [µm] | d0 ÷ implemented now | z0 ÷ implemented now | d0 ÷ network, float | z0 ÷ network, float | refit fraction |",
+    L += ["| quantization scenario | x/y/α/β bits | d0 [µm] | z0 [µm] | d0 ÷ unquantized, no cluster limit | z0 ÷ unquantized, no cluster limit | d0 ÷ network, float | z0 ÷ network, float | refit fraction |",
           "|---|---|---|---|---|---|---|---|---|"]
     for arm, d in res.items():
         L.append(f"| {lib.PLAIN[arm]} | {d['allocation_x_y_alpha_beta']} | {lib.fmt(d['d0_w68_um'])} | {lib.fmt(d['z0_w68_um'])} | "
@@ -119,10 +119,10 @@ def table(scen, sc, res, ot):
           f"tracks with |true d0| > 3 mm: correlation {ot['d0_sign_check']['correlation']:+.2f}, same sign for "
           f"{100 * ot['d0_sign_check']['same_sign_share']:.0f} %).", ""]
     L += ["Why it moved, and honesty of the errors. Precision effect = the quantization scenario's measurements and errors on the clusters "
-          "\"implemented now\" accepted, ÷ \"implemented now\". Hit-choice effect = free-running ÷ that (in quantization scenarios with the cap of "
+          "\"unquantized, no cluster limit\" accepted, ÷ \"unquantized, no cluster limit\". Hit-choice effect = free-running ÷ that (in quantization scenarios with the cap of "
           "three clusters per sub-area it includes the cap). Attachment = share of prompt tracks with a crossing cluster on their "
           "innermost visited surface that accepted it. Pull RMS within ±5; hit pulls are the innovation pulls of accepted crossing clusters, all surfaces.", ""]
-    L += ["| quantization scenario | d0 precision | d0 hit choice | z0 precision | z0 hit choice | correct cluster attached, innermost | same clusters as implemented now | hit pull RMS y / x / β / α | d0 pull RMS | z0 pull RMS |",
+    L += ["| quantization scenario | d0 precision | d0 hit choice | z0 precision | z0 hit choice | correct cluster attached, innermost | same clusters as unquantized, no cluster limit | hit pull RMS y / x / β / α | d0 pull RMS | z0 pull RMS |",
           "|---|---|---|---|---|---|---|---|---|---|"]
     for arm, d in res.items():
         hp = d["hit_pull_rms"]
@@ -130,7 +130,7 @@ def table(scen, sc, res, ot):
         L.append(f"| {lib.PLAIN[arm]} | {lib.fmt_band(d['d0_precision_effect'])} | {lib.fmt_band(d['d0_hit_choice_effect'])} | "
                  f"{lib.fmt_band(d['z0_precision_effect'])} | {lib.fmt_band(d['z0_hit_choice_effect'])} | "
                  f"{lib.fmt(d['correct_cluster_attached_innermost'], 4)} | {d['same_clusters_share']['implemented_now']:.3f} | {hps} | {d['d0_pull_rms']:.2f} | {d['z0_pull_rms']:.2f} |")
-    L += ["", "By cell (six prompt cells; counts " + ", ".join(f"{c:,}" for n, c in zip(sc.meta['cells']['six']['names'], sc.meta['cells']['six']['counts']) if n.startswith('prompt')) + "): width in µm and, in brackets, ratio to \"implemented now\".", ""]
+    L += ["", "By cell (six prompt cells; counts " + ", ".join(f"{c:,}" for n, c in zip(sc.meta['cells']['six']['names'], sc.meta['cells']['six']['counts']) if n.startswith('prompt')) + "): width in µm and, in brackets, ratio to \"unquantized, no cluster limit\".", ""]
     for q in ("d0", "z0"):
         names = [n for n in sc.meta["cells"]["six"]["names"] if n.startswith("prompt")]
         L += [f"| {q} [µm] | " + " | ".join(n.replace("prompt, ", "") for n in names) + " |", "|---|" + "---|" * len(names)]
@@ -167,7 +167,7 @@ def main():
         open(lib.RESULTS / f"fixed_points_{scen}.md", "w").write("\n".join(L))
         cross.append((scen, res))
     json.dump({"provenance": prov, "detector_scenarios": allres}, open(lib.RESULTS / "fixed_points.json", "w"), indent=1)
-    L = ["### Fixed points across detector scenarios, prompt tracks: 68 % half-width in µm (ratio to \"implemented now\" of the same detector scenario ± bootstrap sd)", "",
+    L = ["### Fixed points across detector scenarios, prompt tracks: 68 % half-width in µm (ratio to \"unquantized, no cluster limit\" of the same detector scenario ± bootstrap sd)", "",
          "| quantization scenario | x/y/α/β bits | " + " | ".join(f"{s} d0" for s, _ in cross) + " | " + " | ".join(f"{s} z0" for s, _ in cross) + " |",
          "|---|---|" + "---|" * (2 * len(cross))]
     for arm in ARMS:

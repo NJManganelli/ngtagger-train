@@ -206,7 +206,7 @@ def fig_scan(sc, out):
             l, = ax.plot(xs, y, "o-", label=f"68 %: {lab}")
             ax.fill_between(xs, lo, hi, alpha=0.3, color=l.get_color())
             ax.plot(xs, [v[1] for v in w], "x--", color=l.get_color(), label="95 % (plotted, not read)")
-        for ref, txt in (("network_float", "network, float"), ("implemented_now", "implemented now")):
+        for ref, txt in (("network_float", "network, float"), ("implemented_now", "unquantized, no cluster limit")):
             if sc.has(ref):
                 v = sc.w(ref, q)
                 l = ax.axhline(v[0], linestyle=":", color="k" if ref == "network_float" else "gray", label=f"68 %: {txt}")
@@ -510,7 +510,7 @@ def main():
         S["controls"]["gaussian_noise_vs_quantization"] = g
         if g:
             L += [f"### {scen}: Gaussian noise in place of quantization (same single-hit variance), judged in RMS on forced refits", "",
-                  "D = RMS(noise) ÷ RMS(quantized) − 1 on the clusters \"implemented now\" accepted, residuals inside 5 × the 68 % width of \"network, float\"; minor if |D| > max(3 %, 3 sd). "
+                  "D = RMS(noise) ÷ RMS(quantized) − 1 on the clusters \"unquantized, no cluster limit\" accepted, residuals inside 5 × the 68 % width of \"network, float\"; minor if |D| > max(3 %, 3 sd). "
                   "The 68 % width ratio is the expected shape effect (a uniform error has a 68 % width 1.18 × its RMS... of the added term only).", "",
                   "| point | quantity, cell | RMS noise [µm] | RMS quantized [µm] | D ± sd | flag |", "|---|---|---|---|---|---|"]
             for pt, d in g.items():
@@ -527,7 +527,7 @@ def main():
         ocells = [(n, "six", g, sc.meta["cells"]["six"]["counts"][g]) for g, n in enumerate(names) if not n.startswith("prompt")]
         ocells += [(f"{core.ORIGIN_NAMES[o]}, all pT", "origin", o, sc.meta["origin_counts"][o]) for o in (1, 2, 3)]
         for q in ("d0", "z0"):
-            L += [f"### {scen}: b/c daughters and displaced tracks, {q} 68 % half-width [µm] (ratio to \"implemented now\" ± sd); |η| inclusive; per cell, not simultaneous", "",
+            L += [f"### {scen}: b/c daughters and displaced tracks, {q} 68 % half-width [µm] (ratio to \"unquantized, no cluster limit\" ± sd); |η| inclusive; per cell, not simultaneous", "",
                   "| quantization scenario | " + " | ".join(f"{n} (n = {k:,})" for n, _, _, k in ocells) + " |", "|---|" + "---|" * len(ocells)]
             for a in oarms:
                 cellsout = []
@@ -549,7 +549,7 @@ def main():
         if "network_float_allsent" in parms:
             L += [f"### {scen}: the cap of three clusters per sub-area and the d0 of b/c daughters", "",
                   f"Cap in this scan's quantization scenarios unless stated: {capname}. "
-                  "d0 68 % half-width [µm] (ratio to \"implemented now\" with 68 % band). \"Forced\" = the quantization scenario's measurements on the clusters \"implemented now\" accepted (no hit choice, no cap).", "",
+                  "d0 68 % half-width [µm] (ratio to \"unquantized, no cluster limit\" with 68 % band). \"Forced\" = the quantization scenario's measurements on the clusters \"unquantized, no cluster limit\" accepted (no hit choice, no cap).", "",
                   "| quantization scenario | " + " | ".join(c for c, *_ in pcells) + " |", "|---|" + "---|" * len(pcells)]
             for a in parms:
                 cs = []
@@ -573,7 +573,7 @@ def main():
         # ---- secondary
         S["secondary"] = {}
         L += [f"### {scen}: secondary: separation of b/c-daughter tracks from prompt tracks (area under the curve), and prompt tails", "",
-              "Differences are to \"implemented now\" with the paired bootstrap sd. The |d0| separation saturates on long-lived daughters, so it is also given for daughters with true |d0| < 200 µm.", "",
+              "Differences are to \"unquantized, no cluster limit\" with the paired bootstrap sd. The |d0| separation saturates on long-lived daughters, so it is also given for daughters with true |d0| < 200 µm.", "",
               "| quantization scenario | by \\|d0\\| | by \\|d0\\|/σ(d0) | by \\|d0\\|, true \\|d0\\| < 200 µm | by \\|d0\\|/σ(d0), true \\|d0\\| < 200 µm | prompt share with \\|d0 − true\\| > 100 µm |", "|---|---|---|---|---|---|"]
         for a in oarms:
             d = {"name": plain(a)}
@@ -608,7 +608,7 @@ def main():
                     fl.append(f"{plain(arm)}: {q} pull RMS {tp[q]['rms_within_5']:.2f} outside 1 ± 0.15 and further out than its float anchor ({base[q]['rms_within_5']:.2f})")
         S["flags"] = fl
         L += [f"### {scen}: flags outside the fixed points", "", "A quantization scenario better than its float anchor by more than its band and 2 sd; correct-hit pull RMS outside 1 ± 0.15 (all surfaces); "
-              "d0 or z0 pull RMS outside 1 ± 0.15 and more than 0.03 further from 1 than its float anchor (whose own pulls are outside, like those of \"implemented now\").", ""] + ([f"- {f}" for f in fl] or ["- none"]) + [""]
+              "d0 or z0 pull RMS outside 1 ± 0.15 and more than 0.03 further from 1 than its float anchor (whose own pulls are outside, like those of \"unquantized, no cluster limit\").", ""] + ([f"- {f}" for f in fl] or ["- none"]) + [""]
         res["detector_scenarios"][scen] = S
         open(lib.RESULTS / f"scans_{scen}.md", "w").write("\n".join(L) + "\n")
     json.dump(res, open(lib.RESULTS / "scans.json", "w"), indent=1)

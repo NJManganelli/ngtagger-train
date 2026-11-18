@@ -290,7 +290,7 @@ def summarize(arm, A, T, W, P, ref_clusters, forced_trunc):
                                   "same_sign_share": float(np.mean(np.sign(a[big, 4]) == np.sign(T.tp_d0[big])))}
         out["stats"] = json.dumps(stats)
         return out
-    # forced refits (precision effect): the arm's measurements on the clusters "implemented now" accepted
+    # forced refits (precision effect): the arm's measurements on the clusters "unquantized, no cluster limit" accepted
     fa = A["forced_a"]
     fr = {"d0": (fa[:, 4] - T.tp_d0) * CM2UM, "z0": (fa[:, 3] - T.tp_z0) * CM2UM}
     for pname in ("origin", "six"):
