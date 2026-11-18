@@ -154,8 +154,8 @@ KEY_METRICS = with_menu(["macro_auc", "b_vs_udsg_auc", "b_vs_udsg_eff@menu", "b_
                          "tau_vs_jet_auc", "tau_vs_jet_eff@menu", "tau_vs_jet_eff@10%", "tau_vs_jet_eff@1%",
                          "b_vs_light_eff@10%", "c_vs_light_eff@10%"])
 ALL_AUCS = [f"auc_{c}" for c in CLASSES] + ["auc_tau"]
-STEP_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#6b6b6b", "#a0a0a0"]
-STEP_MARKERS = ["o", "s", "^", "v", "D"]
+STEP_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#6b6b6b", "#a0a0a0", "#8e44ad", "#c9a227", "#16a2b8"]     # reused in turn beyond eight
+STEP_MARKERS = ["o", "s", "^", "v", "D", "P", "X", "<"]
 
 
 # ------------------------------------------------------------------ vectorised weighted metrics
@@ -652,8 +652,9 @@ def plot_steps(pdf, L, mask, what, regs_or_keys, xlabels, title, ylabel):
             ys.append(v["diff"] if v else np.nan)
             es.append(np.hypot(v["boot_err"], v["seed_err"]) if v else np.nan)
         x = np.arange(len(regs_or_keys)) + (i - (len(MAIN_STEPS) - 1) / 2) * 0.15
-        ax.errorbar(x, ys, yerr=es, fmt=STEP_MARKERS[i], color=STEP_COLORS[i], ms=5, lw=1, capsize=2,
-                    label=lab, mfc="white" if "OT tracks" in lab else STEP_COLORS[i])
+        col = STEP_COLORS[i % len(STEP_COLORS)]
+        ax.errorbar(x, ys, yerr=es, fmt=STEP_MARKERS[i % len(STEP_MARKERS)], color=col, ms=5, lw=1, capsize=2,
+                    label=lab, mfc="white" if "OT tracks" in lab else col)
     ax.axhline(0, color="k", lw=0.6)
     ax.set_xticks(np.arange(len(regs_or_keys)))
     ax.set_xticklabels(xlabels, fontsize=8)
