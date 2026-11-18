@@ -128,8 +128,11 @@ if HEAD_GROUP == "trackheads":
 # track's parameters, fit quality, resolution, IT hits); L3 = "trackmva" (+ track-MVA scores).
 # Controls: L2' / L3' = "track" / "trackmva" on IIII (the same slots filled from the OT track,
 # OT-only MVA heads) -> separates "more features" from "better tracks".
+# "candheads" (physicist, 2026-11-17: "candidates + track-quality heads ... probably the most realistic expanded inputs
+# for the multiclass taggers"): the candidates plus the six track-quality head outputs, WITHOUT the raw track quantities.
 VARIANTS = {
     "baseline": ["baseline"],
+    "candheads": ["baseline", HEAD_GROUP],
     "track": ["baseline", "track", "trkquality", "vertexdxy_pv", "trackres"],
     "trackmva": ["baseline", "track", "trkquality", "vertexdxy_pv", "trackres", HEAD_GROUP],
 }
@@ -137,7 +140,7 @@ VARIANTS = {
 # (reference = uncoupled, A = outputs apart, B = errors apart), each from its own jet caches (jets_dir)
 JOINT_VERSIONS = ("ref", "A", "B")
 VARIANTS.update({f"joint_{v}": VARIANTS["track"] + ["trackjoint"] for v in JOINT_VERSIONS})
-LEVEL = {"baseline": 1, "track": 2, "trackmva": 3, **{f"joint_{v}": 3 for v in JOINT_VERSIONS}}
+LEVEL = {"baseline": 1, "candheads": 2, "track": 2, "trackmva": 3, **{f"joint_{v}": 3 for v in JOINT_VERSIONS}}
 # Prompt collection: further sets of tagger inputs with the per-track displacement heads (second version,
 # eval_refitq/spixbits/displacement.py, supplied by quant_shift.py): "trackrange" = + the production-radius range (low,
 # median, high); "trackrangep" = + the range and the class probabilities. SmartPixels detector scenarios only (IIII has

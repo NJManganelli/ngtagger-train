@@ -126,6 +126,10 @@ if C.COLLECTION == "prompt":   # no stored heads there: the heads are computed o
               ("L4q'-L3'  + start radius (quantile form), OT tracks", ("trackstartq", "IIII"), ("trackmva", "IIII")),
               ("L4s-L4s'  + start radius (cumulative form): SmartPixels - OT", ("trackstart", "M"), ("trackstart", "IIII")),
               ("L4q-L4q'  + start radius (quantile form): SmartPixels - OT", ("trackstartq", "M"), ("trackstartq", "IIII"))]
+STEPS += [("Lh-Lh'  candidates + track-quality heads: SmartPixels - OT", ("candheads", "M"), ("candheads", "IIII")),
+          ("Lh-L1  + track-quality heads on the candidates (no track quantities)", ("candheads", "M"), ("baseline", "M")),
+          ("L3-Lh  + track quantities on top of candidates + track-quality heads", ("trackmva", "M"), ("candheads", "M")),
+          ("Lh'-L0  + track-quality heads on the candidates, OT tracks", ("candheads", "IIII"), L0)]
 MAIN_STEPS = [x for x in STEPS if x[1][0] == x[2][0] and x[1][1] == "M" and x[2][1] == "IIII"]   # the with-vs-without-SmartPixels steps
 # jointly trained track-quality heads (joint_heads.py): reference (uncoupled), A (outputs apart), B (errors apart)
 JOINT_STEPS = [

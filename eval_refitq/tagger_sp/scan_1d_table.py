@@ -34,7 +34,8 @@ if sys.argv[1:] == ["--family", "from4744"]:
 elif sys.argv[1:]:
     raise SystemExit(__doc__)
 MASKS = ["AAAA", "AAAI", "IAAA"]
-SETS = {"baseline": "candidates only", "track": "+ track quantities", "trackmva": "+ track quantities and track-quality heads"}
+SETS = {"baseline": "candidates only", "candheads": "candidates + track-quality heads", "track": "+ track quantities",
+        "trackmva": "+ track quantities and track-quality heads"}
 METRICS = {"b_vs_light_eff@10%": "b efficiency at the 10 % light-jet fake rate", "b_vs_light_eff@1%": "b efficiency at the 1 % light-jet fake rate",
            "b_vs_light_auc": "b-against-light AUC"}
 
@@ -63,7 +64,9 @@ def point(name):
 
 
 def cell(P, ref, mask, var, metric):
-    if P["kept"].get(f"{var}@{mask}", [0])[0] < 3:
+    if f"{var}@{mask}" not in P["kept"] or f"{var}@{mask}" not in P[ref]:
+        return "not run"
+    if P["kept"][f"{var}@{mask}"][0] < 3:
         return "short"
     x = P[ref][f"{var}@{mask}"][metric]
     err = ((x["boot_err"] or 0) ** 2 + x["seed_err"] ** 2) ** 0.5
@@ -97,7 +100,7 @@ def main():
                         L.append(f"| {bits(p, b)} (`{PREFIX}_{p}_{b}`) | " + " | ".join(cell(P, ref, m, var, metric) if P else "not run yet" for m in MASKS) + " |")
                 L.append("")
     L += ["## Trials kept per tagger training (kept of launched)", "", "| scenario | " + " | ".join(f"{m} {v}" for m in MASKS for v in SETS) + " |",
-          "|---|" + "---|" * 9]
+          "|---|" + "---|" * (len(MASKS) * len(SETS))]
     for k in done:
         L.append(f"| `{k}` | " + " | ".join("{} of {}".format(*pts[k]["kept"].get(f"{v}@{m}", ["-", "-"])) for m in MASKS for v in SETS) + " |")
     L += ["", "Per-jet scores of every trial: `<run folder>/preds/`; run folders `/Volumes/WDMac/smartpixels_scratch/tagger_slimtier_prompt/"
