@@ -70,6 +70,9 @@ FEATURE_GROUPS = {
     # (84 %) points of the start radius, floor 0.01 cm; "trackstart": the cumulative form, "trackstartq": the quantile form
     "trackstart": ["trkdisp_st_lo", "trkdisp_st_med", "trkdisp_st_hi"],
     "trackstartq": ["trkdisp_sq_lo", "trkdisp_sq_med", "trkdisp_sq_hi"],
+    # "trackstartr": the cumulative form in its REDUCED form (no per-surface inputs), the only one a quantization-scenario
+    # run can be given (the parametrization emulates no per-surface quantities)
+    "trackstartr": ["trkdisp_sr_lo", "trkdisp_sr_med", "trkdisp_sr_hi"],
 }
 
 

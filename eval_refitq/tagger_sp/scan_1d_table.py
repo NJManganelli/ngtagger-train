@@ -36,7 +36,7 @@ elif sys.argv[1:]:
 # the reference's display name (physicist, 2026-11-17); the key "implemented now" stays in the stored json
 SHOWN = {"implemented now": "unquantized, no cluster limit"}
 MASKS = ["AAAA", "AAAI", "IAAA"]
-SETS = {"baseline": "candidates only", "candheads": "candidates + track-quality heads", "track": "+ track quantities",
+SETS = {"baseline": "candidates only", "candmva": "candidates + track MVA outputs", "track": "+ track quantities",
         "trackmva": "+ track quantities and track-quality heads"}
 METRICS = {"b_vs_light_eff@10%": "b efficiency at the 10 % light-jet fake rate", "b_vs_light_eff@1%": "b efficiency at the 1 % light-jet fake rate",
            "b_vs_light_auc": "b-against-light AUC"}

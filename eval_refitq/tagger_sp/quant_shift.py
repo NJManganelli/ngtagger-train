@@ -62,6 +62,7 @@ DISP_FLOOR_CM = 0.01                                    # the radii reach the ta
 # the start-radius head's out-of-fold outputs on the slim tagger tier (start_radius_slim.py): per file, in the track table's order
 START_DIR = os.environ.get("START_RADIUS_SLIM_DIR", "/Volumes/WDMac/smartpixels_scratch/start_radius_slim")
 START_FIELDS = [f"disp_{f}_{q}" for f in ("st", "sq") for q in ("lo", "med", "hi")]
+REDUCED_FIELDS = [f"disp_sr_{q}" for q in ("lo", "med", "hi")]       # the reduced form (start_radius_slim.py --reduced)
 SHIFT_FIELDS = ["rInv", "tanL", "z0", "d0", "cov_d0_d0", "cov_z0_z0", "spixNAcceptedHits"]
 PAR = ("rInv", "phi", "tanL", "z0", "d0")
 MISSING = -999.0
@@ -161,9 +162,15 @@ def disp_models_v1(mask, window):
     return _CACHE[key]
 
 
-def start_fingerprint(mask):
-    """Identifies the start-radius outputs a jet cache was built with."""
-    return json.load(open(os.path.join(START_DIR, mask, "outputs.json")))["fingerprint"]
+def reduced_tag(mask, quant):
+    """The folder of the reduced-form outputs: per quantization scenario; the reference's for today's tracks and for IIII."""
+    return "reduced_" + (quant if quant and mask != C.BASELINE_MASK else "reference")
+
+
+def start_fingerprint(mask, quant=None):
+    """Identifies the start-radius outputs a jet cache was built with (quant given: the reduced form's)."""
+    sub = () if quant is None else (reduced_tag(mask, quant),)
+    return json.load(open(os.path.join(START_DIR, mask, *sub, "outputs.json")))["fingerprint"]
 
 
 def disp_fingerprint(mask):
@@ -247,8 +254,11 @@ class TrackOverride:
         self.headset = C.HEADSET if headset is None else headset
         self.shift = bool(self.quant) and not self.base_only
         self.disp = any(g in C.groups_for(mask) for g in C.DISP_GROUPS)       # today's tracks, SmartPixels detector scenarios
-        self.start = any(g in C.groups_for(mask) for g in C.START_GROUPS)    # today's tracks on the slim tier, every detector scenario
-        self.fields = HEAD_FIELDS + (SHIFT_FIELDS if self.shift else []) + (DISP_FIELDS if self.disp else []) + (START_FIELDS if self.start else [])
+        self.start = any(g in C.groups_for(mask) for g in ("trackstart", "trackstartq"))     # today's tracks on the slim tier, every detector scenario
+        self.reduced = "trackstartr" in C.groups_for(mask)                   # the reduced form, any quantization scenario
+        self.keep_inputs = False                                             # start_radius_slim.py: keep the head inputs of the last file
+        self.fields = (HEAD_FIELDS + (SHIFT_FIELDS if self.shift else []) + (DISP_FIELDS if self.disp else [])
+                       + (START_FIELDS if self.start else []) + (REDUCED_FIELDS if self.reduced else []))
 
     def columns(self, files, counts, max_events=None):
         if len(files) != 1:
@@ -331,6 +341,23 @@ class TrackOverride:
                 out[f"disp_p{k + 1}"] = P[:, k + 1:].sum(1)
                 out[f"disp_v1p{k + 1}"] = P1[:, k + 1:].sum(1)
             out["disp_v1lnr"] = lnr1
+        if self.keep_inputs:        # what a start-radius head reads of this (quantization scenario's) track: the 38 head inputs, parameters, sigma(d0)
+            if self.shift:
+                self.kept = {"X": np.column_stack([X[:, :13], res["inputs"]]), "a": res["a"], "sigma_d0": np.sqrt(np.abs(res["cov_diag"][:, 4]))}
+            elif self.base_only:
+                self.kept = {"X": X, "a": np.column_stack([np.zeros((len(X), 2)), T["b_tanL"], T["b_z0"], T["b_d0"]]),
+                             "sigma_d0": np.sqrt(np.abs(T["b_cov_d0_d0"]))}
+            else:
+                self.kept = {"X": X, "a": a, "sigma_d0": np.sqrt(np.abs(flat(f"{sp}_cov_d0_d0")))}
+        if self.reduced:
+            import re
+
+            job = int(re.search(r"taggertier_(\d+)\.root$", files[0]).group(1))
+            Z = np.load(os.path.join(START_DIR, self.mask, reduced_tag(self.mask, self.quant), "outputs", f"f{job:03d}.npz"))
+            if max_events is not None or len(Z["cumulative"]) != int(np.sum(counts)):
+                raise RuntimeError(f"{files[0]}: the reduced-form start-radius outputs are not this file's tracks")
+            for i, q in enumerate(("lo", "med", "hi")):
+                out[f"disp_sr_{q}"] = Z["cumulative"][:, i]
         if self.start:
             import re
 

@@ -4,7 +4,14 @@ every track is scored by a model that did not see its event; the per-track outpu
 (quant_shift.TrackOverride: the "trackstart" / "trackstartq" input sets).
 
   TAGGER_SP_TIER=slim TAGGER_SP_COLLECTION=prompt SLIMTIER_INVENTORY_DIR=... python start_radius_slim.py features | train | check
-      [--masks IIII AAAA AAAI IAAA]
+      [--masks IIII AAAA AAAI IAAA] [--reduced]
+
+--reduced  the REDUCED form: no per-surface inputs (the track-quality heads' 38 inputs, |d0|, |d0| / sigma(d0); the
+          thresholds are still the track's own crossing radii, which are geometry). It is the only form a quantization
+          scenario can be given, because the parametrization emulates no per-surface quantities. With TAGGER_SP_QUANT set
+          (and its TAGGER_SP_HEADSET / TAGGER_SP_PARAM_DIR as in the tagger run) the inputs are the ones that quantization
+          scenario delivers (quant_shift.TrackOverride); without it the reference's. Cumulative form only. Outputs in
+          <detector scenario>/reduced_<quantization scenario or "reference">/.
 
 features  per usable slim-tier file: the inputs (the track-quality heads' inputs, |d0|, |d0| / sigma(d0); for a SmartPixels
           detector scenario the per-surface inputs of displacement.SLOT_SETS["start_ot"], i.e. step 1's list plus the
@@ -48,8 +55,18 @@ KIND = "start_ot"
 MISSING = -999.0
 
 
+REDUCED = False                 # set by --reduced
+
+
+def folder(mask):
+    if not REDUCED:
+        return os.path.join(ROOT, mask)
+    import quant_shift
+    return os.path.join(ROOT, mask, quant_shift.reduced_tag(mask, C.QUANT))
+
+
 def path(mask, what, job):
-    return os.path.join(ROOT, mask, what, f"f{job:03d}.npz")
+    return os.path.join(folder(mask), what, f"f{job:03d}.npz")
 
 
 def event_key(run, lumi, event):
@@ -92,6 +109,30 @@ def features_of(mask, fn):
             "ntrk": ntrk}
 
 
+def features_reduced(mask, fn):
+    """The reduced form's inputs of one file: what the (quantization scenario's) track delivers, no per-surface inputs."""
+    import quant_shift as QS
+    t = uproot.open(fn)["Events"]
+    ot = C.OT_TABLE
+    A = t.arrays([f"{ot}_{c}" for c in ("tpIdx", "tp_vx", "tp_vy", "eta")] + [f"{C.TRACK_TABLE}_pt", "run", "luminosityBlock", "event"])
+    ntrk = ak.to_numpy(ak.num(A[f"{C.TRACK_TABLE}_pt"])).astype(np.int64)
+    ov = QS.TrackOverride(mask)
+    ov.keep_inputs = True
+    ov.disp = ov.start = ov.reduced = False                  # only the head inputs are wanted here, no other head's outputs
+    ov.columns([fn], ntrk)                                   # refuses truth inputs itself; applies the parametrization if there is a quantization scenario
+    K = ov.kept
+    flat = lambda b: ak.to_numpy(ak.flatten(A[b])).astype(np.float64)
+    d0 = np.abs(K["a"][:, 4])
+    radii = D.crossings(K["a"][:, 2], K["a"][:, 3], mask)[0] if "A" in mask else np.full((len(d0), D.N_SLOTS), np.nan)
+    has = flat(f"{ot}_tpIdx") >= 0
+    ev = np.repeat(np.arange(len(ntrk)), ntrk)
+    return {"track": np.column_stack([K["X"], d0, d0 / np.maximum(K["sigma_d0"], 1e-6)]).astype(np.float32),
+            "slots": np.zeros((len(d0), 0), np.float32), "radii": radii.astype(np.float32),
+            "r_prod": np.where(has, np.hypot(flat(f"{ot}_tp_vx"), flat(f"{ot}_tp_vy")), np.nan).astype(np.float32),
+            "key": event_key(*(ak.to_numpy(A[c])[ev] for c in ("run", "luminosityBlock", "event"))), "eta": flat(f"{ot}_eta").astype(np.float32),
+            "ntrk": ntrk}
+
+
 def features(a):
     for mask in a.masks:
         t0 = time.time()
@@ -100,7 +141,7 @@ def features(a):
             if os.path.exists(out):
                 continue
             os.makedirs(os.path.dirname(out), exist_ok=True)
-            np.savez(out[:-4] + ".tmp.npz", **features_of(mask, fn))
+            np.savez(out[:-4] + ".tmp.npz", **(features_reduced(mask, fn) if REDUCED else features_of(mask, fn)))
             os.replace(out[:-4] + ".tmp.npz", out)
         print(f"{mask}: features of {len(C.study_files('ttbar', mask))} files ({time.time() - t0:.0f} s)", flush=True)
 
@@ -126,24 +167,25 @@ def train(a):
     import start_radius as SR
     SR.PROMPT_KEEP, SR.SLOT_KIND, SR.XGB = PROMPT_KEEP, KIND, dict(SR.XGB, nthread=a.threads)     # this tier's settings
     for mask in a.masks:
-        done = os.path.join(ROOT, mask, "outputs.json")
+        done = os.path.join(folder(mask), "outputs.json")
         if os.path.exists(done):
             continue
         t0 = time.time()
         T, jobs = load(mask)
         n = len(T["x_t"])
         ok = np.isfinite(T["x_t"])
-        Q = {"quantiles": np.full((n, 3), np.nan), "cumulative": np.full((n, 3), np.nan)}
+        forms = ("cumulative",) if REDUCED else ("quantiles", "cumulative")
+        Q = {form: np.full((n, 3), np.nan) for form in forms}
         S1 = np.full(n, np.nan)
         losses = {}
-        os.makedirs(os.path.join(ROOT, mask, "models"), exist_ok=True)
+        os.makedirs(os.path.join(folder(mask), "models"), exist_ok=True)
         for f in range(N_FOLDS):
             te = T["fold"] == f
             tr = np.flatnonzero(ok & ~te)
             va = np.flatnonzero(ok & te)[::10]                           # a tenth of the held-out tracks, for the logged loss only
-            for form in ("quantiles", "cumulative"):
+            for form in forms:
                 b, losses[f"{form}/fold{f}"] = SR.fit(form, T, tr, va, 0)
-                p = os.path.join(ROOT, mask, "models", f"{form}_fold{f}.json")
+                p = os.path.join(folder(mask), "models", f"{form}_fold{f}.json")
                 b.save_model(p)
                 q, s1 = SR.predict_with(b, form, T, te)
                 Q[form][te] = q
@@ -156,12 +198,13 @@ def train(a):
             m = T["file"] == j
             out = path(mask, "outputs", j)
             os.makedirs(os.path.dirname(out), exist_ok=True)
-            np.savez(out[:-4] + ".tmp.npz", cumulative=Q["cumulative"][m].astype(np.float32), quantiles=Q["quantiles"][m].astype(np.float32),
-                     beyond_first=S1[m].astype(np.float32), fold=T["fold"][m])
+            np.savez(out[:-4] + ".tmp.npz", beyond_first=S1[m].astype(np.float32), fold=T["fold"][m],
+                     **{form: Q[form][m].astype(np.float32) for form in forms})
             os.replace(out[:-4] + ".tmp.npz", out)
             h.update(Q["cumulative"][m].astype(np.float32).tobytes())
             off += int(m.sum())
         json.dump({"what": "out-of-fold start-radius outputs of the slim tagger tier (start_radius_slim.py)", "tracks": int(n), "files": len(jobs),
+                   "form": "reduced (no per-surface inputs)" if REDUCED else "full", "quantization_scenario": C.QUANT or "reference",
                    "folds": N_FOLDS, "held_out_loss": losses,
                    "raw_cumulative_curves": dict(zip(("tracks", "rising_somewhere", "rising_by_more_than_0.01", "rising_by_more_than_0.1"),
                                                      np.sum(SR.RISES[-N_FOLDS:], 0).tolist())), "fingerprint": h.hexdigest()[:16], "seconds": time.time() - t0}, open(done, "w"), indent=1)
@@ -179,12 +222,13 @@ def check(a):
                 "k0s": np.zeros(len(T["x_t"]), bool), "eta": T["b_eta"]}
         res[mask] = {"tracks": int(len(T["x_t"])), "without_particle": int((~base["has"]).sum()),
                      "beyond_first_surface": int((base["has"] & (base["r"] > base["r1"])).sum())}
-        for form in ("quantiles", "cumulative"):
+        for form in (("cumulative",) if REDUCED else ("quantiles", "cumulative")):
             Q = np.concatenate([o[form] for o in O]).astype(np.float64)
             s1 = np.concatenate([o["beyond_first"] for o in O]).astype(np.float64) if form == "cumulative" else Q[:, 1]
             res[mask][form] = {k: v for k, v in SR.figures(dict(base, Q=Q, s1=s1), np.ones(len(s1))).items() if "K0S" not in k}
         print(mask, "checked", flush=True)
-    json.dump(res, open(os.path.join(ROOT, "check.json"), "w"), indent=1)
+    name = "check.json" if not REDUCED else f"check_reduced_{C.QUANT or 'reference'}.json"
+    json.dump(res, open(os.path.join(ROOT, name), "w"), indent=1)
 
 
 def main():
@@ -192,7 +236,12 @@ def main():
     ap.add_argument("cmd", choices=("features", "train", "check"))
     ap.add_argument("--masks", nargs="+", default=["IIII", "AAAA", "AAAI", "IAAA"])
     ap.add_argument("--threads", type=int, default=6)
+    ap.add_argument("--reduced", action="store_true")
     a = ap.parse_args()
+    global REDUCED
+    REDUCED = a.reduced
+    if C.QUANT and not REDUCED:
+        raise SystemExit("a quantization scenario has the reduced form only: add --reduced")
     if C.TIER != "slim" or C.COLLECTION != "prompt":
         raise SystemExit("run with TAGGER_SP_TIER=slim TAGGER_SP_COLLECTION=prompt")
     {"features": features, "train": train, "check": check}[a.cmd](a)
