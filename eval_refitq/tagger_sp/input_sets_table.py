@@ -52,7 +52,7 @@ def kept(S, var, mask):
 def value(S, var, mask, metric):
     k = kept(S, var, mask) if S else None
     if k is None:
-        return "not run"
+        return "reference only" if var == "trackstart" else "not run"
     if k < 3:
         return "short"
     v, e = S["cells"][f"{var}@{mask}"]["deployed"]["incl"][metric]
@@ -142,7 +142,8 @@ def main():
         for m in SP_MASKS + (["IIII"] if n == list(POINTS)[0] else []):
             c = S[n]["cells"] if S[n] else {}
             L.append(f"| {n} | {m} | " + " | ".join(
-                "{kept} of {launched}".format(**c[f"{v}@{m}"]["selection"]) if f"{v}@{m}" in c else "not run" for v in SETS) + " |")
+                "{kept} of {launched}".format(**c[f"{v}@{m}"]["selection"]) if f"{v}@{m}" in c
+                else "reference only" if v == "trackstart" else "not run" for v in SETS) + " |")
     L += ["", "Run folders: `" + BASE + "/<run>/` (per-jet scores of every trial in `preds/`), with <run> = "
           + ", ".join(f"`{r}` ({n})" for n, r in POINTS.items()) + ".", ""]
     notes = OUT + "_notes.md"
