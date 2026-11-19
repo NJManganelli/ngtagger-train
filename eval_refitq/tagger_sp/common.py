@@ -172,7 +172,11 @@ if COLLECTION == "prompt":
     VARIANTS["trackstartq"] = VARIANTS["trackmva"] + ["trackstartq"]
     VARIANTS["candmva"] = ["baseline", HEAD_GROUP, "trackstartr"]
     VARIANTS["candmvafull"] = ["baseline", HEAD_GROUP, "trackstart"]
-    LEVEL.update(trackstart=4, trackstartq=4, candmva=2, candmvafull=2)
+    # "candheads" = candidates + track-quality heads: the candidates and the six track-quality head outputs ONLY (physicist,
+    # 2026-11-18). It isolates each block by a paired difference: the start-radius head = candmva - candheads; the
+    # track-quality heads alone = candheads - baseline; the raw track quantities = trackmva - candheads.
+    VARIANTS["candheads"] = ["baseline", HEAD_GROUP]
+    LEVEL.update(trackstart=4, trackstartq=4, candmva=2, candmvafull=2, candheads=2)
     if TIER == "slim" and not QUANT:
         GROUPS_ALL = GROUPS_ALL + START_GROUPS
     if TIER == "slim" and START_REDUCED:

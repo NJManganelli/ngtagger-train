@@ -131,7 +131,14 @@ STEPS += [("Lm-Lm'  candidates + track MVA outputs: SmartPixels - OT", ("candmva
           ("Lm-L3  candidates + track MVA outputs against + track quantities and track-quality heads", ("candmva", "M"), ("trackmva", "M")),
           ("Lm-L2  candidates + track MVA outputs against + track quantities", ("candmva", "M"), ("track", "M")),
           ("Lmf-Lm  full start-radius head in place of the reduced one (candidates + track MVA outputs)", ("candmvafull", "M"), ("candmva", "M")),
-          ("Lm'-L0  + track MVA outputs on the candidates, OT tracks", ("candmva", "IIII"), L0)]
+          ("Lm'-L0  + track MVA outputs on the candidates, OT tracks", ("candmva", "IIII"), L0),
+          ("Lh-Lh'  candidates + track-quality heads: SmartPixels - OT", ("candheads", "M"), ("candheads", "IIII")),
+          ("Lh-L1  track-quality heads alone on the candidates", ("candheads", "M"), ("baseline", "M")),
+          ("Lm-Lh  start-radius head (reduced form) beside the track-quality heads, on the candidates", ("candmva", "M"), ("candheads", "M")),
+          ("L3-Lh  raw track quantities beside the track-quality heads", ("trackmva", "M"), ("candheads", "M")),
+          ("L4s-Lm  everything together (track quantities, heads, full start-radius head) against candidates + track MVA outputs", ("trackstart", "M"), ("candmva", "M")),
+          ("Lh'-L0  track-quality heads alone on the candidates, OT tracks", ("candheads", "IIII"), L0),
+          ("Lm'-Lh'  start-radius head (reduced form) beside the track-quality heads, OT tracks", ("candmva", "IIII"), ("candheads", "IIII"))]
 MAIN_STEPS = [x for x in STEPS if x[1][0] == x[2][0] and x[1][1] == "M" and x[2][1] == "IIII"]   # the with-vs-without-SmartPixels steps
 # jointly trained track-quality heads (joint_heads.py): reference (uncoupled), A (outputs apart), B (errors apart)
 JOINT_STEPS = [
