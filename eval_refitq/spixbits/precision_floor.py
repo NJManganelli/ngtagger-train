@@ -27,7 +27,6 @@ OUT = Path.home() / "smartpixels/scratch_local/spixbits/precision_floor"
 P2_UNITS = Path("/Volumes/WDMac/smartpixels_scratch/spixbits/prompt_tracks_v2/units")
 POS_BITS, ANG_BITS = 16, 12
 THRESHOLDS = (1e-5, 1e-4, 1e-3, 1e-2)
-PAIRWISE_FROM = 8      # numpy's float32 sum along a row is sequential below 8 elements and pairwise from 8 on
 
 
 def log(*a):
@@ -62,23 +61,6 @@ def perturbed(ctx, B, net, rng):
     return dict(ctx, K=K), Bp
 
 
-def summation_check(HD, out):
-    """(chunk sums pairwise, refitted tracks, tracks whose float32 chi2-increment total summed sequentially in visit order
-    differs from numpy's row sum in any of x, y, alpha) for one replay output, as heads.replay_columns sums."""
-    refit = out["refit"]
-    acc = out["rec"]["acc"] & refit[:, None]
-    c2 = out["rec"]["chi2"]
-    chi2 = np.where(acc[:, :, None], HD.round_mantissa(c2.ravel()).reshape(c2.shape), 0.0)
-    differs = np.zeros(len(refit), bool)
-    for i in range(3):
-        x = chi2[:, :, i].astype(np.float32)
-        seq = np.zeros(len(x), np.float32)
-        for j in range(x.shape[1]):
-            seq = (seq + x[:, j]).astype(np.float32)
-        differs |= refit & (seq != x.sum(1, dtype=np.float32))
-    return [int(c2.shape[1] >= PAIRWISE_FROM), int(refit.sum()), int(differs.sum())]
-
-
 def run(a):
     import awkward as ak
     import ext_scan as XS
@@ -102,7 +84,7 @@ def run(a):
     br = list(dict.fromkeys(AR.branches(path) + HD.nano_branches(keys) + ["run", "luminosityBlock", "event"]
                             + AR.SPN.cluster_branches(keys, list(EM.EXTRA_CLUSTER_COLS), disc_scope="all")))
     rows = {q: {"ref": [], **{f"s{s}": [] for s in a.seeds}} for q in SCENARIOS}
-    evid, max_slots, sumcheck = [], 0, {q: [0, 0, 0] for q in SCENARIOS}
+    evid, max_slots = [], 0
     for start, A in CM.iterate(path, br, chunk=10, nev=a.nev):
         ctx = AR.prepare(A, S.geo)
         kpt = CM.pt_constant(ctx)
@@ -122,8 +104,6 @@ def run(a):
                 ctx_a = c if k == RS.BASE else EM.emulate(c, b, spec, S.LT)
                 out = AR.run_arm(ctx_a, S.geo, cfg, a.scen, arms[k], t_a)
                 max_slots = max(max_slots, out["rec"]["chi2"].shape[1])
-                if v == "ref":
-                    sumcheck[q] = [x + y for x, y in zip(sumcheck[q], summation_check(HD, out))]
                 Tr = HD.replay_columns(S, ctx_a, out, Ts, kpt, cfg, alpha_sent="beta" in spec.get("send", ["alpha", "beta"]))
                 X, _ = HD.matrix(Tr)
                 acc = out["rec"]["acc"] & out["refit"][:, None]
@@ -135,8 +115,7 @@ def run(a):
         [np.pad(d[key], ((0, 0), (0, max(x[key].shape[1] for x in L) - d[key].shape[1])), constant_values=-1) for d in L])
     res = {"file": a.file, "detector_scenario": a.scen, "collection": "prompt", "events": int(len(np.unique(evid[:, :3], axis=0))),
            "tracks": int(len(evid)), "seeds": a.seeds, "max_visit_slots": int(max_slots),
-           "chi2_total_summation": {q: {"chunks_pairwise": c[0], "refitted_tracks": c[1],
-                                        "tracks_sequential_differs_from_numpy": c[2]} for q, c in sumcheck.items()},
+
            "position_bits": POS_BITS, "angle_bits": ANG_BITS, "heads": str(HEADS_DIR), "scenarios": {}}
     OUT.mkdir(parents=True, exist_ok=True)
     arrays = {"evid": evid}

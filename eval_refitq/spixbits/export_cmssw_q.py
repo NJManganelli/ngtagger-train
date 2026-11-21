@@ -19,7 +19,7 @@ Payload (DIR/smartpixels_outputs/v1/):
   arms.json              spixbits/arms.json, unchanged (the unit test compares the emulator settings with it)
   manifest.json          sha256 of every file, the provenance
 Unit references (DIR/unit_reference_q/): unit_reference_q.json (hash and uniforms, quantizers, rounding, summation
-rule cases) and unit_reference_q.root (draws, pT, link lookups and one-sided costs, chi2 totals of replay tracks).
+cases) and unit_reference_q.root (draws, pT, link lookups and one-sided costs, chi2 totals of replay tracks).
 """
 from __future__ import annotations
 
@@ -149,7 +149,7 @@ def quantizer_cases(EM):
 
 
 def rounding_cases():
-    """heads.round_mantissa (12 bits, the Python's: a carry into the exponent) on boundary values."""
+    """heads.round_mantissa (12 bits; NanoAOD's rounding, saturating below the exponent) on boundary values."""
     import heads as HD
     vals = []
     for e in (-20, -3, 0, 1, 7):
@@ -162,27 +162,6 @@ def rounding_cases():
     x = np.array(vals, np.float32)
     r = HD.round_mantissa(x)
     return [{"in_bits": int(a.view(np.uint32)), "out": float(b)} for a, b in zip(x, r)]
-
-
-def numpy_sum(x):
-    """numpy 2's float32 row sum (identity 0; sequential below 8 elements, eight accumulators from 8), written out."""
-    n = x.shape[1]
-    f = lambda a, b: (a + b).astype(np.float32)
-    if n < 8:
-        r = np.zeros(len(x), np.float32)
-        for j in range(n):
-            r = f(r, x[:, j])
-        return r
-    acc = [x[:, j].copy() for j in range(8)]
-    i = 8
-    while i + 8 <= n:
-        for j in range(8):
-            acc[j] = f(acc[j], x[:, i + j])
-        i += 8
-    r = f(f(f(acc[0], acc[1]), f(acc[2], acc[3])), f(f(acc[4], acc[5]), f(acc[6], acc[7])))
-    for j in range(i, n):
-        r = f(r, x[:, j])
-    return f(np.float32(0), r)
 
 
 def export(a):
@@ -232,15 +211,6 @@ def export(a):
     # unit references, small
     small = {"hash": hash_cases(EM), "quantizer": quantizer_cases(EM), "round_mantissa_12": rounding_cases()}
     rng = np.random.default_rng(7)
-    sm = (rng.random((2000, 8)) * 10.0 ** rng.uniform(-4, 3, (2000, 8))).astype(np.float32)
-    sm[rng.random(sm.shape) < 0.4] = 0
-    small["sum_rule"] = {"what": "numpy 2 float32 row sums of widths 6, 7, 8 on random rows (identity 0; sequential below 8, "
-                                 "eight accumulators from 8)", "numpy": np.__version__,
-                         "cases": {str(k): {"x": sm[:200, :k].tolist(), "sum": sm[:200, :k].sum(1, dtype=np.float32).tolist()}
-                                   for k in (6, 7, 8)}}
-    for k in (3, 6, 7, 8, 9, 12, 16):
-        x = (rng.random((50000, k)) * 10.0 ** rng.uniform(-3, 3, (50000, k))).astype(np.float32)
-        assert np.array_equal(numpy_sum(x), x.sum(1, dtype=np.float32)), k
     (ref / "unit_reference_q.json").write_text(json.dumps(small, indent=0))
     # unit references, large
     n = 100000
@@ -360,7 +330,10 @@ def sum_refs(S, specs):
                 for i, c in enumerate("xya"):
                     d[f"chi2{c}{j}"] = c2[:, j, i] if j < k else np.zeros(len(refit))
             for i, c in enumerate(("X", "Y", "Alpha")):
-                d[f"tot{c}"] = np.where(refit, chi2[:, :, i].astype(np.float32).sum(1, dtype=np.float32), 0.0).astype(np.float32)
+                tot = np.zeros(len(refit), np.float32)
+                for j in range(k):                                   # left to right in visit order, as replay_columns
+                    tot = (tot + chi2[:, j, i].astype(np.float32)).astype(np.float32)
+                d[f"tot{c}"] = np.where(refit, tot, np.float32(0))
             out[f"sum_{q}"] = d
         break
     return out
@@ -432,13 +405,16 @@ def verify(a):
             k = int(d["nslot"][0])
             for i, cc in enumerate(("X", "Y", "Alpha")):
                 x = np.stack([np.where(d[f"acc{j}"] > 0, HD.round_mantissa(d[f"chi2{'xya'[i]}{j}"]), 0.0) for j in range(k)], 1)
-                tot = np.where(d["refit"] > 0, numpy_sum(x.astype(np.float32)), np.float32(0))
-                res[f"sum_rule_{q}_{cc}"] = float((tot == d[f"tot{cc}"]).mean())
+                t_ = np.zeros(len(x), np.float32)
+                for j in range(k):
+                    t_ = (t_ + x[:, j].astype(np.float32)).astype(np.float32)
+                tot = np.where(d["refit"] > 0, t_, np.float32(0))
+                res[f"chi2_totals_{q}_{cc}"] = float((tot == d[f"tot{cc}"]).mean())
             res[f"sum_{q}_nslot"] = k
     ok = (res["draw_rows_identical"] == 1.0 and res["draw_rows_match_reference_file"] == 1.0 and res["residuals_identical"] == 1.0
           and res["link_lookups_identical"] and res["module_link_codes_identical"] == 1.0 and res["module_hw_hl_identical"]
           and res["disc_ring_equals_cluster_table"]["share"] == 1.0
-          and all(v == 1.0 for k, v in res.items() if k.startswith("sum_rule_")))
+          and all(v == 1.0 for k, v in res.items() if k.startswith("chi2_totals_")))
     res["verdict"] = "PASS" if ok else "FAIL"
     (out / "verify.json").write_text(json.dumps(res, indent=1))
     log(json.dumps(res))
