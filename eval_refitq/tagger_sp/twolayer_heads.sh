@@ -76,6 +76,41 @@ import sys; sys.path.insert(0, 'eval_refitq/spixbits'); import retrain_heads as 
       say "start-radius head done: $coll $*"
     done
     ;;
+  quant)
+    # the six track-quality heads at notruncfloat ("unquantized, no cluster limit") and at truncfloat (network float),
+    # trunc4444 (4/4/4/4) and trunc4744 (4/7/4/4), prompt collection, the recipe of AAAA / AAAI / IAAA at those points:
+    # the replay's per-track scans (ext_scan.py: p2 on the five scan files, p2x / p2z on the further files), then
+    # retrain_heads_q.py on the enlarged sample (version p2x, 20 trials, the best by validation information) and
+    # heads_q_eval.py. The replay reads the scenario's study-tier files; the scenario-independent caches of the study
+    # (payload copies, link tables, network residuals) are linked from its folder, the deployed CMSSW heads of the
+    # scenario come from cmssw (heads_A_export).
+    S=$B/spixbits
+    OLD=$HOME/smartpixels/scratch_local/spixbits
+    mkdir -p $S/cache/heads/SmartPixels $S/logs
+    for f in payload link_tables.json link_fit_clusters.npz network_residuals.npz checksums.json; do ln -sfn $OLD/cache/$f $S/cache/$f; done
+    for f in MANIFEST.json SPEC.md; do ln -sfn $OLD/cache/heads/$f $S/cache/heads/$f; done
+    for m in AAAA AAAI IAAA; do ln -sfn $OLD/cache/heads/SmartPixels/$m $S/cache/heads/SmartPixels/$m; done
+    for m in "$@"; do rm -rf $S/cache/heads/SmartPixels/$m; cp -R $B/heads_A_export/models/SmartPixels/$m $S/cache/heads/SmartPixels/$m; done
+    Q=$S/heads_retrained_per_quantization_prompt_enlarged
+    mkdir -p $Q
+    [ -f $Q/event_split.npz ] || cp $OLD/heads_retrained_per_quantization_prompt_enlarged/event_split.npz $Q/event_split.npz
+    export SPIXBITS_OUT=$S SPIXBITS_EXT_ROOT=$B/scans WPC_CANON=$B/study_tier
+    points="implemented_now network_float alloc_4444 up_y_7b"
+    SPIXBITS_EXT_ONLY="$points" $PY -u eval_refitq/spixbits/ext_scan.py supervise --version p2 --workers 3 --files 5 7 8 9 10 --scen "$@" >> "$LOG" 2>&1 \
+      || { say "quant scan p2 FAILED"; exit 1; }
+    $PY -u eval_refitq/spixbits/ext_scan.py supervise --version p2x --workers 3 --files 1 2 3 101 102 103 --scen "$@" >> "$LOG" 2>&1 \
+      || { say "quant scan p2x FAILED"; exit 1; }
+    SPIXBITS_EXT_ONLY=up_y_7b $PY -u eval_refitq/spixbits/ext_scan.py supervise --version p2z --workers 3 --files 1 2 3 101 102 103 --scen "$@" >> "$LOG" 2>&1 \
+      || { say "quant scan p2z FAILED"; exit 1; }
+    for m in "$@"; do
+      for step in "retrain_heads_q.py one --trials 20" "heads_q_eval.py one"; do
+        SPIXBITS_Q_VERSION=p2x SPIXBITS_Q_ROOT=$Q SPIXBITS_ABSENT_FILES="104 105 107 108" \
+          $PY -u eval_refitq/spixbits/$step --scen $m --allocs network_float alloc_4444 up_y_7b >> "$LOG" 2>&1 \
+          || { say "quant $step $m FAILED"; exit 1; }
+      done
+    done
+    say "quant heads done: $*"
+    ;;
   eval)
     # the head quality beside AAAA / AAAI / IAAA (their existing models, read only), on every test event of each recipe
     # and on the test events of the files the two-layer production has (H->tautau 4, 5, 7, 8 left out)
