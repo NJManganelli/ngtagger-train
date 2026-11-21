@@ -60,7 +60,7 @@ def git_head():
     job = os.environ.get("SP_JOB_DIR")
     if job and os.path.exists(os.path.join(job, "manifest.json")):
         m = json.load(open(os.path.join(job, "manifest.json")))
-        dirty = any(f.get("origin") != "tracked" for f in m.get("files", [])) or os.path.getsize(os.path.join(job, "tree.patch")) > 0
+        dirty = any(f.get("origin") not in ("tracked", "guard") for f in m.get("files", [])) or os.path.getsize(os.path.join(job, "tree.patch")) > 0
         return m["commit"] + (" + uncommitted changes (lane job " + os.path.basename(job) + ")" if dirty else "")
     r = subprocess.run(["git", "-C", str(HERE), "rev-parse", "HEAD"], capture_output=True, text=True)
     return r.stdout.strip()
