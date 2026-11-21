@@ -3,8 +3,8 @@
 MiniFloatConverter::reduceMantissaToNbitsRounding rounds them, saturating; inputs 25-27 their float32 sum left to right
 in visit order), the comparison with the previous inputs, and the per-quantization-scenario heads retrained on them.
 
-  python regen_cmsswdef.py regen --scen AAAA --files 5 7 8 [--workers 2] [--dest DIR] [--nev N]
-  python regen_cmsswdef.py compare --scen AAAA --files ... [--dest DIR]
+  python regen_cmsswdef.py regen --scen AAAA [AAAI ...] --files 5 7 8 [--workers 2] [--dest DIR] [--nev N]
+  python regen_cmsswdef.py compare --scen AAAA [AAAI ...] --files ... [--dest DIR]
   python regen_cmsswdef.py retrain [--trials 20]
   python regen_cmsswdef.py quality
 
@@ -169,10 +169,11 @@ def regen_file(S, XS, reg, scen, f, dest, nev):
 
 def regen(a):
     Path(a.dest).mkdir(parents=True, exist_ok=True)
-    if a.workers > 1 and not a.worker:
-        groups = [a.files[i::a.workers] for i in range(a.workers)]
-        procs = [subprocess.Popen([sys.executable, __file__, "regen", "--worker", "--scen", a.scen, "--dest", a.dest, "--files", *map(str, g)]
-                                  + (["--nev", str(a.nev)] if a.nev else [])) for g in groups if g]
+    tasks = a.task or [f"{s}:{f}" for s in a.scen for f in a.files]
+    if a.workers > 1 and not a.task:
+        groups = [tasks[i::a.workers] for i in range(a.workers)]
+        procs = [subprocess.Popen([sys.executable, __file__, "regen", "--dest", a.dest, "--task", *g] + (["--nev", str(a.nev)] if a.nev else []))
+                 for g in groups if g]
         rc = [p.wait() for p in procs]
         log("workers exited", rc)
         return max(rc)
@@ -183,18 +184,25 @@ def regen(a):
     install_diag(HD)
     S = XS.RS.Study()
     reg = json.load(open(HERE / "arms.json"))
-    for f in a.files:
-        regen_file(S, XS, reg, a.scen, f, a.dest, a.nev)
+    for t in tasks:
+        scen, f = t.split(":")
+        regen_file(S, XS, reg, scen, int(f), a.dest, a.nev)
     return 0
 
 
 # ---------------------------------------------------------------- compare ----
 def compare(a):
+    for scen in a.scen:
+        compare_scen(a, scen)
+    return 0
+
+
+def compare_scen(a, scen):
     import ext_scan as XS
     res = {}
     for f in a.files:
-        L = layout(XS, a.scen, f, a.dest)
-        dg = np.load(Path(a.dest) / "cmsswdef_diag" / f"{a.scen}_f{f:02d}.npz")
+        L = layout(XS, scen, f, a.dest)
+        dg = np.load(Path(a.dest) / "cmsswdef_diag" / f"{scen}_f{f:02d}.npz")
         for (new, old, u), names in L.items():
             Zo, Zn = np.load(old / "units" / u), np.load(new / "units" / u)
             for nm in names:
@@ -210,7 +218,7 @@ def compare(a):
                 w = dg[f"{nm}__width"]
                 agg = ch[:, 18:25].any(1)
                 rnd_tracks = dg[f"{nm}__n_increments_rounded_differently"] > 0
-                res[f"{a.scen}/f{f:02d}/{nm}"] = {
+                res[f"{scen}/f{f:02d}/{nm}"] = {
                     "tracks": n, "arrays_with_changes": {k: v for k, v in diff.items() if v},
                     "inputs_changed_per_index": {str(14 + i): int(ch[:, i].sum()) for i in range(ch.shape[1]) if ch[:, i].any()},
                     "tracks_any_input_changed": int(ch.any(1).sum()),
@@ -221,7 +229,7 @@ def compare(a):
                     "tracks_in_chunks_width_8_or_more": int((w >= 8).sum()), "max_width": int(w.max()),
                     "tracks_32_38_changed": int(agg.sum()), "tracks_32_38_changed_without_rounding_change": int((agg & ~rnd_tracks).sum()),
                     "increments": int(dg[f"{nm}__n_increments"].sum()), "increments_rounded_differently": int(dg[f"{nm}__n_increments_rounded_differently"].sum())}
-    out = Path(a.dest) / "cmsswdef_diag" / f"compare_{a.scen}.json"
+    out = Path(a.dest) / "cmsswdef_diag" / f"compare_{scen}.json"
     prev = json.load(open(out)) if out.exists() else {}
     prev.update(res)
     out.write_text(json.dumps(prev, indent=1))
@@ -236,14 +244,14 @@ def compare(a):
             for k, v in r["inputs_changed_per_index"].items():
                 idx[k] = idx.get(k, 0) + v
         other = sorted({k for r in rs for k in r["arrays_with_changes"]} - {"inputs", "margins"})
-        log(f"{a.scen} {nm}: {S('tracks')} tracks; any input changed {S('tracks_any_input_changed')} ({S('tracks_any_input_changed') / S('tracks'):.2e}); "
+        mg = sum(r["arrays_with_changes"].get("margins", 0) for r in rs)
+        log(f"{scen} {nm}: {S('tracks')} tracks; deployed-head margins changed {mg}; any input changed {S('tracks_any_input_changed')} ({S('tracks_any_input_changed') / S('tracks'):.2e}); "
             f"per input {idx}; 25-27 by rounding {S('tracks_25_27_changed_by_rounding')}, by summation {S('tracks_25_27_changed_by_summation')} "
             f"(of them width < 8: {S('tracks_25_27_changed_by_summation_width_below_8')}; tracks in chunks of width >= 8: {S('tracks_in_chunks_width_8_or_more')}); "
             f"32-38 changed {S('tracks_32_38_changed')} (without a rounding change {S('tracks_32_38_changed_without_rounding_change')}); "
             f"increments rounded differently {S('increments_rounded_differently')} / {S('increments')} = {S('increments_rounded_differently') / max(S('increments'), 1):.2e}; "
             f"old reproduced {all(r['old_reproduced_by_old_definitions'] for r in rs)}, new consistent {all(r['new_equal_new_definitions'] for r in rs)}; "
             f"other arrays changed: {other or 'none'}")
-    return 0
 
 
 # ---------------------------------------------------------------- retrain / quality ----
@@ -288,11 +296,11 @@ def quality(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("job", choices=("regen", "compare", "retrain", "quality"))
-    ap.add_argument("--scen", default="AAAA")
+    ap.add_argument("--scen", nargs="+", default=["AAAA"])
     ap.add_argument("--files", type=int, nargs="+", default=list(SCAN_FILES) + list(FURTHER_FILES))
     ap.add_argument("--dest", default=str(SCRATCH))
     ap.add_argument("--workers", type=int, default=1)
-    ap.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--task", nargs="+", default=None, help=argparse.SUPPRESS)       # a worker's (detector scenario:file) list
     ap.add_argument("--nev", type=int, default=None, help="development only")
     ap.add_argument("--trials", type=int, default=20)
     a = ap.parse_args()
