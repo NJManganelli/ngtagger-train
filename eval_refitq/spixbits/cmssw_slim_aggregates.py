@@ -30,19 +30,24 @@ def main():
     a = ap.parse_args()
     ts, tf = uproot.open(a.slim)["Events"], uproot.open(a.full)["Events"]
     es, ef = (np.column_stack([t[k].array(library="np") for k in ("run", "luminosityBlock", "event")]) for t in (ts, tf))
-    assert es.shape == ef.shape and np.array_equal(es, ef), "the two jobs hold different events or orders"
+    # pair the events by (run, lumi, event): multithreaded jobs write them in different orders
+    where = {tuple(k): i for i, k in enumerate(ef.tolist())}
+    assert len(es) == len(ef) == len(where) and all(tuple(k) in where for k in es.tolist()), \
+        "the two jobs hold different events"
+    perm = np.array([where[tuple(k)] for k in es.tolist()])
     res, ok = {}, True
     for q in Q:
         name, hname = f"L1TSmartPixelsTrack{q}", f"L1TSmartPixelsRefitHit{q}"
         S = ts.arrays([f"{name}_{c}" for c in list(AGG) + list(TOT)] + [f"{name}_pt"])
-        H = tf.arrays([f"{hname}_{c}" for c in HIT])
+        H = tf.arrays([f"{hname}_{c}" for c in HIT])[perm]
         ntrk = ak.to_numpy(ak.num(S[f"{name}_pt"]))
-        assert np.array_equal(ntrk, ak.to_numpy(tf[f"n{name}"].array())), f"{q}: track counts differ between the jobs"
+        assert np.array_equal(ntrk, ak.to_numpy(tf[f"n{name}"].array())[perm]), f"{q}: track counts differ between the jobs"
         off = np.concatenate([[0], np.cumsum(ntrk)])[:-1]
         nh = ak.to_numpy(ak.num(H[f"{hname}_trackIdx"]))
         hits = {c: ak.to_numpy(ak.flatten(H[f"{hname}_{c}"])) for c in HIT if c != "trackIdx"}
         g = ak.to_numpy(ak.flatten(H[f"{hname}_trackIdx"])).astype(np.int64) + np.repeat(off, nh)
-        want = TM.hit_aggregates(hits, g, int(ntrk.sum()))
+        # in float64, as trackmva.tracks_from_batch reads the hit columns
+        want = TM.hit_aggregates({c: v.astype(np.float64) for c, v in hits.items()}, g, int(ntrk.sum()))
         # the hitsum totals: float32, left to right in the hit table's (visit) order
         acc = hits["hitAccepted"] > 0
         for col, c in TOT.items():
