@@ -179,7 +179,11 @@ def build_jets(sample, mask, n, fn, bundle_dir, sha, test_mask, groups=None, jet
                 resolve_feature_groups(groups) and "stock_bTagScore" in d.files:
             return out
     override = None
-    if C.COLLECTION == "prompt":            # head outputs (and, with TAGGER_SP_QUANT, the shifted track inputs) per track
+    if C.CMSSW_SET:                         # the pilot: the stored track set of one quantization scenario
+        import pilot_override
+
+        override = pilot_override.CMSSWSetOverride(C.CMSSW_SET)
+    elif C.COLLECTION == "prompt":          # head outputs (and, with TAGGER_SP_QUANT, the shifted track inputs) per track
         import quant_shift
 
         override = quant_shift.TrackOverride(mask)
@@ -230,18 +234,21 @@ def main_slim(a):
         raise FileNotFoundError(f"no usable slim-tier files for {a.mask}")
     sha = "slimtier:stored-heads:v1" if C.COLLECTION == "extended" else \
         f"slimtier:prompt:{C.QUANT or 'implemented_now'}:{C.HEADSET}-heads:candidates-{C.CANDIDATES}:v1"
-    if any(g in C.groups_for(a.mask) for g in C.DISP_GROUPS):         # a cache with displacement heads names their models
-        import quant_shift
+    if C.CMSSW_SET:                          # every input is a stored column of the file: no off-line model to name
+        sha = f"slimtier:prompt:cmssw-set-{C.CMSSW_SET}:candidates-reencoded:v1"
+    else:
+        if any(g in C.groups_for(a.mask) for g in C.DISP_GROUPS):         # a cache with displacement heads names their models
+            import quant_shift
 
-        sha += ":displacement-" + quant_shift.disp_fingerprint(a.mask)
-    if any(g in C.groups_for(a.mask) for g in ("trackstart", "trackstartq")):     # and one with the start-radius head names its outputs
-        import quant_shift
+            sha += ":displacement-" + quant_shift.disp_fingerprint(a.mask)
+        if any(g in C.groups_for(a.mask) for g in ("trackstart", "trackstartq")):     # and one with the start-radius head names its outputs
+            import quant_shift
 
-        sha += ":start-" + quant_shift.start_fingerprint(a.mask)
-    if "trackstartr" in C.groups_for(a.mask):
-        import quant_shift
+            sha += ":start-" + quant_shift.start_fingerprint(a.mask)
+        if "trackstartr" in C.groups_for(a.mask):
+            import quant_shift
 
-        sha += ":start_reduced-" + quant_shift.start_fingerprint(a.mask, C.QUANT)
+            sha += ":start_reduced-" + quant_shift.start_fingerprint(a.mask, C.QUANT)
     for n, p in fs:
         t = uproot.open(p)["Events"]
         tm.refuse_truth_inputs(t, C.FAMILY, "", base_only(a.mask))
