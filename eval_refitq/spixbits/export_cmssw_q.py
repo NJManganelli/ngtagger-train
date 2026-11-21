@@ -67,6 +67,13 @@ def git_head():
     return r.stdout.strip()
 
 
+def recreate(path):
+    """uproot.recreate on a fresh file: over an existing one it keeps the old file's length (trailing bytes)."""
+    import uproot
+    Path(path).unlink(missing_ok=True)
+    return uproot.recreate(path, compression=uproot.ZLIB(6))
+
+
 def write_tree(f, name, cols):
     """A TTree (uproot's dict assignment writes an RNTuple since uproot 5.7)."""
     f.mktree(name, {k: v.dtype for k, v in cols.items()})
@@ -190,7 +197,7 @@ def export(a):
     net, geo = S.net, S.geo
     # the library in draw order
     cells = remap_table(net)
-    with uproot.recreate(pay / "network_library.root", compression=uproot.ZLIB(6)) as f:
+    with recreate(pay / "network_library.root") as f:
         write_tree(f, "library", {"rcotA": net.rA[net.order].astype(np.float32), "rcotB": net.rB[net.order].astype(np.float32)})
         write_tree(f, "cells", {"start": net.starts[:-1].astype(np.int64), "count": net.counts.astype(np.int64),
                                 "remap": cells.astype(np.int32)})
@@ -252,7 +259,7 @@ def export(a):
                   "ez0": geo["ez"][m, 0], "ez1": geo["ez"][m, 1], "ez2": geo["ez"][m, 2], "pt": pt}}
     big.update(lookup_refs(S, specs, rng))
     big.update(sum_refs(S, specs))
-    with uproot.recreate(ref / "unit_reference_q.root", compression=uproot.ZLIB(6)) as f:
+    with recreate(ref / "unit_reference_q.root") as f:
         for name, cols in big.items():
             write_tree(f, name, {k: np.asarray(v) for k, v in cols.items()})
     files = sorted(p for p in pay.iterdir() if p.name != "manifest.json")
