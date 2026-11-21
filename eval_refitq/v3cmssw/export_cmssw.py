@@ -471,6 +471,8 @@ def main():
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--unit-ref", required=True, type=Path)
     ap.add_argument("--set-id", default="v1")
+    ap.add_argument("--cuts", type=Path, default=None,
+                    help="the cut file the skip price comes from (default: the spec's payload/wpc_cuts_c1b_v1.json)")
     ap.add_argument("--physics-checks", default="wpc.c1b.j6-gate,wpc.c1b.j5-known-good-a20,wpc.c1b.j4-cut-fit",
                     help="registry ids of the physics checks this payload set passed (PLAN §2 step 4)")
     a = ap.parse_args()
@@ -512,8 +514,9 @@ def main():
     bar, disc = barrel_entries(AI, SA, imp), disc_entries(DA, SA, dimp)
     write("angles.json", export_angles(imp, bar, disc),
           ["angle_table_v1a1e_canon_v3.json", "angle_table_v1a1e_disclocal_canon_v3.json"])
-    sp, sref = export_skip_price(CU.Cuts, pay / "wpc_cuts_c1b_v1.json")
-    write("skip_price.json", sp, ["wpc_cuts_c1b_v1.json"])
+    cuts = a.cuts or pay / "wpc_cuts_c1b_v1.json"
+    sp, sref = export_skip_price(CU.Cuts, cuts)
+    write("skip_price.json", sp, [cuts.name])
     write("seed_model.json", export_seed(seed_doc), ["seed_model_v1.json"])
     write("material.json", export_material(cal, json.loads((pay / "disc_material_v1.json").read_text()),
                                            cfg["disc_material_scale"], AR),
@@ -530,7 +533,8 @@ def main():
                 "disc_material_scale": cfg["disc_material_scale"], "skip_price_cov_model": "calibrated",
                 "physics_checks": [x for x in a.physics_checks.split(",") if x],
                 "files": files,
-                "sources": {k: {kk: v[kk] for kk in ("sha256", "registry", "source") if kk in v} for k, v in prov.items()},
+                "sources": {**{k: {kk: v[kk] for kk in ("sha256", "registry", "source") if kk in v} for k, v in prov.items()},
+                            **({cuts.name: {"sha256": sha256(cuts), "source": str(cuts)}} if a.cuts else {})},
                 "big": BIG}
     with open(a.out / "manifest.json", "w") as fh:
         json.dump(manifest, fh, indent=1, allow_nan=False)
