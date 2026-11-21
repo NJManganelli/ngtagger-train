@@ -12,9 +12,9 @@ $PY -u eval_refitq/spixbits/cmssw_inject_closure.py $NANO $EV --out $OUT/inject.
 [ "$DEF" = "--no-defects" ] && exit 0
 for d in facing_flipped residual_negated one_draw_per_event hash_key_moved cap_off angles_swapped range_from_quantized; do
   $PY -u eval_refitq/spixbits/cmssw_cluster_closure.py $NANO $EV --defect $d --out $OUT/cluster_defect_$d.json > $OUT/cluster_defect_$d.log 2>&1
-  echo "DEFECT cluster $d rc=$? (must be 1)"
+  echo "DEFECT cluster $d rc=$? verdict $(grep -o '"verdict": "[A-Z]*' $OUT/cluster_defect_$d.json 2>/dev/null || echo none) (must be FAIL)"
 done
 for d in errors_not_following flags_off; do
   $PY -u eval_refitq/spixbits/cmssw_inject_closure.py $NANO $EV --defect $d --out $OUT/inject_defect_$d.json > $OUT/inject_defect_$d.log 2>&1
-  echo "DEFECT inject $d rc=$? (must be 1)"
+  echo "DEFECT inject $d rc=$? verdict $(grep -o '"verdict": "[A-Z]*' $OUT/inject_defect_$d.json 2>/dev/null || echo none) (must be FAIL)"
 done

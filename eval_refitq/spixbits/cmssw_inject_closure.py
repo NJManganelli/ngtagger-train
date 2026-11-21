@@ -10,6 +10,11 @@ and they are bit-identical in float32 to the replay's, outputs within 1e-5 x max
 canonical chain at full precision) is reported against its stored-precision floor.
 
   python cmssw_inject_closure.py <study-tier nano> [--nev N] [--out result.json] [--save arrays.npz] [--defect NAME]
+                                  [--scenarios notruncfloat,...]
+
+With --scenarios notruncfloat --input-check on a study tier made at the cluster table's full precision (closurePrecision)
+and with writeFeatures, it is package 6's head-input check (Round 2 amendment 5): every head input of the tracks with identical
+accepted clusters agrees to 1e-6 relative (material); the tracks whose clusters differ are listed.
 
 --defect plants a defect on the Python side (section 4's planted defects at track level): errors_not_following (the
 errors without the quantization variance), flags_off (range codes treated as values); the closure must then fail.
@@ -42,7 +47,11 @@ def main():
     ap.add_argument("--out", default="")
     ap.add_argument("--save", default="")
     ap.add_argument("--defect", default="", choices=("", "errors_not_following", "flags_off"))
+    ap.add_argument("--scenarios", default=",".join(SCEN))
+    ap.add_argument("--input-check", action="store_true",
+                    help="package 6's head-input check: the nano is made at closurePrecision; material for notruncfloat")
     a = ap.parse_args()
+    scens = {q: SCEN[q] for q in a.scenarios.split(",")}
     import uproot
     import heads as HD
     import run_scan as RS
@@ -62,14 +71,14 @@ def main():
     cfg = CM.producer_config(path)
     scen = CM.mask_of(cfg)
     tools = ST.tools(cfg)
-    arms = {k: RS.build_arm(AR, cfg, k, specs[k]) for k in SCEN.values()}
-    heads = {q: HD.Heads.from_npz(HEADS_DIR / f"{k}_{scen}.npz", scen) for q, k in SCEN.items()}
+    arms = {k: RS.build_arm(AR, cfg, k, specs[k]) for k in scens.values()}
+    heads = {q: HD.Heads.from_npz(HEADS_DIR / f"{k}_{scen}.npz", scen) for q, k in scens.items()}
     keys = AR.OP._keys(path)
     br = list(dict.fromkeys(AR.branches(path) + HD.nano_branches(keys) + ["run", "luminosityBlock", "event"]
                             + AR.SPN.cluster_branches(keys, list(EM.EXTRA_CLUSTER_COLS), disc_scope="all")))
     ev = uproot.open(path)["Events"]
     fk = set(ev.keys())
-    rows = {q: [] for q in SCEN}
+    rows = {q: [] for q in scens}
     max_slots = 0
     for start, A in CM.iterate(path, br, chunk=10, nev=a.nev):
         ctx = AR.prepare(A, S.geo)
@@ -80,7 +89,7 @@ def main():
         tev = ctx["tev"]
         toff = np.concatenate([[0], np.cumsum(ctx["T"]["_n"])])
         coff = ctx["coff"]
-        for q, k in SCEN.items():
+        for q, k in scens.items():
             spec = specs[k]
             ctx_a = ctx if k == RS.BASE else EM.emulate(ctx, B, spec, S.LT)
             out = AR.run_arm(ctx_a, S.geo, cfg, scen, arms[k], S.tools_for(tools, spec))
@@ -111,6 +120,7 @@ def main():
             same = np.array([sorted(cm[i]) == sorted(int(x) for x in ci[i] if x >= 0) for i in range(ctx["ntrk"])])
             Fc = np.column_stack([ak.to_numpy(ak.flatten(C[c])) for c in feat]).astype(np.float32) if len(feat) == 38 else None
             rows[q].append({"run": np.asarray(A["run"])[tev], "event": np.asarray(A["event"])[tev],
+                            "itrk": np.arange(ctx["ntrk"]) - toff[tev],
                             "refit_py": out["refit"], "refit_cm": ak.to_numpy(ak.flatten(C[f"{t}_spixRefitPerformed"])) > 0,
                             "same": same, "a_py": out["a"], "a_cm": np.column_stack([g[p] for p in PARS]),
                             "sig_cm": np.column_stack([sg[p] for p in PARS]), "heads_py": o, "heads_cm": ho, "X_py": X,
@@ -118,7 +128,7 @@ def main():
         print(f"chunk at entry {start}: {ctx['ntrk']} tracks", flush=True)
     res = {"nano": path, "detector_scenario": scen, "defect": a.defect, "max_visit_slots": int(max_slots), "scenarios": {}}
     arrays = {}
-    for q in SCEN:
+    for q in scens:
         R = {k: (np.concatenate([d[k] for d in rows[q]]) if rows[q][0][k] is not None else None) for k in rows[q][0]}
         refit = R["refit_py"] | R["refit_cm"]
         same = R["same"] & (R["refit_py"] == R["refit_cm"])
@@ -134,9 +144,22 @@ def main():
         if R["X_cm"] is not None:
             ident = (R["X_cm"] == R["X_py"]).all(1)
             tol = (dh <= 1e-5 * np.maximum(1.0, np.abs(R["heads_py"]))).all(1)
-            r.update(share_inputs_bit_identical=float(ident.mean()),
-                     share_identical_inputs_outputs_within_1e-5=float(tol[ident].mean()) if ident.any() else float("nan"),
-                     inputs_differing_per_feature={int(i): int(v) for i, v in enumerate((R["X_cm"] != R["X_py"]).sum(0)) if v})
+            # 1-based input numbers (SPEC.md); -999 and other exact matches agree
+            close = (R["X_cm"] == R["X_py"]) | (np.abs(R["X_cm"].astype(np.float64) - R["X_py"])
+                                                 <= 1e-6 * np.abs(R["X_py"].astype(np.float64)))
+            within = close.all(1)
+            off = np.flatnonzero(~within)
+            r.update({"share_inputs_bit_identical": float(ident.mean()),
+                      "share_identical_inputs_outputs_within_1e-5": float(tol[ident].mean()) if ident.any() else float("nan"),
+                      "inputs_differing_per_feature": {int(i) + 1: int(v) for i, v in enumerate((R["X_cm"] != R["X_py"]).sum(0)) if v},
+                      "share_same_clusters_inputs_within_1e-6_rel": float(within[same].mean()) if same.any() else float("nan"),
+                      "inputs_beyond_1e-6_rel_per_feature": {int(i) + 1: int(v) for i, v in enumerate((~close).sum(0)) if v},
+                      "tracks_inputs_beyond_1e-6_rel": [
+                          {"run": int(R["run"][i]), "event": int(R["event"][i]), "track": int(R["itrk"][i]),
+                           "same_clusters": bool(same[i]), "inputs": [int(f) + 1 for f in np.flatnonzero(~close[i])]}
+                          for i in off[:200]]})
+            if q == "notruncfloat" and a.input_check:
+                r["input_check_material_pass"] = bool(within[same].all())
         if q != "notruncfloat":
             r["material_pass"] = bool(r["share_refitted_same_clusters"] >= 0.99 and r["share_same_within_0.01_sigma"] >= 0.999
                                       and r["share_any_head_gt_1e-3"] <= 0.02
@@ -145,7 +168,8 @@ def main():
         for k, v in R.items():
             if v is not None:
                 arrays[f"{q}__{k}"] = v
-    res["verdict"] = "PASS" if all(r.get("material_pass", True) for r in res["scenarios"].values()) else "FAIL"
+    res["verdict"] = "PASS" if all(r.get("material_pass", True) and r.get("input_check_material_pass", True)
+                                   for r in res["scenarios"].values()) else "FAIL"
     print(json.dumps(res, indent=1))
     if a.out:
         Path(a.out).write_text(json.dumps(res, indent=1))
