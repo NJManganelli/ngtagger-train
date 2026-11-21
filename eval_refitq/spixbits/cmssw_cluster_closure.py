@@ -114,7 +114,7 @@ def main():
     br = list(dict.fromkeys(AR.branches(path) + ["run", "luminosityBlock", "event"]
                             + AR.SPN.cluster_branches(keys, list(EM.EXTRA_CLUSTER_COLS), disc_scope="all")))
     tf = uproot.open(path)["Events"]
-    tnames = {q: f"L1TSmartPixelsClusterOut{q}" for q in SCEN}
+    tnames = {q: f"L1TSmartPixelsClusterOut{q[:1].upper()}{q[1:]}" for q in SCEN}
     res = {q: {"clusters": 0, "mismatch": {f: 0 for f in FIELDS}, "examples": []} for q in SCEN}
     nev = 0
     for start, A in CM.iterate(path, br, chunk=10, nev=a.nev):
