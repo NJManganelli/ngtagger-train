@@ -96,7 +96,8 @@ BASELINE_MASK = "IIII"
 TWO_LAYER_MASKS = ("AAII", "IAAI", "IIAA")
 # the SP masks read canon_v5 (refit v3); IIII reads canon_v4 (canon_v5 has none: see the docstring)
 CANON = {"sp": "/Volumes/WDMac/smartpixels_scratch/canon_v5", BASELINE_MASK: "/Volumes/WDMac/smartpixels_scratch/canon_v4",
-         "two_layer": "/Volumes/WDMac/smartpixels_scratch/two_layer_heads/study_tier"}
+         # TAGGER_SP_TWO_LAYER_DIR: another production of the two-layer scenarios (AAII / IAAI on refit payload v2)
+         "two_layer": os.environ.get("TAGGER_SP_TWO_LAYER_DIR", "/Volumes/WDMac/smartpixels_scratch/two_layer_heads/study_tier")}
 # TAGGER_SP_SPLIT_REFERENCE (canonical tier): a JSON {sample: {file number: [[run, lumi, event], ...]}} of the full canon
 # event list. The test and validation events are then chosen on that list and looked up by event identity, so a run
 # whose files are a subset of the canon files (the two-layer scenarios: H->tautau files 4, 5, 7, 8 are missing) gives

@@ -12,7 +12,11 @@
 set -u
 PY=${TAGGER_PY:-/Users/nmangane/smartpixels/ngtagger-train/.pixi/envs/default/bin/python}
 B=/Volumes/WDMac/smartpixels_scratch/two_layer_heads
-export PYTHONPATH=$PWD/src TAGGER_SP_SPLIT_REFERENCE=$B/split_reference_canon_v5.json NTHREAD=2 JSON_ROOT=/opt/homebrew/include
+# TWOLAYER_STUDY_TIER: the two-layer study tier the job reads (default: the first production; AAII / IAAI on payload v2:
+# $B/study_tier_v2)
+ST=${TWOLAYER_STUDY_TIER:-$B/study_tier}
+export PYTHONPATH=$PWD/src TAGGER_SP_SPLIT_REFERENCE=$B/split_reference_canon_v5.json NTHREAD=2 JSON_ROOT=/opt/homebrew/include \
+  TAGGER_SP_TWO_LAYER_DIR=$ST
 mkdir -p $B/logs
 LOG=$B/logs/heads.log
 say() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
@@ -100,7 +104,7 @@ import sys; sys.path.insert(0, 'eval_refitq/spixbits'); import retrain_heads as 
     Q=$S/heads_retrained_per_quantization_prompt_enlarged
     mkdir -p $Q
     [ -f $Q/event_split.npz ] || cp $OLD/heads_retrained_per_quantization_prompt_enlarged/event_split.npz $Q/event_split.npz
-    export SPIXBITS_OUT=$S SPIXBITS_EXT_ROOT=$B/scans WPC_CANON=$B/study_tier
+    export SPIXBITS_OUT=$S SPIXBITS_EXT_ROOT=$B/scans WPC_CANON=$ST
     points="implemented_now network_float alloc_4444 up_y_7b"
     SPIXBITS_EXT_ONLY="$points" $PY -u eval_refitq/spixbits/ext_scan.py supervise --version p2 --workers 3 --files 5 7 8 9 10 --scen "$@" >> "$LOG" 2>&1 \
       || { say "quant scan p2 FAILED"; exit 1; }
@@ -148,7 +152,7 @@ import sys; sys.path.insert(0, 'eval_refitq/spixbits'); import retrain_heads as 
     # per fit file (skiprows N), then the fit, then the check on files 4 and 6
     sub=${cmd#skip}
     extra=(); [ $sub = rows ] && extra=(--files "$@"); [ $sub = check ] && extra=(--files 4 6)
-    WPC_CANON=$B/study_tier $PY -u eval_refitq/replay/twolayer_skip.py $sub --out $B/payload_v2 "${extra[@]}" >> "$LOG" 2>&1 \
+    WPC_CANON=$ST $PY -u eval_refitq/replay/twolayer_skip.py $sub --out $B/payload_v2 "${extra[@]}" >> "$LOG" 2>&1 \
       || { say "skip $sub $* FAILED"; exit 1; }
     say "skip $sub done: $*"
     ;;
