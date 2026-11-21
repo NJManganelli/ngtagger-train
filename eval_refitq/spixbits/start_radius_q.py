@@ -5,7 +5,8 @@ CMSSW heads producer (doc-archive/four-variant-embedding/PLAN.md, section 2.8 an
   python start_radius_q.py run [--scen notruncfloat truncfloat trunc4744 trunc4444] [--trials 5]
   python start_radius_q.py finish      the MANIFEST.json entries and the parity reference of every finished quantization
                                        scenario (light; reads what `run` wrote)
-  (--work, --out: other folders for development tests; --files: fewer files, development only)
+  (--work, --out: other folders; --files: fewer files, development only; --root-suffix _cmsswdef with --inputs-25-27
+  hitsum: the replay scans regenerated with heads.py's CMSSW definitions, regen_cmsswdef.py)
 
 Recipe: start_radius.py's cumulative form, unchanged (start_radius.fit("cumulative", ...), start_radius.cumulative_rows):
 XGBoost hist, depth 4, learning rate 0.1, 150 rounds, binary:logistic "produced beyond R?", the model constrained to fall
@@ -72,6 +73,10 @@ LN_R = -5                                          # ln R among the 51 inputs (s
 FIGURE = "1|all|between 0.1 cm and the first surface|head|0.1"
 FIGURE_SIG = "1|all|between 0.1 cm and the first surface||d0|/sigma|0.1"
 MIN_FREE_GB = 12.0
+INPUTS_25_27 = {"replay": "heads.replay_columns: the chi2-increment totals (inputs 25-27) are float32 sums of the per-hit increments "
+                          "rounded to 12 mantissa bits; input 28 is -999",
+                "hitsum": "the per-hit chi2 increments rounded to 12 mantissa bits as NanoAOD rounds them, the totals their float32 sum "
+                          "left to right in visit order; input 28 -999"}
 
 
 def log(*a):
@@ -137,26 +142,28 @@ def one_to_one(a, b, what):
     return pos
 
 
-def unit_of(name, f):
-    """(root, unit file) of quantization scenario `name` on file f in the replay scans (ext_scan.scan_of)."""
+def unit_of(name, f, suffix=""):
+    """(root, unit file) of quantization scenario `name` on file f in the replay scans (ext_scan.scan_of); suffix: the
+    regenerated scan beside each one."""
     further = f in FURTHER_FILES
     ver = XS.scan_of(name, further)
     root = Path(XS.ROOTS[ver])
     want = EXPECTED_ROOTS["scan" if not further else ("further_up_y_7b" if name == "up_y_7b" else "further")]
     assert root == want, (name, f, root, want)
+    root = Path(str(root) + suffix)
     k_ = XS.arms_per_unit(ver)
     k = next(i for i in range(0, len(XS.SETS[ver]), k_) if name in XS.SETS[ver][i:i + k_]) // k_
     return root, root / "units" / f"{MASK}_f{f:02d}_{k:02d}.npz"
 
 
-def load(name, files):
+def load(name, files, suffix=""):
     """Every track of the files as start_radius.cumulative_rows wants it, plus identity, split and figure columns."""
     S = np.load(SPLIT)
     skey = event_key(*S["evid"].T)
     so = np.argsort(skey)
     parts = []
     for f in files:
-        root, unit = unit_of(name, f)
+        root, unit = unit_of(name, f, suffix)
         with np.load(root / "truth" / f"{MASK}_f{f:02d}_truth.npz") as Z:
             t = {k: Z[k] for k in ("run", "lumi", "event", "track", "ot_inputs", "ot_eta")}
         with np.load(unit) as Z:
@@ -265,7 +272,7 @@ def run_one(q, a):
     work = Path(a.work) / q
     work.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    T = load(name, a.files)
+    T = load(name, a.files, a.root_suffix)
     ok = np.isfinite(T["x_t"])
     train_ev, val_ev = ~T["_test"] & ~T["_val"], T["_val"]
     tr, va = np.flatnonzero(ok & train_ev), np.flatnonzero(ok & val_ev)
@@ -286,7 +293,7 @@ def run_one(q, a):
     Xc = X[chk]
     n_entries, w_sum, pos_frac = int(len(X)), float(w.sum()), float(np.sum(w * y) / w.sum())
     del X, y, w
-    meta = model_meta(q, name, T, tr, va, train_ev, val_ev, losses, best, n_entries, w_sum, pos_frac)
+    meta = model_meta(q, name, T, tr, va, train_ev, val_ev, losses, best, n_entries, w_sum, pos_frac, a.inputs_25_27)
     p, check = export(b, Xc, work, q, meta, Path(a.out))
     log(f"{q}: {p} written; conifer against the booster max |d| {check['conifer_vs_booster_max_abs']:.3g} "
         f"(relative {check['conifer_vs_booster_max_rel']:.3g}), float emulation against conifer {check['emulation_vs_conifer_max_abs']:.3g}")
@@ -294,13 +301,14 @@ def run_one(q, a):
     log(f"{q}: test figure {fig['head']['value']:.3f} +- {fig['head']['sd']:.3f} (|d0|/sigma {fig['abs_d0_over_sigma']['value']:.3f})")
     parity_piece(T, p, work)
     rec = {"quantization_scenario": q, "registry_key": name, "detector_scenario": MASK, "collection": COLLECTION, "model": str(p),
-           "sha256": digest(p, "sha256"), "md5": digest(p, "md5"), "files": list(a.files), "training": meta["training"], "trials": meta["trials"],
+           "sha256": digest(p, "sha256"), "md5": digest(p, "md5"), "files": list(a.files), "root_suffix": a.root_suffix, "inputs_25_27": a.inputs_25_27,
+           "training": meta["training"], "trials": meta["trials"],
            "conifer_check": check, "test_figure": fig, "source": provenance(), "seconds": round(time.time() - t0, 1)}
     (work / "record.json").write_text(json.dumps(rec, indent=1))
     log(f"{q}: done ({time.time() - t0:.0f} s)")
 
 
-def model_meta(q, name, T, tr, va, train_ev, val_ev, losses, best, n_entries, w_sum, pos_frac):
+def model_meta(q, name, T, tr, va, train_ev, val_ev, losses, best, n_entries, w_sum, pos_frac, inputs_25_27):
     names = feature_names()
     trials = {"trials": len(losses), "validation_log_loss": {str(k): v for k, v in losses.items()}, "best_trial": int(best),
               "validation_log_loss_sd": float(np.std(list(losses.values())))}
@@ -319,7 +327,7 @@ def model_meta(q, name, T, tr, va, train_ev, val_ev, losses, best, n_entries, w_
         "missing_rule": "every non-finite input is -999 (ln(r / R) of a slot without a crossing included); the 38 head inputs carry "
                         "-999 for a missing value as the heads do",
         "inputs": {
-            "0-37": "the 38 head inputs (inputs 25-27: the replay definition, heads.replay_columns)",
+            "0-37": f"the 38 head inputs (inputs 25-27, {inputs_25_27}: {INPUTS_25_27[inputs_25_27]})",
             "38": "|d0| of the SmartPixels refit track (cm)",
             "39": "|d0| / max(sigma(d0), 1e-6), sigma(d0) = sqrt of the refit covariance's d0 entry (computed in double, stored float)",
             "40-45": "per crossed active surface j = 1..6 in ascending crossing radius r_j: ln(r_j / R) (double, stored float); -999 if fewer "
@@ -497,9 +505,8 @@ def finish(a):
             "sha256": rec["sha256"], "md5": rec["md5"], "n_trees": SR.ROUNDS, "n_features": len(feature_names()),
             "collection": COLLECTION, "detector_scenario": MASK, "quantization_scenario": q, "registry_key": rec["registry_key"],
             "head": "start_radius", "form": "reduced cumulative", "metadata": "inside the model file, key \"start_radius\"",
-            "inputs_25_27": "replay",
-            "inputs_definition": "heads.replay_columns: the chi2-increment totals (inputs 25-27) are float32 sums of the per-hit increments "
-                                 "rounded to 12 mantissa bits; input 28 is -999; then |d0|, |d0| / sigma(d0) and the 11 threshold inputs "
+            "inputs_25_27": rec.get("inputs_25_27", "replay"),
+            "inputs_definition": INPUTS_25_27[rec.get("inputs_25_27", "replay")] + "; then |d0|, |d0| / sigma(d0) and the 11 threshold inputs "
                                  "(the model file's \"start_radius\" block); every non-finite input -999",
             "real_refits": True,
             "training": {"sample": "enlarged prompt sample: canon_v5 TTbar files 1-3, 5, 7-10 and H->tautau files 1-5, 7, 8 "
@@ -528,6 +535,8 @@ def main():
     ap.add_argument("--check-entries", type=int, default=20000)
     ap.add_argument("--out", default=str(OUT))
     ap.add_argument("--work", default=str(WORK))
+    ap.add_argument("--root-suffix", default="", help="read the regenerated replay scans <scan root><suffix>")
+    ap.add_argument("--inputs-25-27", default="replay", choices=tuple(INPUTS_25_27))
     a = ap.parse_args()
     {"run": run, "finish": finish}[a.job](a)
 

@@ -7,6 +7,8 @@ section 2.7):
 
   python export_heads_q.py convert --masks AAAA --collection prompt [--out DIR]
   python export_heads_q.py check   --masks AAAA --collection prompt [--out DIR]
+  (--source, --trials-dir, --units: the npz models, their trial records and the replay scan they are checked on, for a
+  retrained set; --inputs-25-27 hitsum: the definition of inputs 25-27 of a set trained on the CMSSW definitions)
 
 check: the JSON files, read back as conifer and heads.Heads read them, give the npz models' margins on the inputs
 the replay scan stored for file 5 (every track); 38 features; no split on input 28 (index 27).
@@ -32,6 +34,10 @@ SCENARIOS = {"notruncfloat": "implemented_now", "truncfloat": "network_float", "
 HEADS = ("clean", "d0", "z0", "tanl", "rinv", "phi")
 WINDOWS = ("prompt", "displaced")
 SCAN_UNITS = Path("/Volumes/WDMac/smartpixels_scratch/spixbits/prompt_tracks_v2")
+INPUTS_25_27 = {"replay": "heads.replay_columns: the chi2-increment totals (inputs 25-27) are float32 sums of the per-hit increments "
+                          "rounded to 12 mantissa bits; input 28 is -999; a track without a refit has 0 crossings and -999 for inputs 29-31",
+                "hitsum": "the per-hit chi2 increments rounded to 12 mantissa bits as NanoAOD rounds them, the totals their float32 sum "
+                          "left to right in visit order; input 28 -999"}
 
 
 def digest(path, algo):
@@ -70,9 +76,9 @@ def convert(a):
         "missing_value": HD.MISSING, "models": {}}
     for mask in a.masks:
         for q, key in SCENARIOS.items():
-            src = SOURCE / f"{key}_{mask}.npz"
+            src = Path(a.source) / f"{key}_{mask}.npz"
             H = HD.Heads.from_npz(src, mask)
-            trial = json.load(open(TRIALS / mask / f"{key}.json"))
+            trial = json.load(open(Path(a.trials_dir) / mask / f"{key}.json"))
             for w in WINDOWS:
                 for h in HEADS:
                     M = H.models[(w, h)]
@@ -90,10 +96,8 @@ def convert(a):
                         "sha256": digest(p, "sha256"), "md5": digest(p, "md5"), "n_trees": len(trees), "n_features": 38,
                         "collection": a.collection, "detector_scenario": mask, "quantization_scenario": q,
                         "registry_key": key, "window": w, "head": h,
-                        "inputs_25_27": "replay",
-                        "inputs_definition": "heads.replay_columns: the chi2-increment totals (inputs 25-27) are float32 "
-                                             "sums of the per-hit increments rounded to 12 mantissa bits; input 28 is -999; a "
-                                             "track without a refit has 0 crossings and -999 for inputs 29-31",
+                        "inputs_25_27": a.inputs_25_27,
+                        "inputs_definition": INPUTS_25_27[a.inputs_25_27],
                         "real_refits": True,
                         "training": {"sample": "enlarged prompt sample: canon_v5 TTbar files 1-3, 5, 7-10 and H->tautau "
                                                "files 1-5, 7, 8 (844 training events)",
@@ -103,7 +107,7 @@ def convert(a):
                                                "window, best of 20 trials by validation information)"},
                         "conifer_vs_booster_max_abs_at_training": trial["model_file_vs_booster_max_abs"],
                         "source": {"npz": str(src), "npz_sha256": digest(src, "sha256"),
-                                   "repository": "ngtagger-train-spixbits", "trial_record": str(TRIALS / mask / f"{key}.json")}}
+                                   "repository": "ngtagger-train-spixbits", "trial_record": str(Path(a.trials_dir) / mask / f"{key}.json")}}
             print(f"converted {mask} {q} ({key}): 12 models", flush=True)
     man_path.write_text(json.dumps(man, indent=1))
     return check(a)
@@ -159,13 +163,14 @@ def check(a):
     man = json.load(open(out / "MANIFEST.json"))
     res = {}
     for mask in a.masks:
-        truth = np.load(SCAN_UNITS.parent / "prompt_tracks_v2" / "truth" / f"{mask}_f05_truth.npz")
+        units = Path(a.units)
+        truth = np.load(units / "truth" / f"{mask}_f05_truth.npz")
         for q, key in SCENARIOS.items():
-            unit = next(f for f in sorted((SCAN_UNITS / "units").glob(f"{mask}_f05_*.npz")) if f"{key}__inputs" in np.load(f).files)
+            unit = next(f for f in sorted((units / "units").glob(f"{mask}_f05_*.npz")) if f"{key}__inputs" in np.load(f).files)
             Z = np.load(unit)
             X = np.concatenate([truth["ot_inputs"], Z[f"{key}__inputs"]], 1).astype(np.float32)
             d0 = Z[f"{key}__a"][:, 4]
-            ref = HD.Heads.from_npz(SOURCE / f"{key}_{mask}.npz", mask).margins(X, d0)
+            ref = HD.Heads.from_npz(Path(a.source) / f"{key}_{mask}.npz", mask).margins(X, d0)
             HJ = read_json_heads(out, a.collection, mask, q)
             got = HJ.margins(X, d0)
             f32 = margins_float32(HJ, X, d0)
@@ -198,6 +203,10 @@ def main():
     ap.add_argument("--masks", nargs="+", default=["AAAA"])
     ap.add_argument("--collection", default="prompt", choices=("prompt", "ext"))
     ap.add_argument("--out", default=str(DEFAULT_OUT))
+    ap.add_argument("--source", default=str(SOURCE), help="the npz models (retrain_heads_q.py's models/)")
+    ap.add_argument("--trials-dir", default=str(TRIALS), help="their trial records (retrain_heads_q.py's trials/)")
+    ap.add_argument("--units", default=str(SCAN_UNITS), help="the replay scan of file 5 the check reads (truth/ and units/)")
+    ap.add_argument("--inputs-25-27", default="replay", choices=tuple(INPUTS_25_27))
     a = ap.parse_args()
     return {"convert": convert, "check": check}[a.job](a)
 
