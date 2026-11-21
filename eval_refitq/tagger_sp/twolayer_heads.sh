@@ -76,5 +76,31 @@ import sys; sys.path.insert(0, 'eval_refitq/spixbits'); import retrain_heads as 
       say "start-radius head done: $coll $*"
     done
     ;;
+  eval)
+    # the head quality beside AAAA / AAAI / IAAA (their existing models, read only), on every test event of each recipe
+    # and on the test events of the files the two-layer production has (H->tautau 4, 5, 7, 8 left out)
+    R=$B/results
+    mkdir -p $R
+    $PY -u eval_refitq/tagger_sp/twolayer_eval.py --kind cmssw --masks AAAA AAAI IAAA "$@" --out $R/heads_cmssw_quality.json >> "$LOG" 2>&1 \
+      || { say "eval cmssw FAILED"; exit 1; }
+    for coll in extended prompt; do
+      env=(TAGGER_SP_OUT=$B/tracks_$coll)
+      [ $coll = prompt ] && env+=(TAGGER_SP_COLLECTION=prompt)
+      env "${env[@]}" $PY -u eval_refitq/tagger_sp/twolayer_eval.py --kind retrained --masks AAAA AAAI IAAA "$@" \
+        --out $R/heads_retrained_quality_$coll.json >> "$LOG" 2>&1 || { say "eval retrained $coll FAILED"; exit 1; }
+      old=/Volumes/WDMac/smartpixels_scratch/tagger_v5$([ $coll = prompt ] && echo _prompt/heads_input)
+      envo=(TAGGER_SP_OUT=$old SPIXBITS_OUT_ROOT=$B/spixbits_existing)
+      [ $coll = prompt ] && envo+=(TAGGER_SP_COLLECTION=prompt)
+      # the existing start-radius heads: their report re-run on all their test events (must equal the published one),
+      # then on the common test events
+      env "${envo[@]}" $PY -u eval_refitq/spixbits/start_radius.py report --masks AAAA AAAI IAAA >> "$LOG" 2>&1 \
+        || { say "start-radius existing report $coll FAILED"; exit 1; }
+      mv $B/spixbits_existing/start_radius/$coll/report.json $R/start_radius_existing_all_$coll.json
+      env "${envo[@]}" SPIXBITS_EVAL_EXCLUDE="htt:4 htt:5 htt:7 htt:8" $PY -u eval_refitq/spixbits/start_radius.py report --masks AAAA AAAI IAAA >> "$LOG" 2>&1 \
+        || { say "start-radius existing common report $coll FAILED"; exit 1; }
+      mv $B/spixbits_existing/start_radius/$coll/report.json $R/start_radius_existing_common_$coll.json
+    done
+    say "eval done: $*"
+    ;;
   *) echo "unknown command $cmd" >&2; exit 2 ;;
 esac
