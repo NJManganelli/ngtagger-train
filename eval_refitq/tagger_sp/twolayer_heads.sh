@@ -154,7 +154,7 @@ import sys; sys.path.insert(0, 'eval_refitq/spixbits'); import retrain_heads as 
     # per fit file (skiprows N), then the fit, then the check on files 4 and 6
     sub=${cmd#skip}
     extra=(); [ $sub = rows ] && extra=(--files "$@"); [ $sub = check ] && extra=(--files 4 6)
-    WPC_CANON=$ST $PY -u eval_refitq/replay/twolayer_skip.py $sub --out $B/payload_v2 "${extra[@]}" >> "$LOG" 2>&1 \
+    WPC_CANON=$ST $PY -u eval_refitq/replay/twolayer_skip.py $sub --out $B/payload_v2 ${extra[@]+"${extra[@]}"} >> "$LOG" 2>&1 \
       || { say "skip $sub $* FAILED"; exit 1; }
     say "skip $sub done: $*"
     ;;
