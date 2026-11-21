@@ -33,11 +33,13 @@ for w in ("prompt", "displaced"):
     same = filecmp.cmp(f"{B}/repro_A/joint_heads/fits/AAAA/{w}/ref_0.json", f"{ref}/work/joint_heads/fits/AAAA/{w}/ref_0.json", shallow=False)
     print(f"repro booster AAAA/{w}: {'identical' if same else 'DIFFERENT'} to the deployed recipe's")
     ok &= same
-a, b = json.load(open(f"{B}/repro_A_export/models/MANIFEST.json")), json.load(open(f"{ref}/models/MANIFEST.json"))
-for k, v in a["models"].items():
-    same = v["sha256"] == b["models"][k]["sha256"]
-    print(f"repro model {k}: {'sha256 identical' if same else 'DIFFERENT'} to the staged model")
-    ok &= same
+# a conifer JSON records where and when it was written (config.output_dir, metadata): the model is everything else
+for k, v in json.load(open(f"{B}/repro_A_export/models/MANIFEST.json"))["models"].items():
+    x, y = json.load(open(f"{B}/repro_A_export/models/{v['file']}")), json.load(open(f"{ref}/models/{v['file']}"))
+    for m in (x, y):
+        m["config"].pop("output_dir"), m.pop("metadata")
+    print(f"repro model {k}: {'identical' if x == y else 'DIFFERENT'} to the staged model (output_dir, metadata aside)")
+    ok &= x == y
 print("REPRO", "PASS" if ok else "FAIL")
 raise SystemExit(0 if ok else 1)
 EOF

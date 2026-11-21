@@ -58,6 +58,9 @@ BANDS = [("0.01-0.1 cm", 0.01, 0.1), ("0.1-1 cm", 0.1, 1.0), ("1 cm to the first
 SIG_SLICES = [0, 1, 2, 4, 8, 1e9]                                   # slices of |d0| / sigma(d0)
 MED_SLICES = [np.log(0.01), np.log(0.02), np.log(0.1), np.log(1.0), np.log(60.0)]     # slices of the quoted median ln r
 ETA = [("|eta| < 1.1", 0, 1.1), ("1.1-1.8", 1.1, 1.8), ("1.8-2.4", 1.8, 2.5)]
+# SPIXBITS_EVAL_EXCLUDE: files whose test tracks the report leaves out, "sample:number ..." (e.g. "htt:4 htt:5"), so that
+# detector scenarios with different file sets are compared on the same test events
+EVAL_EXCLUDE = {(t.split(":")[0], int(t.split(":")[1])) for t in os.environ.get("SPIXBITS_EVAL_EXCLUDE", "").split()}
 
 
 def event_key(evid):
@@ -102,10 +105,11 @@ def load(mask):
     ex = [dict(np.load(DH.extra(s, mask, n, p))) for s, n, p in man["files"]]
     for k in ("r_prod", "k0s", "sig_d0"):
         T["x_" + k] = np.concatenate([e[k] for e in ex])
-    key, slots, radii = [], [], []
+    key, slots, radii, excl = [], [], [], []
     for s, n, p in man["files"]:
         _, ntrk, evid = B.load_tracks(os.path.join(C.cache_dir("tracks"), C.tag(s, mask, n) + ".npz"))
         key.append(np.repeat(event_key(np.asarray(evid)), ntrk))
+        excl.append(np.full(int(ntrk.sum()), (s, n) in EVAL_EXCLUDE))
         if coll == "refit" and (s, n) not in RH.LEFT_OUT:
             h = np.load(surface_inputs(s, mask, n, p))
             slots.append(h["slots"]), radii.append(h["radii"])
@@ -114,6 +118,7 @@ def load(mask):
             slots.append(np.full((m, len(D.input_names("start")) if coll == "refit" else 0), np.nan, np.float32))
             radii.append(np.full((m, D.N_SLOTS), np.nan, np.float32))
     T["x_key"], T["x_slots"], T["x_radii"] = np.concatenate(key), np.concatenate(slots), np.concatenate(radii).astype(np.float64)
+    T["x_eval_excluded"] = np.concatenate(excl)
     d0 = np.abs(T["r_d0"] if coll == "refit" else T["b_d0"])
     T["x_absd0"], T["x_sig"] = d0, d0 / np.maximum(T["x_sig_d0"], 1e-6)
     T["x_track"] = np.column_stack([J.features(T, coll), d0, T["x_sig"]]).astype(np.float32)
@@ -327,7 +332,7 @@ def report(a):
     for mask in a.masks:
         T = load(mask)
         trials = json.load(open(OUT / "trials.json"))
-        te = T["_test"] & ~T["_left_out"]
+        te = T["_test"] & ~T["_left_out"] & ~T["x_eval_excluded"]
         idx = np.flatnonzero(te)
         ev, inv = np.unique(T["x_key"][idx], return_inverse=True)
         rng = np.random.default_rng(5)
@@ -357,7 +362,8 @@ def report(a):
             out["forms"][form] = e
         res[mask] = out
         print(C.COLLECTION, mask, "done", flush=True)
-    json.dump({"collection": C.COLLECTION, "errors": "event bootstrap (200) of the test events (+) spread over the trials", "masks": res},
+    json.dump({"collection": C.COLLECTION, "errors": "event bootstrap (200) of the test events (+) spread over the trials",
+               "test_files_left_out": sorted(f"{s}:{n}" for s, n in EVAL_EXCLUDE), "masks": res},
               open(OUT / "report.json", "w"), indent=1)
 
 
