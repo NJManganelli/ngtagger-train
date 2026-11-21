@@ -12,11 +12,13 @@
 set -u
 PY=${TAGGER_PY:-/Users/nmangane/smartpixels/ngtagger-train/.pixi/envs/default/bin/python}
 B=/Volumes/WDMac/smartpixels_scratch/two_layer_heads
-# TWOLAYER_STUDY_TIER: the two-layer study tier the job reads (default: the first production; AAII / IAAI on payload v2:
-# $B/study_tier_v2)
+# TWOLAYER_STUDY_TIER: the two-layer study tier the job reads for the scenarios TWOLAYER_STUDY_TIER_MASKS (default: the
+# first production, every two-layer scenario; $B/study_tier_v2 holds AAII / IAAI on the refit tables with their two
+# skip-price entries, so there the default is those two and IIAA keeps the first production)
 ST=${TWOLAYER_STUDY_TIER:-$B/study_tier}
+STM=${TWOLAYER_STUDY_TIER_MASKS:-$([ "$ST" = "$B/study_tier" ] && echo "AAII IAAI IIAA" || echo "AAII IAAI")}
 export PYTHONPATH=$PWD/src TAGGER_SP_SPLIT_REFERENCE=$B/split_reference_canon_v5.json NTHREAD=2 JSON_ROOT=/opt/homebrew/include \
-  TAGGER_SP_TWO_LAYER_DIR=$ST
+  TAGGER_SP_TWO_LAYER_DIR=$ST TAGGER_SP_TWO_LAYER_DIR_MASKS="$STM"
 mkdir -p $B/logs
 LOG=$B/logs/heads.log
 say() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
@@ -104,6 +106,9 @@ import sys; sys.path.insert(0, 'eval_refitq/spixbits'); import retrain_heads as 
     Q=$S/heads_retrained_per_quantization_prompt_enlarged
     mkdir -p $Q
     [ -f $Q/event_split.npz ] || cp $OLD/heads_retrained_per_quantization_prompt_enlarged/event_split.npz $Q/event_split.npz
+    for m in "$@"; do                      # the replay reads every scenario of the job from WPC_CANON
+      case " $STM " in *" $m "*) ;; *) say "quant: $m is not read from $ST"; exit 1 ;; esac
+    done
     export SPIXBITS_OUT=$S SPIXBITS_EXT_ROOT=$B/scans WPC_CANON=$ST
     # AAII / IAAI on the refit tables with their two skip-price bins: the replay reads the same cut file
     [ "$ST" != "$B/study_tier" ] && export SPIXBITS_CUT_FILE=$B/payload_v2/wpc_cuts_c1b_v2.json

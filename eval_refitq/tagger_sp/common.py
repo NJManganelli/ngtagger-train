@@ -96,8 +96,12 @@ BASELINE_MASK = "IIII"
 TWO_LAYER_MASKS = ("AAII", "IAAI", "IIAA")
 # the SP masks read canon_v5 (refit v3); IIII reads canon_v4 (canon_v5 has none: see the docstring)
 CANON = {"sp": "/Volumes/WDMac/smartpixels_scratch/canon_v5", BASELINE_MASK: "/Volumes/WDMac/smartpixels_scratch/canon_v4",
-         # TAGGER_SP_TWO_LAYER_DIR: another production of the two-layer scenarios (AAII / IAAI on refit payload v2)
-         "two_layer": os.environ.get("TAGGER_SP_TWO_LAYER_DIR", "/Volumes/WDMac/smartpixels_scratch/two_layer_heads/study_tier")}
+         "two_layer": "/Volumes/WDMac/smartpixels_scratch/two_layer_heads/study_tier"}
+# TAGGER_SP_TWO_LAYER_DIR: another production of some two-layer scenarios (AAII / IAAI on the refit tables with their two
+# skip-price entries), read for the scenarios in TAGGER_SP_TWO_LAYER_DIR_MASKS (default: all three); the others keep
+# the first production
+TWO_LAYER_DIR = os.environ.get("TAGGER_SP_TWO_LAYER_DIR", CANON["two_layer"])
+TWO_LAYER_DIR_MASKS = tuple(os.environ.get("TAGGER_SP_TWO_LAYER_DIR_MASKS", " ".join(TWO_LAYER_MASKS)).split())
 # TAGGER_SP_SPLIT_REFERENCE (canonical tier): a JSON {sample: {file number: [[run, lumi, event], ...]}} of the full canon
 # event list. The test and validation events are then chosen on that list and looked up by event identity, so a run
 # whose files are a subset of the canon files (the two-layer scenarios: H->tautau files 4, 5, 7, 8 are missing) gives
@@ -202,8 +206,11 @@ def groups_for(mask: str) -> list[str]:
 
 
 def sample_dir(sample: str, mask: str) -> str:
-    key = BASELINE_MASK if mask == BASELINE_MASK else "two_layer" if mask in TWO_LAYER_MASKS else "sp"
-    return os.path.join(CANON[key], SAMPLES[sample][0])
+    if mask in TWO_LAYER_DIR_MASKS:
+        root = TWO_LAYER_DIR
+    else:
+        root = CANON[BASELINE_MASK if mask == BASELINE_MASK else "two_layer" if mask in TWO_LAYER_MASKS else "sp"]
+    return os.path.join(root, SAMPLES[sample][0])
 
 
 def path(sample: str, mask: str, n: int) -> str:
