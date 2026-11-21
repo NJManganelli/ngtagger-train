@@ -35,14 +35,17 @@ FAMILY = "canonical"            # the replay reads the extended tables under the
 
 
 def round_mantissa(x, bits=12):
-    """A float32 with its mantissa rounded to `bits` bits (NanoAOD's reduceMantissaToNbitsRounding)."""
+    """A float32 with its mantissa rounded to `bits` bits as NanoAOD's MiniFloatConverter::reduceMantissaToNbitsRounding
+    does: when the highest dropped bit is set, the kept mantissa field is incremented only if it is below 2^bits - 2
+    (saturation: no carry into the exponent); otherwise the dropped bits are cleared. Finite non-zero values only; the
+    sign is kept."""
     x = np.ascontiguousarray(x, np.float32)
-    i = x.view(np.int32).astype(np.int64)
+    u = x.view(np.uint32)
     shift = 23 - bits
-    mask = (1 << shift) - 1
-    half = 1 << (shift - 1)
-    out = np.where((i & mask) != 0, ((i + half) >> shift) << shift, i)      # exact values are kept
-    out = np.where(np.isfinite(x) & (x != 0), out, i).astype(np.int32)
+    mant = (u & np.uint32(0x007FFFFF)) >> np.uint32(shift)
+    up = ((u & np.uint32(1 << (shift - 1))) != 0) & (mant < np.uint32((1 << bits) - 2))
+    out = (u & np.uint32(0xFF800000)) | ((mant + up.astype(np.uint32)) << np.uint32(shift))
+    out = np.where(np.isfinite(x) & (x != 0), out, u).astype(np.uint32)
     return out.view(np.float32).astype(np.float64)
 
 
@@ -175,7 +178,10 @@ def replay_columns(S, ctx_a, out, T_stored, kpt, cfg, alpha_sent=True):
     T["r_spixLayerHitMask"] = cnt(np.where(acc, 1 << np.maximum(bit, 0), 0).sum(1))
     T["r_spixMaxWindowMult"] = cnt(np.where(rec["visited"], rec["ncand"], 0).max(1))
     for i, c in enumerate(("X", "Y", "Alpha")):
-        T[f"r_spixChi2Inc{c}Tot"] = np.where(refit, chi2[:, :, i].astype(np.float32).sum(1, dtype=np.float32), 0.0).astype(np.float64)
+        tot = np.zeros(n, np.float32)
+        for j in range(chi2.shape[1]):                      # left to right, as CMSSW sums
+            tot = tot + chi2[:, j, i].astype(np.float32)
+        T[f"r_spixChi2Inc{c}Tot"] = np.where(refit, tot, 0.0).astype(np.float64)
     T["r_spixChi2ITAtOT"] = np.full(n, MISSING)
     # the accepted hits against the final helix (same module only)
     t_, j_ = np.nonzero(acc)
