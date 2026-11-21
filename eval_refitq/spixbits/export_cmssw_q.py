@@ -56,6 +56,11 @@ def sha256(path):
     return h.hexdigest()
 
 
+def md5(path):
+    """The checksum the CMSSW loaders verify (FWCore/Utilities Digest)."""
+    return hashlib.md5(open(path, "rb").read()).hexdigest()
+
+
 def git_head():
     """The commit the code runs from: the lane's frozen-copy manifest (with a note if the copy differs from it), else git."""
     job = os.environ.get("SP_JOB_DIR")
@@ -263,8 +268,9 @@ def export(a):
         for name, cols in big.items():
             write_tree(f, name, {k: np.asarray(v) for k, v in cols.items()})
     files = sorted(p for p in pay.iterdir() if p.name != "manifest.json")
-    man = {"what": "the SmartPixels output emulation payload (quantization scenarios truncfloat, trunc4744, trunc4444)",
-           "version": "v1", "files": {p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in files},
+    man = {"schema": "spix-outputs-payload/1",
+           "what": "the SmartPixels output emulation payload (quantization scenarios truncfloat, trunc4744, trunc4444)",
+           "version": "v1", "files": {p.name: {"sha256": sha256(p), "md5": md5(p), "bytes": p.stat().st_size} for p in files},
            "provenance": {"repository": "ngtagger-train-spixbits", "branch": "spixbits", "commit": git_head(),
                           "exporter": "eval_refitq/spixbits/export_cmssw_q.py",
                           "sources": {"cache/link_tables.json": sha256(ST.CACHE / "link_tables.json"),
