@@ -105,6 +105,8 @@ import sys; sys.path.insert(0, 'eval_refitq/spixbits'); import retrain_heads as 
     mkdir -p $Q
     [ -f $Q/event_split.npz ] || cp $OLD/heads_retrained_per_quantization_prompt_enlarged/event_split.npz $Q/event_split.npz
     export SPIXBITS_OUT=$S SPIXBITS_EXT_ROOT=$B/scans WPC_CANON=$ST
+    # AAII / IAAI on the refit tables with their two skip-price bins: the replay reads the same cut file
+    [ "$ST" != "$B/study_tier" ] && export SPIXBITS_CUT_FILE=$B/payload_v2/wpc_cuts_c1b_v2.json
     points="implemented_now network_float alloc_4444 up_y_7b"
     SPIXBITS_EXT_ONLY="$points" $PY -u eval_refitq/spixbits/ext_scan.py supervise --version p2 --workers 3 --files 5 7 8 9 10 --scen "$@" >> "$LOG" 2>&1 \
       || { say "quant scan p2 FAILED"; exit 1; }

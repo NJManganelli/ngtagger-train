@@ -20,6 +20,9 @@ os.environ.setdefault("WPC_CANON", CANON_V5)
 os.environ["WPC_KPT"] = "cmssw"
 os.environ["WPC_ANGLE_TABLE"] = str(PAYLOAD / "angle_table_v1a1e_canon_v3.json")
 os.environ["WPC_GEOMETRY"] = str(PAYLOAD / "spix_module_geometry_D121.json")
+# SPIXBITS_CUT_FILE: another cut file for the skip price (the refit tables with the two AAII / IAAI skip-price bins,
+# doc-archive/two-layer-track-heads/PLAN_payload_v2.md); default the one canon_v5 was produced with
+CUT_FILE = os.environ.get("SPIXBITS_CUT_FILE", str(PAYLOAD / "wpc_cuts_c1b_v1.json"))
 
 HERE = Path(__file__).resolve().parent
 for p in (HERE.parent / "replay", HERE.parent / "combinatorics", HERE):
@@ -57,7 +60,7 @@ def tools(cfg):
                         material=str(PAYLOAD / "disc_material_v1.json"), disc_scale=scale)
     t = AR.Tools(cfg, calibration=str(PAYLOAD / "refit_calibration_v3.json"),
                     angle_table=str(PAYLOAD / "angle_table_v1a1e_canon_v3.json"),
-                    cuts=CU.Cuts.load(str(PAYLOAD / "wpc_cuts_c1b_v1.json")), disc=disc,
+                    cuts=CU.Cuts.load(CUT_FILE), disc=disc,
                     seed_model=SMOD.SeedModel(str(PAYLOAD / "seed_model_v1.json")))
     with open(HERE / "sizeblind_R_v3.json") as fh:          # the size-blind position errors (fit_sizeblind.py)
         t.sizeblind = json.load(fh)
