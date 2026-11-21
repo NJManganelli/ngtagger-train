@@ -6,7 +6,8 @@ scenarios simultaneously in the CMSSW nano (doc-archive/four-variant-embedding/P
 
 Payload (DIR/smartpixels_outputs/v1/):
   network_library.root   the full-MLP network's residual library in the draw order of emulate.Network (a stable sort by
-                         true-angle cell): TTree "library" (rcotA, rcotB float32; row = the npz row), TTree "cells" (2,900
+                         true-angle cell): TTree "library" (rcotA, rcotB float32; entry i = npz row Network.order[i];
+                         a draw's index is reported as this draw-order position), TTree "cells" (2,900
                          entries: start, count, remap = the cell a draw uses: itself with >= 20 entries, else the nearest
                          populated cell of emulate.Network)
   emulator.json          constants (sub-area, cap, cell edges as exact doubles, salts, the pT constant, stored bit widths,
@@ -184,8 +185,7 @@ def export(a):
     # the library in draw order
     cells = remap_table(net)
     with uproot.recreate(pay / "network_library.root") as f:
-        f["library"] = {"rcotA": net.rA[net.order].astype(np.float32), "rcotB": net.rB[net.order].astype(np.float32),
-                        "row": net.order.astype(np.int32)}
+        f["library"] = {"rcotA": net.rA[net.order].astype(np.float32), "rcotB": net.rB[net.order].astype(np.float32)}
         f["cells"] = {"start": net.starts[:-1].astype(np.int64), "count": net.counts.astype(np.int64), "remap": cells.astype(np.int32)}
     assert np.array_equal(net.rA[net.order].astype(np.float32).astype(np.float64), net.rA[net.order])
     reg = json.load(open(HERE / "arms.json"))
@@ -237,7 +237,10 @@ def export(a):
     r = np.hypot(geo["origin"][m, 0], geo["origin"][m, 1]) + rng.normal(0, 0.05, 10000)
     z = geo["origin"][m, 2] + rng.normal(0, 0.5, 10000)
     pt = EM.pt_from_bending_angle(cb, phi, r, z, geo["ex"][m], geo["ez"][m])
-    big = {"draw": {"cotA_true": tA, "cotB_true": tB, "u": u, "row": j.astype(np.int64), "exact": exact.astype(np.int8)},
+    inv = np.empty_like(net.order)
+    inv[net.order] = np.arange(len(net.order))
+    big = {"draw": {"cotA_true": tA, "cotB_true": tB, "u": u, "row": j.astype(np.int64), "position": inv[j].astype(np.int64),
+                    "exact": exact.astype(np.int8)},
            "pt": {"cot_bend": cb, "phi": phi, "r": r, "z": z, "ex0": geo["ex"][m, 0], "ex1": geo["ex"][m, 1], "ex2": geo["ex"][m, 2],
                   "ez0": geo["ez"][m, 0], "ez1": geo["ez"][m, 1], "ez2": geo["ez"][m, 2], "pt": pt}}
     big.update(lookup_refs(S, specs, rng))
@@ -375,8 +378,8 @@ def verify(a):
     c = C["remap"][ia * nb + ib]
     pos = C["start"][c] + (D["u"] * C["count"][c]).astype(np.int64)
     j_ref, _ = S.net.draw(D["cotA_true"], D["cotB_true"], D["u"])
-    res = {"draws": len(pos), "draw_rows_identical": float((L["row"][pos] == j_ref).mean()),
-           "draw_rows_match_reference_file": float((L["row"][pos] == D["row"]).mean()),
+    res = {"draws": len(pos), "draw_rows_identical": float((S.net.order[pos] == j_ref).mean()),
+           "draw_rows_match_reference_file": float((S.net.order[pos] == D["row"]).mean()),
            "residuals_identical": float(((L["rcotA"][pos].astype(np.float64) == S.net.rA[j_ref])
                                          & (L["rcotB"][pos].astype(np.float64) == S.net.rB[j_ref])).mean())}
     LT2 = EM.LinkTables(pay / "link_tables.json")
