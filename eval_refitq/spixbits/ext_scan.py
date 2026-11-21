@@ -97,6 +97,10 @@ COLLECTIONS = {"v1": "extended", "v2": "extended", "p2": "prompt", "p2x": "promp
                "x3": "extended"}
 ROOTS.update(p4="/Volumes/WDMac/smartpixels_scratch/spixbits/prompt_tracks_v4", p4z="/Volumes/WDMac/smartpixels_scratch/spixbits/prompt_tracks_v4z")
 COLLECTIONS.update(p4="prompt", p4z="prompt")
+# SPIXBITS_EXT_ROOT: another folder for every version's scan (each in a sub-folder of its usual name), e.g. a detector
+# scenario scanned apart from the shipped scans
+if os.environ.get("SPIXBITS_EXT_ROOT"):
+    ROOTS = {k: (str(Path(os.environ["SPIXBITS_EXT_ROOT"]) / Path(v).name) if v else v) for k, v in ROOTS.items()}
 SURFACE_VERSIONS = ("p3", "x3")
 TP_EXTRA = ("pdgId", "vz", "phi")          # beside the replay's tracking-particle columns, for the K0S flag
 

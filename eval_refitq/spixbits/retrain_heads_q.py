@@ -82,9 +82,14 @@ def wait_for(path):
         time.sleep(60)
 
 
+# SPIXBITS_ABSENT_FILES: files of the version a detector scenario does not have (numbers as in files(), space separated):
+# left out of its training and evaluation (the two-layer scenarios lack H->tautau files 4, 5, 7, 8)
+ABSENT = {int(x) for x in os.environ.get("SPIXBITS_ABSENT_FILES", "").split()}
+
+
 def files():
     """The files of this version (H->tautau file n as 100 + n)."""
-    return list(SCAN_FILES) + (list(P2X_FILES) if VERSION == "p2x" else [])
+    return [f for f in list(SCAN_FILES) + (list(P2X_FILES) if VERSION == "p2x" else []) if f not in ABSENT]
 
 
 def split():
