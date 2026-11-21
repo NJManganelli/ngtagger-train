@@ -67,6 +67,12 @@ def git_head():
     return r.stdout.strip()
 
 
+def write_tree(f, name, cols):
+    """A TTree (uproot's dict assignment writes an RNTuple since uproot 5.7)."""
+    f.mktree(name, {k: v.dtype for k, v in cols.items()})
+    f[name].extend(cols)
+
+
 def remap_table(net):
     """Per cell (a * nb + b), the cell emulate.Network.draw uses."""
     EM = __import__("emulate")
@@ -184,9 +190,10 @@ def export(a):
     net, geo = S.net, S.geo
     # the library in draw order
     cells = remap_table(net)
-    with uproot.recreate(pay / "network_library.root") as f:
-        f["library"] = {"rcotA": net.rA[net.order].astype(np.float32), "rcotB": net.rB[net.order].astype(np.float32)}
-        f["cells"] = {"start": net.starts[:-1].astype(np.int64), "count": net.counts.astype(np.int64), "remap": cells.astype(np.int32)}
+    with uproot.recreate(pay / "network_library.root", compression=uproot.ZLIB(6)) as f:
+        write_tree(f, "library", {"rcotA": net.rA[net.order].astype(np.float32), "rcotB": net.rB[net.order].astype(np.float32)})
+        write_tree(f, "cells", {"start": net.starts[:-1].astype(np.int64), "count": net.counts.astype(np.int64),
+                                "remap": cells.astype(np.int32)})
     assert np.array_equal(net.rA[net.order].astype(np.float32).astype(np.float64), net.rA[net.order])
     reg = json.load(open(HERE / "arms.json"))
     specs = {x["name"]: x["spec"] for x in reg["arms"]}
@@ -245,9 +252,9 @@ def export(a):
                   "ez0": geo["ez"][m, 0], "ez1": geo["ez"][m, 1], "ez2": geo["ez"][m, 2], "pt": pt}}
     big.update(lookup_refs(S, specs, rng))
     big.update(sum_refs(S, specs))
-    with uproot.recreate(ref / "unit_reference_q.root") as f:
+    with uproot.recreate(ref / "unit_reference_q.root", compression=uproot.ZLIB(6)) as f:
         for name, cols in big.items():
-            f[name] = {k: np.asarray(v) for k, v in cols.items()}
+            write_tree(f, name, {k: np.asarray(v) for k, v in cols.items()})
     files = sorted(p for p in pay.iterdir() if p.name != "manifest.json")
     man = {"what": "the SmartPixels output emulation payload (quantization scenarios truncfloat, trunc4744, trunc4444)",
            "version": "v1", "files": {p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in files},
