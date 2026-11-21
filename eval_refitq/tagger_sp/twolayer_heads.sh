@@ -58,7 +58,7 @@ import sys; sys.path.insert(0, 'eval_refitq/spixbits'); import retrain_heads as 
     ;;
   retrained)
     for coll in extended prompt; do
-      env=(TAGGER_SP_OUT=$B/tracks_$coll TAGGER_SP_MASKS="$*" SPIXBITS_OUT_ROOT=$B/spixbits)
+      env=(TAGGER_SP_OUT=$B/tracks_$coll TAGGER_SP_MASKS="$*" SPIXBITS_OUT=$B/spixbits)
       [ $coll = prompt ] && env+=(TAGGER_SP_COLLECTION=prompt)
       env "${env[@]}" $PY -u eval_refitq/spixbits/retrain_heads.py --prepare --masks "$@" --trials 20 >> "$LOG" 2>&1 \
         || { say "retrained $coll FAILED"; exit 1; }
@@ -67,7 +67,7 @@ import sys; sys.path.insert(0, 'eval_refitq/spixbits'); import retrain_heads as 
     ;;
   start)
     for coll in extended prompt; do
-      env=(TAGGER_SP_OUT=$B/tracks_$coll TAGGER_SP_MASKS="$*" SPIXBITS_OUT_ROOT=$B/spixbits)
+      env=(TAGGER_SP_OUT=$B/tracks_$coll TAGGER_SP_MASKS="$*" SPIXBITS_OUT=$B/spixbits)
       [ $coll = prompt ] && env+=(TAGGER_SP_COLLECTION=prompt)
       for step in train report; do
         env "${env[@]}" $PY -u eval_refitq/spixbits/start_radius.py $step --masks "$@" --trials 5 >> "$LOG" 2>&1 \
@@ -89,7 +89,7 @@ import sys; sys.path.insert(0, 'eval_refitq/spixbits'); import retrain_heads as 
       env "${env[@]}" $PY -u eval_refitq/tagger_sp/twolayer_eval.py --kind retrained --masks AAAA AAAI IAAA "$@" \
         --out $R/heads_retrained_quality_$coll.json >> "$LOG" 2>&1 || { say "eval retrained $coll FAILED"; exit 1; }
       old=/Volumes/WDMac/smartpixels_scratch/tagger_v5$([ $coll = prompt ] && echo _prompt/heads_input)
-      envo=(TAGGER_SP_OUT=$old SPIXBITS_OUT_ROOT=$B/spixbits_existing)
+      envo=(TAGGER_SP_OUT=$old SPIXBITS_OUT=$B/spixbits_existing)
       [ $coll = prompt ] && envo+=(TAGGER_SP_COLLECTION=prompt)
       # the existing start-radius heads: their report re-run on all their test events (must equal the published one),
       # then on the common test events
