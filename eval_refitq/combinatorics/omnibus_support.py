@@ -139,10 +139,27 @@ def flat_table_src(blob, table):
     return m.group(1).decode() if m else None
 
 
-def producer_params(blob, track_table):
-    """Parameters of the L1SmartPixelsTrackProducer behind `track_table`, or None."""
-    lab = flat_table_src(blob, track_table)
-    return (lab, module_params(blob, lab)) if lab else (None, None)
+def flat_table_srcs(blob, table):
+    """Labels of every producer a flat table named `table` is written from (a streamlined job's file carries the whole
+    job's configuration: one such table producer per detector scenario)."""
+    return [m.group(1).decode() for m in re.finditer(
+        rb"@module_type=\+Z\(L1TTTrackFlatTableProducer[\x00 ]?\);[^>]*?name=\+Z\(" + re.escape(table.encode())
+        + rb"[\x00 ]?\);[^>]*?src=\+t\(([^:)]+)", blob)]
+
+
+def producer_params(blob, track_table, mask=None):
+    """Parameters of the L1SmartPixelsTrackProducer behind `track_table`, or None. Several candidates (a streamlined
+    job's file): the one whose smartPixelsActiveLayers is `mask` ("1100" form); refused without a mask or when not
+    exactly one matches."""
+    labs = list(dict.fromkeys(flat_table_srcs(blob, track_table)))
+    if len(labs) <= 1:
+        lab = labs[0] if labs else None
+        return (lab, module_params(blob, lab)) if lab else (None, None)
+    cands = [(lab, module_params(blob, lab)) for lab in labs]
+    pick = [c for c in cands if mask is not None and c[1].get("smartPixelsActiveLayers") == mask]
+    if len(pick) != 1:
+        raise RuntimeError(f"{len(labs)} producers behind {track_table} and {len(pick)} with activeLayers {mask!r}")
+    return pick[0]
 
 
 def rechit_params(blob):

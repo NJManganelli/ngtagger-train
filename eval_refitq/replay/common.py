@@ -8,6 +8,7 @@ stored results up to 2026-10-16 were made on canon_v3.
 from __future__ import annotations
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -95,7 +96,11 @@ def producer_config(path) -> dict:
     """The refit producer's configuration (ORP.PRODUCER_DEFAULTS keys plus the guards the
     mirror needs) read from the file's ParameterSets; a missing producer is an error."""
     table = file_branch(SP_TRACK + "_x").rpartition("_")[0]
-    lab, params = OSU.producer_params(OSU.pset_blob(str(path)), table)
+    # a streamlined job's file carries every scenario's producer: the file's own one is named by the canon file name
+    # (spstudy_<mask>_...) and checked against the file's accepted refit hits
+    m = re.match(r"spstudy_([AI]{4})_", Path(path).name)
+    bits = m.group(1).replace("A", "1").replace("I", "0") if m else None
+    lab, params = OSU.producer_params(OSU.pset_blob(str(path)), table, bits)
     if not params:
         raise SystemExit(f"{path}: no L1SmartPixelsTrackProducer behind {table}")
     cfg = dict(ORP.PRODUCER_DEFAULTS, **OSU.refit_producer_config(params))
@@ -108,6 +113,14 @@ def producer_config(path) -> dict:
                 "otNPar": int(params["seedlessRefitOTNPar"]),
                 "activeLayers": params.get("smartPixelsActiveLayers"),
                 "discScope": params.get("seedlessRefitDiscScope")})
+    if bits is not None and len(OSU.flat_table_srcs(OSU.pset_blob(str(path)), table)) > 1:
+        hit = file_branch(REFIT_HIT + "_x").rpartition("_")[0]
+        t = uproot.open(str(path))["Events"]
+        lay = np.concatenate(t[f"{hit}_layer"].array(library="np", entry_stop=10))
+        acc = np.concatenate(t[f"{hit}_hitAccepted"].array(library="np", entry_stop=10)).astype(bool)
+        active = {k + 1 for k in range(4) if bits[k] == "1"} | {k + 11 for k in range(4) if bits[k] == "1"}
+        if not set(lay[acc].tolist()) <= active:
+            raise RuntimeError(f"{path}: accepted refit hits outside the active surfaces of {mask_of(cfg)}")
     return cfg
 
 
