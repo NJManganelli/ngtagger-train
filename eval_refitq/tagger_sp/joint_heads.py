@@ -444,8 +444,14 @@ def features(T, coll):
     """The existing heads' feature matrix, with missing values at MISSING."""
     from ngtagger.train import trackmva as tm
 
-    X, _ = tm.feature_matrix(T, coll)
-    return np.where(np.isnan(X), MISSING, X)
+    X, names = tm.feature_matrix(T, coll)
+    X = np.where(np.isnan(X), MISSING, X)
+    # CMSSW fills spixChi2ITAtOT in refit v3 since d213d18 (after canon_v5); the deployed heads were trained on canon_v5,
+    # where it is the sentinel on every track. Kept at the sentinel so that every detector scenario's heads read the
+    # same inputs (trees never split on a constant, so the CMSSW evaluation of the filled column is unaffected).
+    if "spixChi2ITAtOT" in names:
+        X[:, names.index("spixChi2ITAtOT")] = MISSING
+    return X
 
 
 def stage_extra(masks):

@@ -46,7 +46,7 @@ import displacement as D             # noqa: E402
 import displacement_heads as DH      # noqa: E402  (tagger_sp modules; the truth cache of the earlier versions)
 from displacement_heads import C, J, RH   # noqa: E402
 
-OUT = Path.home() / "smartpixels/scratch_local/spixbits/start_radius" / C.COLLECTION
+OUT = RH.ROOT / "start_radius" / C.COLLECTION
 MASKS = ["IIII", "AAAA", "AAAI", "IAAA"]
 XGB = {"tree_method": "hist", "max_depth": 4, "eta": 0.1, "nthread": 2}
 ROUNDS = 150

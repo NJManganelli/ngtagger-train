@@ -48,7 +48,7 @@ import displacement as D    # noqa: E402
 import joint_heads as J     # noqa: E402
 import retrain_heads as RH  # noqa: E402
 
-OUT = Path.home() / "smartpixels/scratch_local/spixbits/displacement_heads" / C.COLLECTION
+OUT = RH.ROOT / "displacement_heads" / C.COLLECTION
 MASKS = ["AAAA", "AAAI", "IAAA"]
 V1_EDGES = np.array([2.85, 5.95, 10.3, 14.5])             # cm: the first version's class boundaries
 R_PROMPT = 1.0                                            # cm: "produced inside 1 cm"

@@ -87,10 +87,21 @@ if COLLECTION == "prompt":                 # its own folders, one per quantizati
     _DEFAULT_OUT += "_prompt/" + (QUANT or "implemented_now") + HEADSETS[HEADSET] \
         + ("_reencoded" if CANDIDATES == "reencoded" else "")
 OUT = os.environ.get("TAGGER_SP_OUT", _DEFAULT_OUT)
-MASKS = ["IIII", "AAAA", "AAAI", "IAAA"]       # IIII = OT baseline (passthrough)
+# TAGGER_SP_MASKS: the masks of a run (space separated; default the four below). The file set of a run is the files
+# finished for every one of them (freeze_fileset).
+MASKS = os.environ.get("TAGGER_SP_MASKS", "IIII AAAA AAAI IAAA").split()       # IIII = OT baseline (passthrough)
 BASELINE_MASK = "IIII"
+# the two-layer detector scenarios: the canon_v5 recipe on the same input events, produced later with the CMSSW tip of
+# 2026-11-20 (streamlined job; doc-archive/two-layer-track-heads/README.md)
+TWO_LAYER_MASKS = ("AAII", "IAAI", "IIAA")
 # the SP masks read canon_v5 (refit v3); IIII reads canon_v4 (canon_v5 has none: see the docstring)
-CANON = {"sp": "/Volumes/WDMac/smartpixels_scratch/canon_v5", BASELINE_MASK: "/Volumes/WDMac/smartpixels_scratch/canon_v4"}
+CANON = {"sp": "/Volumes/WDMac/smartpixels_scratch/canon_v5", BASELINE_MASK: "/Volumes/WDMac/smartpixels_scratch/canon_v4",
+         "two_layer": "/Volumes/WDMac/smartpixels_scratch/two_layer_heads/study_tier"}
+# TAGGER_SP_SPLIT_REFERENCE (canonical tier): a JSON {sample: {file number: [[run, lumi, event], ...]}} of the full canon
+# event list. The test and validation events are then chosen on that list and looked up by event identity, so a run
+# whose files are a subset of the canon files (the two-layer scenarios: H->tautau files 4, 5, 7, 8 are missing) gives
+# every event it has the role it has in the full-sample runs. Each file must hold exactly its reference file's events.
+SPLIT_REFERENCE = os.environ.get("TAGGER_SP_SPLIT_REFERENCE", "")
 SAMPLES = {   # sample: (sub-directory of the canon folder, file pattern, file numbers or None = every one present)
     "ttbar": ("", "spstudy_{mask}_f{n:02d}_100ev.root", range(1, 11)),
     "htt": ("htt", "spstudy_{mask}_htt_f{n:02d}.root", None),
@@ -190,7 +201,8 @@ def groups_for(mask: str) -> list[str]:
 
 
 def sample_dir(sample: str, mask: str) -> str:
-    return os.path.join(CANON[BASELINE_MASK if mask == BASELINE_MASK else "sp"], SAMPLES[sample][0])
+    key = BASELINE_MASK if mask == BASELINE_MASK else "two_layer" if mask in TWO_LAYER_MASKS else "sp"
+    return os.path.join(CANON[key], SAMPLES[sample][0])
 
 
 def path(sample: str, mask: str, n: int) -> str:
@@ -273,12 +285,45 @@ def built_samples(mask: str) -> list[str]:
         return list(json.load(f)["samples"])
 
 
+_REFERENCE = {}
+
+
+def reference_evids(sample: str) -> dict[int, np.ndarray]:
+    """{file number: (n, 3) event identities} of the split reference (SPLIT_REFERENCE)."""
+    import json
+
+    if sample not in _REFERENCE:
+        with open(SPLIT_REFERENCE) as f:
+            _REFERENCE.update({s: {int(n): np.asarray(e, np.int64).reshape(-1, 3) for n, e in d.items()}
+                               for s, d in json.load(f).items()})
+    return _REFERENCE[sample]
+
+
+def _on_reference(sample: str, evids: dict[int, np.ndarray], table) -> dict[int, np.ndarray]:
+    """table(reference evids) looked up by event identity in the files of `evids`."""
+    ref = reference_evids(sample)
+    out = {}
+    for n, e in evids.items():
+        if n not in ref or set(map(tuple, np.asarray(e, np.int64))) != set(map(tuple, ref[n])) or len(e) != len(ref[n]):
+            raise ValueError(f"{sample} file {n}: its events are not the split reference's")
+        pos = {tuple(x): i for i, x in enumerate(ref[n])}
+        out[n] = table[n][[pos[tuple(x)] for x in np.asarray(e, np.int64)]]
+    return out
+
+
 def split_table(sample: str, evids: dict[int, np.ndarray]) -> dict[int, np.ndarray]:
     """{file number: bool test mask in the file's entry order}, from each file's (n, 3)
     (run, lumi, event) array. The choice is made on the events sorted by identity, so it
     is the same set of events in every mask whatever the entry order."""
     if TIER == "slim":                               # a hash of the identity: stable as files arrive
         return {n: slim().is_test(e) for n, e in evids.items()}
+    if SPLIT_REFERENCE:
+        ref = reference_evids(sample)
+        return _on_reference(sample, evids, _split_table(sample, ref))
+    return _split_table(sample, evids)
+
+
+def _split_table(sample: str, evids: dict[int, np.ndarray]) -> dict[int, np.ndarray]:
     order = {n: np.lexsort(e.T[::-1]) for n, e in evids.items()}      # entry indices, sorted by id
     test = {n: np.zeros(len(e), bool) for n, e in evids.items()}
     if sample == "ttbar":
@@ -302,6 +347,16 @@ def val_table(sample: str, evids: dict[int, np.ndarray], test: dict[int, np.ndar
     of events in every mask, cell and trial."""
     if TIER == "slim":
         return {n: slim().is_val(e) & ~test[n] for n, e in evids.items()}
+    if SPLIT_REFERENCE:
+        ref = reference_evids(sample)
+        val = _on_reference(sample, evids, _val_table(sample, ref, _split_table(sample, ref)))
+        if any((val[n] & test[n]).any() for n in val):
+            raise ValueError(f"{sample}: validation events inside the test events (split reference not used for the test)")
+        return val
+    return _val_table(sample, evids, test)
+
+
+def _val_table(sample: str, evids: dict[int, np.ndarray], test: dict[int, np.ndarray]) -> dict[int, np.ndarray]:
     order = {n: np.lexsort(e.T[::-1]) for n, e in evids.items()}
     val = {n: np.zeros(len(e), bool) for n, e in evids.items()}
     pool = [(n, i) for n in sorted(evids) for i in order[n] if not test[n][i]]

@@ -43,7 +43,9 @@ import joint_heads as J     # noqa: E402
 # on the PROMPT collection (L1TTrack -> L1TSmartPixelsTrack, the baseline), outputs under heads_retrained_prompt/; there
 # `--prepare` first builds the track caches (no jet-tagger heads, no jets), and IIII is allowed: the OT-only heads (13
 # inputs, one window "all") on canon_v4's L1TTrack.
-OUT = Path.home() / ("smartpixels/scratch_local/spixbits/heads_retrained" + ("_prompt" if C.COLLECTION == "prompt" else ""))
+# SPIXBITS_OUT_ROOT: another root for this module's outputs (default ~/smartpixels/scratch_local/spixbits)
+ROOT = Path(os.environ.get("SPIXBITS_OUT_ROOT", Path.home() / "smartpixels/scratch_local/spixbits"))
+OUT = ROOT / ("heads_retrained" + ("_prompt" if C.COLLECTION == "prompt" else ""))
 LEFT_OUT = {("ttbar", 4), ("ttbar", 6)}
 REG = slice(1, 6)                                     # the five regression heads among the six outputs
 
