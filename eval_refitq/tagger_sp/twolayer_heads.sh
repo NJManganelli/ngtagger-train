@@ -50,6 +50,12 @@ EOF
     TAGGER_SP_OUT=$out TAGGER_SP_MASKS="$*" $PY -u -c "
 import sys; sys.path.insert(0, 'eval_refitq/spixbits'); import retrain_heads as RH; RH.prepare(sys.argv[1:])" "$@" >> "$LOG" 2>&1 \
       || { say "cmssw prepare FAILED"; exit 1; }
+    # every file must be in the frozen file set (common.MIN_AGE_S leaves out files younger than 3 minutes): the two-layer
+    # production has 13 per scenario (TTbar 1-10, H->tautau 1-3)
+    for m in "$@"; do
+      n=$($PY -c "import json,sys; print(len(json.load(open(sys.argv[1]))['files']))" $out/cache/manifest_$m.json)
+      [ "$n" = "${EXPECT_FILES:-13}" ] || { say "cmssw $m: $n files in the manifest, expected ${EXPECT_FILES:-13}"; exit 1; }
+    done
     TAGGER_SP_OUT=$out TAGGER_SP_MASKS="$*" $PY -u eval_refitq/tagger_sp/export_heads.py train --masks "$@" >> "$LOG" 2>&1 \
       || { say "cmssw train FAILED"; exit 1; }
     TAGGER_SP_OUT=$out TAGGER_SP_MASKS="$*" HEADS_CMSSW=$B/heads_A_export $PY -u eval_refitq/tagger_sp/export_heads.py models --masks "$@" >> "$LOG" 2>&1 \
