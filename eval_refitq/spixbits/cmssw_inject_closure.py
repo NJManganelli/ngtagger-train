@@ -13,8 +13,11 @@ canonical chain at full precision) is reported against its stored-precision floo
                                   [--scenarios notruncfloat,...]
 
 With --scenarios notruncfloat --input-check on a study tier made at the cluster table's full precision (closurePrecision)
-and with writeFeatures, it is package 6's head-input check (Round 2 amendment 5): every head input of the tracks with identical
-accepted clusters agrees to 1e-6 relative (material); the tracks whose clusters differ are listed.
+and with writeFeatures, it is package 6's head-input check (Round 2 amendment 5, as the physicist rewrote it on
+2026-11-21): every head input the refit does not compute (NOT_REFIT_COMPUTED: the OT track's 1-13, the counts and
+constants 19-24, 28, 32, 35) agrees to 1e-6 relative for the tracks with identical accepted clusters (material); the
+inputs the refit computes are reported as the distribution of their relative differences; the tracks whose clusters
+differ are listed.
 
 --defect plants a defect on the Python side (section 4's planted defects at track level): errors_not_following (the
 errors without the quantization variance), flags_off (range codes treated as values); the closure must then fail.
@@ -34,6 +37,7 @@ SCEN = {"notruncfloat": "implemented_now", "truncfloat": "network_float", "trunc
 HEADS_DIR = Path.home() / "smartpixels/doc-archive/spix-bits-refit-study/parametrization/prompt_v2/heads/per_quantization_enlarged"
 PARS = ("rInv", "phi", "tanL", "z0", "d0")
 HEAD_OUT = ("clean", "d0", "z0", "tanl", "rinv", "phi")
+NOT_REFIT_COMPUTED = tuple(range(1, 14)) + (19, 20, 21, 22, 23, 24, 28, 32, 35)    # 1-based head inputs (SPEC.md order)
 
 
 def table(q):
@@ -159,7 +163,13 @@ def main():
                            "same_clusters": bool(same[i]), "inputs": [int(f) + 1 for f in np.flatnonzero(~close[i])]}
                           for i in off[:200]]})
             if q == "notruncfloat" and a.input_check:
-                r["input_check_material_pass"] = bool(within[same].all())
+                gated = [i - 1 for i in NOT_REFIT_COMPUTED]
+                rel = np.abs(R["X_cm"].astype(np.float64) - R["X_py"]) / np.maximum(np.abs(R["X_py"].astype(np.float64)), 1e-30)
+                r["input_check_material_pass"] = bool(close[same][:, gated].all())
+                r["input_check_refit_computed_rel_diff"] = {
+                    int(i) + 1: {"median": float(np.median(rel[same, i])), "p99": float(np.quantile(rel[same, i], 0.99)),
+                                 "max": float(rel[same, i].max())}
+                    for i in range(rel.shape[1]) if i + 1 not in NOT_REFIT_COMPUTED and same.any()}
         if q != "notruncfloat":
             r["material_pass"] = bool(r["share_refitted_same_clusters"] >= 0.99 and r["share_same_within_0.01_sigma"] >= 0.999
                                       and r["share_any_head_gt_1e-3"] <= 0.02
