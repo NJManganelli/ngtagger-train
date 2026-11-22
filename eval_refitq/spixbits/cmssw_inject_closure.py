@@ -10,7 +10,7 @@ and they are bit-identical in float32 to the replay's, outputs within 1e-5 x max
 canonical chain at full precision) is reported against its stored-precision floor.
 
   python cmssw_inject_closure.py <study-tier nano> [--nev N] [--out result.json] [--save arrays.npz] [--defect NAME]
-                                  [--scenarios notruncfloat,...]
+                                  [--scenarios notruncfloat,...] [--heads <npz dir>]
 
 With --scenarios notruncfloat --input-check on a study tier made at the cluster table's full precision (closurePrecision)
 and with writeFeatures, it is package 6's head-input check (Round 2 amendment 5, as the physicist rewrote it on
@@ -52,6 +52,7 @@ def main():
     ap.add_argument("--save", default="")
     ap.add_argument("--defect", default="", choices=("", "errors_not_following", "flags_off"))
     ap.add_argument("--scenarios", default=",".join(SCEN))
+    ap.add_argument("--heads", default=str(HEADS_DIR), help="the per-quantization-scenario heads (<key>_<mask>.npz)")
     ap.add_argument("--input-check", action="store_true",
                     help="package 6's head-input check: the nano is made at closurePrecision; material for notruncfloat")
     a = ap.parse_args()
@@ -76,7 +77,7 @@ def main():
     scen = CM.mask_of(cfg)
     tools = ST.tools(cfg)
     arms = {k: RS.build_arm(AR, cfg, k, specs[k]) for k in scens.values()}
-    heads = {q: HD.Heads.from_npz(HEADS_DIR / f"{k}_{scen}.npz", scen) for q, k in scens.items()}
+    heads = {q: HD.Heads.from_npz(Path(a.heads) / f"{k}_{scen}.npz", scen) for q, k in scens.items()}
     keys = AR.OP._keys(path)
     br = list(dict.fromkeys(AR.branches(path) + HD.nano_branches(keys) + ["run", "luminosityBlock", "event"]
                             + AR.SPN.cluster_branches(keys, list(EM.EXTRA_CLUSTER_COLS), disc_scope="all")))

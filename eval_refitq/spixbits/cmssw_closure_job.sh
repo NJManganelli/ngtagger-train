@@ -8,7 +8,7 @@ PY=${TAGGER_PY:-python}
 mkdir -p $OUT
 EV=${NEV:+--nev $NEV}
 $PY -u eval_refitq/spixbits/cmssw_cluster_closure.py $NANO $EV --out $OUT/cluster.json > $OUT/cluster.log 2>&1; echo "CLUSTER rc=$?"
-$PY -u eval_refitq/spixbits/cmssw_inject_closure.py $NANO $EV --out $OUT/inject.json --save $OUT/inject.npz > $OUT/inject.log 2>&1; echo "INJECT rc=$?"
+$PY -u eval_refitq/spixbits/cmssw_inject_closure.py $NANO $EV ${HEADS_NPZ_DIR:+--heads $HEADS_NPZ_DIR} --out $OUT/inject.json --save $OUT/inject.npz > $OUT/inject.log 2>&1; echo "INJECT rc=$?"
 [ "$DEF" = "--no-defects" ] && exit 0
 for d in facing_flipped residual_negated one_draw_per_event hash_key_moved cap_off angles_swapped range_from_quantized; do
   $PY -u eval_refitq/spixbits/cmssw_cluster_closure.py $NANO $EV --defect $d --out $OUT/cluster_defect_$d.json > $OUT/cluster_defect_$d.log 2>&1
