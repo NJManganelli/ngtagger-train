@@ -216,20 +216,31 @@ def train(model, trials):
         return
     out.mkdir(parents=True, exist_ok=True)
     blocks, (depth, rounds) = blocks_of(model)
-    scen_data = {}
-    X, y, R, tr, va, win, owner = [], [], [], [], [], [], []
-    names = None
+    # filled in place, one scenario's cache in memory at a time (the pooled forms hold 4M rows)
+    rows_of = {sc: sum(len(np.load(INPUTS / f"{sc}_f{n + (100 if smp == 'htt' else 0):03d}.npz")["run"])
+                       for smp, ns in FILES.items() for n in ns) for sc in dict.fromkeys(b[0] for b in blocks)}
+    N = sum(rows_of[sc] for sc, _, _ in blocks)
+    X, y, R, owner = None, np.empty(N), np.empty((N, 5)), np.empty(N, np.int64)
+    tr, va, win = np.empty(N, bool), np.empty(N, bool), np.empty(N, bool)
+    scen_data, names, lo, cur = {}, None, 0, None
     for bi, (s, v, fb) in enumerate(blocks):
-        if s not in scen_data:
+        if s != cur:
             T = load(s)
-            scen_data[s] = (T,) + scenario_problem(T)
-        T, ys, Rs, _, Ws, _ = scen_data[s]
+            ys, Rs, _, Ws, Ps = scenario_problem(T)
+            scen_data[s] = ({"_test": T["_test"], "_val": T["_val"]}, Ws, Ps)
+            cur = s
         Xb, nb = fb(T)
         assert names is None or nb == names, (model, s, v)
+        assert len(Xb) == rows_of[s]
         names = nb
-        X.append(Xb), y.append(ys), R.append(Rs), owner.append(np.full(len(ys), bi))
-        tr.append(~T["_test"] & ~T["_val"]), va.append(T["_val"].copy()), win.append(Ws["prompt"].copy())
-    X, y, R, tr, va, win, owner = (np.concatenate(a) for a in (X, y, R, tr, va, win, owner))
+        if X is None:
+            X = np.empty((N, Xb.shape[1]), np.float32)
+        sl = slice(lo, lo + len(Xb))
+        X[sl], y[sl], R[sl], owner[sl] = Xb, ys, Rs, bi
+        tr[sl], va[sl], win[sl] = ~T["_test"] & ~T["_val"], T["_val"], Ws["prompt"]
+        lo += len(Xb)
+        del Xb
+    del T
     log(model, f"{len(blocks)} blocks, {len(y)} rows, {X.shape[1]} inputs, depth {depth}, {rounds} rounds")
     base_xgb = dict(J.XGB)
     rec = {"model": model, "inputs": names, "n_inputs": len(names), "depth": depth, "rounds": rounds, "trials": trials,
@@ -251,7 +262,7 @@ def train(model, trials):
             score = float(iv[REG].sum()) if ok else None
             tinfo, Ftest = {}, {}           # every trial on every block's test tracks, with that scenario's own Problem
             for bi, (s, v, _) in enumerate(blocks):
-                T, _, _, _, Ws, Ps = scen_data[s]
+                T, Ws, Ps = scen_data[s]
                 lo = np.flatnonzero(owner == bi)[0]
                 ite = np.flatnonzero(Ws[wname] & T["_test"])
                 Ftest[(s, v)] = J.predict(b, X[lo + ite])
