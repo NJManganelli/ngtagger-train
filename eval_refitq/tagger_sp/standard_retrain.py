@@ -24,6 +24,10 @@ Inputs:
           "pooled_all": one model on all six scenarios x four variants, the 76 with the undelivered angle inputs at
           SENTINEL, plus the eight surface-exists flags and the two angle-delivered flags (86).
   geo     "geo_<variant>_<scenario>": the new list with the second version of the crossed flags (AAAA, IIAA).
+  final   "final_<variant>_<scenario>": the FINAL list (physicist, 2026-11-22): the new list plus the five variances of the
+          refitted track's final covariance (1/R, phi, tanL, z0, d0; 81 inputs with both angles); "final_nod0var_...":
+          the same without the final d0 variance (the d0 check); "pooled_final_scen" / "pooled_final_all": the pooled
+          forms on the final list.
   "_3x" suffix: depth 4 and 141 rounds (15 x 141 = 3.02 x the 7 x 100 split nodes).
 Every model is evaluated per detector scenario (and variant) on that scenario's test tracks with that scenario's own
 Problem (constant and winsorisation from its training tracks), so all models are compared on one footing.
@@ -50,6 +54,11 @@ ROOT = Path(os.environ.get("STANDARD_RETRAIN_ROOT", "/Volumes/WDMac/smartpixels_
 INPUTS = ROOT / "inputs"
 GEO = ROOT / "inputs_geocross"          # the same inputs with the replay's geometric crossings (AAAA, IIAA)
 B2 = Path("/Volumes/WDMac/smartpixels_scratch/two_layer_heads")
+FINALCOV = ROOT / "inputs_finalcov"     # the refit's final covariance diagonal per study-tier file (nano track table)
+STUDY_TIER = {"AAAA": "/Volumes/WDMac/smartpixels_scratch/canon_v5", "AAAI": "/Volumes/WDMac/smartpixels_scratch/canon_v5",
+              "IAAA": "/Volumes/WDMac/smartpixels_scratch/canon_v5", "AAII": str(B2 / "study_tier_v2"),
+              "IAAI": str(B2 / "study_tier_v2"), "IIAA": str(B2 / "study_tier")}   # the files standard_inputs.sh read
+FINAL_VARS = ("rInv", "phi", "tanL", "z0", "d0")
 SCENS = ("AAAA", "AAAI", "IAAA", "AAII", "IAAI", "IIAA")
 FILES = {"ttbar": (1, 2, 3, 5, 7, 8, 9, 10), "htt": (1, 2, 3)}
 SENTINEL = -1.0e9
@@ -108,6 +117,10 @@ def load(mask):
                 T["n_ps_cross_geo"] = np.where(none[:, None], G["replay_cross"], N["ps_cross"])
                 T["n_geo_agree_attached"] = (G["replay_cross"] == N["ps_cross"]).all(1) | none
                 T["n_lnsv_rerun_equal"] = np.isclose(G["lnsv_dim"], N["lnsv_dim"], rtol=0, atol=1e-9).all(1)
+            Fc = final_cov(mask, s, n)
+            if not np.array_equal(Fc["d0"].astype(np.float32), T["r_d0"].astype(np.float32)):
+                raise RuntimeError(f"{mask} {s} {n}: the final covariance is not aligned with the track cache")
+            T["n_final_var"] = Fc["var"]
             for k in ("ps_cross", "ps_att", "ps_schi2", "tot", "lnsv_dim", "replay_d0", "replay_refit", "replay_natt",
                       "nano_natt", "nano_refit", "nano_link", "nano_ncross", "nano_nacc", "nano_ncross_tot"):
                 T["n_" + k] = N[k]
@@ -118,14 +131,40 @@ def load(mask):
     return T
 
 
+def final_cov(mask, sample, n):
+    """The five variances of the refitted track's final covariance (1/R, phi, tanL, z0, d0) from the nano track table,
+    cached per study-tier file; all-zero (not provided) at SENTINEL."""
+    p = FINALCOV / f"{mask}_f{n + (100 if sample == 'htt' else 0):03d}.npz"
+    if not p.exists():
+        import awkward as ak
+        import uproot
+        from ngtagger.train import trackmva as tm
+        f = (Path(STUDY_TIER[mask]) / "htt" / f"spstudy_{mask}_htt_f{n:02d}.root" if sample == "htt"
+             else Path(STUDY_TIER[mask]) / f"spstudy_{mask}_f{n:02d}_100ev.root")
+        assert not (sample == "ttbar" and n in (4, 6))
+        t = uproot.open(str(f))["Events"]
+        br = [f"L1TSmartPixelsTrack_cov_{v}_{v}" for v in FINAL_VARS] + ["L1TSmartPixelsTrack_d0"]
+        marked = [b for b in br if tm.TRUTH_MARK in (t[b].title or "")]
+        if marked:
+            raise ValueError(f"{f}: columns marked {tm.TRUTH_MARK!r}: {marked}")
+        A = t.arrays(br)
+        var = np.stack([ak.to_numpy(ak.flatten(A[b])).astype(np.float64) for b in br[:5]], 1)
+        var = np.where((var == 0).all(1)[:, None], SENTINEL, var)
+        FINALCOV.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(str(p) + ".tmp.npz", var=var, d0=ak.to_numpy(ak.flatten(A[br[5]])).astype(np.float64), source=str(f))
+        os.replace(str(p) + ".tmp.npz", p)
+    return np.load(p)
+
+
 def exists_flags(mask):
     return np.array([c == "A" for c in mask] * 2, float)          # IL1-IL4, then ID1-ID4 (letter k: layer and disc k+1)
 
 
-def new_features(T, variant, union=False, flags=None, geo=False):
+def new_features(T, variant, union=False, flags=None, geo=False, final=False, final_vars=FINAL_VARS):
     """The confirmed list for one angle variant; union: all 76 with the undelivered angle inputs at SENTINEL.
     flags: extra constant columns {name: value} (surface exists, angle delivered). geo: the crossed flags of tracks
-    without an attached cluster from the replay's geometric crossings (the nano has no record for them)."""
+    without an attached cluster from the replay's geometric crossings (the nano has no record for them). final: the
+    final list, i.e. plus the variances `final_vars` of the refitted track's final covariance (physicist, 2026-11-22)."""
     from ngtagger.train import trackmva as tm
     X38, names = tm.feature_matrix(T, "refit")
     X38 = np.where(np.isnan(X38), SENTINEL, X38)
@@ -157,6 +196,9 @@ def new_features(T, variant, union=False, flags=None, geo=False):
         add(f"{s}_schi2Y", sc(1))
         add(f"{s}_schi2Alpha", sc(2), "alpha")
         add(f"{s}_schi2Beta", sc(3), "beta")
+    if final:
+        for v in final_vars:
+            add(f"final_var_{v}", T["n_final_var"][:, FINAL_VARS.index(v)])
     for name, v in (flags or {}).items():
         cols.append(np.full(n, float(v))), nm.append(name)
     bad = [x for x in nm if any(t in x.lower() for t in ("tp_", "truth", "gen", "match", "genuine"))]
@@ -174,6 +216,21 @@ def blocks_of(model):
     if base.startswith("new_"):
         v, s = base[4:].rsplit("_", 1)
         return [(s, v, lambda T, v=v: new_features(T, v))], shape
+    if base.startswith("final_nod0var_"):        # the final list without the final d0 variance (the d0 check)
+        v, s = base[14:].rsplit("_", 1)
+        return [(s, v, lambda T, v=v: new_features(T, v, final=True, final_vars=FINAL_VARS[:4]))], shape
+    if base.startswith("final_"):
+        v, s = base[6:].rsplit("_", 1)
+        return [(s, v, lambda T, v=v: new_features(T, v, final=True))], shape
+    if base in ("pooled_final_scen", "pooled_final_all"):
+        out = []
+        for s in SCENS:
+            for v, ang in (VARIANTS.items() if base == "pooled_final_all" else [("alpha_beta", VARIANTS["alpha_beta"])]):
+                fl = {f"{x}_exists": e for x, e in zip(SURFS, exists_flags(s))}
+                if base == "pooled_final_all":
+                    fl.update(alpha_delivered=float("alpha" in ang), beta_delivered=float("beta" in ang))
+                out.append((s, v, lambda T, v=v, fl=fl, u=(base == "pooled_final_all"): new_features(T, v, union=u, flags=fl, final=True)))
+        return out, shape
     if base.startswith("geo_"):
         v, s = base[4:].rsplit("_", 1)
         return [(s, v, lambda T, v=v: new_features(T, v, geo=True))], shape
@@ -194,7 +251,8 @@ def blocks_of(model):
 
 def all_models():
     return ([f"old38_{s}" for s in SCENS] + [f"new_{v}_{s}" for s in SCENS for v in VARIANTS]
-            + ["pooled_scen", "pooled_all"])
+            + [f"final_{v}_{s}" for s in SCENS for v in VARIANTS] + [f"final_nod0var_alpha_beta_{s}" for s in SCENS]
+            + [f"final_alpha_beta_{s}_3x" for s in SCENS] + ["pooled_final_scen", "pooled_final_scen_3x", "pooled_final_all"])
 
 
 def scenario_problem(T):

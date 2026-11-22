@@ -28,6 +28,7 @@ import standard_retrain as SR    # noqa: E402
 N_BOOT = 200
 HEADS = [h for h, _, _ in J.head_list()]
 FAKE = (0.10, 0.01)
+D0_BINS = ((0.0, 0.01), (0.01, 0.1), (0.1, np.inf))
 
 
 def groups(name):
@@ -45,6 +46,8 @@ def groups(name):
         return "chi2 totals"
     if name == "lnSvSigma2Sum":
         return "running sum ln(Sv/sigma^2)"
+    if name.startswith("final_var_"):
+        return "final covariance (variances)"
     if name.endswith("_exists") or name.endswith("_delivered"):
         return "scenario flags"
     if name[:3] in SR.SURFS:
@@ -58,7 +61,7 @@ class Scenario:
     def __init__(self, s):
         T = SR.load(s)
         self.y, self.R, _, self.W, self.P = SR.scenario_problem(T)
-        self.test, self.key = T["_test"], T["_key"]
+        self.test, self.key, self.tpd0 = T["_test"], T["_key"], np.abs(T["b_tp_d0"])
         self.ite, self.inv, self.w = {}, {}, {}
         rng = np.random.default_rng(20261121)
         for wn, m in self.W.items():
@@ -99,6 +102,20 @@ class Scenario:
                 cut = np.searchsorted(fk, fr, side="right")
                 eff.append((to * yo)[:cut].sum() / max((to * yo).sum(), 1e-30))
             out[f"clean/eff_at_{int(fr * 100)}pct_fake"] = np.array(eff)
+        # clean tracks kept at the 10 % non-clean working point, by |d0| of their particle (the displaced-track check)
+        ad = self.tpd0[ite]
+        for lo, hi in D0_BINS:
+            sel = (y > 0) & (ad >= lo) & (ad < hi)
+            eff = []
+            for t in tw:
+                to = t[order]
+                fk = np.cumsum(to * (1 - yo)) / max((to * (1 - yo)).sum(), 1e-30)
+                keep = np.zeros(len(ite), bool)
+                keep[order[:np.searchsorted(fk, 0.10, side="right")]] = True
+                eff.append((t * (sel & keep)).sum() / max((t * sel).sum(), 1e-30))
+            out[f"clean/eff10_d0_{lo}_{hi}"] = np.array(eff)
+        out["_L"] = L                                       # per-track losses (the single-track robustness check)
+        out["_n_clean_by_d0"] = {f"{lo}_{hi}": int(((y > 0) & (ad >= lo) & (ad < hi)).sum()) for lo, hi in D0_BINS}
         return out
 
 
@@ -128,13 +145,22 @@ def main():
                     res["seed_sd"][f"{mname}|{s}|{v}|{wn}"] = ti.std(0).tolist()
         del S
     for key, m in M.items():
-        res["models"]["|".join(key)] = {k: val_err(x) for k, x in m.items()}
+        res["models"]["|".join(key)] = {k: val_err(x) for k, x in m.items() if not k.startswith("_")}
+        res["models"]["|".join(key)]["n_clean_by_d0"] = m["_n_clean_by_d0"]
 
     def compare(name, A, B):
-        """B - A per metric, with the paired error."""
+        """B - A per metric, with the paired error; per head also the share of the change carried by the single test
+        track with the largest loss change, and the change without that track."""
         if A in M and B in M:
-            res["comparisons"].setdefault(name, {})["|".join(B) + " - " + "|".join(A)] = {
-                k: val_err(M[B][k] - M[A][k]) for k in M[A] if k in M[B]}
+            d = {k: val_err(M[B][k] - M[A][k]) for k in M[A] if k in M[B] and not k.startswith("_")}
+            for j, h in enumerate(HEADS):
+                dl = M[A]["_L"][:, j] - M[B]["_L"][:, j]             # positive: B better
+                ok = np.isfinite(dl)
+                dl = dl[ok]
+                top = int(np.argmax(np.abs(dl)))
+                d[f"{h}/top_track_share"] = float(dl[top] / dl.sum()) if dl.sum() else 0.0
+                d[f"{h}/info_without_top_track"] = float((dl.sum() - dl[top]) / max(len(dl) - 1, 1))
+            res["comparisons"].setdefault(name, {})["|".join(B) + " - " + "|".join(A)] = d
 
     for s in SR.SCENS:
         for wn in ("prompt", "displaced"):
@@ -148,6 +174,19 @@ def main():
             compare("pooled_scen_vs_dedicated", (f"new_alpha_beta_{s}", s, "alpha_beta", wn), ("pooled_scen", s, "alpha_beta", wn))
             compare("pooled_scen_3x_vs_dedicated", (f"new_alpha_beta_{s}", s, "alpha_beta", wn), ("pooled_scen_3x", s, "alpha_beta", wn))
             compare("pooled_all_vs_pooled_scen", ("pooled_scen", s, "alpha_beta", wn), ("pooled_all", s, "alpha_beta", wn))
+            # the final list (new list + the five final variances)
+            for v in SR.VARIANTS:
+                compare("final_vs_old38", (f"old38_{s}", s, "old38", wn), (f"final_{v}_{s}", s, v, wn))
+                compare("final_vs_new", (f"new_{v}_{s}", s, v, wn), (f"final_{v}_{s}", s, v, wn))
+                compare("final_variant_vs_none", (f"final_none_{s}", s, "none", wn), (f"final_{v}_{s}", s, v, wn))
+                compare("pooled_final_all_vs_final", (f"final_{v}_{s}", s, v, wn), ("pooled_final_all", s, v, wn))
+            ab = (f"final_alpha_beta_{s}", s, "alpha_beta", wn)
+            compare("final_d0var_effect", (f"final_nod0var_alpha_beta_{s}", s, "alpha_beta", wn), ab)
+            compare("final_3x_vs_final", ab, (f"final_alpha_beta_{s}_3x", s, "alpha_beta", wn))
+            compare("pooled_final_scen_vs_final", ab, ("pooled_final_scen", s, "alpha_beta", wn))
+            compare("pooled_final_scen_3x_vs_final", ab, ("pooled_final_scen_3x", s, "alpha_beta", wn))
+            compare("pooled_final_scen_3x_vs_final_3x", (f"final_alpha_beta_{s}_3x", s, "alpha_beta", wn), ("pooled_final_scen_3x", s, "alpha_beta", wn))
+            compare("pooled_final_all_vs_pooled_final_scen", ("pooled_final_scen", s, "alpha_beta", wn), ("pooled_final_all", s, "alpha_beta", wn))
     for mname, rec in models.items():
         for wn, e in rec["windows"].items():
             res["nodes"][f"{mname}|{wn}"] = dict(e["nodes"], depth=rec["depth"], rounds=rec["rounds"], inputs=rec["n_inputs"])
@@ -165,6 +204,7 @@ def main():
             res["gains"][f"{mname}|{wn}"] = g
     json.dump(res, open(Path(a.out) / "results.json", "w"), indent=1)
     tables(res, Path(a.out) / "tables.md")
+    tables_final(res, Path(a.out) / "tables_final.md")
     print("models", len(models), "evaluations", len(M))
 
 
@@ -276,6 +316,103 @@ def tables(res, path):
     for k, v in res["nodes"].items():
         m, wn = k.split("|")
         L.append(f"| {m} | {wn} | {v['inputs']} | {v['depth']} | {v['rounds']} | {v['trees']} | {v['split_nodes']} | {v['max_depth']} |")
+    open(path, "w").write("\n".join(L) + "\n")
+
+
+def tables_final(res, path):
+    """The final list's tables: the at-a-glance table first."""
+    R, Cm, N = res["models"], res["comparisons"], res["nodes"]
+    W = ("prompt", "displaced")
+    star = lambda ve: " *" if abs(ve[0]) > 2 * ve[1] else ""                     # noqa: E731
+    L = ["## At a glance: final list (both angles) minus the 38 inputs, per MVA (test information, nats per track)", "",
+         "Paired event-bootstrap error; * beyond 2 errors. Tree size of the final model: inputs, depth, trees, comparators "
+         "(split nodes).", "",
+         "| scenario | window | " + " | ".join(HEADS) + " | inputs | depth | trees | comparators |", "|" + "---|" * (len(HEADS) + 6)]
+    for s in SR.SCENS:
+        for wn in W:
+            c = Cm.get("final_vs_old38", {}).get(f"final_alpha_beta_{s}|{s}|alpha_beta|{wn} - old38_{s}|{s}|old38|{wn}")
+            n = N.get(f"final_alpha_beta_{s}|{wn}")
+            if c and n:
+                L.append(f"| {s} | {wn} | " + " | ".join(fmt(c[f"{h}/info"], sign=True) + star(c[f"{h}/info"]) for h in HEADS)
+                         + f" | {n['inputs']} | {n['depth']} | {n['trees']} | {n['split_nodes']} |")
+    L += ["", "Clean MVA, final minus 38 inputs: AUC / efficiency of clean tracks at 10 % of non-clean tracks kept", "",
+          "| scenario | window | AUC | efficiency at 10 % |", "|---|---|---|---|"]
+    for s in SR.SCENS:
+        for wn in W:
+            c = Cm.get("final_vs_old38", {}).get(f"final_alpha_beta_{s}|{s}|alpha_beta|{wn} - old38_{s}|{s}|old38|{wn}")
+            if c:
+                L.append(f"| {s} | {wn} | {fmt(c['clean/auc'], 4, True)} | {fmt(c['clean/eff_at_10pct_fake'], 3, True)} |")
+    sections = [("final_vs_new", "Final list minus the new list (the effect of the five final variances)"),
+                ("final_variant_vs_none", "Final list: angle variants minus no angles"),
+                ("final_3x_vs_final", "Dedicated final models at 3x tree budget minus 1x"),
+                ("pooled_final_scen_vs_final", "One final-list model for all six scenarios (both angles) minus the dedicated ones"),
+                ("pooled_final_scen_3x_vs_final", "The same at 3x tree budget minus the dedicated ones at 1x"),
+                ("pooled_final_scen_3x_vs_final_3x", "The scenario model at 3x minus the dedicated ones at 3x"),
+                ("pooled_final_all_vs_final", "One final-list model for all scenarios and angle variants minus the dedicated ones"),
+                ("pooled_final_all_vs_pooled_final_scen", "The scenario-and-angle model minus the scenario model (both angles)")]
+    for name, title in sections:
+        if name not in Cm:
+            continue
+        L += ["", f"## {title} (test information; verdict within / beyond 2 paired errors)", "",
+              "| comparison | " + " | ".join(HEADS) + " |", "|" + "---|" * (len(HEADS) + 1)]
+        for k, c in Cm[name].items():
+            b = k.split(" - ")[0].split("|")
+            L.append(f"| {b[1]} {b[3]} {b[2].replace('_', '+')} | " + " | ".join(f"{fmt(c[f'{h}/info'], sign=True)} {verdict(c[f'{h}/info'])}" for h in HEADS) + " |")
+    L += ["", "## The d0 check: clean MVA, final list minus the final list without the final d0 variance", "",
+          "Efficiency of clean tracks at the window's 10 % non-clean working point, by |d0| of the particle (paired); "
+          "and the change of test information per MVA.", "",
+          "| scenario | window | |d0| < 0.01 cm | 0.01-0.1 cm | >= 0.1 cm | " + " | ".join(f"{h} info" for h in HEADS) + " |",
+          "|" + "---|" * (len(HEADS) + 5)]
+    for s in SR.SCENS:
+        for wn in W:
+            k = f"final_alpha_beta_{s}|{s}|alpha_beta|{wn} - final_nod0var_alpha_beta_{s}|{s}|alpha_beta|{wn}"
+            c = Cm.get("final_d0var_effect", {}).get(k)
+            nm = R.get(f"final_alpha_beta_{s}|{s}|alpha_beta|{wn}", {}).get("n_clean_by_d0", {})
+            if c:
+                cells = [f"{fmt(c[f'clean/eff10_d0_{lo}_{hi}'], 3, True)} ({nm.get(f'{lo}_{hi}', '?')})" for lo, hi in D0_BINS]
+                L.append(f"| {s} | {wn} | " + " | ".join(cells) + " | " + " | ".join(fmt(c[f"{h}/info"], sign=True) + star(c[f"{h}/info"]) for h in HEADS) + " |")
+    L += ["", "## Single-track robustness of the starred changes (final list minus 38 inputs)", "",
+          "Share of the change carried by the one test track with the largest loss change, and the change without it.", "",
+          "| scenario | window | MVA | change | top-track share | change without it |", "|---|---|---|---|---|---|"]
+    for k, c in Cm.get("final_vs_old38", {}).items():
+        b = k.split(" - ")[0].split("|")
+        if b[2] != "alpha_beta":
+            continue
+        for h in HEADS:
+            if abs(c[f"{h}/info"][0]) > 2 * c[f"{h}/info"][1] or abs(c[f"{h}/top_track_share"]) > 0.5:
+                L.append(f"| {b[1]} | {b[3]} | {h} | {fmt(c[f'{h}/info'], sign=True)} | {c[f'{h}/top_track_share']:+.2f} | {c[f'{h}/info_without_top_track']:+.3f} |")
+    L += ["", "## Final-list models: test information per MVA (error: event bootstrap)", "",
+          "| scenario | window | model | " + " | ".join(HEADS) + " |", "|" + "---|" * (len(HEADS) + 3)]
+    for s in SR.SCENS:
+        for wn in W:
+            for m, v in [(f"old38_{s}", "old38")] + [(f"final_{v}_{s}", v) for v in SR.VARIANTS] + \
+                        [(f"final_nod0var_alpha_beta_{s}", "alpha_beta"), (f"final_alpha_beta_{s}_3x", "alpha_beta"),
+                         ("pooled_final_scen", "alpha_beta"), ("pooled_final_scen_3x", "alpha_beta")] + [("pooled_final_all", v) for v in SR.VARIANTS]:
+                k = f"{m}|{s}|{v}|{wn}"
+                if k in R:
+                    L.append(f"| {s} | {wn} | {m.replace(s, '').strip('_')} {v} | " + " | ".join(fmt(R[k][f"{h}/info"]) for h in HEADS) + " |")
+    L += ["", "## Seed spread of the final models: SD over the trials of the test information", "",
+          "| model | scenario | variant | window | " + " | ".join(HEADS) + " |", "|" + "---|" * (len(HEADS) + 4)]
+    for k, v in res["seed_sd"].items():
+        m, s, var, wn = k.split("|")
+        if m.startswith(("final_alpha_beta", "pooled_final")) and var == "alpha_beta":
+            L.append(f"| {m} | {s} | {var} | {wn} | " + " | ".join(f"{x:.4f}" for x in v) + " |")
+    L += ["", "## Gain per input group, final list (both angles), fraction of each MVA's total gain", ""]
+    for key, g in res["gains"].items():
+        m, wn = key.split("|")
+        if not (m.startswith("final_alpha_beta_") and not m.endswith("_3x")):
+            continue
+        grp = sorted({x for h in g.values() for x in h["groups"]})
+        L += [f"**{m}, {wn}**", "", "| group | " + " | ".join(HEADS) + " |", "|" + "---|" * (len(HEADS) + 1)]
+        for x in grp:
+            L.append(f"| {x} | " + " | ".join(f"{g[h]['groups'].get(x, 0):.3f}" for h in HEADS) + " |")
+        L.append("")
+    L += ["## Tree size per final-list form", "", "| model | window | inputs | depth | rounds | trees | comparators | deepest |",
+          "|---|---|---|---|---|---|---|---|"]
+    for k, v in N.items():
+        m, wn = k.split("|")
+        if m.startswith(("final", "pooled_final", "old38")):
+            L.append(f"| {m} | {wn} | {v['inputs']} | {v['depth']} | {v['rounds']} | {v['trees']} | {v['split_nodes']} | {v['max_depth']} |")
     open(path, "w").write("\n".join(L) + "\n")
 
 
