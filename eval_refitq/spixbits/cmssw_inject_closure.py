@@ -10,6 +10,9 @@ and they are bit-identical in float32 to the replay's, outputs within 1e-5 x max
 canonical chain at full precision) is reported against its stored-precision floor.
 
   python cmssw_inject_closure.py <study-tier nano> [--nev N] [--out result.json] [--save arrays.npz] [--defect NAME]
+  (--save: per quantization scenario and track, in the replay's track order: run, lumi, event, track index, both
+  routes' parameters, the Python covariance diagonal, accepted-cluster count and accepted clusters (cluster-table
+  index, -1 padded), heads and inputs)
                                   [--scenarios notruncfloat,...] [--heads <npz dir>]
 
 With --scenarios notruncfloat --input-check on a study tier made at the cluster table's full precision (closurePrecision)
@@ -37,6 +40,7 @@ SCEN = {"notruncfloat": "implemented_now", "truncfloat": "network_float", "trunc
 HEADS_DIR = Path.home() / "smartpixels/doc-archive/spix-bits-refit-study/parametrization/prompt_v2/heads/per_quantization_enlarged"
 PARS = ("rInv", "phi", "tanL", "z0", "d0")
 HEAD_OUT = ("clean", "d0", "z0", "tanl", "rinv", "phi")
+CI_WIDTH = 12                                       # the saved accepted-cluster indices, -1 padded (visit slots <= 12)
 NOT_REFIT_COMPUTED = tuple(range(1, 14)) + (19, 20, 21, 22, 23, 24, 28, 32, 35)    # 1-based head inputs (SPEC.md order)
 
 
@@ -124,8 +128,10 @@ def main():
                     cm[toff[e] + ti].append(int(cidx))
             same = np.array([sorted(cm[i]) == sorted(int(x) for x in ci[i] if x >= 0) for i in range(ctx["ntrk"])])
             Fc = np.column_stack([ak.to_numpy(ak.flatten(C[c])) for c in feat]).astype(np.float32) if len(feat) == 38 else None
-            rows[q].append({"run": np.asarray(A["run"])[tev], "event": np.asarray(A["event"])[tev],
-                            "itrk": np.arange(ctx["ntrk"]) - toff[tev],
+            rows[q].append({"run": np.asarray(A["run"])[tev], "lumi": np.asarray(A["luminosityBlock"])[tev],
+                            "event": np.asarray(A["event"])[tev], "itrk": np.arange(ctx["ntrk"]) - toff[tev],
+                            "cov_py": np.einsum("nii->ni", out["C"]), "nacc_py": acc.sum(1),
+                            "ci_py": np.pad(ci, ((0, 0), (0, CI_WIDTH - ci.shape[1])), constant_values=-1),
                             "refit_py": out["refit"], "refit_cm": ak.to_numpy(ak.flatten(C[f"{t}_spixRefitPerformed"])) > 0,
                             "same": same, "a_py": out["a"], "a_cm": np.column_stack([g[p] for p in PARS]),
                             "sig_cm": np.column_stack([sg[p] for p in PARS]), "heads_py": o, "heads_cm": ho, "X_py": X,
