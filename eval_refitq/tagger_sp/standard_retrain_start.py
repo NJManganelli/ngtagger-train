@@ -392,6 +392,7 @@ def report(a):
             tot = sum(e["gains"].values())
             res["gains"][f"{mname}|{form}"] = {k: v / tot for k, v in sorted(e["gains"].items(), key=lambda x: -x[1])[:25]}
     json.dump(res, open(Path(a.out) / "start_results.json", "w"), indent=1)
+    tables(res, Path(a.out) / "start_tables.md")
     print("start models", len(recs), "evaluations", len(M))
 
 
@@ -407,6 +408,50 @@ def main():
             train(m, a.trials)
     else:
         report(a)
+
+
+# ---------------------------------------------------------------- tables
+FIG_SHORT = {"1|all|between 0.1 cm and the first surface|head|0.1": "eff. beyond 1st surface at 10 % (bkg 0.1 cm - 1st surface)",
+             "1|all|prompt (inside 0.01 cm) with fitted |d0| > 0.02 cm|head|0.1": "eff. at 10 % (bkg prompt, |d0| > 0.02 cm)",
+             "1|all|no matched particle|head|0.1": "eff. at 10 % (bkg no particle)",
+             "3|0.1-1 cm against inside 0.01 cm|all|head": "AUC 0.1-1 cm vs inside 0.01 cm",
+             "2|0.1-1 cm|half_width_68": "half width 68 % (0.1-1 cm)"}
+
+
+def tables(res, path):
+    Cm, N = res["comparisons"], res["nodes"]
+    ve = lambda x, d=3: f"{x[0]:+.{d}f} ± {x[1]:.{d}f}" + (" *" if abs(x[0]) > 2 * x[1] else "")      # noqa: E731
+    gain = lambda x: (-x[0], x[1])                                                                     # noqa: E731
+    L = ["## The start-radius MVA: final list (both angles) minus its present inputs", "",
+         "Test-loss gain (present minus final; positive: the final list is better), paired event bootstrap; * beyond 2 "
+         "errors. Figures: final minus present.", "",
+         "| scenario | form | loss gain | " + " | ".join(FIG_SHORT.values()) + " | inputs | depth | trees | comparators |",
+         "|" + "---|" * (len(FIG_SHORT) + 7)]
+    for s in SR.SCENS:
+        for form in FORMS:
+            c = Cm.get("final_vs_present", {}).get(f"start_final_alpha_beta_{s}|{s}|alpha_beta|{form} - start_present_{s}|{s}|present|{form}")
+            n = N.get(f"start_final_alpha_beta_{s}|{form}")
+            if c and n:
+                L.append(f"| {s} | {form} | {ve(gain(c['loss']), 4)} | " + " | ".join(ve(c[k]) for k in FIG_SHORT)
+                         + f" | {n['inputs']} | {n['depth']} | {n['trees']} | {n['split_nodes']} |")
+    for name, title in (("final_variant_vs_none", "Angle variants minus no angles"),
+                        ("final_3x_vs_final", "Dedicated at 3x minus 1x"),
+                        ("pooled_final_scen_vs_final", "One model for all six scenarios minus the dedicated ones"),
+                        ("pooled_final_scen_3x_vs_final", "The same at 3x minus the dedicated ones at 1x"),
+                        ("pooled_final_all_vs_final", "One model for all scenarios and angle variants minus the dedicated ones")):
+        if name not in Cm:
+            continue
+        L += ["", f"## Start-radius MVA: {title} (test-loss gain; * beyond 2 paired errors)", "",
+              "| comparison | form | loss gain | " + " | ".join(FIG_SHORT.values()) + " |", "|" + "---|" * (len(FIG_SHORT) + 3)]
+        for k, c in Cm[name].items():
+            b = k.split(" - ")[0].split("|")
+            L.append(f"| {b[1]} {b[2]} | {b[3]} | {ve(gain(c['loss']), 4)} | " + " | ".join(ve(c[kk]) for kk in FIG_SHORT) + " |")
+    L += ["", "## Start-radius MVA: tree sizes", "", "| model | form | inputs | depth | rounds | trees | comparators | deepest |",
+          "|---|---|---|---|---|---|---|---|"]
+    for k, v in N.items():
+        m, form = k.split("|")
+        L.append(f"| {m} | {form} | {v['inputs']} | {v['depth']} | {v['rounds']} | {v['trees']} | {v['split_nodes']} | {v['max_depth']} |")
+    open(path, "w").write("\n".join(L) + "\n")
 
 
 if __name__ == "__main__":
