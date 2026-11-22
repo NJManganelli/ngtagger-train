@@ -18,7 +18,7 @@ case $1 in
     for pair in "AAAA AAAI" "IAAA AAII" "IAAI IIAA"; do
       ms=""
       for s in $pair; do ms="$ms old38_$s new_alpha_beta_$s new_none_$s new_alpha_$s new_beta_$s"; done
-      $T train --models $ms > "$ROOT/logs/dedicated_${pair// /_}.log" 2>&1 &
+      $T train --models $ms >> "$ROOT/logs/dedicated_${pair// /_}.log" 2>&1 &
     done
     wait ;;
   train) shift; $T train --models "$@" ;;
