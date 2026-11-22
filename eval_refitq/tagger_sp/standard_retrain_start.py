@@ -98,6 +98,12 @@ class Inputs:
         else:
             self.track, self.names = SR.new_features(T, variant, union=union, flags=flags, final=True)
             self.slots = None
+            # its own list (physicist, 2026-11-22): the common list plus |d0| and |d0| / sigma(d0), the only difference
+            # from the other six MVAs; "final_d0abs": |d0| alone beside the final d0 variance already in the list
+            extra = {"final_d0": ["x_absd0", "x_sig"], "final_d0abs": ["x_absd0"]}.get(kind, [])
+            if extra:
+                self.track = np.column_stack([self.track] + [T[k] for k in extra]).astype(np.float32)
+                self.names = self.names + [{"x_absd0": "abs_d0", "x_sig": "abs_d0_over_sigma_d0"}[k] for k in extra]
 
     def quantile_X(self, idx):
         return self.track[idx] if self.slots is None else np.column_stack([self.track[idx], self.slots[idx]]).astype(np.float32)
@@ -123,6 +129,10 @@ def blocks_of(model):
     if base.startswith("start_present_"):
         s = base[len("start_present_"):]
         return [(s, "present", lambda T: Inputs(T, "present"))], shape
+    for prefix, kind in (("start_finald0abs_", "final_d0abs"), ("start_finald0_", "final_d0")):
+        if base.startswith(prefix):
+            v, s = base[len(prefix):].rsplit("_", 1)
+            return [(s, v, lambda T, v=v, kind=kind: Inputs(T, kind, v))], shape
     if base.startswith("start_final_"):
         v, s = base[len("start_final_"):].rsplit("_", 1)
         return [(s, v, lambda T, v=v: Inputs(T, "final", v))], shape
@@ -381,6 +391,12 @@ def report(a):
                 compare("final_vs_present", (f"start_present_{s}", s, "present", form), (f"start_final_{v}_{s}", s, v, form))
                 compare("final_variant_vs_none", (f"start_final_none_{s}", s, "none", form), (f"start_final_{v}_{s}", s, v, form))
                 compare("pooled_final_all_vs_final", (f"start_final_{v}_{s}", s, v, form), ("start_pooled_final_all", s, v, form))
+            for v in SR.VARIANTS:                 # its own list: the common list plus the d0 pair
+                compare("own_vs_present", (f"start_present_{s}", s, "present", form), (f"start_finald0_{v}_{s}", s, v, form))
+                compare("own_vs_common", (f"start_final_{v}_{s}", s, v, form), (f"start_finald0_{v}_{s}", s, v, form))
+                compare("own_variant_vs_none", (f"start_finald0_none_{s}", s, "none", form), (f"start_finald0_{v}_{s}", s, v, form))
+            compare("d0abs_and_variance_vs_pair", (f"start_finald0_alpha_beta_{s}", s, "alpha_beta", form),
+                    (f"start_finald0abs_alpha_beta_{s}", s, "alpha_beta", form))
             ab = (f"start_final_alpha_beta_{s}", s, "alpha_beta", form)
             compare("pooled_final_scen_vs_final", ab, ("start_pooled_final_scen", s, "alpha_beta", form))
             compare("pooled_final_scen_3x_vs_final", ab, ("start_pooled_final_scen_3x", s, "alpha_beta", form))
@@ -388,7 +404,7 @@ def report(a):
     for mname, rec in recs.items():
         for form, e in rec["forms"].items():
             res["nodes"][f"{mname}|{form}"] = dict(e["nodes"], depth=rec["depth"], rounds=rec["rounds"],
-                                                   inputs=rec["n_track_inputs"] + (1 if form == "cumulative" and mname.startswith("start_final") else 0))
+                                                   inputs=rec["n_track_inputs"] + (1 if form == "cumulative" and not mname.startswith("start_present") else 0))
             tot = sum(e["gains"].values())
             res["gains"][f"{mname}|{form}"] = {k: v / tot for k, v in sorted(e["gains"].items(), key=lambda x: -x[1])[:25]}
     json.dump(res, open(Path(a.out) / "start_results.json", "w"), indent=1)
@@ -434,7 +450,11 @@ def tables(res, path):
             if c and n:
                 L.append(f"| {s} | {form} | {ve(gain(c['loss']), 4)} | " + " | ".join(ve(c[k]) for k in FIG_SHORT)
                          + f" | {n['inputs']} | {n['depth']} | {n['trees']} | {n['split_nodes']} |")
-    for name, title in (("final_variant_vs_none", "Angle variants minus no angles"),
+    for name, title in (("own_vs_present", "Its own list (common list + |d0|, |d0| / sigma(d0)) minus its present inputs"),
+                        ("own_vs_common", "Its own list minus the common list alone"),
+                        ("d0abs_and_variance_vs_pair", "|d0| beside the final d0 variance minus the d0 pair"),
+                        ("own_variant_vs_none", "Its own list: angle variants minus no angles"),
+                        ("final_variant_vs_none", "Angle variants minus no angles"),
                         ("final_3x_vs_final", "Dedicated at 3x minus 1x"),
                         ("pooled_final_scen_vs_final", "One model for all six scenarios minus the dedicated ones"),
                         ("pooled_final_scen_3x_vs_final", "The same at 3x minus the dedicated ones at 1x"),
