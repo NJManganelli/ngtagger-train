@@ -23,6 +23,7 @@ Inputs:
   pooled  "pooled_scen": one model on all six scenarios, alpha_beta, plus the eight surface-exists flags (84);
           "pooled_all": one model on all six scenarios x four variants, the 76 with the undelivered angle inputs at
           SENTINEL, plus the eight surface-exists flags and the two angle-delivered flags (86).
+  geo     "geo_<variant>_<scenario>": the new list with the second version of the crossed flags (AAAA, IIAA).
   "_3x" suffix: depth 4 and 141 rounds (15 x 141 = 3.02 x the 7 x 100 split nodes).
 Every model is evaluated per detector scenario (and variant) on that scenario's test tracks with that scenario's own
 Problem (constant and winsorisation from its training tracks), so all models are compared on one footing.
@@ -47,6 +48,7 @@ import joint_heads as J     # noqa: E402
 
 ROOT = Path(os.environ.get("STANDARD_RETRAIN_ROOT", "/Volumes/WDMac/smartpixels_scratch/standard_retrain"))
 INPUTS = ROOT / "inputs"
+GEO = ROOT / "inputs_geocross"          # the same inputs with the replay's geometric crossings (AAAA, IIAA)
 B2 = Path("/Volumes/WDMac/smartpixels_scratch/two_layer_heads")
 SCENS = ("AAAA", "AAAI", "IAAA", "AAII", "IAAI", "IIAA")
 FILES = {"ttbar": (1, 2, 3, 5, 7, 8, 9, 10), "htt": (1, 2, 3)}
@@ -90,13 +92,22 @@ def load(mask):
             ent = np.repeat(np.arange(len(ntrk)), ntrk)
             T["_test"], T["_val"] = test[n][ent], val[n][ent]
             T["_key"] = C.event_key(si, n, evid[ent])
-            N = dict(np.load(INPUTS / f"{mask}_f{n + (100 if s == 'htt' else 0):03d}.npz"))
+            fname = f"{mask}_f{n + (100 if s == 'htt' else 0):03d}.npz"
+            N = dict(np.load(INPUTS / fname))
             trk = np.arange(len(ent)) - np.repeat(np.cumsum(ntrk) - ntrk, ntrk)
             ok = (len(N["run"]) == len(ent) and np.array_equal(N["run"], evid[ent, 0]) and np.array_equal(N["lumi"], evid[ent, 1])
                   and np.array_equal(N["event"], evid[ent, 2]) and np.array_equal(N["track"], trk)
                   and np.array_equal(N["nano_d0"].astype(np.float32), T["r_d0"].astype(np.float32)))
             if not ok:
                 raise RuntimeError(f"{mask} {s} {n}: the new inputs are not aligned with the track cache")
+            if (GEO / fname).exists():         # second version of the crossed flags: geometric, for tracks without an attached cluster
+                G = np.load(GEO / fname)
+                if not all(np.array_equal(G[k], N[k]) for k in ("run", "lumi", "event", "track", "ps_cross", "ps_att", "ps_schi2")):
+                    raise RuntimeError(f"{mask} {s} {n}: the geometric-crossing inputs differ from the main ones")
+                none = ~N["ps_att"].any(1)
+                T["n_ps_cross_geo"] = np.where(none[:, None], G["replay_cross"], N["ps_cross"])
+                T["n_geo_agree_attached"] = (G["replay_cross"] == N["ps_cross"]).all(1) | none
+                T["n_lnsv_rerun_equal"] = np.isclose(G["lnsv_dim"], N["lnsv_dim"], rtol=0, atol=1e-9).all(1)
             for k in ("ps_cross", "ps_att", "ps_schi2", "tot", "lnsv_dim", "replay_d0", "replay_refit", "replay_natt",
                       "nano_natt", "nano_refit", "nano_link", "nano_ncross", "nano_nacc", "nano_ncross_tot"):
                 T["n_" + k] = N[k]
@@ -111,9 +122,10 @@ def exists_flags(mask):
     return np.array([c == "A" for c in mask] * 2, float)          # IL1-IL4, then ID1-ID4 (letter k: layer and disc k+1)
 
 
-def new_features(T, variant, union=False, flags=None):
+def new_features(T, variant, union=False, flags=None, geo=False):
     """The confirmed list for one angle variant; union: all 76 with the undelivered angle inputs at SENTINEL.
-    flags: extra constant columns {name: value} (surface exists, angle delivered)."""
+    flags: extra constant columns {name: value} (surface exists, angle delivered). geo: the crossed flags of tracks
+    without an attached cluster from the replay's geometric crossings (the nano has no record for them)."""
     from ngtagger.train import trackmva as tm
     X38, names = tm.feature_matrix(T, "refit")
     X38 = np.where(np.isnan(X38), SENTINEL, X38)
@@ -139,7 +151,7 @@ def new_features(T, variant, union=False, flags=None):
         # an attached cluster's dimension the refit did not apply: 0, the refit's own increment (the per-hit angle
         # flag feeds no input); SENTINEL only where nothing is attached
         sc = lambda d, att=att, k=k: np.where(att & (T["n_ps_schi2"][:, k, d] == SENTINEL), 0.0, T["n_ps_schi2"][:, k, d])  # noqa: E731
-        add(f"{s}_crossed", T["n_ps_cross"][:, k].astype(float))
+        add(f"{s}_crossed", T["n_ps_cross_geo" if geo else "n_ps_cross"][:, k].astype(float))
         add(f"{s}_attached", att.astype(float))
         add(f"{s}_schi2X", sc(0))
         add(f"{s}_schi2Y", sc(1))
@@ -162,6 +174,9 @@ def blocks_of(model):
     if base.startswith("new_"):
         v, s = base[4:].rsplit("_", 1)
         return [(s, v, lambda T, v=v: new_features(T, v))], shape
+    if base.startswith("geo_"):
+        v, s = base[4:].rsplit("_", 1)
+        return [(s, v, lambda T, v=v: new_features(T, v, geo=True))], shape
     if base == "pooled_scen":
         return [(s, "alpha_beta", lambda T, s=s: new_features(T, "alpha_beta", flags={f"{x}_exists": e for x, e in
                                                                                        zip(SURFS, exists_flags(s))}))

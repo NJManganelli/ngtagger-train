@@ -144,6 +144,7 @@ def main():
                 compare("pooled_all_vs_dedicated", (f"new_{v}_{s}", s, v, wn), ("pooled_all", s, v, wn))
                 compare("pooled_all_3x_vs_dedicated", (f"new_{v}_{s}", s, v, wn), ("pooled_all_3x", s, v, wn))
                 compare("dedicated_3x_vs_dedicated", (f"new_{v}_{s}", s, v, wn), (f"new_{v}_{s}_3x", s, v, wn))
+            compare("geo_crossings_vs_main", (f"new_alpha_beta_{s}", s, "alpha_beta", wn), (f"geo_alpha_beta_{s}", s, "alpha_beta", wn))
             compare("pooled_scen_vs_dedicated", (f"new_alpha_beta_{s}", s, "alpha_beta", wn), ("pooled_scen", s, "alpha_beta", wn))
             compare("pooled_scen_3x_vs_dedicated", (f"new_alpha_beta_{s}", s, "alpha_beta", wn), ("pooled_scen_3x", s, "alpha_beta", wn))
             compare("pooled_all_vs_pooled_scen", ("pooled_scen", s, "alpha_beta", wn), ("pooled_all", s, "alpha_beta", wn))
@@ -228,15 +229,16 @@ def tables(res, path):
                 k = f"{m}|{s}|{v}|{wn}"
                 if k in R:
                     L.append(f"| {s} | {wn} | {v} | " + " | ".join(f"{R[k][f'{h}/W'][0]:.1f} / {R[k][f'{h}/coverage'][0]:.3f}" for h in HEADS[1:]) + " |")
-    for name, title in (("pooled_scen_vs_dedicated", "one model for all detector scenarios (both angles) against the dedicated ones"),
-                        ("pooled_all_vs_dedicated", "one model for all detector scenarios and angle variants against the dedicated ones"),
-                        ("pooled_all_vs_pooled_scen", "the scenario-and-angle model against the scenario model (both angles)"),
-                        ("pooled_scen_3x_vs_dedicated", "the scenario model at 3x tree budget against the dedicated ones"),
-                        ("pooled_all_3x_vs_dedicated", "the scenario-and-angle model at 3x against the dedicated ones"),
-                        ("dedicated_3x_vs_dedicated", "dedicated models at 3x against 1x")):
+    for name, title in (("geo_crossings_vs_main", "Crossed flags of tracks without an attached cluster: geometric against the nano's (none)"),
+                        ("pooled_scen_vs_dedicated", "One model for all detector scenarios (both angles) against the dedicated ones"),
+                        ("pooled_all_vs_dedicated", "One model for all detector scenarios and angle variants against the dedicated ones"),
+                        ("pooled_all_vs_pooled_scen", "The scenario-and-angle model against the scenario model (both angles)"),
+                        ("pooled_scen_3x_vs_dedicated", "The scenario model at 3x tree budget against the dedicated ones"),
+                        ("pooled_all_3x_vs_dedicated", "The scenario-and-angle model at 3x against the dedicated ones"),
+                        ("dedicated_3x_vs_dedicated", "Dedicated models at 3x against 1x")):
         if name not in Cm:
             continue
-        L += ["", f"## Pooled: {title} (change of test information, paired; verdict within / beyond 2 errors)", "",
+        L += ["", f"## {title} (change of test information, paired; verdict within / beyond 2 errors)", "",
               "| comparison | " + " | ".join(HEADS) + " |", "|" + "---|" * (len(HEADS) + 1)]
         for k, c in Cm[name].items():
             b = k.split(" - ")[0].split("|")

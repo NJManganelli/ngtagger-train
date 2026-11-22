@@ -11,7 +11,9 @@ From the Python replay of the refit v3 ("implemented now" arm), which the nano l
   lnsv_dim      per dimension the sum over the accepted updates of ln(Sv / sigma^2), from kf_update's own covariance
                 arithmetic, recorded by wrappers around arms._apply (the replay is not edited); lndet_sum, the sum of
                 ln det C before minus after each step, is its closure (a scalar update multiplies det C by sigma^2 / Sv)
-nano_*, replay_*: for the checks only (links, counts, d0, the replay's per-surface values and 38 inputs).
+nano_*, replay_*: for the checks (links, counts, d0, the replay's per-surface values and 38 inputs); replay_cross, the
+replay's geometric crossings of every track, also for the second version of the crossed flags (tracks without an
+attached cluster, which have no crossing record in the nano).
 Truth screen: heads.refuse_truth on the 38 inputs' branches, and the titles of the nano columns of the new inputs.
 
   SPIXBITS_EXT_VERSION=p2x [WPC_CANON=... SPIXBITS_EXT_ROOT=... SPIXBITS_CUT_FILE=...] \\
@@ -178,6 +180,7 @@ def unit(S, reg, f, scen, nev=None):
             "nano_d0": Ts["r_d0"], "nano_inputs": xs[:, 13:],
             "lnsv_dim": np.where(acc[:, :, None], rec["lnsv"], 0.0).sum(1), "lndet_sum": np.where(acc, rec["lndet"], 0.0).sum(1),
             "replay_d0": out["a"][:, 4], "replay_refit": out["refit"], "replay_natt": r_att, "replay_schi2": r_schi2,
+            "replay_cross": np.stack([(rec["visited"] & (surf == s)).any(1) for s in SURF], 1),
             "replay_inputs": X[:, 13:]})
     out = {k: np.concatenate([r[k] for r in rows]) for k in rows[0]}
     out["input_names"] = np.array(names[13:])
