@@ -147,28 +147,43 @@ def prune(T):
         del T[k]
 
 
-def cum_rows(T, inp, idx, thin_seed=None):
-    """(X, y, weight, track) of the cumulative form for tracks idx at each of their thresholds."""
+def thinned(T, idx, thin_seed):
     w = np.ones(len(idx))
     if thin_seed is not None:
         prompt = T["x_r_prod"][idx] < D.R_FLOOR
         keep = ~prompt | (np.random.default_rng(thin_seed).integers(0, PROMPT_KEEP, len(idx)) == 0)
         idx, w = idx[keep], np.where(prompt[keep], float(PROMPT_KEEP), 1.0)
-    oks = [np.isfinite(T["x_R"][idx, j]) for j in range(T["x_R"].shape[1])]
-    n = int(sum(o.sum() for o in oks))
-    X, lo = None, 0                                       # filled in place: one copy of the rows in memory
+    return idx, w
+
+
+def cum_rows_multi(parts, thin_seed=None):
+    """(X, y, weight, track) of the cumulative form, over blocks [(T, inputs, track indices)], each block's tracks at
+    each of their thresholds; filled in place, so that one copy of the rows is in memory (the pooled forms)."""
+    plan, n, ncol = [], 0, None
+    for T, inp, idx in parts:
+        idx, w = thinned(T, idx, thin_seed)
+        oks = [np.isfinite(T["x_R"][idx, j]) for j in range(T["x_R"].shape[1])]
+        plan.append((T, inp, idx, w, oks))
+        n += int(sum(o.sum() for o in oks))
+    X, lo = None, 0
     y, W, I = np.empty(n, np.float32), np.empty(n), np.empty(n, np.int64)
-    for j, ok in enumerate(oks):
-        k = idx[ok]
-        if not len(k):
-            continue
-        xb = inp.threshold_X(k, T["x_R"][k, j])
-        if X is None:
-            X = np.empty((n, xb.shape[1]), np.float32)
-        sl = slice(lo, lo + len(k))
-        X[sl], y[sl], W[sl], I[sl] = xb, T["x_r_prod"][k] > T["x_R"][k, j], w[ok], k
-        lo += len(k)
+    for T, inp, idx, w, oks in plan:
+        for j, ok in enumerate(oks):
+            k = idx[ok]
+            if not len(k):
+                continue
+            xb = inp.threshold_X(k, T["x_R"][k, j])
+            if X is None:
+                X = np.empty((n, xb.shape[1]), np.float32)
+            sl = slice(lo, lo + len(k))
+            X[sl], y[sl], W[sl], I[sl] = xb, T["x_r_prod"][k] > T["x_R"][k, j], w[ok], k
+            lo += len(k)
     return X, y, W, I
+
+
+def cum_rows(T, inp, idx, thin_seed=None):
+    """(X, y, weight, track) of the cumulative form for tracks idx at each of their thresholds."""
+    return cum_rows_multi([(T, inp, idx)], thin_seed)
 
 
 def cum_predict(b, T, inp, idx):
@@ -247,12 +262,7 @@ def train(model, trials):
                                      for d in data])
                 vloss = float(np.nanmean(vl))
             else:
-                if len(data) == 1:
-                    X, yy, ww, _ = cum_rows(data[0]["T"], data[0]["inp"], data[0]["tr"], thin_seed=1000 + t)
-                else:
-                    rows = [cum_rows(d["T"], d["inp"], d["tr"], thin_seed=1000 + t) for d in data]
-                    X, yy, ww = (np.concatenate([r[i] for r in rows]) for i in range(3))
-                    del rows
+                X, yy, ww, _ = cum_rows_multi([(d["T"], d["inp"], d["tr"]) for d in data], thin_seed=1000 + t)
                 mono = ["0"] * X.shape[1]
                 mono[data[0]["inp"].mono_index(X.shape[1])] = "-1"
                 par.update(objective="binary:logistic", monotone_constraints="(" + ",".join(mono) + ")")
