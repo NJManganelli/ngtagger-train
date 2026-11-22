@@ -5,6 +5,7 @@
 #   bash eval_refitq/tagger_sp/standard_retrain.sh final            the 36 per-scenario models of the final list
 #   bash eval_refitq/tagger_sp/standard_retrain.sh train MODEL ...  (the pooled ones: through the heavy lane)
 #   bash eval_refitq/tagger_sp/standard_retrain.sh report OUTDIR
+#   bash eval_refitq/tagger_sp/standard_retrain.sh start MODEL ...     the start-radius MVA (standard_retrain_start.py)
 set -u
 cd "$(dirname "$0")/../.."
 PY=${TAGGER_PY:-/Users/nmangane/smartpixels/ngtagger-train/.pixi/envs/default/bin/python}
@@ -30,5 +31,8 @@ case $1 in
     done
     wait ;;
   train) shift; $T train --models "$@" ;;
+  start) shift; $PY -u eval_refitq/tagger_sp/standard_retrain_start.py train --models "$@" ;;     # peak about 1.8 GB: the lane
+  start_diag) shift; $PY -u eval_refitq/tagger_sp/standard_retrain_start_diag.py "$@" ;;
+  start_report) $PY -u eval_refitq/tagger_sp/standard_retrain_start.py report --out "$2" ;;
   report) $PY -u eval_refitq/tagger_sp/standard_retrain_report.py --out "$2" ;;
 esac
