@@ -21,6 +21,9 @@ description still documents the chain as it is):
 4. The prior's robust covariance divides by 0.6535 instead of 0.8487, so the prior is about 14 % too wide.
 5. The disc difference v (Δr at the cluster's z) is non-linear in tan λ. Δz at the cluster's radius is exactly linear.
 6. The model-computed disc sets sit on the third of the four disc sub-planes.
+7. The prior's 1/R width is 2-3 times too wide at high pT in the barrel (found by the covariance study,
+   `OT_COVARIANCE_BITS.md`, interim). At pT of 10 GeV and above the chain makes prompt 1/R worse than the OT track
+   alone: 1.91 against 1.44 × 1e-5/cm.
 
 ---
 
