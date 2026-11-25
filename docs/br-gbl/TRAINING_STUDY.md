@@ -51,7 +51,15 @@ File and code names that still carry an old handle (kept, so that logs and froze
 - **Model directory:** `models_sep/brgbl_sep_*_inner3x3_*` (`SHARED_NETWORK.md`): networks trained on the tracks of
   inner top, second or skip.
 
-**Newest (2026-11-25, 15:05-15:55 CST): wider outer windows, a pair ranker, and the region question** (section of that
+**Newest (2026-11-25, 17:20-17:58 CST): outer slot counts for the 99 % window** (section "Outer slot counts for the
+99 % window, with and without the disc pair ranker"; tables in `tables_outer_slots.md`):
+- **The rule's counts:** IL3 5, IL4 3, ID3 16, ID4 9; 33 instances against 36 at 8 / 4 / 16 / 8, the same ranking.
+- **The disc pair ranker** (nearest 6 × 4 by the rule, or 4 × 4) replaces the disc single scorers and gains 4.5 points
+  right on the disc pair, but saves nothing: −0.2 to +2.1 % of a VP1802 per unit.
+- **Pooling** the single scorers is not worth it.
+- **VP1802 board:** 55-68 % LUTs for 99 % at 8 / 4 / 16 / 8 with the adopted fit.
+
+**Before it (2026-11-25, 15:05-15:55 CST): wider outer windows, a pair ranker, and the region question** (section of that
 name; tables in `tables_outer_windows_pair_ranker.md`; the pair ranker's chain step not yet done):
 - **A 99 % outer window** with retrained outer forests (slots 8 / 4 / 16 / 8) improves today's 27-fit form by −1.2 ±
   0.3 µm prompt z0 (95 % width −48 µm, prompt d0 −0.2 µm). The declared choice, 99.5 % (slots 16 / 8 / 16 / 8), is
@@ -2785,6 +2793,298 @@ Same TTbar test tracks; "previous chain" = forests trained on TTbar only, coeffi
   tracks).
 - **H→ττ 7 and 8 remain untouched** and are the only clean files left; TTbar 9 and 10 and now H→ττ 5 have been
   looked at.
+
+## Outer slot counts for the 99 % window, with and without the disc pair ranker (2026-11-25, 17:20-17:58 CST)
+
+The physicist (2026-11-25):
+- "Adopt 99%, but while I thought of nice even numbers before for symmetry, because we're using BDTs the power-of-2
+  slots aren't a huge boon, right? So maybe we can resize them appropriately to the region and layers?"
+- On the disc pair ranker: "This looks good... is this proposal a replacement for the individual scorers? Do we save
+  significantly on resources (% VP1802 please, for 1 unit) if so?"
+- "Agreed to re-validate things after fixes are in to ensure latency and gains still hold up."
+
+Everything here is on today's geometry, before the fix package (`FIX_PACKAGE.md`). The build agent puts the counts into
+the fixed chain and re-validates.
+
+### Declaration (written 17:20 CST, before any number of this study)
+
+**Setup:**
+- the 99 % OT-only outer window (adopted), built as in the previous section;
+- matched tracks;
+- choices on validation (TTbar 8, H→ττ 4), test (TTbar 9, 10, H→ττ 5) for reporting;
+- truth only for labels and evaluation.
+
+**Slot rule, per surface (validation):**
+- the smallest integer k such that the track's own cluster lies in the window but beyond the nearest k slots on at
+  most 0.1 % of the surface's crossings;
+- the curve for k = 1-24 is reported per surface (validation and test), so the trade against instances is visible;
+- each slot is one forest instance.
+
+**Layout with single scorers on all four outer surfaces:**
+- the counts from the rule, with the 99 % forests (`wide0.99`, trained on the nearest 16 / 4 / 16 / 8) and threshold
+  0.1;
+- a surface is retrained only where its count exceeds the slot count its forest was trained on. It is then trained on
+  the nearest k, with everything else as before;
+- the others keep their forests: applying a forest to fewer slots than it was trained on leaves its training rows valid.
+
+**Layout with single scorers on IL3 / IL4 and the disc pair ranker on ID3 + ID4:**
+- the barrel counts as in the first layout;
+- the pair ranker as declared in the previous section (shared form, 50 trees × depth 3, the same inputs and label),
+  retrained at 99 % for every nearest k3 × nearest k4 in the grid
+  - (4, 4), (6, 4), (6, 6), (8, 4), (8, 6), (8, 8), plus the per-surface rule's (k_ID3, k_ID4) if not in the grid;
+  - candidates (k3 + 1) × (k4 + 1) − 1, plus the singles of tracks that cross only one disc;
+- the threshold per grid point chosen on validation from {0.1, 0.2, 0.3, 0.4, 0.5};
+- **the choice of (k3, k4):** the smallest candidate count whose right-pair rate (all disc-pair tracks, validation) is
+  within one binomial error of the grid's best.
+
+**Reference line, the pair ranker everywhere:** barrel and disc pairs, shared forest at 99 %, nearest 4 × nearest 4,
+threshold on validation.
+
+**Declared extra line, one pooled single-scorer forest:**
+- one forest (50 trees × depth 3) scores all four outer surfaces, with the surface as an input;
+- trained on the 99 % candidates of all four surfaces at the first layout's counts, as one sample;
+- applied with those counts and threshold 0.1;
+- 100 trees × depth 3 (the same depth) is trained only if the 50-tree form is below the per-surface forests on
+  validation;
+- **its instance count:** the largest per-track need, Σ over the outer surfaces a track crosses of their slot counts,
+  over every crossing pattern that occurs. The crossing patterns and their shares are reported.
+
+**Ranking quality per layout** (validation for choices, test reported):
+- the right outer choice per pair type and over all tracks. A member is right when an own cluster is chosen, or nothing
+  is chosen on a surface where the track has no own cluster, or the surface is not crossed;
+- the own cluster kept per surface;
+- the same at |η| 1.6-2.0 and above 2.4;
+- paired differences against today with event-bootstrap errors (200 draws).
+
+**Chain (if cheap), labelled pre-fix:**
+- the first and second layouts through today's chain in the 27-fit final-fit-only form, against today's 27-fit form
+  and against the 99 % window at 8 / 4 / 16 / 8;
+- the five decision columns, 200 event-bootstrap draws.
+
+**Costs [E]:**
+- **forest instances per pipeline** and their LUTs at 12 LUTs per trained node (about 4k per instance at the 99 %
+  forests' 320-342 nodes), per unit (2 pipelines) and as % of the VP1802 (3,360,896 LUTs) and the VU13P (1,728,000);
+- **pair-input logic:** two multiplications per pair candidate (DSPs);
+- **choice levels** (⌈log2 k⌉ per surface, ⌈log2 candidates⌉ for the pair) and clocks at about one level per clock,
+  against today's 8 / 4 / 8 / 4;
+- **lines:** today; 99 % at 8 / 4 / 16 / 8; the first layout; the second layout; the pair ranker everywhere; the pooled
+  line;
+- **the VP1802 board check** (3 units on 4 pipelines; today's 48-61 % of LUTs, the 70 % guide): with the outer slot
+  change and the adopted fit layout's LUTs from `SKIPS_IN_THE_FIT.md`.
+
+**Material / minor:**
+- Material (a ruling first): a test number in a choice; changing the rule, the grids or the choice of (k3, k4) after
+  a number is seen.
+- Minor: job splitting, report lines, cost-estimate details.
+
+**Outputs:** `scratch_local/direct_regression_bdt/outer_windows_pair/slots_*`; code `owpr.py` (`slots*` commands);
+tables in `tables_outer_slots.md`. Nothing is deleted, replaced intermediates included.
+
+### Answer first [M ranking level; E costs]
+
+1. **Slot counts at 99 %, by the declared rule** (validation; the own cluster beyond the slots on at most 0.1 % of
+   crossings): **IL3 5, IL4 3, ID3 16, ID4 9**.
+   - That is 33 forest instances per pipeline, 3 fewer than the adopted 8 / 4 / 16 / 8 and 9 more than today's
+     8 / 4 / 8 / 4.
+   - Only ID4's forest is retrained: 9 slots against the 8 it was trained on. IL3, IL4 and ID3 keep the 99 % forests.
+   - **Ranking quality** (test, right outer choice over all tracks) equals the 8 / 4 / 16 / 8 layout within errors:
+     93.49 against 93.54 %, both +0.3-0.4 points against today.
+   - **The deepest choice stays at 4 comparator levels:** ID3's 16 sets it. ID4's 9 slots also need 4 levels, but run
+     beside ID3.
+2. **The disc pair ranker on ID3 + ID4** (with IL3 5 and IL4 3 as single scorers):
+   - **The declared grid rule picks nearest 6 × nearest 4:** 34 candidates, threshold 0.3.
+   - **It is a full replacement of the ID3 and ID4 single scorers.** It also covers tracks that cross one disc only,
+     and the "nothing good" case.
+   - **It saves nothing at 99 %:**
+     - at 6 × 4, 34 instances replace the singles' 25: +72k LUTs per unit, **+2.1 % of a VP1802 per unit**, plus 136
+       DSPs per unit and 2 more choice levels;
+     - at 4 × 4 (24 candidates; 0.22 points below the best on validation, just outside the rule's one error), 24
+       replace 25: **−0.2 % of a VP1802 per unit**, plus 96 DSPs and 1 more level.
+   - **What it buys is quality** (test):
+     - right outer choice on the disc pair 93.6 % against 88.9 % for the single scorers at the rule's counts (today
+       89.1 %);
+     - +9.8 points at |η| above 2.4;
+     - ID4 keeps its own cluster on 89.8 against 87.2 % of crossings.
+3. **Pooling across surfaces is not worth it.**
+   - **No track crosses more than two outer surfaces, and none crosses an outer barrel and an outer disc surface.** The
+     patterns are IL3, IL3 + IL4, ID3, ID3 + ID4.
+   - A pool therefore needs max(5 + 3, 16 + 9) = 25 instances against 33: 8 fewer, about 1.9 % of a VP1802 per unit.
+   - **The pooled forest ranks worse:** one forest with the surface as an input loses 0.4 points over all tracks and
+     0.4 on the discs (test) against the per-surface forests. 100 trees are worse still.
+   - It also needs a router from the four surfaces' slots into the pool.
+4. **The VP1802 board** (3 units on 4 pipelines, LUTs; today 48-61 %, 70 % guide):
+
+   | layout | LUTs |
+   |---|---|
+   | 99 % at 8 / 4 / 16 / 8, plus the adopted fit layout | **55-68 %** |
+   | the rule's counts | 53.5-66.5 % |
+   | with the disc pair ranker at 6 × 4 | 58-71 % (over the guide at the upper estimate) |
+   | with the disc pair ranker at 4 × 4 | 53-66 % |
+
+   Your 56-69 % for the first line is confirmed to within a point.
+
+### Slot curves at 99 % [M]
+
+Own cluster in the window but beyond the nearest k slots, % of crossings. The rule's count is bold; full curves up to
+k = 24 are in `tables_outer_slots.md`.
+
+| surface (validation) | k = 1 | 2 | 3 | 4 | 5 | 6 | 8 | 9 | 12 | 14 | 16 | 20 | outside the window |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| IL3 | 4.24 | 0.73 | 0.27 | 0.14 | **0.09** | 0.06 | 0.03 | 0.03 | 0.01 | 0.01 | 0.01 | 0.01 | 0.56 |
+| IL4 | 1.62 | 0.20 | **0.02** | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.51 |
+| ID3 | 10.78 | 4.55 | 2.27 | 1.31 | 0.96 | 0.73 | 0.47 | 0.35 | 0.19 | 0.10 | **0.09** | 0.03 | 0.62 |
+| ID4 | 7.38 | 2.56 | 1.18 | 0.70 | 0.42 | 0.28 | 0.15 | **0.08** | 0.00 | 0.00 | 0.00 | 0.00 | 0.62 |
+
+- **Test at the rule's counts:** 0.09 / 0.04 / 0.13 / 0.05 %.
+- **The knee for ID3 is softer than for the others.** 12 slots leave 0.19 % (validation) and 0.22 % (test); each slot
+  below 16 costs about 0.02-0.05 points of crossings.
+- **Clusters in the 99 % window** (99 % point / largest): IL3 22 / 202, IL4 9 / 23, ID3 34 / 103, ID4 22 / 34
+  (validation).
+
+### Ranking quality per layout [M]
+
+Test; %; in brackets, the change against today ± event-bootstrap paired error (200 draws). Validation is in the
+tables file and agrees.
+
+| layout | right, barrel pair | right, disc pair | right, all tracks | right, \|η\| 1.6-2.0 | right, \|η\| above 2.4 | own kept IL3 / IL4 / ID3 / ID4 |
+|---|---|---|---|---|---|---|
+| today (98 %, 8 / 4 / 8 / 4) | 95.37 | 89.06 | 93.16 | 92.83 | 82.69 | 90.94 / 91.96 / 89.20 / 87.25 |
+| 99 % at 8 / 4 / 16 / 8 | 95.99 (+0.62 ± 0.10) | 89.00 (−0.06 ± 0.14) | 93.54 (+0.38 ± 0.08) | 92.81 (−0.02 ± 0.20) | 83.46 (+0.78 ± 0.85) | 91.59 / 92.64 / 89.25 / 87.02 |
+| **single scorers at the rule's counts (5 / 3 / 16 / 9)** | 95.98 (+0.61 ± 0.10) | 88.87 (−0.20 ± 0.14) | 93.49 (+0.33 ± 0.08) | 92.69 (−0.14 ± 0.20) | 83.72 (+1.03 ± 0.76) | 91.58 / 92.62 / 89.25 / 87.19 |
+| **single scorers on IL3 / IL4, disc pair ranker 6 × 4** | 95.98 (+0.61 ± 0.10) | 93.58 (+4.52 ± 0.21) | 95.14 (+1.98 ± 0.09) | 93.13 (+0.30 ± 0.30) | 92.51 (+9.82 ± 1.93) | 91.58 / 92.62 / 89.69 / 89.80 |
+| pair ranker everywhere, 4 × 4 (reference) | 91.11 (−4.26 ± 0.17) | 92.33 (+3.27 ± 0.22) | 91.54 (−1.62 ± 0.12) | 92.24 (−0.59 ± 0.31) | 93.02 (+10.34 ± 1.94) | 87.81 / 89.67 / 88.59 / 88.34 |
+| pooled forest, 50 trees (declared extra line) | 95.58 (+0.21 ± 0.10) | 88.43 (−0.64 ± 0.18) | 93.08 (−0.09 ± 0.08) | 92.53 (−0.30 ± 0.24) | 82.95 (+0.26 ± 0.95) | 91.43 / 92.40 / 89.10 / 86.81 |
+| pooled forest, 100 trees | 95.14 (−0.23 ± 0.12) | 88.08 (−0.98 ± 0.17) | 92.67 (−0.49 ± 0.09) | 92.51 (−0.32 ± 0.23) | 82.69 (+0.00 ± 0.91) | 91.08 / 92.29 / 89.06 / 86.45 |
+
+- **Member right per surface** (test; an own cluster chosen, or nothing where there is no own cluster), IL3 / IL4 /
+  ID3 / ID4:
+  - today 96.1 / 97.4 / 92.2 / 89.8;
+  - the rule's counts 96.9 / 97.8 / 92.1 / 89.6;
+  - with the disc pair ranker 96.9 / 97.8 / 94.1 / 95.0.
+- **The disc pair ranker 4 × 4** (the alternative) is in the tables file.
+
+**The disc pair grid** (validation, right pair on the disc-pair tracks; threshold per point from 0.1-0.5):
+
+| nearest k3 × k4 | 4 × 4 | 6 × 4 | 6 × 6 | 8 × 4 | 8 × 6 | 8 × 8 | 16 × 9 (the rule's) |
+|---|---|---|---|---|---|---|---|
+| candidates | 24 | **34** | 48 | 44 | 62 | 80 | 169 |
+| threshold | 0.2 | 0.3 | 0.2 | 0.3 | 0.2 | 0.2 | 0.3 |
+| right pair, % (± 0.26-0.27) | 93.26 | **93.48** | 93.45 | 93.53 | 93.38 | 93.47 | 93.22 |
+
+- **More candidates do not help:** the curve is flat from 6 × 4 on, and the rule's 16 × 9 is lower.
+- **The rule:** the smallest candidate count within one error of the best (8 × 4, 93.53 ± 0.26). That is 6 × 4; 4 × 4 is
+  0.27 below the best, just outside.
+
+### Cost per layout [E]
+
+Basis: 4k LUTs per forest instance (12 LUTs per trained node at 320-346 nodes); two multiplications per pair
+candidate; about one clock per comparator level.
+
+| line | slots / candidates | instances per pipeline | LUTs per unit | % VP1802 per unit | % VU13P per unit | pair-input DSPs per unit | deepest choice (levels; today 3) | VP1802 board: LUT points against today |
+|---|---|---|---|---|---|---|---|---|
+| today | 8 / 4 / 8 / 4 | 24 | 192k | 5.7 % | 11.1 % | 0 | 3 | 0 |
+| 99 % at 8 / 4 / 16 / 8 | 8 / 4 / 16 / 8 | 36 | 288k | 8.6 % | 16.7 % | 0 | 4 (+1) | +5.7 |
+| **single scorers at the rule's counts** | **5 / 3 / 16 / 9** | **33** | **264k** | **7.9 %** | **15.3 %** | 0 | 4 (+1) | +4.3 |
+| **singles on IL3 / IL4, disc pair ranker 6 × 4** | 5 / 3, 34 pairs | 42 | 336k | 10.0 % | 19.4 % | 136 | 6 (+3), plus 1-2 for the pair inputs | +8.6 |
+| singles on IL3 / IL4, disc pair ranker 4 × 4 | 5 / 3, 24 pairs | 32 | 256k | 7.6 % | 14.8 % | 96 | 5 (+2), plus 1-2 | +3.8 |
+| pair ranker everywhere, 4 × 4 (reference) | 24 pairs | 24 | 192k | 5.7 % | 11.1 % | 96 | 5 (+2), plus 1-2 | 0 |
+| pooled single-scorer forest | a pool of 25 | 25 | 200k | 6.0 % | 11.6 % | 0 | 4 (+1), plus a router | +0.5 |
+
+- **The disc part alone,** per unit:
+  - the single scorers at 16 / 9 are 25 instances, 200k LUTs, 6.0 % of a VP1802;
+  - the pair ranker at 6 × 4 is 272k (8.1 %), and at 4 × 4 192k (5.7 %, plus 96 DSPs, 0.7 % of its DSPs).
+- **The board check:** today's 48-61 % plus the points above, plus the adopted fit layout's +40k LUTs (30k against 10k
+  per pair of pipelines in `SKIPS_IN_THE_FIT.md`, two pairs): 1.2 points.
+- **Not counted:** the keep-nearest stage for the larger windows. The build agent's desk item in `FIX_PACKAGE.md` covers
+  it.
+
+### The chain (pre-fix): not completed
+
+- The declared "if cheap" chain lines were queued on the shared lane. The single-scorer layout's 27-fit inputs ran
+  (17:30-17:35 CST; `wchain_slots_a_{val,test}.npz`).
+- Its evaluation and the disc-pair layout's chain could not get the lane: the build agent's fixed-chain lines held it
+  from 17:35 to 17:56 CST.
+- I stopped my remaining queued jobs rather than block it. The fixed chain re-validates the counts anyway.
+
+### What ALGORITHM.md would need (for the coordinator)
+
+- **The outer slot counts on the 99 % window:**
+  - IL3 5, IL4 3, ID3 16, ID4 9, if the rule's counts are adopted;
+  - or the adopted 8 / 4 / 16 / 8.
+  - The slots fill nearest first, as today.
+- **The ID4 forest** at 9 slots is retrained (`outer_windows_pair/slots_single_ID4_k9.ubj`). IL3, IL4 and ID3 keep
+  `outer_windows_pair/wide0.99_{IL3,IL4,ID3}.ubj`. The threshold stays 0.1.
+- **If the disc pair ranker is adopted:**
+  - candidates (nearest k3 or none on ID3) × (nearest k4 or none on ID4), without the empty pair. A track that crosses
+    one disc only gets that disc's nearest k with the other member "not crossed";
+  - k3 × k4 = 6 × 4 (34 candidates, threshold 0.3) or 4 × 4 (24, threshold 0.2);
+  - the best-scored candidate is kept if its score is at least the threshold, otherwise neither disc gets a cluster;
+  - inputs: both members' four differences, slot index, present / none / not-crossed flag and window count; the 22 OT
+    inputs; Δu, Δv, the chord's slope against the OT in r-φ and r-z, and each member's angles against the chord; the
+    pair type and the region (the forest does not use the last two);
+  - forest: 50 trees × depth 3 (`outer_windows_pair/slots_pair_disc_{6x4,4x4}.ubj`).
+
+### For the build agent (to put into the fixed chain)
+
+| item | single-scorer layout (rule) | with the disc pair ranker |
+|---|---|---|
+| IL3 slots, forest, threshold | 5, `wide0.99_IL3.ubj`, 0.1 | the same |
+| IL4 | 3, `wide0.99_IL4.ubj`, 0.1 | the same |
+| ID3 | 16, `wide0.99_ID3.ubj`, 0.1 | the pair ranker |
+| ID4 | 9, `slots_single_ID4_k9.ubj`, 0.1 | the pair ranker |
+| disc pair | — | nearest 6 × 4, `slots_pair_disc_6x4.ubj`, threshold 0.3 (or 4 × 4, `slots_pair_disc_4x4.ubj`, 0.2) |
+| selections on the current geometry | `outer_windows_pair/sel_slots_a_*` | `outer_windows_pair/sel_slots_b_*` (validation and test only) |
+
+- All files are under `scratch_local/direct_regression_bdt/outer_windows_pair/`.
+- The counts are sized on today's crossing rule. With the fixed rules (the disc band 16-16.5 cm, the barrel ends) the
+  curves should be re-read before freezing them.
+
+### Choices for the physicist (each with the alternative)
+
+1. **Slot counts:**
+   - the rule's IL3 5, IL4 3, ID3 16, ID4 9: 33 instances, the same ranking, −0.7 % of a VP1802 per unit against
+     8 / 4 / 16 / 8;
+   - or keep the adopted 8 / 4 / 16 / 8: 36 instances, no retraining;
+   - or cut ID3 to 12: −4 instances (−0.95 % per unit), 0.19-0.22 % of crossings lose their own cluster to the slots
+     instead of 0.09-0.13 %.
+2. **The disc pair ranker:**
+   - adopt it for quality: +4.5 points right on the disc pair, +9.8 at |η| above 2.4. At 4 × 4 the cost is
+     resource-neutral (−0.2 % of a VP1802 per unit), +1 choice level and 1-2 clocks of pair inputs. At 6 × 4 (the rule's
+     pick) it is +2.1 % per unit and +3 levels, and the VP1802 board's upper LUT estimate passes the 70 % guide;
+   - or keep the single scorers on the discs.
+   - It does not save resources in either form.
+3. **Pooling:** not recommended. It would save 8 instances, but ranks 0.4 points worse and needs a router.
+4. **The pair ranker on the barrel:** not supported. It is 4.3 points worse on the barrel pair.
+
+### Deviations from the declaration
+
+- **Minor, documented:**
+  - **the grid job:** it was stopped by the guard at 1.415 GB after five points. It was rerun one point per process; the
+    five forests already written were loaded, not retrained or overwritten;
+  - **the code** is `owslots.py` (with `owpr_slots_chain.py` for the chain), not `owpr.py` as the declaration said;
+  - **the chain lines** were not completed (above);
+  - **the disc pair ranker 4 × 4** is reported from its validation grid point and its cost; its test ranking line and
+    chain were not run.
+- **Material: none.** No test number entered a choice; the rule, the grid and the (k3, k4) choice are as declared.
+- **Nothing was deleted.**
+
+### Resources [M]
+
+- 17 guarded jobs on the shared lane, up to 1.34 GB, 3 threads (the guard stopped one, above).
+- About 60 MB of new outputs on the internal disk (21 GB free).
+
+### Files
+
+- **Tables:** `doc-archive/br-gbl/tables_outer_slots.md`.
+- **Code (`scratch_local/direct_regression_bdt/`):** `owslots.py`, `owpr_slots_chain.py`, `run_owslots.sh`,
+  `run_owslots2.sh` (not run).
+- **Outputs (`outer_windows_pair/`):**
+  - `slots_curve.json`, `slots_singles.json`;
+  - `slots_pair_*.json` / `.ubj`, `slots_pairs.json`;
+  - `slots_pooled*`, `slots_quality.json`, `slots_cost.json`;
+  - `sel_slots_*`;
+  - `wchain_slots_a_*`.
+- **The frozen declaration:** `/Volumes/WDMac/smartpixels_scratch/direct_regression_bdt/logs/OUTER_SLOTS_declaration_2026-11-25_1720.md`.
 
 ## Wider outer windows, a pair ranker beside today's outer scorers, and the region question (2026-11-25, 15:05-15:55 CST; the chain part of the pair ranker not yet done)
 
