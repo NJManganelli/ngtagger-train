@@ -149,3 +149,15 @@ Write-up (interim): `~/smartpixels/doc-archive/track-mvas-unattached-clusters/SH
 - 21:55 queue done (55 trainings, none killed; one earlier dry run killed at 1.44 GB before the loader was slimmed).
   22:00 reg_eval, reg_report, reg_six, reg_cost, reg_word run. 22:10 write-up section in SHARED_NETWORK.md complete
   (answer first, tables, six-output check, cost, output word, choices). Nothing queued.
+
+## 2026-11-24 22:30-23:59: track MVAs_BRGBL (physicist's "red flag" ruling; postfixes _BRGBL / _seedlessRefit / _OT / _OTextended)
+- Plan BRGBL_MVA_PLAN.md (22:36; follow-ups 23:14, 23:26, reference 23:47). Write-up: SHARED_NETWORK.md section
+  "Track MVAs_BRGBL" (after the Final block); existing headings/table labels relabelled _seedlessRefit (labels only).
+- Code: brgbl_chain.py (recommended selection d3_n50c, inner 3x3 price 100; checks equal the price study's stored
+  choices/combinations), brgbl_inputs.py (common list_BRGBL), brgbl_trees.py, brgbl_net.py (11 outputs; --corr-hidden,
+  --corr-block, --corr-detach, --six-only), brgbl_eval.py, brgbl_report.py, brgbl_mva.py (one command per scenario),
+  coop_guard.sh (waits for the heavy lane, <= 6 s for the other agents' light jobs), run_brgbl.sh.
+- Outputs: /Volumes/WDMac/smartpixels_scratch/track_mva_brgbl/ (chain/, cache/, trees/, models/, models_sep/, eval_*.json,
+  tables_*.md, logs/ with jobs_brgbl{1..4}.txt + .DONE).
+- Result: no single joint form passes both parts on test at 8 bits; six-only at 1,554 fails (prompt 1/R, start);
+  declared joint (1,500) six + separate 16x16 corrections pass both on test (3,442 mults). Nothing queued.

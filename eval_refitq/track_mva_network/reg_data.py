@@ -78,16 +78,21 @@ EN.kind_of, EN.validity_of = kind_of, validity_of          # this process only: 
 
 
 # ------------------------------------------------------------------------------------------------ BR-GBL arrays
+CHAIN_DIR = os.environ.get("REG_CHAIN_DIR")    # another chain's per-file arrays (brgbl_chain.py); default: the top choice
+
+
 def load_brgbl(keys=None):
     parts = []
+    src = CHAIN_DIR or os.path.join(OUTR, "brgbl")
     for s, f in BRGBL_FILES:
         assert f not in FORBIDDEN[s]
-        d = np.load(os.path.join(OUTR, "brgbl", f"{s}_f{f:02d}.npz"))
+        d = np.load(os.path.join(src, f"{s}_f{f:02d}.npz"))
         ks = [k for k in keys if not k.startswith("_")] if keys else [k for k in d.files if k != "rmed"]
         parts.append({k: d[k] for k in ks})
         parts[-1]["_role"] = np.full(len(d["ids"]), ROLE[(s, f)])
     out = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
-    out["rmed"] = np.load(os.path.join(OUTR, "brgbl", "ttbar_f01.npz"))["rmed"]
+    out["rmed"] = (np.load(os.path.join(src, "model_constants.npz"))["rmed"] if CHAIN_DIR
+                   else np.load(os.path.join(OUTR, "brgbl", "ttbar_f01.npz"))["rmed"])
     return out
 
 

@@ -6,6 +6,8 @@ the **emulation-only path**, by the physicist's ruling of 2026-11-24: no Vitis o
 HLS, hls4ml and emulation.
 
 > **Input-track mismatch, flagged 2026-11-24 22:29 CST.** Every track-MVA number in this document (clean-track MVA, the five predicted widths, the start-radius output, the shared network's size and cost) comes from models trained on **seedlessRefit (Kalman refit) tracks**: the `_seedlessRefit` models. The BR-GBL board feeds its track MVAs BR-GBL tracks, so these numbers do not describe it. They stay here as the benchmark. The `_BRGBL` models (the track MVAs and the joint network with the five regressed parameters, trained on BR-GBL tracks) are being trained; their numbers will replace these where they describe the board. From now on every track MVA names its input tracks: `_BRGBL`, `_seedlessRefit`, `_OT`, `_OTextended`.
+>
+> **Update 2026-11-25 07:10 CST: the `_BRGBL` models are trained** (`track-mvas-unattached-clusters/SHARED_NETWORK.md`, section "Track MVAs_BRGBL"). No single joint network with the 11 outputs passes the pre-declared criterion on test at 8 bits. The six-output network at today's 1,554 multiplications, trained alone on BR-GBL tracks, is worse than the BR-GBL trees. The six outputs of the joint network (1,554) plus a separate 16 × 16 correction network (+1,888; 3,442 multiplications, 2,922 needing a DSP) pass both parts on test, but the validation pick rule does not choose them. Which network the board carries awaits the physicist's ruling; until then the track-MVA rows below remain the `_seedlessRefit` benchmark.
 
 What was run on this Mac:
 - Python API, version and model-structure checks, and one da4ml cost trace;

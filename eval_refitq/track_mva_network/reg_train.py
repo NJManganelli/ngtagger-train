@@ -39,7 +39,8 @@ import reg_data as RD
 from qmodel import STERound, fq
 
 torch.set_num_threads(int(os.environ.get("SHARED_NET_THREADS", "3")))
-MODELS = os.path.join(RD.OUTR, "models")
+MODELS = os.environ.get("REG_MODELS", os.path.join(RD.OUTR, "models"))
+NAME_SUFFIX = os.environ.get("REG_NAME_SUFFIX", "")      # e.g. "_inner3x3_d3_BRGBL" for another chain's base
 
 
 def log(*a):
@@ -292,7 +293,7 @@ def main():
     a = ap.parse_args()
     hidden = tuple(int(x) for x in a.hidden.split(","))
     base = "kalman" if a.mode == "ksep" else "brgbl"
-    name = (a.tag or f"{base}_{a.mode}_h{'x'.join(map(str, hidden))}_ang{a.angles}_hub{a.huber:g}{'_d0v' if a.d0value else ''}_A") + f"_seed{a.seed}"
+    name = (a.tag or f"{base}_{a.mode}_h{'x'.join(map(str, hidden))}_ang{a.angles}_hub{a.huber:g}{'_d0v' if a.d0value else ''}_A{NAME_SUFFIX}") + f"_seed{a.seed}"
     if a.dry:
         name += "_dry"
         a.epochs, a.qat_epochs = 2, 2

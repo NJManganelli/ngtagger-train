@@ -1,4 +1,4 @@
-# One shared network for the seven track MVAs
+# One shared network for the seven track MVAs: network_seedlessRefit, and network_BRGBL (from 2026-11-24 evening)
 
 2026-11-24, 19:00 CST (work of 2026-11-22 and 2026-11-24). Placeholder angles and a stand-in cluster network: nothing
 here is a statement about the detector. AAAA in full; the ruled design in all six detector scenarios. Numbers are **measured** unless marked
@@ -6,7 +6,12 @@ here is a statement about the detector. AAAA in full; the ruled design in all si
 include training randomness; the seed spread does.
 
 Added 2026-11-24, 22:10 CST: regressing the five track parameters as a complement to the fixed-coefficient fit. See
-the section "Regressing the five track parameters", directly after the Final block.
+the section "Regressing the five track parameters".
+
+Added 2026-11-24, 23:59 CST: **the track MVAs_BRGBL**, trained on BR-GBL tracks, with the five corrections in the
+joint network. See the section "Track MVAs_BRGBL", directly after the Final block. Postfixes from now on name the tracks a
+model reads: `_BRGBL`, `_seedlessRefit`, `_OT`, `_OTextended`. Every earlier model, table and section here is
+`_seedlessRefit` unless marked otherwise.
 
 Rulings applied (physicist, 2026-11-22):
 - the start-radius MVA reads the common list plus |d0| and |d0| / σ(d0), the only input difference from the other
@@ -18,7 +23,7 @@ Rulings applied (physicist, 2026-11-22):
   LUTs per copy of each forest, and clocks. DSPs and units per board are in
   `doc-archive/br-gbl/TRAINING_STUDY.md`, "Final resource tables".
 
-## Final (2026-11-24, 19:00 CST)
+## Final_seedlessRefit: network_seedlessRefit + trees_seedlessRefit (2026-11-24, 19:00 CST)
 
 **The ruled design** (physicist, 2026-11-22 and 2026-11-24):
 - **Clean-track MVA as trees** on the common list:
@@ -30,7 +35,7 @@ Rulings applied (physicist, 2026-11-22):
   - Distilled from the trees at share 0.5.
   - 1,554 multiplications per track (1,338 needing a DSP), 8-bit fixed point.
 
-**Measured: against each scenario's seven present tree models, 13 comparisons, paired.** The start-radius reference is
+**Measured: network_seedlessRefit against each scenario's seven present tree models_seedlessRefit, 13 comparisons, paired.** The start-radius reference is
 its trees on the common list + the pair.
 
 | scenario | float | 8 bits | 6 bits | better than the trees on | start-radius vs its trees (pair / former inputs) |
@@ -82,7 +87,266 @@ TRAINING_STUDY.md`, "Final resource tables"; the earlier per-time-slice figures 
 - The FPGA build stages S0-S3 need a Linux host with Vivado/Vitis; they are listed in
   `doc-archive/fpga-build-scoping/SCOPING.md`, not attempted.
 
-## Regressing the five track parameters (2026-11-24, 21:00-22:10 CST)
+## Track MVAs_BRGBL: trained on tracks_BRGBL, the five parameter corrections in the joint network_BRGBL (2026-11-24, 22:30-23:59 CST)
+
+**Why** (physicist, 2026-11-24, "a huge red flag"):
+- The BR-GBL board design counted network_seedlessRefit and trees_seedlessRefit as its track-MVA stage. It quoted
+  their output widths, information and resources.
+- Both were trained on seedlessRefit tracks, which the BR-GBL board never produces.
+- Here the track MVAs are trained on tracks_BRGBL, with inputs the board has.
+- The existing models stay as the benchmark, relabelled `_seedlessRefit` in this document (labels only; no file
+  renamed or overwritten).
+
+Placeholder angles and a stand-in cluster network: nothing here is a statement about the detector. All numbers
+**measured** except the costs **[estimated]**. Plan: `scratch_local/track_mva_shared_network/BRGBL_MVA_PLAN.md`
+(written 22:36). It has three additions, each written before its trainings: follow-up 23:14, second step 23:26,
+reference 23:47. Tables: `OUTB/tables_alpha_beta_AAAA_none_rkmx_out_d3_n50c_BRGBL.md`, with OUTB =
+`/Volumes/WDMac/smartpixels_scratch/track_mva_brgbl/`.
+
+### Answer first_BRGBL
+
+1. **tracks_BRGBL:** the recommended selection (ranker 50 trees × depth 3, broken-line step 1, inner 3 × 3, price
+   100). It is recomputed on all 13 role files and checked:
+   - against the price study's stored choices (48 arrays identical);
+   - against its stored 9 combinations (the kept estimate equal to 10⁻¹⁵);
+   - against its TTbar test line (b/c-daughter d0 / prompt z0 / displaced d0 cores 21.9 / 91.6 / 499 µm, exactly).
+2. **trees_BRGBL** (the tree recipes unchanged, 20 trials) and **the six outputs of network_BRGBL**: the six are
+   **not worse than trees_BRGBL on test at every size of the declared ladder and in both formats**.
+   - They are better on prompt z0 width (+0.34 to +0.41 nats), prompt tanL and the start-radius loss (+0.0011 to
+     +0.0019 from the 3,000 step).
+   - On validation, displaced z0 is worse at 5 of 6 points. The trees' trials were chosen on those same validation
+     tracks, so that comparison favours the trees.
+3. **The six-output network_BRGBL alone at the ruled size (1,554 multiplications) does not pass against
+   trees_BRGBL on test.** Prompt 1/R width −0.006 ± 0.002 nats and the start-radius loss −0.0014 ± 0.0005, both
+   formats. So the ruled seedlessRefit design does not carry over to BR-GBL tracks unchanged.
+   - Trained together with the five corrections (the declared joint form, any size), the same six pass (prompt 1/R
+     −0.001 ± 0.002, start-radius −0.0002 ± 0.0004 at the 1,500 step). The correlated targets help the six, as the
+     physicist expected.
+4. **The five corrections inside the joint network: no single configuration passes both parts on test at 8 bits.**
+
+   | configuration | multiplications (needing a DSP) | six against trees_BRGBL | five against the fit |
+   |---|---|---|---|
+   | declared, linear corrections (any size) | 1,714 (1,498) at the 1,500 step | pass | fail: b/c-daughter d0, z0, φ0 and tanL 40-190 % wider (their displaced-window correction is learned for badly fitted prompt tracks) |
+   | F2, 3,000 step | 4,484 (3,824) | fail: prompt 1/R −0.007 ± 0.002 | **pass**: all five improved, none worse |
+   | F2d (gradient stopped), 3,000 step | 4,484 (3,824) | **pass** | fail only on prompt z0 (+0.5 ± 0.2 %) |
+   | F1, 6,000 step (the pick on validation, where it passes) | 6,614 (5,750) | pass | fail: z0 (prompt +0.8 %, b/c +6.3 %); passes in float |
+
+   - With a private correction layer at the 1,500 step, the corrections take the trunk from the six: prompt 1/R
+     −0.006 to −0.014 on test.
+   - **Two declared models together pass both on test:** the declared joint network at the 1,500 step, with its
+     linear correction outputs dropped in hardware (1,554 multiplications for its six), plus the separate correction
+     network 16 × 16 (+1,888).
+     - Together: 3,442 multiplications, 2,922 needing a DSP.
+     - The six as in the first row. The five improve all five parameters, none worse (8 bits, TTbar test): d0
+       −2.5 / +2.6 / −16.5 %, z0 +0.5 / +2.1 / −20.1 %, 1/R −16.5 / −16.7 / −26.9 %, φ0 −4.2 / −0.6 / −22.6 %, tanL
+       +0.5 / +0.6 / −11.7 % (prompt / b/c daughters / displaced; −16.5 % displaced d0 etc. beyond 2 errors).
+     - This is an observation on test. By the validation pick rule neither model is chosen: its six are worse on
+       displaced z0 there, its five on prompt z0 (+0.9 %).
+5. **The output word:** every _BRGBL output fits the 192-bit allocation at its width.
+   - The MVA fields (clean logit 6 bits, widths 7, start logits 5) change their information by at most 0.7 % (of the
+     validation pick's outputs).
+   - The corrected parameters' cores and 95 % widths change by at most 0.8 % under the rounding; the fit alone up to
+     1.2 %.
+6. **The in-sample chain is a small effect.**
+   - The own IL1 cluster is kept for 0.935 of the matched tracks on training files, 0.930 on validation and 0.932 on
+     test.
+   - The fit cores (train / validation / test): prompt z0 91.2 / 93.7 / 92.1 µm, b/c d0 21.5 / 24.0 / 21.9 µm.
+   - The width pulls of trees_BRGBL agree within 1.5 % between training and validation.
+   - Nothing was flagged.
+
+### What was built
+
+- **tracks_BRGBL** (`brgbl_chain.py`) → `OUTB/chain/AAAA_none_rkmx_out_d3_n50c/`, 193,276 tracks:
+  - the step-2 forests applied again to the stored candidates of every file;
+  - the 9 inner combinations and the kept one, kept with its clusters;
+  - the final fit recomputed with a recorder: per track the coefficient set's covariance diagonal (the table entry,
+    chapter 9's definition, built from the training files), the per-track model σ (a training weight only) and the
+    table's Cov(x, x) diagonal;
+  - the post-fit residuals, the kept clusters' angle differences to the fitted track, the board's crossings and
+    windows, and the fitted track's crossing radii.
+- **The common list_BRGBL** (`brgbl_inputs.py`), 81 inputs with both angles, one to one with the shared network's:
+  - the OT block equal to the shared network's cache on its 11 files (largest relative difference 3 × 10⁻⁷);
+  - the fit's parameters and shifts;
+  - per surface: crossed, used, and sign(r)·(r/σ_noise)² of the post-fit residuals u, v and of the angle differences;
+  - the window summaries;
+  - Σ ln(table Cov(x, x) / σ_noise²);
+  - the set covariance diagonal.
+  - The definitions are in the plan, section 2. Every input is a board quantity; truth enters only the targets.
+- **trees_BRGBL** (`brgbl_trees.py`):
+  - the six heads per window (20 trials, the best by the validation width information): the clean-track
+    trees_BRGBL (100 × 3) and the width teachers;
+  - the start-radius forest (cumulative, 20 trials).
+- **network_BRGBL** (`brgbl_net.py`): the ruled shape (|d0| beside the table d0 variance late into the start-radius
+  output; distilled at 0.5 from the teachers_BRGBL), plus the five corrections:
+  - declared: linear outputs of the trunk + the 4 signed shifts (z0, φ0, tanL, 1/R) late;
+  - follow-up F1: a private hidden layer;
+  - F2: F1 + the separate network's BR-GBL block late;
+  - F2d: F2 with the corrections' gradient stopped at the shared layers.
+  - Corrections loss: Huber δ = 1 of (correction − t) / σ_track, weight 5; no d0 value as an input.
+- **The separate correction network_BRGBL** on the same tracks: reg_train.py's recipe with this chain as base.
+- **The recipe as one command per scenario** (the angle × quantization sweep):
+  `brgbl_mva.py all --detector AAAA --angles alpha_beta --quant none`. Today the chain exists for AAAA at full float
+  only; brgbl_chain.py refuses other scenarios until the chain is rebuilt for them.
+
+### The six outputs_BRGBL against trees_BRGBL (test, 8 bits)
+
+Information, network minus trees, nats per track; start-radius: loss gain (positive = the network is better); `*`
+beyond 2 paired errors (200 event resamples). The clean output is trees_BRGBL in both.
+
+| network_BRGBL | multiplications (needing a DSP) | d0 p | z0 p | tanL p | 1/R p | φ0 p | d0 d | z0 d | tanL d | 1/R d | φ0 d | start-radius | verdict (11), test | validation |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| declared, 1,500 step | 1,714 (1,498) | +0.007 ± 0.003 * | +0.376 ± 0.127 * | +0.050 ± 0.017 * | -0.001 ± 0.002 | +0.006 ± 0.004 | -0.010 ± 0.014 | +0.069 ± 0.052 | +0.012 ± 0.023 | +0.007 ± 0.031 | -0.001 ± 0.027 | -0.0002 ± 0.0004 | not worse; better: d0 prompt, z0 prompt, tanL prompt | worse: z0 displaced |
+| declared, 3,000 step | 3,356 (2,888) | +0.002 ± 0.003 | +0.408 ± 0.129 * | +0.040 ± 0.023 | -0.000 ± 0.002 | -0.001 ± 0.003 | -0.016 ± 0.012 | +0.041 ± 0.053 | -0.001 ± 0.025 | +0.019 ± 0.035 | +0.008 ± 0.029 | +0.0011 ± 0.0004 * | not worse; better: z0 prompt, start | worse: z0 displaced |
+| declared, 6,000 step | 6,286 (5,422) | +0.011 ± 0.005 * | +0.337 ± 0.125 * | +0.014 ± 0.016 | -0.002 ± 0.002 | +0.010 ± 0.004 * | -0.004 ± 0.011 | +0.060 ± 0.047 | +0.014 ± 0.019 | -0.006 ± 0.037 | +0.009 ± 0.028 | +0.0019 ± 0.0005 * | not worse; better: d0 prompt, z0 prompt, φ0 prompt, start | not worse |
+| six-output network_BRGBL alone, 1,500 step | 1,554 (1,338) | +0.007 ± 0.004 * | +0.410 ± 0.130 * | +0.044 ± 0.021 * | -0.006 ± 0.002 * | +0.005 ± 0.003 | -0.007 ± 0.012 | +0.030 ± 0.052 | -0.006 ± 0.021 | -0.009 ± 0.033 | -0.037 ± 0.033 | -0.0014 ± 0.0005 * | worse: 1/R prompt, start; better: d0 prompt, z0 prompt, tanL prompt | worse: 1/R prompt, z0 displaced, start |
+| F1 (K 16), 1,500 | 1,970 (1,754) | +0.004 ± 0.007 | +0.366 ± 0.122 * | +0.039 ± 0.021 | -0.013 ± 0.002 * | +0.005 ± 0.006 | -0.037 ± 0.014 * | +0.043 ± 0.058 | -0.019 ± 0.024 | -0.029 ± 0.041 | -0.040 ± 0.031 | +0.0005 ± 0.0004 | worse: 1/R prompt, d0 displaced; better: z0 prompt | worse: 1/R prompt, z0 displaced, tanL displaced |
+| F1 (K 32), 1,500 | 2,386 (2,170) | +0.005 ± 0.006 | +0.368 ± 0.121 * | +0.008 ± 0.020 | -0.007 ± 0.003 * | +0.007 ± 0.005 | -0.017 ± 0.010 | -0.009 ± 0.063 | -0.041 ± 0.025 | +0.009 ± 0.023 | -0.013 ± 0.027 | -0.0001 ± 0.0005 | worse: 1/R prompt; better: z0 prompt | worse: 1/R prompt, z0 displaced, tanL displaced |
+| F2 (K 16), 1,500 | 2,818 (2,602) | +0.003 ± 0.007 | +0.373 ± 0.132 * | +0.014 ± 0.022 | -0.012 ± 0.002 * | +0.004 ± 0.005 | -0.033 ± 0.014 * | -0.005 ± 0.060 | -0.024 ± 0.023 | -0.030 ± 0.028 | -0.028 ± 0.028 | -0.0002 ± 0.0005 | worse: 1/R prompt, d0 displaced; better: z0 prompt | worse: 1/R prompt, z0 displaced, tanL displaced |
+| F1, 3,000 | 3,636 (3,168) | +0.002 ± 0.003 | +0.350 ± 0.119 * | +0.029 ± 0.022 | -0.009 ± 0.002 * | +0.006 ± 0.003 | -0.012 ± 0.013 | +0.020 ± 0.051 | -0.022 ± 0.023 | -0.013 ± 0.039 | -0.014 ± 0.026 | +0.0014 ± 0.0005 * | worse: 1/R prompt; better: z0 prompt, start | worse: 1/R prompt, z0 displaced |
+| F1, 6,000 (validation pick) | 6,614 (5,750) | +0.010 ± 0.004 * | +0.369 ± 0.117 * | +0.015 ± 0.015 | +0.002 ± 0.002 | +0.005 ± 0.002 * | -0.020 ± 0.017 | -0.013 ± 0.080 | -0.037 ± 0.035 | +0.024 ± 0.037 | +0.003 ± 0.027 | +0.0017 ± 0.0005 * | not worse; better: d0 prompt, z0 prompt, φ0 prompt, start | not worse |
+| F2, 3,000 | 4,484 (4,016) | +0.008 ± 0.004 * | +0.348 ± 0.120 * | +0.021 ± 0.021 | -0.007 ± 0.002 * | +0.006 ± 0.003 | -0.024 ± 0.017 | +0.057 ± 0.051 | -0.008 ± 0.025 | -0.022 ± 0.044 | -0.039 ± 0.033 | +0.0016 ± 0.0005 * | worse: 1/R prompt; better: d0 prompt, z0 prompt, start | worse: 1/R prompt, z0 displaced |
+| F2, 6,000 | 7,462 (6,598) | +0.006 ± 0.003 * | +0.308 ± 0.129 * | +0.004 ± 0.018 | +0.001 ± 0.002 | +0.000 ± 0.004 | +0.003 ± 0.013 | +0.103 ± 0.056 | +0.038 ± 0.022 | +0.028 ± 0.032 | +0.006 ± 0.030 | +0.0019 ± 0.0004 * | not worse; better: d0 prompt, z0 prompt, start | worse: z0 displaced |
+| F2d, 1,500 | 2,818 (2,602) | +0.006 ± 0.006 | +0.354 ± 0.119 * | +0.037 ± 0.022 | -0.006 ± 0.003 * | +0.008 ± 0.007 | -0.015 ± 0.012 | +0.017 ± 0.067 | -0.021 ± 0.020 | +0.001 ± 0.027 | -0.007 ± 0.028 | +0.0009 ± 0.0004 * | worse: 1/R prompt; better: z0 prompt, start | worse: 1/R prompt, z0 displaced, tanL displaced |
+| F2d, 3,000 | 4,484 (4,016) | +0.003 ± 0.002 | +0.322 ± 0.123 * | +0.020 ± 0.023 | +0.004 ± 0.002 * | +0.005 ± 0.002 * | -0.011 ± 0.015 | +0.038 ± 0.038 | +0.000 ± 0.022 | +0.027 ± 0.027 | -0.003 ± 0.027 | +0.0014 ± 0.0004 * | not worse; better: z0 prompt, 1/R prompt, φ0 prompt, start | worse: z0 displaced |
+
+**Absolute information, trees_BRGBL against trees_seedlessRefit (the benchmark, its own test events; not the same
+tracks):**
+
+| | d0 p | z0 p | tanL p | 1/R p | φ0 p | clean p | d0 d | z0 d | tanL d | 1/R d | φ0 d | clean d | start-radius loss |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| trees_BRGBL (TTbar 9, 10 + H→ττ 5) | 0.210 | 0.690 | 0.597 | 0.484 | 0.211 | 0.0554 | 1.119 | 1.247 | 0.870 | 0.954 | 0.603 | 0.386 | 0.1182 |
+| trees_seedlessRefit (175 events) | 0.189 | 0.894 | 0.633 | 0.463 | 0.168 | 0.0431 | 1.058 | 1.301 | 0.523 | 0.893 | 0.289 | 0.483 | 0.1188 (common list + pair) |
+
+network_seedlessRefit minus trees_seedlessRefit (the ruled design at 8 bits; Final block): not worse, better on prompt
+1/R (+0.007). The regression of the five on the seedlessRefit base gained almost nothing (the earlier section).
+
+### The five corrections_BRGBL against the fit alone (TTbar 9, 10, 8 bits)
+
+Core change in %, prompt / b/c daughters / displaced; `*` beyond 2 paired errors. In brackets the validation verdict.
+
+| network | multiplications (needing a DSP) | d0 | z0 | 1/R | φ0 | tanL | test: improved; worse | validation: pass? |
+|---|---|---|---|---|---|---|---|---|
+| joint declared, 1,500 step | 1,714 (1,498) | -1.0 * / +148.8 * / +8.8 | +0.7 / +97.4 * / +12.9 * | -5.5 * / -13.2 * / -9.2 * | -2.3 * / +57.9 * / +8.3 | -0.2 / +60.9 * / +0.8 | 1/R; d0 b/c daughters, z0 b/c daughters, z0 displaced, φ0 b/c daughters, tanL b/c daughters | no (d0 b/c daughters, z0 b/c daughters, z0 displaced, φ0 b/c daughters, tanL b/c daughters) |
+| joint declared, 3,000 step | 3,356 (2,888) | -2.5 * / +141.8 * / +12.7 * | +0.6 / +187.4 * / +9.8 | -5.7 * / -12.6 * / -9.1 * | -3.1 * / +55.6 * / +6.9 | -0.2 / +75.1 * / +0.3 | 1/R; d0 b/c daughters, d0 displaced, z0 b/c daughters, φ0 b/c daughters, tanL b/c daughters | no (d0 b/c daughters, d0 displaced, z0 prompt, z0 b/c daughters, φ0 b/c daughters, tanL b/c daughters) |
+| joint declared, 6,000 step | 6,286 (5,422) | -3.0 * / +170.3 * / +13.3 * | +0.5 / +173.0 * / +10.6 | -6.9 * / -12.5 * / -9.1 * | -3.9 * / +58.0 * / +9.4 * | -0.2 / +60.9 * / +1.6 | 1/R; d0 b/c daughters, d0 displaced, z0 b/c daughters, φ0 b/c daughters, φ0 displaced, tanL b/c daughters | no (d0 b/c daughters, d0 displaced, z0 prompt, z0 b/c daughters, z0 displaced, φ0 b/c daughters, tanL b/c daughters) |
+| joint F1 (K 16), 1,500 | 1,970 (1,754) | -1.7 * / +11.8 * / -18.1 * | +0.4 / +3.0 / -23.4 * | -15.5 * / -18.8 * / -26.5 * | -3.4 * / +1.2 / -20.4 * | -1.0 * / +1.3 / -20.6 * | z0, 1/R, φ0, tanL; d0 b/c daughters | yes |
+| joint F1 (K 32), 1,500 | 2,386 (2,170) | -2.3 * / +7.7 * / -15.5 * | +0.5 / +4.8 / -23.0 * | -15.7 * / -17.8 * / -24.2 * | -4.0 * / +1.6 / -25.2 * | -0.6 / +2.5 / -18.5 * | z0, 1/R, φ0, tanL; d0 b/c daughters | yes |
+| joint F2 (K 16), 1,500 | 2,818 (2,602) | -3.5 * / +5.3 * / -17.1 * | +0.2 / +4.1 / -20.7 * | -10.5 * / -14.6 * / -20.5 * | -4.6 * / +0.5 / -18.8 * | -0.0 / +0.1 / -13.7 * | z0, 1/R, φ0, tanL; d0 b/c daughters | yes |
+| joint F2d, 1,500 | 2,818 (2,602) | -4.1 * / +0.7 / -12.8 | +0.6 * / +2.3 / -23.8 * | -11.3 * / -16.8 * / -20.2 * | -5.4 * / -1.7 / -21.6 * | +0.2 / +0.6 / -13.2 * | d0, 1/R, φ0, tanL; z0 prompt | no (z0 prompt) |
+| joint F1, 3,000 | 3,636 (3,168) | -2.0 * / +6.3 * / -16.2 * | +0.7 / +4.5 / -14.0 | -15.4 * / -14.4 * / -27.2 * | -3.8 * / +1.0 / -20.6 * | -0.0 / +2.1 / -17.0 * | 1/R, φ0, tanL; d0 b/c daughters | yes |
+| joint F2, 3,000 | 4,484 (4,016) | -2.3 * / +2.6 / -17.4 * | +0.3 / +1.4 / -19.2 * | -13.3 * / -8.3 * / -23.9 * | -3.9 * / -3.1 / -18.8 * | -0.2 / -1.9 / -14.9 * | d0, z0, 1/R, φ0, tanL; none | yes |
+| joint F2d, 3,000 | 4,484 (4,016) | -3.2 * / +2.2 / -14.9 * | +0.5 * / +1.5 / -18.4 * | -8.8 * / -2.5 / -18.4 * | -4.3 * / -1.9 / -18.2 * | +0.1 / +0.8 / -17.4 * | d0, 1/R, φ0, tanL; z0 prompt | yes |
+| joint F1, 6,000 (validation pick) | 6,614 (5,750) | -2.1 * / +3.7 / -14.9 * | +0.8 * / +6.3 * / -15.6 * | -15.1 * / -15.8 * / -25.6 * | -3.5 * / +0.5 / -20.1 * | -0.2 / +3.4 / -13.9 * | d0, 1/R, φ0, tanL; z0 prompt, z0 b/c daughters | yes |
+| joint F2, 6,000 | 7,462 (6,598) | -3.2 * / +6.7 * / -19.0 * | +1.0 * / +3.3 / -22.3 * | -15.2 * / -11.3 * / -26.0 * | -4.7 * / -0.4 / -20.7 * | +0.5 / -2.7 / -14.5 * | 1/R, φ0, tanL; d0 b/c daughters, z0 prompt | yes |
+| separate 16 × 16 (+ the six-output network) | +1,888 (1,584) | -2.5 * / +2.6 / -16.5 * | +0.5 / +2.1 / -20.1 * | -16.5 * / -16.7 * / -26.9 * | -4.2 * / -0.6 / -22.6 * | +0.5 / +0.6 / -11.7 * | d0, z0, 1/R, φ0, tanL; none | no (z0 prompt) |
+| separate 32 × 16, no angles | +3,104 (2,496) | -2.8 * / +8.7 * / -19.1 * | +0.4 * / +2.6 / -20.0 * | -19.5 * / -19.1 * / -31.2 * | -4.6 * / +1.4 / -23.1 * | +0.5 / -0.1 / -11.5 * | 1/R, φ0, tanL; d0 b/c daughters, z0 prompt | no (z0 prompt) |
+
+The fit alone on these tracks (TTbar 9, 10; core): prompt d0 38.1 µm, prompt z0 91.6 µm, b/c-daughter d0 21.9 µm,
+displaced d0 499 µm. That is the price study's price-100 line exactly (21.9 / 91.6 / 499 µm). Every value, error,
+95 % width and RMS: `OUTB/tables_alpha_beta_AAAA_none_rkmx_out_d3_n50c_BRGBL.md`.
+
+### Cost [estimated]
+
+DSPs per unit = 2 pipelines × (multiplications needing a DSP) / packing at 8 bits (VP1802 DSP58 ÷ 3 to ÷ 2.5; VU13P
+DSP48E2 ÷ 1.75). The board tables carry the six-output network at 1.93 × its multiplications, i.e. 861-1,033 /
+1,476 per unit. Clocks: the 240 MHz layer model × 1.5.
+
+| design | multiplications per track (needing a DSP) | DSPs per unit, VP1802 / VU13P | clocks at 360 MHz | test, 8 bits |
+|---|---|---|---|---|
+| six-output network_BRGBL alone | 1,554 (1,338) | 892-1,072 / 1,530 | 50-69 | the six fail (prompt 1/R, start-radius) |
+| six-output part of the declared joint (1,500) + separate 16 × 16 (two networks) | 3,442 (2,922) | 1,948-2,338 / 3,340 | 50-69 (the separate one, 35-48, runs beside) | six pass; five pass |
+| the same + separate 32 × 16 without angles | 4,658 (3,834) | 2,556-3,068 / 4,382 | 50-69 | five: b/c d0 and prompt z0 worse |
+| joint F2, 3,000 step | 4,484 (3,824) | 2,550-3,060 / 4,372 | 53-72 | six fail (prompt 1/R); five pass |
+| joint, declared (linear corrections), 1,500 step | 1,714 (1,498) | 1,000-1,200 / 1,712 | 50-69 | six pass; five fail (b/c) |
+| joint F1, 1,500 step | 1,970 (1,754) | 1,170-1,404 / 2,006 | 50-69 | six fail (prompt 1/R) |
+| joint F2d, 3,000 step | 4,484 (3,824) | 2,550-3,060 / 4,372 | 53-72 | six pass; five: prompt z0 +0.5 % |
+| joint F1, 6,000 step (validation pick) | 6,614 (5,750) | 3,834-4,600 / 6,572 | 54-75 | six pass; five: z0 worse |
+
+- **Against the separate correction network of the request** (+1,888 / +3,104 on the top choice): on this chain the
+  same 16 × 16 adds 1,888 multiplications (1,584 needing a DSP) to the six-output network, and passes.
+- **The joint forms at the 1,500 step add little** (+160 declared, +416 F1, +1,264 F2), but none passes.
+  - The near-passing joint forms need the 3,000 or 6,000 trunk: +2,930 (F2 / F2d, 3,000) and +5,060 (F1, 6,000) over
+    the 1,554.
+  - They are not cheaper than the two networks (+1,888).
+- **The 3,000 and 6,000 trunks also lengthen the six's path** by 3-6 clocks at 360 MHz.
+
+### Output word (192-bit allocation) for the _BRGBL outputs
+
+Information and its change from the rounding (test, nats per track): the validation pick's MVA outputs (F1, 6,000
+step, 8 bits) and trees_BRGBL's clean output. Ranges are the 0.1-99.9 % points: the trees' on the training tracks,
+the network's on the validation tracks.
+
+| field | bits | prompt window: information / change | displaced window: information / change |
+|---|---|---|---|
+| clean logit (trees_BRGBL) | 6 | 0.0554 / −0.00007 (−0.12 %) | 0.3863 / −0.00033 (−0.09 %) |
+| d0 width | 7 | 0.2198 / −0.00046 (−0.21 %) | 1.0988 / +0.0016 (+0.15 %) |
+| z0 width | 7 | 1.0598 / −0.0022 (−0.21 %) | 1.2343 / −0.0007 (−0.06 %) |
+| tanL width | 7 | 0.6115 / +0.0002 (+0.03 %) | 0.8324 / +0.0058 (+0.70 %) |
+| 1/R width | 7 | 0.4861 / −0.0002 (−0.04 %) | 0.9784 / −0.0008 (−0.09 %) |
+| φ0 width | 7 | 0.2163 / −0.0010 (−0.48 %) | 0.6062 / +0.0001 (+0.02 %) |
+| start beyond 0.01 cm (logit) | 5 | 0.1651 / −0.00016 (−0.10 %), all tracks with a particle | |
+| start beyond 0.1 cm (logit) | 5 | 0.1867 / −0.00022 (−0.12 %) | |
+| start beyond the first crossing (logit) | 5 | 0.1326 / −0.00011 (−0.08 %) | |
+
+- **Corrected parameters at their fields** (the same pick): the cores and 95 % widths change by −0.1 % to +0.8 %
+  under the rounding (φ0 for b/c daughters the largest), about as for the fit (−0.3 % to +1.2 %).
+- **Beyond the range:** z0 0.075 % (fit 0.067 %), 1/R 0.009 % (fit 0.022 %), d0 and tanL 0.
+- So no field needs a new width.
+
+### Choices the physicist might want to weigh
+
+1. **The two-network design or a joint one.**
+   - The joint forms that come close cost more (4,484-6,614 multiplications) than the two networks (3,442).
+   - The forms of 1,500-step cost (1,714-2,818) either break b/c daughters (linear corrections) or the six (a private
+     layer competes for the 12-wide trunk).
+   - The two networks pass on test only when the six-output part is trained with the corrections as an auxiliary
+     target: the declared joint's six. The six-output network trained alone fails on prompt 1/R and the start-radius
+     loss.
+   - A next step not run: the F2 / F2d forms between the 3,000 and 6,000 steps, or the six-output network alone at
+     the 3,000 step.
+   - What would change this: a joint form whose trunk carries the post-fit residuals as the separate network reads
+     them (linear, signed), not only as signed χ². That would be a change of the common list for the six, so not done
+     without a ruling.
+2. **The six's validation verdicts are biased toward the trees.** The trees' 20 trials were chosen on the same
+   validation tracks, so the validation pick rule is strict for every network. On test the six pass at every
+   declared size.
+3. **The joint pick on validation (F1, 6,000) fails on test at 8 bits** (z0). I report it as found, and do not
+   switch to a test-based choice.
+4. **The chain is in-sample on the training files** (accepted and quantified, section 7 of the plan). Out-of-fold
+   choices would need both rankers, the windows, the candidates and the tables retrained per fold.
+5. **The input mapping** (plan, section 2): per-surface pulls use the model's fitted measurement σ (a constant table),
+   not a per-track residual covariance. Σ ln(S/σ²) uses the table's Cov(x, x) and has no angle part. The final
+   variances are the coefficient set's covariance (a table), not per track.
+6. **Not run:** the top choice as a second point (its separate-network numbers are in the previous section); 6 bits;
+   other detector, angle and quantization scenarios (the recipe takes them as arguments; the chain must be rebuilt
+   first); trees_BRGBL at other sizes (the clean MVA as 100 × 4).
+
+### Files_BRGBL
+
+- **Plan:** `scratch_local/track_mva_shared_network/BRGBL_MVA_PLAN.md`.
+- **Code** (same folder):
+  - `brgbl_chain.py`, `brgbl_inputs.py`, `brgbl_trees.py`, `brgbl_net.py`, `brgbl_eval.py`, `brgbl_report.py`;
+  - `brgbl_mva.py` (the one-command recipe), `coop_guard.sh`, `run_brgbl.sh`;
+  - `reg_train.py` and `reg_data.py` gained the chain-directory switch (`REG_CHAIN_DIR`, `REG_MODELS`,
+    `REG_NAME_SUFFIX`).
+- **Outputs (OUTB):**
+  - `chain/AAAA_none_rkmx_out_d3_n50c/` (13 files + meta with the checks);
+  - `cache/inputs_BRGBL_AAAA_none_rkmx_out_d3_n50c.{npz,json}`, `cache/lateblock_BRGBL_*.npz`;
+  - `trees/{six,start}_alpha_beta_AAAA_none_rkmx_out_d3_n50c_BRGBL/`;
+  - `models/net11*_BRGBL_seed*`, `models/net6_s1500_*_BRGBL_seed*` (the six-output network_BRGBL),
+    `models_sep/brgbl_sep_*_inner3x3_d3_BRGBL_seed*`;
+  - `eval_alpha_beta_AAAA_none_rkmx_out_d3_n50c_BRGBL.json`, `tables_alpha_beta_AAAA_none_rkmx_out_d3_n50c_BRGBL.md`;
+  - `logs/`.
+- **Jobs:**
+  - one at a time under guard.py, at most 3 threads, peak resident memory at most 1.33 GB;
+  - the guard killed two jobs above 1.4 GB, both rerun after slimming their loading: the first input-builder run
+    (1.48 GB) and one F2 trial (1.40 GB);
+  - the heavy lane respected; the other agents' light-job queue waited on for at most 6 s per job;
+  - internal disk above 23 GB free;
+  - nothing deleted except my own dry-run and killed-run folders;
+  - TRAINING_STUDY.md not touched.
+
+## Regressing the five track parameters: network_BRGBL on the top choice (separate, frozen trunk) and network_seedlessRefit (joint, separate) (2026-11-24, 21:00-22:10 CST)
 
 **The question** (physicist, 2026-11-24): can a further-expanded shared network that also regresses d0, z0, tanL, 1/R
 and φ0 directly, as a complement to the fixed-coefficient (non-per-track) broken-line fit, improve the resolution of
@@ -228,7 +492,7 @@ z0 µm; 1/R 10⁻⁵ cm⁻¹; φ0 mrad; tanL 10⁻³.
 - **The frozen trunk** (`reg_trunk.py`): the ruled network's 8-bit trial (seed 3) and its float state. Its six
   outputs on the test tracks equal the stored ones (difference 0).
 
-### Results: the BR-GBL fit (priority)
+### Results_BRGBL (top choice): the BR-GBL fit (priority)
 
 Core change in %, 8 bits; `*` beyond 2 paired errors. Columns: prompt / b/c daughters / displaced. Tables with
 values, errors, 95 % widths and RMS: `OUTR/reg_tables.md`.
@@ -265,7 +529,7 @@ values, errors, 95 % widths and RMS: `OUTR/reg_tables.md`.
   - it stays behind on prompt z0 (96.8 / 91.3 / 97.5 µm) and b/c-daughter d0 (23.3 / 19.0 / 23.5 µm; 402 tracks).
   - Every estimate is in the last table of `reg_tables.md`.
 
-### Results: the seedlessRefit Kalman base and the six existing outputs
+### Results_seedlessRefit: the Kalman base and the six existing outputs
 
 Core change in %, 8 bits, the shared network's 175 test events (TTbar part); prompt / b/c daughters / displaced:
 
@@ -276,7 +540,7 @@ Core change in %, 8 bits, the shared network's 175 test events (TTbar part); pro
 | (c) joint, 3,000 trunk, K = 16 | 3,572 (3,104) | −0.1 / +0.6 / +3.2 | +0.0 / −0.0 / +7.7 | −0.0 / +0.2 / +0.2 | −0.1 / −0.0 / +2.4 | −0.2 / +0.3 / −4.0 |
 | (d) separate, 32 × 16 | 3,264 (2,688) | −0.1 / +1.0 / +5.3 | +0.1 / +0.4 / +3.5 | +0.1 / −0.3 / +1.0 | +0.1 / +0.4 / −2.3 | +0.0 / −0.2 / −9.2 * |
 
-**The six existing outputs of the joint form** (`OUTR/six_check.md`; information, nats per track; clean = the present
+**The six existing outputs of the joint form (network_seedlessRefit)** (`OUTR/six_check.md`; information, nats per track; clean = the present
 trees). Against the ruled network's chosen trial:
 - **prompt 1/R width:** −0.007 to −0.018, beyond 2 errors in all 6 configurations × formats;
 - **start-radius loss:** −0.0007 to −0.0029, beyond 2 errors in all 6;
@@ -383,7 +647,7 @@ network ((d), 3,264 multiplications) leaves the six untouched; it buys only disp
   (`OUT/logs/guarded_runs.log`) were written. Superseded
   (kept): the three first-form recipe runs `brgbl_sep_h32x16_ang1_hub{1,2,8}_seed1`.
 
-## Findings on AAAA (2026-11-22 to 24; cost units superseded where marked)
+## Findings on AAAA_seedlessRefit (2026-11-22 to 24; cost units superseded where marked)
 
 1. **The clean output of a network is the blocker. No cheap change fixes it, so the clean MVA stays as trees.**
    - **All-network design, prompt window:** 0.039-0.042 nats per track against the trees' 0.0431 (−0.001 to −0.005, at
@@ -464,7 +728,7 @@ network ((d), 3,264 multiplications) leaves the six untouched; it buys only disp
      0.05).
    - I do not choose between them.
 
-## Table of complete designs (AAAA; 13 comparisons against the seven present tree models)
+## Table of complete designs_seedlessRefit (AAAA; 13 comparisons against the seven present tree models_seedlessRefit)
 
 Per design, teacher share and number format: the smallest ladder size that is not worse on any of the 13 (the
 start-radius against its trees on the common list + the pair). The table also gives where it is better, and the
@@ -514,7 +778,7 @@ per-time-slice version (`OUT/designs_compact_AAAA.md`) is superseded.
   trees is not worse at every size and format, from 1,554 multiplications at 6 bits.
 - Not counted: flip-flops, the routing by |d0| (common to all designs), the DSP48's INT8 packing.
 
-## All-network design with the d0 pair late (the ruled baseline), network minus the seven tree models (measured)
+## All-network design_seedlessRefit with the d0 pair late (the ruled baseline), network_seedlessRefit minus the seven tree models_seedlessRefit (measured)
 
 Information per MVA and window (nats per track), and the start-radius test-loss gain against its trees with the
 former inputs (positive: the network is better). Paired event bootstrap; `*` beyond 2 errors. "DSP mults/track":
@@ -536,9 +800,9 @@ multiplications needing a DSP (the DSP count per unit: TRAINING_STUDY.md, "Final
 | 12,480 | 6 bits | 10,752 | -0.003 ± 0.001 * | -0.002 ± 0.002 | +0.019 ± 0.027 | -0.012 ± 0.015 | +0.008 ± 0.002 * | -0.005 ± 0.002 * | -0.006 ± 0.004 | -0.024 ± 0.048 | -0.131 ± 0.085 | -0.062 ± 0.031 | -0.084 ± 0.071 | +0.139 ± 0.184 | -0.0002 ± 0.0006 | worse: clean prompt, phi prompt; better: rinv prompt |
 
 
-## Detailed tables of the first ladder: the comparison form (no d0 pair anywhere) and side measurements (measured)
+## Detailed tables of the first ladder_seedlessRefit: the comparison form (no d0 pair anywhere) and side measurements (measured)
 
-**Prompt window and the start-radius MVA: network minus trees** (information, nats per track; start-radius: loss gain, positive = the network is better; `*` beyond 2 paired errors)
+**Prompt window and the start-radius MVA: network_seedlessRefit minus trees_seedlessRefit** (information, nats per track; start-radius: loss gain, positive = the network is better; `*` beyond 2 paired errors)
 
 | size (multiplications) | format | clean | d0 | z0 | tanL | 1/R | φ | start-radius |
 |---|---|---|---|---|---|---|---|---|
@@ -555,7 +819,7 @@ multiplications needing a DSP (the DSP count per unit: TRAINING_STUDY.md, "Final
 | 12,432 | 8 bits | -0.001 ± 0.001 | +0.002 ± 0.002 | +0.038 ± 0.029 | -0.001 ± 0.009 | +0.009 ± 0.002 * | -0.003 ± 0.003 | -0.0002 ± 0.0006 |
 | 12,432 | 6 bits | -0.001 ± 0.001 | -0.003 ± 0.003 | +0.027 ± 0.031 | -0.024 ± 0.016 | +0.007 ± 0.002 * | -0.008 ± 0.005 | -0.0001 ± 0.0006 |
 
-**Displaced window: network minus trees** (information, nats per track; start-radius: loss gain, positive = the network is better; `*` beyond 2 paired errors)
+**Displaced window: network_seedlessRefit minus trees_seedlessRefit** (information, nats per track; start-radius: loss gain, positive = the network is better; `*` beyond 2 paired errors)
 
 | size (multiplications) | format | clean | d0 | z0 | tanL | 1/R | φ | verdict (13 comparisons) |
 |---|---|---|---|---|---|---|---|---|
@@ -572,7 +836,7 @@ multiplications needing a DSP (the DSP count per unit: TRAINING_STUDY.md, "Final
 | 12,432 | 8 bits | +0.004 ± 0.003 | -0.005 ± 0.023 | -0.025 ± 0.035 | -0.053 ± 0.050 | -0.019 ± 0.024 | +0.205 ± 0.213 | NOT WORSE; better: 1/R prompt |
 | 12,432 | 6 bits | -0.007 ± 0.004 * | -0.007 ± 0.029 | -0.032 ± 0.038 | -0.057 ± 0.046 | -0.023 ± 0.029 | +0.229 ± 0.227 | worse: clean displaced; better: 1/R prompt |
 
-**Clean MVA, network minus trees: AUC and efficiency of clean tracks at the window's 10 % non-clean working point**
+**Clean MVA, network_seedlessRefit minus trees_seedlessRefit: AUC and efficiency of clean tracks at the window's 10 % non-clean working point**
 
 | size | format | AUC prompt | eff. prompt | AUC displaced | eff. displaced |
 |---|---|---|---|---|---|
@@ -589,7 +853,7 @@ multiplications needing a DSP (the DSP count per unit: TRAINING_STUDY.md, "Final
 | 12,432 | 8 bits | -0.0112 ± 0.0038 * | -0.047 ± 0.033 | -0.0000 ± 0.0008 | -0.002 ± 0.005 |
 | 12,432 | 6 bits | -0.0124 ± 0.0039 * | -0.060 ± 0.033 | -0.0011 ± 0.0009 | -0.009 ± 0.005 |
 
-**Absolute test values (sample; error: event bootstrap): trees and the networks (float)**
+**Absolute test values_seedlessRefit (sample; error: event bootstrap): trees and the networks (float)**
 
 | model | clean p | d0 p | z0 p | tanL p | 1/R p | φ p | clean d | d0 d | z0 d | tanL d | 1/R d | φ d | start-radius loss |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -608,7 +872,7 @@ multiplications needing a DSP (the DSP count per unit: TRAINING_STUDY.md, "Final
 | 12,432, 6 bits | 0.0418 | 0.1851 | 0.9214 | 0.6092 | 0.4702 | 0.1599 | 0.4758 | 1.0515 | 1.2692 | 0.4662 | 0.8703 | 0.5185 | 0.1654 |
 | start-radius trees, former inputs (with the d0 pair) |  |  |  |  |  |  |  |  |  |  |  |  | 0.1176 |
 
-**Seed spread (SD over the kept trials of the test information / loss): networks against the trees' 20 trials**
+**Seed spread_seedlessRefit (SD over the kept trials of the test information / loss): networks against the trees' 20 trials**
 
 | model | trials kept | clean p | d0 p | z0 p | tanL p | 1/R p | φ p | clean d | d0 d | z0 d | tanL d | 1/R d | φ d | start-radius |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -626,7 +890,7 @@ multiplications needing a DSP (the DSP count per unit: TRAINING_STUDY.md, "Final
 | 12,432, 8 bits | 5 of 5 | 0.0004 | 0.0019 | 0.0144 | 0.0069 | 0.0015 | 0.0031 | 0.0014 | 0.0527 | 0.0606 | 0.0239 | 0.0335 | 0.0737 | 0.0003 |
 | 12,432, 6 bits | 3 of 5 | 0.0005 | 0.0026 | 0.0093 | 0.0072 | 0.0011 | 0.0010 | 0.0050 | 0.0058 | 0.0289 | 0.0116 | 0.0555 | 0.0342 | 0.0002 |
 
-**Rounded after training against quantization-aware training (network minus trees, the 13 comparisons' verdict)**
+**Rounded after training against quantization-aware training (network_seedlessRefit minus trees_seedlessRefit, the 13 comparisons' verdict)**
 
 | size | 8 bits, rounded after training | 8 bits, quantization-aware | 6 bits, rounded after training | 6 bits, quantization-aware |
 |---|---|---|---|---|
@@ -635,14 +899,14 @@ multiplications needing a DSP (the DSP count per unit: TRAINING_STUDY.md, "Final
 | 6,040 | worse in 2, better in 1 | worse in 2, better in 1 | worse in 3, better in 1 | worse in 3, better in 1 |
 | 12,432 | worse in 2, better in 1 | not worse, better in 1 | worse in 1 | worse in 1, better in 1 |
 
-**Window form at about 3,000 multiplications (float; validation objective, the pre-declared choice uses the six only)**
+**Window form_seedlessRefit at about 3,000 multiplications (float; validation objective, the pre-declared choice uses the six only)**
 
 | form | trials | six outputs: validation objective, best / median | start-radius output: validation loss term, best trial | network minus trees on test: worse / better |
 |---|---|---|---|---|
 | two output sets | 5 | 95.9294 / 95.9474 | 0.1596 | clean prompt / 1/R prompt |
 | window as an input | 5 | 95.9698 / 96.0560 | 0.1269 | clean prompt, tanL displaced / 1/R prompt, start-radius |
 
-**The d0 pair injected late (start-radius output only): start-radius test loss gain** (positive: better)
+**The d0 pair injected late (start-radius output only), _seedlessRefit: start-radius test loss gain** (positive: better)
 
 | size | format | late minus the same network without it | late minus trees (common list) | late minus trees (former inputs, with the d0 pair) | without it: minus trees (common list) |
 |---|---|---|---|---|---|
@@ -659,7 +923,7 @@ multiplications needing a DSP (the DSP count per unit: TRAINING_STUDY.md, "Final
 | 12,480 | 8 bits | +0.0480 ± 0.0019 * | +0.0478 ± 0.0018 * | +0.0001 ± 0.0007 | -0.0002 ± 0.0006 |
 | 12,480 | 6 bits | +0.0476 ± 0.0019 * | +0.0475 ± 0.0018 * | -0.0002 ± 0.0006 | -0.0001 ± 0.0006 |
 
-**The d0 pair injected late: the six track-quality outputs, late minus the same network without it** (information beyond 2 paired errors; clean-output efficiency at the 10 % working point by the particle's |d0|)
+**The d0 pair injected late, _seedlessRefit: the six track-quality outputs, late minus the same network without it** (information beyond 2 paired errors; clean-output efficiency at the 10 % working point by the particle's |d0|)
 
 | size | format | MVAs changed beyond 2 errors | prompt, 0.01-0.1 cm | displaced, 0.01-0.1 cm | displaced, >= 0.1 cm |
 |---|---|---|---|---|---|
@@ -676,7 +940,7 @@ multiplications needing a DSP (the DSP count per unit: TRAINING_STUDY.md, "Final
 | 12,480 | 8 bits | clean prompt -0.001 ± 0.001; d0 prompt -0.008 ± 0.002; φ prompt -0.007 ± 0.003; clean displaced -0.012 ± 0.003; z0 displaced -0.188 ± 0.081 | -0.058 ± 0.037 | -0.003 ± 0.005 | -0.007 ± 0.007 |
 | 12,480 | 6 bits | clean prompt -0.002 ± 0.001 | -0.044 ± 0.040 | +0.006 ± 0.005 | +0.002 ± 0.007 |
 
-**Leak check: clean-output efficiency for clean tracks at the window's 10 % working point, by the particle's |d0| (no d0 pair anywhere)**
+**Leak check_seedlessRefit: clean-output efficiency for clean tracks at the window's 10 % working point, by the particle's |d0| (no d0 pair anywhere)**
 
 | size | format | network minus trees: prompt, 0.01-0.1 cm | displaced, 0.01-0.1 cm | displaced, >= 0.1 cm | with the start-radius output minus without it: prompt, 0.01-0.1 cm | displaced, 0.01-0.1 cm | displaced, >= 0.1 cm |
 |---|---|---|---|---|---|---|---|
@@ -695,7 +959,7 @@ multiplications needing a DSP (the DSP count per unit: TRAINING_STUDY.md, "Final
 
 Clean test tracks per bin: prompt, 0.01-0.1 cm 365, displaced, 0.01-0.1 cm 781, displaced, >= 0.1 cm 426
 
-**The six track-quality outputs with the start-radius output in the trunk's training, minus without it** (information; MVAs beyond 2 paired errors)
+**The six track-quality outputs_seedlessRefit with the start-radius output in the trunk's training, minus without it** (information; MVAs beyond 2 paired errors)
 
 | size | format | MVAs changed beyond 2 errors |
 |---|---|---|
@@ -712,7 +976,7 @@ Clean test tracks per bin: prompt, 0.01-0.1 cm 365, displaced, 0.01-0.1 cm 781, 
 | 12,432 | 8 bits | tanL prompt +0.019 ± 0.009; z0 displaced +0.094 ± 0.037 |
 | 12,432 | 6 bits | none |
 
-**Angle variants minus no angles: the clean MVA (information; AUC), networks against the trees** (paired)
+**Angle variants minus no angles_seedlessRefit: the clean MVA (information; AUC), networks against the trees** (paired)
 
 | model | variant | clean prompt | clean displaced | AUC prompt | AUC displaced | other MVAs changed beyond 2 errors |
 |---|---|---|---|---|---|---|
@@ -733,7 +997,7 @@ Clean test tracks per bin: prompt, 0.01-0.1 cm 365, displaced, 0.01-0.1 cm 781, 
 | network 12,432, 8 bits | alpha + beta | +0.005 ± 0.001 * | +0.014 ± 0.004 * | +0.0256 ± 0.0058 * | +0.0029 ± 0.0011 * | 1/R prompt -0.007 |
 
 
-## Pre-declared criterion (written 2026-11-22, 09:10 CST, before the first full training; one amendment, 09:27)
+## Pre-declared criterion_seedlessRefit (written 2026-11-22, 09:10 CST, before the first full training; one amendment, 09:27)
 
 1. **Comparison.** Network minus trees, on the same test tracks (the tree study's 175 test events per scenario), with
    the tree report's paired event bootstrap (200 resamples of the test events, the same resamples for both).
@@ -769,7 +1033,7 @@ Clean test tracks per bin: prompt, 0.01-0.1 cm 365, displaced, 0.01-0.1 cm 781, 
 
 (The tables are in the sections above and below.)
 
-## Augmentation and distillation from a larger network: pre-declared (written 2026-11-24, 00:10 CST, before any of these trainings)
+## Augmentation and distillation from a larger network_seedlessRefit: pre-declared (written 2026-11-24, 00:10 CST, before any of these trainings)
 
 All on the ruled baseline (the d0 pair late, all seven outputs, recipe r2), scenario AAAA.
 
@@ -811,7 +1075,7 @@ All on the ruled baseline (the d0 pair late, all seven outputs, recipe r2), scen
    - Its students: the same configurations as item 5, at λ = 0.5 only.
    - Both teachers' validation information is recorded before their students are read.
 
-## Augmentation and distillation from a larger network: results (measured 2026-11-24)
+## Augmentation and distillation from a larger network_seedlessRefit: results (measured 2026-11-24)
 
 Full tables: `OUT/augtables_AAAA.md` (from `augeval_AAAA_augT.json`, `augeval_AAAA_TnnE612.json`); symmetry checks
 `OUT/symcheck{,2,3}_AAAA.json`; augmentation choice `OUT/choose_aug_AAAA.json`; teachers' validation `cache/AAAA_nn*_val.json`.
@@ -875,7 +1139,7 @@ Full tables: `OUT/augtables_AAAA.md` (from `augeval_AAAA_augT.json`, `augeval_AA
    (a different input list); pruning; firmware. The FPGA build path is scoped in
    `~/smartpixels/doc-archive/fpga-build-scoping/SCOPING.md`.
 
-## Using the clean MVA's spare clocks: pre-declared (written 2026-11-24, 17:40 CST, before any of these trainings)
+## Using the clean MVA's spare clocks (trees_seedlessRefit): pre-declared (written 2026-11-24, 17:40 CST, before any of these trainings)
 
 Rulings applied (physicist, 2026-11-24):
 - the clean MVA stays as trees;
@@ -915,7 +1179,7 @@ clocks?
 8. **Reported, not a criterion:** whether the prompt-window efficiency at 10 % keeps rising with forest size (the
    class-balance question).
 
-## Using the clean MVA's spare clocks: results (measured 2026-11-24, 17:48 CST)
+## Using the clean MVA's spare clocks (trees_seedlessRefit): results (measured 2026-11-24, 17:48 CST)
 
 Each variant minus the present clean MVA, paired, on the same test tracks (`*` beyond 2 errors). "check":
 clean-output efficiency at the 10 % working point for clean tracks of particles produced 0.1-1 mm out (prompt window)
@@ -977,7 +1241,7 @@ Present clean MVA (100 × 3 per window): prompt information 0.0431, AUC 0.9055, 
    and +18,000 LUTs per copy, at no added latency. Stacking on the network's outputs brings back the d0 trap.
    Stacking on its hidden layer brings nothing.
 
-## The ruled design in the other detector scenarios: pre-declared (written 2026-11-24, 18:15 CST, before any of these trainings)
+## The ruled design_seedlessRefit in the other detector scenarios: pre-declared (written 2026-11-24, 18:15 CST, before any of these trainings)
 
 1. **Design:**
    - **The six-output network** (the five resolution MVAs + start-radius), at ladder step 1,500. Every scenario has
@@ -1006,13 +1270,13 @@ Present clean MVA (100 × 3 per window): prompt information 0.0431, AUC 0.9055, 
     the multiplication count are reported.
   - The AAAA 6-bit failure is recorded as found; the ensemble teacher is not rerun.
 
-## The ruled design in the other detector scenarios: results (measured 2026-11-24)
+## The ruled design_seedlessRefit in the other detector scenarios: results (measured 2026-11-24)
 
 Reproduction first: repro.py gives difference 0 for IAAA, AAII, AAAI, IAAI and IIAA (the stored tree models re-predicted, every metric),
 and the tree teacher equals the stored test outputs (0). Trials: 5 seeds each, none discarded. Per scenario, the
 ruled design minus its seven present tree models (`OUT/scenario_<scen>.{md,json}`):
 
-**AAAA** — the ruled design minus the seven present tree models (information per MVA and window; start-radius: test-loss gain against its trees on the common list + the pair, loss 0.1188; `*` beyond 2 paired errors)
+**AAAA_seedlessRefit** — the ruled design_seedlessRefit minus the seven present tree models_seedlessRefit (information per MVA and window; start-radius: test-loss gain against its trees on the common list + the pair, loss 0.1188; `*` beyond 2 paired errors)
 
 | format | clean MVA | clean p | d0 p | z0 p | tanL p | 1/R p | φ p | clean d | d0 d | z0 d | tanL d | 1/R d | φ d | start-radius | verdict (13) | start vs former inputs | clean check p 0.01-0.1 cm (raw / corr.) | clean check d ≥ 0.1 cm (raw / corr.) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -1023,7 +1287,7 @@ ruled design minus its seven present tree models (`OUT/scenario_<scen>.{md,json}
 | 6 bits | present 100 × 3 | +0.000 ± 0.000 | +0.000 ± 0.002 | +0.029 ± 0.028 | +0.001 ± 0.010 | +0.004 ± 0.002 * | -0.005 ± 0.003 | +0.000 ± 0.000 | -0.011 ± 0.013 | -0.073 ± 0.030 * | -0.012 ± 0.022 | -0.017 ± 0.017 | +0.146 ± 0.141 | -0.0005 ± 0.0007 | worse: z0 displaced; better: 1/R prompt | -0.0016 ± 0.0007 * | +0.000 ± 0.000 / +0.000 ± 0.000 | +0.000 ± 0.000 / +0.000 ± 0.000 |
 | 6 bits | 100 × 4 | +0.001 ± 0.000 * | +0.000 ± 0.002 | +0.029 ± 0.028 | +0.001 ± 0.010 | +0.004 ± 0.002 * | -0.005 ± 0.003 | +0.008 ± 0.001 * | -0.011 ± 0.013 | -0.073 ± 0.030 * | -0.012 ± 0.022 | -0.017 ± 0.017 | +0.146 ± 0.141 | -0.0005 ± 0.0007 | worse: z0 displaced; better: clean prompt, 1/R prompt, clean displaced | -0.0016 ± 0.0007 * | -0.019 ± 0.023 / -0.023 ± 0.015 | +0.007 ± 0.005 / -0.002 ± 0.007 |
 
-**IAAA** — the ruled design minus the seven present tree models (information per MVA and window; start-radius: test-loss gain against its trees on the common list + the pair, loss 0.1391; `*` beyond 2 paired errors)
+**IAAA_seedlessRefit** — the ruled design_seedlessRefit minus the seven present tree models_seedlessRefit (information per MVA and window; start-radius: test-loss gain against its trees on the common list + the pair, loss 0.1391; `*` beyond 2 paired errors)
 
 | format | clean MVA | clean p | d0 p | z0 p | tanL p | 1/R p | φ p | clean d | d0 d | z0 d | tanL d | 1/R d | φ d | start-radius | verdict (13) | start vs former inputs | clean check p 0.01-0.1 cm (raw / corr.) | clean check d ≥ 0.1 cm (raw / corr.) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -1034,7 +1298,7 @@ ruled design minus its seven present tree models (`OUT/scenario_<scen>.{md,json}
 | 6 bits | present 100 × 3 | +0.000 ± 0.000 | -0.003 ± 0.001 * | +0.010 ± 0.009 | +0.015 ± 0.008 * | +0.003 ± 0.002 | -0.001 ± 0.002 | +0.000 ± 0.000 | +0.014 ± 0.022 | -0.141 ± 0.071 | -0.001 ± 0.019 | +0.035 ± 0.029 | +0.003 ± 0.018 | -0.0001 ± 0.0006 | worse: d0 prompt; better: tanL prompt | -0.0021 ± 0.0006 * | +0.000 ± 0.000 / +0.000 ± 0.000 | +0.000 ± 0.000 / +0.000 ± 0.000 |
 | 6 bits | 100 × 4 | +0.001 ± 0.000 * | -0.003 ± 0.001 * | +0.010 ± 0.009 | +0.015 ± 0.008 * | +0.003 ± 0.002 | -0.001 ± 0.002 | +0.009 ± 0.001 * | +0.014 ± 0.022 | -0.141 ± 0.071 | -0.001 ± 0.019 | +0.035 ± 0.029 | +0.003 ± 0.018 | -0.0001 ± 0.0006 | worse: d0 prompt; better: clean prompt, tanL prompt, clean displaced | -0.0021 ± 0.0006 * | +0.003 ± 0.032 / +0.010 ± 0.019 | +0.000 ± 0.008 / -0.000 ± 0.008 |
 
-**AAII** — the ruled design minus the seven present tree models (information per MVA and window; start-radius: test-loss gain against its trees on the common list + the pair, loss 0.1411; `*` beyond 2 paired errors)
+**AAII_seedlessRefit** — the ruled design_seedlessRefit minus the seven present tree models_seedlessRefit (information per MVA and window; start-radius: test-loss gain against its trees on the common list + the pair, loss 0.1411; `*` beyond 2 paired errors)
 
 | format | clean MVA | clean p | d0 p | z0 p | tanL p | 1/R p | φ p | clean d | d0 d | z0 d | tanL d | 1/R d | φ d | start-radius | verdict (13) | start vs former inputs | clean check p 0.01-0.1 cm (raw / corr.) | clean check d ≥ 0.1 cm (raw / corr.) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -1046,7 +1310,7 @@ ruled design minus its seven present tree models (`OUT/scenario_<scen>.{md,json}
 | 6 bits | 100 × 4 | +0.002 ± 0.000 * | +0.004 ± 0.002 * | +0.039 ± 0.041 | +0.004 ± 0.006 | +0.006 ± 0.002 * | +0.001 ± 0.001 | +0.007 ± 0.001 * | +0.067 ± 0.022 * | -0.023 ± 0.024 | +0.030 ± 0.039 | -0.026 ± 0.017 | +0.294 ± 0.215 | -0.0003 ± 0.0007 | not worse; better: clean prompt, d0 prompt, 1/R prompt, clean displaced, d0 displaced | -0.0015 ± 0.0007 * | +0.008 ± 0.022 / +0.005 ± 0.013 | +0.011 ± 0.007 / +0.013 ± 0.009 |
 
 
-**AAAI**, 1,554 multiplications per track (1,242 needing a DSP) — the ruled design minus the seven present tree models (information per MVA and window; start-radius: test-loss gain against its trees on the common list + the pair, loss 0.1261; `*` beyond 2 paired errors)
+**AAAI_seedlessRefit**, 1,554 multiplications per track (1,242 needing a DSP) — the ruled design_seedlessRefit minus the seven present tree models_seedlessRefit (information per MVA and window; start-radius: test-loss gain against its trees on the common list + the pair, loss 0.1261; `*` beyond 2 paired errors)
 
 | format | clean MVA | clean p | d0 p | z0 p | tanL p | 1/R p | φ p | clean d | d0 d | z0 d | tanL d | 1/R d | φ d | start-radius | verdict (13) | start vs former inputs | clean check p 0.01-0.1 cm (raw / corr.) | clean check d ≥ 0.1 cm (raw / corr.) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -1055,7 +1319,7 @@ ruled design minus its seven present tree models (`OUT/scenario_<scen>.{md,json}
 | 8 bits | present 100 × 3 | +0.000 ± 0.000 | +0.002 ± 0.001 | +0.058 ± 0.044 | +0.008 ± 0.005 | +0.008 ± 0.001 * | +0.006 ± 0.002 * | +0.000 ± 0.000 | +0.011 ± 0.015 | +0.011 ± 0.026 | +0.025 ± 0.022 | +0.015 ± 0.012 | +0.167 ± 0.142 | -0.0003 ± 0.0007 | not worse; better: 1/R prompt, phi prompt | -0.0015 ± 0.0006 * | +0.000 ± 0.000 / +0.000 ± 0.000 | +0.000 ± 0.000 / +0.000 ± 0.000 |
 | 8 bits | 100 × 4 | +0.001 ± 0.000 | +0.002 ± 0.001 | +0.058 ± 0.044 | +0.008 ± 0.005 | +0.008 ± 0.001 * | +0.006 ± 0.002 * | +0.006 ± 0.001 * | +0.011 ± 0.015 | +0.011 ± 0.026 | +0.025 ± 0.022 | +0.015 ± 0.012 | +0.167 ± 0.142 | -0.0003 ± 0.0007 | not worse; better: 1/R prompt, phi prompt, clean displaced | -0.0015 ± 0.0006 * | +0.047 ± 0.030 / +0.024 ± 0.020 | +0.003 ± 0.008 / +0.003 ± 0.009 |
 
-**IAAI**, 1,554 multiplications per track (1,146 needing a DSP) — the ruled design minus the seven present tree models (information per MVA and window; start-radius: test-loss gain against its trees on the common list + the pair, loss 0.1493; `*` beyond 2 paired errors)
+**IAAI_seedlessRefit**, 1,554 multiplications per track (1,146 needing a DSP) — the ruled design_seedlessRefit minus the seven present tree models_seedlessRefit (information per MVA and window; start-radius: test-loss gain against its trees on the common list + the pair, loss 0.1493; `*` beyond 2 paired errors)
 
 | format | clean MVA | clean p | d0 p | z0 p | tanL p | 1/R p | φ p | clean d | d0 d | z0 d | tanL d | 1/R d | φ d | start-radius | verdict (13) | start vs former inputs | clean check p 0.01-0.1 cm (raw / corr.) | clean check d ≥ 0.1 cm (raw / corr.) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -1064,7 +1328,7 @@ ruled design minus its seven present tree models (`OUT/scenario_<scen>.{md,json}
 | 8 bits | present 100 × 3 | +0.000 ± 0.000 | -0.003 ± 0.001 * | +0.015 ± 0.015 | +0.009 ± 0.008 | -0.001 ± 0.002 | -0.003 ± 0.002 | +0.000 ± 0.000 | +0.017 ± 0.024 | +0.016 ± 0.050 | +0.009 ± 0.029 | +0.032 ± 0.027 | -0.001 ± 0.015 | -0.0007 ± 0.0007 | worse: d0 prompt | -0.0012 ± 0.0006 | +0.000 ± 0.000 / +0.000 ± 0.000 | +0.000 ± 0.000 / +0.000 ± 0.000 |
 | 8 bits | 100 × 4 | +0.001 ± 0.000 | -0.003 ± 0.001 * | +0.015 ± 0.015 | +0.009 ± 0.008 | -0.001 ± 0.002 | -0.003 ± 0.002 | +0.008 ± 0.001 * | +0.017 ± 0.024 | +0.016 ± 0.050 | +0.009 ± 0.029 | +0.032 ± 0.027 | -0.001 ± 0.015 | -0.0007 ± 0.0007 | worse: d0 prompt; better: clean displaced | -0.0012 ± 0.0006 | +0.006 ± 0.032 / +0.005 ± 0.018 | -0.002 ± 0.008 / -0.008 ± 0.008 |
 
-**IIAA**, 1,554 multiplications per track (1,146 needing a DSP) — the ruled design minus the seven present tree models (information per MVA and window; start-radius: test-loss gain against its trees on the common list + the pair, loss 0.1716; `*` beyond 2 paired errors)
+**IIAA_seedlessRefit**, 1,554 multiplications per track (1,146 needing a DSP) — the ruled design_seedlessRefit minus the seven present tree models_seedlessRefit (information per MVA and window; start-radius: test-loss gain against its trees on the common list + the pair, loss 0.1716; `*` beyond 2 paired errors)
 
 | format | clean MVA | clean p | d0 p | z0 p | tanL p | 1/R p | φ p | clean d | d0 d | z0 d | tanL d | 1/R d | φ d | start-radius | verdict (13) | start vs former inputs | clean check p 0.01-0.1 cm (raw / corr.) | clean check d ≥ 0.1 cm (raw / corr.) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -1073,9 +1337,9 @@ ruled design minus its seven present tree models (`OUT/scenario_<scen>.{md,json}
 | 8 bits | present 100 × 3 | +0.000 ± 0.000 | -0.003 ± 0.001 * | -0.002 ± 0.008 | +0.011 ± 0.007 | -0.013 ± 0.002 * | -0.001 ± 0.002 | +0.000 ± 0.000 | +0.036 ± 0.015 * | +0.018 ± 0.032 | +0.020 ± 0.013 | +0.021 ± 0.023 | +0.030 ± 0.018 | -0.0002 ± 0.0008 | worse: d0 prompt, 1/R prompt; better: d0 displaced | -0.0024 ± 0.0007 * | +0.000 ± 0.000 / +0.000 ± 0.000 | +0.000 ± 0.000 / +0.000 ± 0.000 |
 | 8 bits | 100 × 4 | +0.000 ± 0.001 | -0.003 ± 0.001 * | -0.002 ± 0.008 | +0.011 ± 0.007 | -0.013 ± 0.002 * | -0.001 ± 0.002 | +0.008 ± 0.001 * | +0.036 ± 0.015 * | +0.018 ± 0.032 | +0.020 ± 0.013 | +0.021 ± 0.023 | +0.030 ± 0.018 | -0.0002 ± 0.0008 | worse: d0 prompt, 1/R prompt; better: clean displaced, d0 displaced | -0.0024 ± 0.0007 * | +0.009 ± 0.032 / -0.009 ± 0.015 | +0.017 ± 0.011 / +0.012 ± 0.009 |
 
-**IAAA capacity check (about 3,000 multiplications, 8 bits and float):**
+**IAAA_seedlessRefit capacity check (about 3,000 multiplications, 8 bits and float):**
 
-**IAAA**, 3,156 multiplications per track (2,480 needing a DSP) — the ruled design minus the seven present tree models (information per MVA and window; start-radius: test-loss gain against its trees on the common list + the pair, loss 0.1391; `*` beyond 2 paired errors)
+**IAAA_seedlessRefit**, 3,156 multiplications per track (2,480 needing a DSP) — the ruled design_seedlessRefit minus the seven present tree models_seedlessRefit (information per MVA and window; start-radius: test-loss gain against its trees on the common list + the pair, loss 0.1391; `*` beyond 2 paired errors)
 
 | format | clean MVA | clean p | d0 p | z0 p | tanL p | 1/R p | φ p | clean d | d0 d | z0 d | tanL d | 1/R d | φ d | start-radius | verdict (13) | start vs former inputs | clean check p 0.01-0.1 cm (raw / corr.) | clean check d ≥ 0.1 cm (raw / corr.) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -1085,7 +1349,7 @@ ruled design minus its seven present tree models (`OUT/scenario_<scen>.{md,json}
 | 8 bits | 100 × 4 | +0.001 ± 0.000 * | -0.002 ± 0.001 * | +0.008 ± 0.008 | +0.008 ± 0.006 | +0.008 ± 0.001 * | +0.000 ± 0.002 | +0.009 ± 0.001 * | +0.026 ± 0.022 | -0.032 ± 0.023 | -0.010 ± 0.020 | -0.023 ± 0.063 | +0.023 ± 0.018 | +0.0014 ± 0.0005 * | worse: d0 prompt; better: clean prompt, 1/R prompt, clean displaced, start | -0.0006 ± 0.0005 | +0.003 ± 0.032 / +0.010 ± 0.019 | +0.000 ± 0.008 / -0.000 ± 0.008 |
 
 
-## Step 1: the tree baselines, reproduced exactly (measured)
+## Step 1: the tree baselines_seedlessRefit, reproduced exactly (measured)
 
 - **Same events, split and test tracks:** the tree study's files (TTbar 1, 2, 3, 5, 7-10, H->tautau 1-3; TTbar 4 and
   6 and H->tautau 7 and 8 never read), its split by event identity and its per-window evaluation problems. 176,539
@@ -1102,7 +1366,7 @@ ruled design minus its seven present tree models (`OUT/scenario_<scen>.{md,json}
 - Truth guard: the input names are screened; the 44 nano columns that feed the inputs carry no "TRUTH-ONLY" in their
   title (one TTbar and one H->tautau file checked per scenario); truth is used only for targets and evaluation.
 
-## What the network is
+## What the network_seedlessRefit is
 
 - **Inputs:** exactly the common final list (81 for AAAA with both angles), plus the d0 pair only in the late-injection
   networks.
@@ -1162,11 +1426,11 @@ ruled design minus its seven present tree models (`OUT/scenario_<scen>.{md,json}
   - The evaluation is exact (float64 on fixed-point values).
 - **Pruning:** not done.
 
-## The ladder against the trees (measured)
+## The ladder_seedlessRefit against the trees_seedlessRefit (measured)
 
 See "All-network design with the d0 pair late" (the ruled baseline) and "Detailed tables of the first ladder" above.
 
-## The d0 question: the d0 pair late, in the start-radius output only (measured)
+## The d0 question_seedlessRefit: the d0 pair late, in the start-radius output only (measured)
 
 - **The start-radius output recovers its old performance at every size.** Against its trees with the former private
   inputs (0.1176) it is within −0.0012 to +0.0001 (all-in-one network). Against its trees on the common list + the
@@ -1181,7 +1445,7 @@ See "All-network design with the d0 pair late" (the ruled baseline) and "Detaile
   - Mitchell's log2 of |d0| minus half that of the variance is a priority encoder, a shifter and an adder per input:
     a few clocks, about 150 LUTs [estimated].
 
-## Leak check: does the start-radius loss teach the trunk to penalise displaced tracks? (measured)
+## Leak check_seedlessRefit: does the start-radius loss teach the trunk to penalise displaced tracks? (measured)
 
 The quantity: (network minus trees) in clean-output efficiency at the 10 % working point for clean tracks of
 particles produced 0.1-1 mm out, minus the same for particles inside 0.1 mm. It is taken in the prompt window (365
@@ -1199,7 +1463,7 @@ Plainly: a small leak of about −0.03, a tenth of the trees' trap. Stopping the
 removes it. The first costs the start-radius loss 0.002-0.003; the second costs nothing measurable. With the clean MVA
 as trees the question does not arise.
 
-## Cost (estimated)
+## Cost_seedlessRefit (estimated)
 
 **[superseded 2026-11-24: per-time-slice costs; see the Final block]** The DSP column and the × 1.93 factor below are in the old per-time-slice unit. The multiplications, the per-copy
 LUTs (divide the LUT columns by 1.93) and the clocks still hold.
@@ -1237,7 +1501,7 @@ four layers, the running sum and the interpolation).
 - **Not counted:** flip-flops of the pipeline, the routing by |d0| (the same as for the trees), and the DSP48's INT8
   packing (two products sharing one operand per DSP at 8 bits or fewer, which would halve the DSPs).
 
-## Shared trunk against seven separate networks (measured, one size)
+## Shared trunk against seven separate networks_seedlessRefit (measured, one size)
 
 At about 3,000 multiplications (float, 8 and 6 bits):
 - **Seven separate networks of the same total (3,211) are worse than the shared one** on prompt clean (−0.002 ± 0.001),
@@ -1247,7 +1511,7 @@ At about 3,000 multiplications (float, 8 and 6 bits):
 - So for the prompt MVAs the shared trunk is worth about a factor 6 in multiplications. In the displaced window the
   separate networks are higher on average (+0.04 to +0.09) but within errors.
 
-## Angle variants at 6,040 and 12,432 multiplications (measured)
+## Angle variants_seedlessRefit at 6,040 and 12,432 multiplications (measured)
 
 The network reads the angles as the trees do (no d0 pair, 6,040 and 12,432; paired against the same network
 without angles):
@@ -1256,7 +1520,7 @@ without angles):
 - **Trees:** β +0.0045, α +0.0003 (prompt); β +0.015 (displaced).
 - Angles are placeholders: no detector conclusion.
 
-## Choices I made and what each traded away
+## Choices I made and what each traded away (network_seedlessRefit)
 
 1. **Two output sets, not the window as an input** (the pre-declared rule, amended before those trainings).
    - What the window input would give: the start-radius output a 1-bit |d0|. That gains 0.03 in its loss, but it is
@@ -1290,7 +1554,7 @@ without angles):
    rate, passes, batch size, weights, the direct path, the window form). The test tracks were first used for the
    ladder.
 
-## What was not done
+## What was not done (network_seedlessRefit)
 
 - **IAAA and AAII:** not done. The code runs per detector scenario unchanged: build the cache, the reproduction
   check, then the ladder (about 25 minutes per scenario, one job at a time; see RESUME.md).
@@ -1308,7 +1572,7 @@ without angles):
   each window's residual cap: uncapped, the z0 teacher reaches σ = 1 m for a few tracks and the training was unstable.
   Those runs are kept in `models_superseded/distill_uncapped/`.
 
-## Files
+## Files (network_seedlessRefit)
 
 - Code: `~/smartpixels/scratch_local/track_mva_shared_network/` (file roles and how to continue: `RESUME.md`):
   - `snet.py`, `build_cache.py`, `repro.py`, `encoders.py`, `qmodel.py`, `train.py`;
