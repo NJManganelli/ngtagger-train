@@ -5,6 +5,9 @@ here is a statement about the detector. AAAA in full; the ruled design in all si
 **[estimated]** (all costs). "Paired error": the tree report's event bootstrap on the same test tracks. It does not
 include training randomness; the seed spread does.
 
+Added 2026-11-24, 22:10 CST: regressing the five track parameters as a complement to the fixed-coefficient fit. See
+the section "Regressing the five track parameters", directly after the Final block.
+
 Rulings applied (physicist, 2026-11-22):
 - the start-radius MVA reads the common list plus |d0| and |d0| / σ(d0), the only input difference from the other
   six; the six never see the pair;
@@ -78,6 +81,307 @@ TRAINING_STUDY.md`, "Final resource tables"; the earlier per-time-slice figures 
   form; it was not rerun with |d0| beside the variance.
 - The FPGA build stages S0-S3 need a Linux host with Vivado/Vitis; they are listed in
   `doc-archive/fpga-build-scoping/SCOPING.md`, not attempted.
+
+## Regressing the five track parameters (2026-11-24, 21:00-22:10 CST)
+
+**The question** (physicist, 2026-11-24): can a further-expanded shared network that also regresses d0, z0, tanL, 1/R
+and φ0 directly, as a complement to the fixed-coefficient (non-per-track) broken-line fit, improve the resolution of
+any of them significantly? A more accurate estimate for downstream algorithms, not a resolution estimate.
+Placeholder angles and a stand-in cluster network: nothing here is a statement about the detector. All numbers
+**measured** except the costs **[estimated]**. Plan: `scratch_local/track_mva_shared_network/REG_PLAN.md` (written 21:30,
+amended 21:37, both before any test result); copied in the subsection "Pre-declared plan and amendments" below.
+
+### Answer first
+
+**Yes, on the fixed-coefficient fit: 1/R, φ0 and tanL improve significantly, d0 too at two of four sizes; z0 only for
+displaced tracks.**
+- **Base:** the reported BR-GBL chain (ranker 50 trees × depth 4, broken-line step 1, ladder-bit tables, top choice).
+  Its fit alone reproduces the reported b/c-daughter d0 / prompt z0 / displaced d0 cores exactly: 22.8 / 92.8 /
+  756 µm.
+- **Network:** a separate parameter network beside the six-output network. It reads the OT track and the fit's own
+  quantities (fit − OT shifts, χ², post-fit residuals, cluster positions inside their ladder group, ranker scores),
+  never the d0 value. Its output is a correction added to the fit.
+- **The two forms that meet the pre-declared criterion on all or all-but-one parameter:**
+  - 16 × 16 with angles: 1,888 multiplications per track, 1,584 needing a DSP;
+  - 32 × 16 without angles: 3,104 multiplications, 2,496 needing a DSP.
+- **The gains are not driven by the placeholder angles.** The form without angles is the best on four of five
+  parameters.
+
+TTbar 9, 10 (the BR-GBL test files), 8 bits, core width (half the 16-84 % interval) of estimate − truth. Each cell
+gives the fit alone, then corrected minus fit with its paired event-bootstrap error. `*` beyond 2 errors. Units: d0,
+z0 µm; 1/R 10⁻⁵ cm⁻¹; φ0 mrad; tanL 10⁻³.
+
+| parameter | prompt: fit | + 16 × 16 | + 32 × 16, no angles | b/c daughters: fit | + 16 × 16 | + 32 × 16, no angles | displaced: fit | + 16 × 16 | + 32 × 16, no angles | improved (16 × 16 / 32 × 16 n.a.) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| d0 | 38.5 | −1.10 ± 0.16 * (−2.9 %) | −1.30 ± 0.17 * (−3.4 %) | 22.8 | +0.76 ± 0.52 (+3.3 %) | +0.95 ± 0.61 (+4.2 %) | 756 | −252 ± 45 * (−33 %) | −228 ± 52 * (−30 %) | yes / yes |
+| z0 | 92.8 | +1.13 ± 0.38 * (+1.2 %) | +0.47 ± 0.30 (+0.5 %) | 55.5 | +2.0 ± 1.8 | +0.1 ± 1.2 | 1878 | −593 ± 119 * (−32 %) | −462 ± 121 * (−25 %) | no (prompt worse) / yes |
+| 1/R | 7.10 | −0.46 ± 0.04 * (−6.5 %) | −1.33 ± 0.04 * (−18.7 %) | 3.96 | −0.00 ± 0.09 | −0.70 ± 0.13 * (−17.6 %) | 19.4 | −4.1 ± 0.7 * (−21 %) | −6.9 ± 0.7 * (−35 %) | yes / yes |
+| φ0 | 1.23 | −0.046 ± 0.005 * (−3.7 %) | −0.062 ± 0.006 * (−5.0 %) | 0.648 | +0.01 ± 0.02 | −0.00 ± 0.02 | 5.97 | −1.73 ± 0.32 * (−29 %) | −1.97 ± 0.37 * (−33 %) | yes / yes |
+| tanL | 2.70 | −0.01 ± 0.01 | −0.01 ± 0.01 | 1.34 | +0.00 ± 0.03 | −0.02 ± 0.03 | 11.6 | −3.2 ± 0.5 * (−28 %) | −3.4 ± 0.5 * (−29 %) | yes / yes |
+
+- **The tails improve almost everywhere.** For 32 × 16 without angles, the 95 % widths are 21-33 % narrower for prompt
+  d0, z0, 1/R, φ0 and tanL, 27-40 % for b/c daughters, and 32-55 % for displaced tracks (beyond 2 errors except b/c
+  d0 and z0). The full RMS falls 11-34 % for prompt z0, 1/R, φ0 and tanL. Prompt d0 RMS is unchanged within errors.
+  The b/c-daughter d0 RMS is +18 ± 14 % (within errors).
+- **What does not improve:**
+  - **b/c-daughter d0** is 3-10 % wider at every size: +0.8 to +2.2 µm, beyond 2 errors at 32 × 16 with angles and
+    at 64 × 32. The kept trials average +1.0 to +1.5 µm.
+  - **prompt z0** is 0.5-1.4 % wider: beyond 2 errors at 3 of 4 sizes. The kept trials average +0.7 to +1.0 µm.
+  - This is not a pull of d0 toward 0. The median of residual × sign(true d0) of b/c daughters is +0.1 ± 0.6 µm
+    for the fit and −0.1 to +0.2 µm corrected. The per-track solve's 4 µm in the prompt z0 core (TRAINING_STUDY.md, "The fit stage
+    like for like") is not recovered.
+- **Where the gain comes from, read from the pattern (not separately tested):**
+  - Displaced tracks gain like an ejection of wrong clusters: displaced d0 756 → 505-528 µm. The inner 3 × 3 at price
+    100 reaches 466 µm with 2,220 DSPs per unit.
+  - From 32 × 16 up, 1/R improves for every class, beyond both fits. On the 52 shared events: BR-GBL 7.13, seedlessRefit 7.98, BR-GBL +
+    network 5.80. That looks like a per-track weighting of the OT curvature against the pixels, where the fixed fit
+    uses a per-|η|-bin prior and four pT bins. Not tested.
+- **H→ττ 5** (50 events) agrees in sign and size: 1/R prompt −0.51 to −1.5, φ0 prompt −0.04 to −0.06, displaced d0
+  −320 to −400 µm. There are 25 b/c daughters, so no b/c-daughter number exists there.
+- **On the seedlessRefit Kalman base the regression gains almost nothing.** All five parameters are within errors in
+  every class, with two exceptions: displaced tanL −6 to −13 % (beyond 2 errors in 5 of 8 configurations × formats),
+  and displaced φ0 +7 % (worse, one of 8). This holds for the jointly trained extension of the shared network and for
+  a separate network alike. Read: the per-track Kalman fit leaves little for the network to add.
+- **The six existing outputs:**
+  - unchanged by construction in both BR-GBL forms (the separate network, and the shared form whose head reads the
+    frozen trunk);
+  - **worse in the jointly trained extension** (Kalman base), against the ruled network: the start-radius loss
+    −0.0007 to −0.0029 and the prompt 1/R width information −0.007 to −0.018 nats, both beyond 2 errors in all 6
+    configurations × formats.
+  - The jointly trained forms at the ruled trunk also fail the 13 comparisons against the trees (displaced z0, the
+    start-radius MVA). So a joint trunk is the wrong form here, and it buys nothing.
+- **Cost [E], 8 bits, the separate network beside the six-output network:**
+  - 16 × 16: +1,888 multiplications per track (1,584 needing a DSP). DSPs per unit (two pipelines), packed: VP1802
+    1,056-1,268, VU13P 1,812. About 38,900 LUTs per copy.
+  - 32 × 16 without angles: +3,104 (2,496). DSPs per unit: VP1802 1,664-1,998, VU13P 2,854. About 61,300 LUTs.
+  - **No added latency.** Its path is 35-50 clocks at 360 MHz (23-33 at the optimistic bound), shorter than the
+    six-output network's 50-69 (33-46), and both start after the fit.
+- **The output word:** the corrected parameters fit today's 192-bit allocation unchanged.
+  - The rounding changes the cores and 95 % widths by at most 0.3 %. φ0 for b/c daughters changes by up to 1 %, as
+    for the fit itself.
+  - Fewer values fall beyond the 1/R range (0.07-0.08 % against the fit's 0.16 %). z0 is beyond the range for
+    0.06-0.07 % (fit 0.075 %).
+
+### Pre-declared plan and amendments (summary of REG_PLAN.md)
+
+- **Form:** target t = true − fit (the BR-GBL study's units), output = correction, corrected = fit + output. Two
+  output sets picked by the window (|fit d0| ≤ 0.02 cm). Huber loss, mean over the five parameters, matched tracks.
+  Why a correction:
+  - the fit is already good, so the network spends its capacity on what it misses;
+  - at initialization the output is the fit itself;
+  - a correction is small and fits 8-bit fixed point; the parameters span decades.
+- **Networks:**
+  - (a) separate network on the BR-GBL fit, in the BR-GBL study's file roles: training TTbar 1, 2, 3, 5, 7 + H→ττ
+    1, 2, 3; validation TTbar 8 + H→ττ 4; test TTbar 9, 10 + H→ττ 5. Sizes 16 × 16, 32 × 16 and 64 × 32 with angles,
+    32 × 16 without;
+  - (b) shared form on the BR-GBL fit: a head on the ruled network's frozen trunk (12 values) + the BR-GBL block.
+    K = 16, 32. The shared network's split without any TTbar 9, 10 event in training or validation; test = its 52
+    test events in TTbar 9, 10;
+  - (c) joint extension on the Kalman base: the ruled network + a regression head on its trunk, trained together,
+    regression weight 5. The ruled trunk with K = 16 and 32, and the 3,000 step with K = 16;
+  - (d) separate network on the Kalman base, 32 × 16, the common 81 inputs.
+  - Every configuration: 5 seeds, float and 8 bits (quantization-aware).
+- **Criterion:**
+  - Better / worse: the core of corrected minus fit beyond 2 paired errors (200 event resamples).
+  - "Improved": better in at least one of prompt, b/c daughters and displaced; worse in none; and where better,
+    neither the RMS nor the 95 % width worse beyond 2 errors.
+  - The answer comes from (a) or (b) at 8 bits on the primary sample (TTbar 9, 10; the 52 events for (b)).
+- **Trial choice:** non-finite (failed) and outlying trials (validation loss above the median by more than 0.02;
+  joint: 0.05) are discarded; the best by validation loss counts.
+- **Material deviations:** another base, target, form, criterion, primary sample or format; any test-track choice;
+  any truth input; other file roles. **Minor deviations:** recipe settings checked on validation, sizes ±25 %, 3-5
+  seeds.
+- **Amendments, 21:37 CST, before any test result, from the validation recipe check** (`OUTR/recipe_check.json`):
+  1. **No d0 value among the inputs:** the OT d0 and the fit's d0 shift are removed from (a) and (b); the refit's d0
+     from (c) and (d).
+     - With them the network learned the population's prior. Prompt tracks have a true d0 of about 0 (core 9 µm
+       against the fit's 34 µm), so it pulled d0 toward 0, i.e. it imposed the beam line.
+     - On validation: prompt d0 core × 0.41-0.93, φ0 × 0.44-0.92, 1/R × 0.77-0.89, and b/c-daughter d0 × 3.7-4.1.
+     - That is not a better measurement for downstream algorithms. The d0-value form is kept as one labelled
+       diagnostic (below).
+  2. **The loss is normalized per track:** Huber of (correction − t) / σ_track. σ_track is the fit's own per-track
+     σ (BR-GBL: chapter 9's C_fix, now computed for every file; Kalman: its final variances). It is a loss weight
+     only, never an input. Reason: in the displaced window the scale was set by badly fitted tracks, and b/c
+     daughters there got z0 × 5.3.
+  3. **Huber δ = 1** (in units of σ_track), adopted by the pre-declared validation rule
+     (`OUTR/recipe_check_A.json`: score −2.2 % against δ = 2).
+  - (1) and (2) change what the network can do, so by the spirit of the list they are material. They were made before
+    any test result, and I flag them here instead of stopping.
+
+### What was built and checked (before any training)
+
+- **The BR-GBL chain on every file** (`reg_brgbl_features.py`). The study stores the step-2 choice only for its
+  validation and test roles. Here its stored step-2 forests are applied again to the stored candidates of all 13
+  files, with partb.step2's own code. Check on the test files:
+  - every stored choice array is identical;
+  - the estimates equal `eval/fu5_est_rkmx_out_d4_n50c_1full.npz` (difference 0).
+  - The chain's rankers and tables were made on its training files, so the fit is in-sample there; the networks of
+    (a) train on those files. Stated, not corrected.
+- **The join** (`reg_join.py`): the shared network's 176,539 tracks to the BR-GBL arrays by (sample, file, run, lumi,
+  event, track index). Every track is found once. The seedlessRefit d0, OT pT, matched flag and true d0, z0 and tanL
+  are identical in both sources.
+- **Truth guard** (`reg_guard.py`):
+  - the 28 nano source columns of the new inputs carry no TRUTH-ONLY mark (TTbar 9, H→ττ 5);
+  - `trackmva.refuse_truth_inputs` passes (family "canonical", the canon_v5 table names);
+  - the 96 input names pass the study's name screen.
+  - Truth enters only the targets, the matched flag and the evaluation.
+- **The frozen trunk** (`reg_trunk.py`): the ruled network's 8-bit trial (seed 3) and its float state. Its six
+  outputs on the test tracks equal the stored ones (difference 0).
+
+### Results: the BR-GBL fit (priority)
+
+Core change in %, 8 bits; `*` beyond 2 paired errors. Columns: prompt / b/c daughters / displaced. Tables with
+values, errors, 95 % widths and RMS: `OUTR/reg_tables.md`.
+
+| network | multiplications (needing a DSP) | d0 | z0 | 1/R | φ0 | tanL | improved |
+|---|---|---|---|---|---|---|---|
+| (a) 16 × 16 | 1,888 (1,584) | −2.9 * / +3.3 / −33 * | +1.2 * / +3.5 / −32 * | −6.5 * / −0.1 / −21 * | −3.7 * / +1.8 / −29 * | −0.3 / +0.1 / −28 * | d0, 1/R, φ0, tanL |
+| (a) 32 × 16, no angles | 3,104 (2,496) | −3.4 * / +4.2 / −30 * | +0.5 / +0.2 / −25 * | −18.7 * / −17.6 * / −35 * | −5.0 * / −0.5 / −33 * | −0.2 / −1.7 / −29 * | all five |
+| (a) 32 × 16 | 3,616 (3,008) | −2.9 * / +9.5 * / −35 * | +1.4 * / +2.4 / −21 * | −16.5 * / −17.7 * / −34 * | −3.7 * / −2.6 / −33 * | −0.3 / +0.9 / −27 * | 1/R, φ0, tanL |
+| (a) 64 × 32 | 8,256 (7,040) | −3.4 * / +7.0 * / −35 * | +0.9 * / +1.4 / −27 * | −16.7 * / −11.9 * / −33 * | −5.1 * / +3.9 / −34 * | −0.5 / −0.3 / −34 * | 1/R, φ0, tanL |
+| (a) 32 × 16 with the d0 value (diagnostic) | 3,680 (3,072) | −3.4 * / +8.5 * / −30 * | +1.0 * / +1.5 / −25 * | −16.5 * / −8.4 * / −28 * | −5.5 * / +5.4 / −26 * | −0.1 / +0.3 / −26 * | (not in the criterion) |
+| (b) frozen trunk, K = 16 (52 events) | 1,520 (1,328) for the head | −2.5 * / +2.9 / −28 * | +0.1 / +4.0 / −18 | −10.6 * / −21.4 * / −27 * | −4.3 * / +2.8 / −36 * | −0.4 / −1.4 / −29 * | d0, 1/R, φ0, tanL |
+| (b) frozen trunk, K = 32 (52 events) | 3,040 (2,656) | −2.9 * / +2.8 / −35 * | −0.1 / +10.8 / −16 | −11.6 * / −18.0 * / −31 * | −5.1 * / −7.0 / −29 * | −1.8 / −1.8 / −26 * | d0, 1/R, φ0, tanL |
+
+- **Float gives the same verdicts**, except 32 × 16 with angles, where d0 passes in float (b/c +6.3 %, within
+  errors). Single cells differ by up to 8 points (b/c 1/R at 64 × 32: −19.9 % in float, −11.9 % at 8 bits;
+  `reg_tables.md`).
+- **Seed spread** (SD of the core change over the kept trials, 8 bits, TTbar):
+  - prompt d0 0.03-0.16 µm, b/c d0 0.1-1.0, displaced d0 11-29;
+  - prompt 1/R 0.08-0.19, prompt z0 0.25-0.40 µm.
+  - Smaller than the effects, except b/c-daughter d0.
+  - Kept trials: 5 of 5, except 32 × 16 without angles: 3 of 5, the other two outlying at +0.021 and +0.051 above the
+    median validation loss (1.841).
+- **The d0-value diagnostic** in the amended loss is much milder than in the first form (b/c d0 +8.5 % instead of
+  × 4). It still loses half of the b/c 1/R gain (−8 % against −18 %), and its b/c d0 median pull toward 0 is
+  −1.1 ± 0.8 µm (within errors; 0.2 ± 0.6 without the d0 value). Leaving the d0 value out costs nothing measurable.
+- **The shared form (b)** gains like (a) at the same size on the same events.
+  - On the 52 events, prompt 1/R: −0.76 (b, K = 16) against −0.46 (a, 16 × 16) and −1.33 (a, 32 × 16 without angles).
+  - Its trunk was trained on the Kalman refit's inputs, which include the refit's tanL and 1/pT. So part of (b)'s
+    1/R gain may be the second fit's information, which a BR-GBL board does not have. Not separable here.
+- **On identical tracks** (the 52 events, 9,633 tracks; core):
+  - after the network the BR-GBL chain matches or beats the Kalman refit on displaced tracks (displaced d0: BR-GBL
+    962, Kalman 597, + 32 × 16 without angles 562 µm) and on 1/R (7.13 / 7.98 / 5.80);
+  - it stays behind on prompt z0 (96.8 / 91.3 / 97.5 µm) and b/c-daughter d0 (23.3 / 19.0 / 23.5 µm; 402 tracks).
+  - Every estimate is in the last table of `reg_tables.md`.
+
+### Results: the seedlessRefit Kalman base and the six existing outputs
+
+Core change in %, 8 bits, the shared network's 175 test events (TTbar part); prompt / b/c daughters / displaced:
+
+| network | multiplications (needing a DSP) | d0 | z0 | 1/R | φ0 | tanL |
+|---|---|---|---|---|---|---|
+| (c) joint, ruled trunk, K = 16 | 1,906 (1,690) in all | −0.2 / −0.0 / +11 | +0.2 / −2.7 / −8.8 | +0.1 / +0.0 / −0.0 | +0.0 / +0.4 / +7.0 * | +0.2 / −0.5 / −6.2 * |
+| (c) joint, ruled trunk, K = 32 | 2,258 (2,042) | −0.2 / +0.1 / +2.2 | +0.2 / +1.1 / −0.5 | −0.0 / +0.1 / −0.6 | +0.2 / +0.1 / −0.9 | −0.2 / +0.5 / −2.2 |
+| (c) joint, 3,000 trunk, K = 16 | 3,572 (3,104) | −0.1 / +0.6 / +3.2 | +0.0 / −0.0 / +7.7 | −0.0 / +0.2 / +0.2 | −0.1 / −0.0 / +2.4 | −0.2 / +0.3 / −4.0 |
+| (d) separate, 32 × 16 | 3,264 (2,688) | −0.1 / +1.0 / +5.3 | +0.1 / +0.4 / +3.5 | +0.1 / −0.3 / +1.0 | +0.1 / +0.4 / −2.3 | +0.0 / −0.2 / −9.2 * |
+
+**The six existing outputs of the joint form** (`OUTR/six_check.md`; information, nats per track; clean = the present
+trees). Against the ruled network's chosen trial:
+- **prompt 1/R width:** −0.007 to −0.018, beyond 2 errors in all 6 configurations × formats;
+- **start-radius loss:** −0.0007 to −0.0029, beyond 2 errors in all 6;
+- **ruled trunk only:** displaced z0 −0.049 to −0.080 (beyond 2 errors at 3 of 4), prompt φ −0.002 to −0.005 (2 of 4).
+- **Against the trees, the 13 comparisons:** the ruled trunk fails at both K and both formats (displaced z0 and the
+  start-radius MVA everywhere; float K = 16 also displaced tanL; 8 bits K = 16 also prompt 1/R and φ and displaced
+  1/R). The 3,000 trunk passes at 8 bits and fails on the start-radius MVA in float.
+- The ruled network itself, evaluated here as the reference, reproduces its Final-block numbers: not worse, better on
+  prompt 1/R.
+
+So joint training trades the six outputs' quality for a regression that gains nothing on this base. A separate
+network ((d), 3,264 multiplications) leaves the six untouched; it buys only displaced tanL.
+
+### Cost [estimated]
+
+`OUTR/cost.{json,md}`. Method: cost.py's layer model; LUTs for one copy; 8 bits. DSPs per unit = 2 pipelines ×
+(multiplications needing a DSP) / packing: VP1802 DSP58 ÷ 3 to ÷ 2.5, VU13P DSP48E2 ÷ 1.75. Clocks: the 240 MHz count
+× 1.5 (conservative), or unscaled (optimistic).
+
+| network | added multiplications (needing a DSP) | DSPs per unit, VP1802 / VU13P | LUTs, one copy | clocks at 360 MHz, conservative / optimistic | longer than the six-output network (50-69 / 33-46)? |
+|---|---|---|---|---|---|
+| (a) 16 × 16 | 1,888 (1,584) | 1,056-1,268 / 1,812 | 38,900 | 35-48 / 23-32 | no |
+| (a) 32 × 16, no angles | 3,104 (2,496) | 1,664-1,998 / 2,854 | 61,300 | 35-50 / 23-33 | no |
+| (a) 32 × 16 | 3,616 (3,008) | 2,006-2,408 / 3,438 | 71,500 | 35-50 / 23-33 | no |
+| (a) 64 × 32 | 8,256 (7,040) | 4,694-5,632 / 8,046 | 158,200 | 36-53 / 24-35 | no |
+| (b) head on the frozen trunk, K = 16 | 1,520 (1,328) | 886-1,064 / 1,518 | 31,000 | 45-63 / 30-42 | no |
+| (c) joint head, K = 16 | 352 (352) | 236-282 / 404 | 6,600 | 42-59 / 28-39 | no |
+| for scale: the six-output network | 1,554 (1,338) | 892-1,072 / 1,530 | 33,600 | 50-69 / 33-46 | |
+
+- **Both start after the fit.** The separate network runs beside the six-output network, so the chain's latency does
+  not change.
+- **The board tables** (`doc-archive/br-gbl/TRAINING_STUDY.md`, "Final resource tables") carry the six-output network
+  at 1.93 × its multiplications, i.e. 861-1,033 / 1,476 per unit. Here it is two pipelines, 892-1,072 / 1,530.
+  Units per board were not recomputed.
+
+### Output word (192-bit allocation of `doc-archive/br-gbl/OUTPUT_FORMAT.md`)
+
+`OUTR/word_check.md`. Fields: 1/R 15 bits at ±0.0072, φ0 14 at ±π/4 (its step only), tanL 17 at ±8, z0 16 at
+±20.47 cm, d0 17 uniform at ±16 cm. Each correction is offset-averaged over 8 grid shifts.
+- The corrected parameters need no new width.
+- Rounding changes the cores and 95 % widths of prompt and displaced tracks by at most 0.3 %, as for the fit. For b/c
+  daughters (1,429 tracks) it is up to 1 % in φ0 and 0.7 % in tanL, against +1.1 % in φ0 for the fit itself. The
+  displaced 1/R 95 % width narrows by 0.4-2.5 % from the clamp (the fit 3.4 %).
+- **Beyond the range:** 1/R 0.07-0.08 % (fit 0.16 %); z0 0.06-0.07 % (fit 0.075 %); d0 and tanL 0.
+- The improved 1/R core (5.8 × 10⁻⁵ cm⁻¹ prompt, 3.3 for b/c daughters) is still 74-131 times the 15-bit step
+  (4.4 × 10⁻⁷); OUTPUT_FORMAT.md's need rule gives 11 bits there.
+
+### Choices the physicist might want to weigh
+
+1. **No d0 value among the regression's inputs** (amendment 1). The alternative is to give it, as the start-radius MVA
+   gets |d0|. Then the network learns the beam line for prompt-looking tracks: in the first form b/c-daughter d0 was
+   × 4 on validation; in the amended form +8.5 %, with less of the b/c 1/R gain. I chose the measurement over the
+   prior. If a beam-constrained output for prompt tracks is wanted, that is a separate output to define, not this
+   one.
+2. **The loss is normalized by the fit's own per-track σ** (amendment 2; a training weight only). The alternative was
+   a per-window scale. It let the badly fitted tracks set the scale in the displaced window and ruined b/c z0 there
+   (× 5.3 on validation).
+3. **Huber δ = 1, chosen on validation** (−2.2 % on the pre-declared score against δ = 2). A plain squared loss
+   (δ = 8) was worse there. It would aim at the RMS rather than the core.
+4. **A separate parameter network on the BR-GBL base, and a frozen trunk for the shared form; no jointly trained trunk
+   on this base.** The shared network's trunk reads the Kalman refit's tanL and 1/pT. Trained for this regression it
+   would hand the BR-GBL fit a second fit's estimate. The clean alternative is a common list rebuilt from the BR-GBL
+   chain, with the six retrained on it; that is a new track-MVA study, not done. On the Kalman base the joint form
+   was tried, and it costs the six outputs.
+5. **Which size:**
+   - 16 × 16 (1,888 multiplications) is the cheapest that improves d0, 1/R, φ0 and tanL;
+   - 32 × 16 without angles (3,104) is the only one that meets the criterion on all five, with twice the 1/R gain
+     (−18.7 % against −6.5 %).
+   - Larger (64 × 32) adds nothing and worsens b/c d0.
+   - I do not choose.
+6. **Angles:** the form without angles is as good or better. The angle inputs add 512 multiplications and slightly
+   worsen b/c d0 (+9.5 % against +4.2 %). The angles are placeholders, so this says nothing about real-sensor angles.
+7. **What the network does not fix:** b/c-daughter d0 (+3-10 %) and the prompt z0 core (+0.5-1.4 %). For those the
+   per-track solve (about 4 µm in prompt z0) or the inner 3 × 3 remain the levers. Not combined with the network here:
+   **the network on top of the inner 3 × 3 chain was not tried**, though it is the recommended selection.
+8. **File roles:**
+   - (a) uses the BR-GBL study's roles. Its training files are in-sample for the chain's rankers and tables.
+   - (b) uses the shared network's split minus every TTbar 9, 10 event, and its test is only the 52 test events there
+     (9,633 tracks).
+   - (c) and (d) use the shared network's split, test 175 events.
+   - Pooling (a) and (b) into one split would have needed rebuilding the six.
+9. **Multiple testing:** about 60 category tests per format in (a). The improvements in prompt and displaced 1/R,
+   prompt and displaced φ0, prompt and displaced d0, and displaced z0 and tanL hold beyond 2 errors at every size, so
+   they are not isolated. The b/c-d0 and prompt-z0 losses have the same sign at every size, beyond 2 errors at two and
+   three of the four sizes.
+10. **Not run:** 6 bits (the ruled design already fails on AAAA at 6 bits); other detector scenarios (only AAAA);
+    pruning; firmware.
+
+### Files
+
+- Plan: `scratch_local/track_mva_shared_network/REG_PLAN.md`. Code (same folder):
+  - `reg_brgbl_features.py`, `reg_join.py`, `reg_guard.py`, `reg_trunk.py`, `reg_data.py`;
+  - `reg_train.py` (separate and frozen forms), `reg_joint.py` (joint form), `reg_recipe.py`;
+  - `reg_eval.py`, `reg_report.py`, `reg_six.py`, `reg_cost.py`, `reg_word.py`, `run_reg.sh`.
+- Outputs: `/Volumes/WDMac/smartpixels_scratch/track_mva_param_regression/` (OUTR):
+  - `brgbl/` (the chain per file, meta with the checks), `join_AAAA.{npz,json}`, `guard.json`, `trunk_*.{npz,json}`;
+  - `models/<name>_seed<k>/` (record, predictions, states, 8-bit exports);
+  - `recipe_check{,_A}.json`, `reg_eval.json`, `reg_tables.md`, `six_check.{json,md}`, `cost.{json,md}`,
+    `word_check.{json,md}`;
+  - `logs/` (job file and runner log; every job's guard line is in the study's `OUT/logs/guarded_runs.log`).
+- Jobs: one at a time under guard.py, at most 3 threads. Peak resident memory at most 1.33 GB, except one dry run
+  that the guard killed at 1.44 GB: the first dry run of the frozen form, before its data loading was slimmed. No full
+  job was killed. The internal disk stayed above 23 GB free. Nothing in the tree study or the BR-GBL study was modified. In OUT, only guard.py's own lock file and log lines
+  (`OUT/logs/guarded_runs.log`) were written. Superseded
+  (kept): the three first-form recipe runs `brgbl_sep_h32x16_ang1_hub{1,2,8}_seed1`.
 
 ## Findings on AAAA (2026-11-22 to 24; cost units superseded where marked)
 

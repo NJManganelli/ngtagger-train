@@ -129,3 +129,23 @@ Write-up (interim): `~/smartpixels/doc-archive/track-mvas-unattached-clusters/SH
 - Queue OUT/logs/jobs_phaseI.txt (runner run_cmds_frozenI.sh, log phaseI.log): AAAI, IAAI, IIAA with the ruled design at 8 bits (+ float), clean 100x3 / 100x4, scenario_eval -> OUT/scenario_<scen>.md, markers DONE_scen_<scen>; then IAAA at size 3000 (8 bits) -> OUT/scenario_IAAA_s3000.md, marker DONE_iaaa_s3000.
 - AAAA 6-bit failure recorded as found; the ensemble teacher is not rerun unless the physicist asks.
 - phaseI done (all markers; repro and teacher exact for AAAI, IAAI, IIAA; peak 1.05 GB; OUT 3.1 GB of 4). AAAI passes at 8 bits; IAAI fails prompt d0; IIAA fails prompt d0 and 1/R; IAAA at 3,156 mults: d0 prompt -0.0019 at 8 bits (still fails), -0.0014 float (passes). Written into the Final block and the scenario results section. Nothing queued.
+
+## 2026-11-24 21:00-: regressing the five track parameters (physicist's question of 2026-11-24)
+- Plan (pre-declared 21:30, amended 21:37 before any test result): `REG_PLAN.md` in this folder; write-up section
+  "Regressing the five track parameters" in SHARED_NETWORK.md. Outputs: OUTR = `/Volumes/WDMac/smartpixels_scratch/
+  track_mva_param_regression/` (kept out of OUT, which is near its cap).
+- Code (all new, `reg_*.py`): reg_brgbl_features.py (the BR-GBL chain, top choice, on all 13 files; checks equal the
+  stored test choices and estimates exactly) -> OUTR/brgbl/; reg_join.py (cache tracks <-> BR-GBL rows by run, lumi,
+  event, track) -> OUTR/join_AAAA.npz; reg_guard.py (titles, refuse_truth_inputs with family "canonical", name screen);
+  reg_trunk.py (the ruled network's trunk, 8-bit trial seed 3 and its float state) -> OUTR/trunk_*.npz; reg_data.py
+  (blocks, targets, sigma, roles; patches encoders.kind_of / validity_of in-process); reg_train.py (modes sep, frozen,
+  ksep); reg_joint.py (joint 11-output form, Kalman base); reg_recipe.py (validation check); reg_eval.py (trial choice,
+  per-category metrics, paired bootstrap) -> OUTR/reg_eval.json; reg_report.py -> OUTR/reg_tables.md; reg_six.py (13
+  comparisons of the joint form) -> OUTR/six_check.{json,md}; reg_cost.py -> OUTR/cost.{json,md}; reg_word.py (192-bit
+  word) -> OUTR/word_check.{json,md}; run_reg.sh (runner; a copy runs from OUTR/logs).
+- Queue: OUTR/logs/jobs_reg1.txt (55 trainings), log OUTR/logs/reg1.log, marker jobs_reg1.txt.DONE. Train.py skips
+  done runs (record.json), so a dead runner restarts with the same job file.
+- After the queue: reg_eval.py, reg_report.py, reg_six.py, reg_cost.py, reg_word.py (one at a time, under guard.py).
+- 21:55 queue done (55 trainings, none killed; one earlier dry run killed at 1.44 GB before the loader was slimmed).
+  22:00 reg_eval, reg_report, reg_six, reg_cost, reg_word run. 22:10 write-up section in SHARED_NETWORK.md complete
+  (answer first, tables, six-output check, cost, output word, choices). Nothing queued.
