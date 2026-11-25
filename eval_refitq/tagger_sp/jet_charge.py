@@ -62,7 +62,7 @@ def build(mask):
         raise SystemExit("set TAGGER_SP_TIER=slim")
     import slimtier
 
-    fs = slimtier.frozen_files(mask)
+    fs = slimtier.frozen_files("ttbar", mask)      # TTbar only (the study of 2026-10-26; its caches carry no sample)
     fs = fs[:int(os.environ.get("JET_CHARGE_DEV_FILES", "0")) or None]      # dev tests only: the first N files
     for job, path in fs:
         out = cache_path(mask, job)
@@ -85,7 +85,7 @@ def build(mask):
         with uproot.open(path) as f:
             evid = np.column_stack([f["Events"][c].array(library="np").astype(np.int64) for c in EVENT_ID])
         flat = lambda a: ak.to_numpy(ak.flatten(a))  # noqa: E731
-        k = flat(keep).astype(bool) & C.event_filter(evid)[entry]
+        k = flat(keep).astype(bool) & C.event_filter("ttbar", evid)[entry]
         np.savez_compressed(
             out, label=flat(label)[k].astype(np.int8), qcls=flat(qcls)[k].astype(np.int8),
             pflav=flat(pflav)[k].astype(np.int16), hflav=flat(hflav)[k].astype(np.int16),

@@ -211,6 +211,14 @@ if COLLECTION == "prompt":
     if TIER == "slim" and START_REDUCED:
         GROUPS_ALL = GROUPS_ALL + ["trackstartr"]
         START_GROUPS = START_GROUPS + ["trackstartr"]
+# TAGGER_SP_CMSSW_SET: the pilot of the quantization scenarios stored simultaneously in the CMSSW nano (pilot_cmssw.sh):
+# the tagger inputs of one stored track set (notruncfloat, truncfloat, trunc4744, trunc4444; pilot_override.py), the
+# fourth set of inputs only ("candmva": candidates + the stored track-quality heads + the stored reduced start-radius head)
+CMSSW_SET = os.environ.get("TAGGER_SP_CMSSW_SET", "")
+if CMSSW_SET:
+    if TIER != "slim" or COLLECTION != "prompt" or QUANT:
+        raise ValueError("TAGGER_SP_CMSSW_SET needs TAGGER_SP_TIER=slim, TAGGER_SP_COLLECTION=prompt and no TAGGER_SP_QUANT")
+    GROUPS_ALL = ["baseline", HEAD_GROUP, "trackstartr"]
 
 
 def groups_for(mask: str) -> list[str]:
