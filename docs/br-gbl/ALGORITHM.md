@@ -5,9 +5,10 @@ Written 2026-11-25 from the code (Python study code; appendix A gives the file a
 Where a document and the code disagree, this description follows the code; appendix B lists the disagreements and
 appendix C the open questions. Study results appear only where they explain a fixed choice (section 8 points to them).
 
-**Status in one line.** Stages 1-3 and 5-7 run as described in the Python studies (the "reported chain"). Two changes
-were adopted on 2026-11-25 and are **not yet built**: the outer check (stage 4) and the final fit with 27 combinations
-computed from one full fit by subtraction (stage 7). Section 10 gives the status per stage and the open check.
+**Status in one line.** Every stage runs as described in the Python reference chain (`adopted_chain.py`, built
+2026-11-25; outputs `track_mva_brgbl/chain/AAAA_none_rkmx_out_d3_n50c_adopted/`). Two parts are adopted, built in
+Python and not yet in firmware: the outer check (stage 4) and the final fit with 27 combinations computed from one
+full fit by subtraction (stage 7). Section 10 gives the status per stage.
 
 ---
 
@@ -229,7 +230,7 @@ Every stage is fixed latency, with no queue and no iteration. One track flows th
 - **Branch:** with 0 outer clusters the step-1 track is the OT track and the χ² is set to −1 (the code's "no fit"
   value, which the inner ranking was trained with).
 
-### Stage 4. Outer check (adopted 2026-11-25; not yet built)
+### Stage 4. Outer check (adopted 2026-11-25; built in the Python reference chain)
 
 - **In:** the step-1 fit's intermediate values z₁ = P₁ x₁, its χ², and its set's constants.
 - **Computation:** for each kept outer cluster s, its removal χ² Δχ²_s = z₁,sᵀ (P₁,ss)⁻¹ z₁,s, from its 2-coordinate
@@ -244,15 +245,19 @@ Every stage is fixed latency, with no queue and no iteration. One track flows th
   - **1 outer cluster:**
     - its removal χ² equals the step-1 χ² (removing it leaves no coordinates);
     - if it fires, the projection becomes the OT track and the number of outer clusters becomes 0;
-    - the step-1 χ² input must then be −1 as trained (the subtraction gives 0; appendix C);
+    - **rule:** the step-1 χ² input is then −1, the value the inner forests were trained with for "no outer
+      cluster" (the subtraction itself would give 0);
     - stage 5 then uses the OT-only 98 % window.
   - **2 outer clusters:**
     - at most one is removed, the one with the larger removal χ²;
     - ties go to the first pair surface (IL3 before IL4, ID3 before ID4);
     - the number of outer clusters becomes 1, so stage 5 uses the narrowed-window table's values for 1.
 - **Out:** the projection track, its χ², the number of outer clusters (all three feed stages 5-6).
-- **As evaluated:** the projection was the explicit step-1 fit without that surface (its own sub-pattern set), not the
-  subtraction. The equivalence of the two for step 1 is **the open check** (section 10).
+- **Equivalence with the explicit refit (the open check, closed 2026-11-25).** Stage 4 by subtraction was run against
+  the explicit step-1 fit without that surface (its own sub-pattern set) on the same tracks.
+  - Projection: median differences of 1 µm in d0 and 3 µm in z0.
+  - Slot lists identical on 91 % of (track, inner surface) pairs; top choice identical on 98 %.
+  - No decision column differs beyond 2 paired errors on validation or test (`SKIPS_IN_THE_FIT.md`, BUILD results).
 
 ### Stage 5. Projection and narrowed window (IL1, IL2, ID1, ID2)
 
@@ -310,7 +315,7 @@ Every stage is fixed latency, with no queue and no iteration. One track flows th
     surface with a top choice moves into the pair;
   - no second on a pair surface: the "second" option equals the top option (a duplicate, resolved by the tie rule).
 
-### Stage 7. Final fit and choice (adopted form: 27 combinations, one full fit; not yet built)
+### Stage 7. Final fit and choice (adopted form: 27 combinations, one full fit; built in the Python reference chain)
 
 - **Combinations (27):**
   - outer: on the outer pair, (top, top), (top, skip), (skip, top), in this order; never both skipped;
@@ -355,7 +360,7 @@ Every stage is fixed latency, with no queue and no iteration. One track flows th
 | ranking inputs: the 4 slot differences | against the step-1 track | against the new projection | against the OT track |
 | ranking inputs: the 5 corrections | step-1 − OT | new projection − OT | 0 |
 | ranking inputs: number of outer clusters | step-1's (0, 1 or 2) | 1 | 0 |
-| ranking inputs: step-1 χ² | step-1 χ² | χ² − removal χ² | −1 (must be set; the subtraction gives 0) |
+| ranking inputs: step-1 χ² | step-1 χ² | χ² − removal χ² | −1 (rule: the trained value for no outer cluster) |
 | ranking inputs: window count and next-surface inputs | in the step-1 window | in the new window | in the OT-only window |
 | final fit: outer cluster left out by the check | — | still offered (top or skip, never both) | still offered (top or skip) |
 | price | counts skips against step 1's top choices | the same: keeping it 0, leaving it out 100 | the same |
@@ -581,39 +586,92 @@ The angles are placeholders from a stand-in network. No real-detector conclusion
 
 | stage | status |
 |---|---|
-| 1. fetch, OT-only window, slots | run in the studies (reported chain) |
-| 2. outer ranking | run in the studies |
-| 3. step-1 fit | run in the studies |
-| 4. outer check | **adopted 2026-11-25, not built.** Evaluated with the explicit step-1 refit without that surface |
-| 5. projection, narrowed window, slots | run in the studies (and with the outer check's projection, as evaluated) |
-| 6. inner ranking | run in the studies (the forests were trained on the reported chain's step 1, without the outer check) |
-| 7. final fit and choice, 27 combinations by subtraction, χ² first, parameters for the winner | **adopted 2026-11-25, not built.** The reported chain runs outer top × inner top, second or skip (9 combinations) with separate sets per pattern. The 27-combination subtraction form was evaluated in Python on validation and test; together with the outer check it was evaluated on the test files only (an extra line, no choice) |
-| 8. output | run in the studies (the track-MVA inputs and the output-word studies) |
+| 1. fetch, OT-only window, slots | built in the Python reference chain (unchanged from the studies) |
+| 2. outer ranking | built (unchanged) |
+| 3. step-1 fit | built (recomputed with the step-1 table; equal to the stored step 1) |
+| 4. outer check | **adopted and built in Python, 2026-11-25** (subtraction; equivalent to the explicit refit). Firmware not built; the arrangement for latency (section 11) not chosen |
+| 5. projection, narrowed window, slots | built (candidates rebuilt from the clusters with stage 4's projection) |
+| 6. inner ranking | built (the stored forests, trained without the outer check; retraining is open question 6) |
+| 7. final fit and choice, 27 combinations by subtraction | **adopted and built in Python, 2026-11-25.** The 2026-11-25 ruling computes the winner's parameters only; the latency of that layout against the parallel one (section 11) is for the physicist |
+| 8. output | built: today's `tracks_BRGBL` layout, for every role file |
 
-**The open check** (waiting for the go-ahead): that the step-1 removal by subtraction (stage 4) matches the explicit
-step-1 fit without that surface, in the projection, the ranking inputs and the final resolution.
+**Validation and test of the whole chain** (`SKIPS_IN_THE_FIT.md`, BUILD results). It is better than the previous
+reference chain (outer top × inner top, second or skip, separate sets) beyond 2 paired errors on all five decision
+columns, on validation and on test. Combined validation, change against the previous chain:
+- b/c-daughter d0 −2.6 ± 0.8 µm;
+- prompt z0 core −2.6 ± 0.4 µm;
+- prompt z0 95 % width −404 ± 87 µm;
+- displaced d0 −60 ± 29 µm;
+- prompt d0 −0.9 ± 0.1 µm.
 
 ---
 
-## 11. Cost per stage [E]
+## 11. Cost and latency per stage [E]
 
-Estimates, per unit (2 pipelines) at 360 MHz. Sources:
-- `TRAINING_STUDY.md` "Final resource tables";
-- `SKIPS_IN_THE_FIT.md`, the cost section of the results (`eval/skips_AAAA_OT_BRGBL_cost.json`).
+**Estimates, per unit (2 pipelines), at 360 MHz.**
+- Sources: `TRAINING_STUDY.md` "Final resource tables" (stages 1-3, 5, 6 and today's stage 7); `SKIPS_IN_THE_FIT.md`,
+  section BUILD (stages 4 and 7 as adopted); `eval/skips_AAAA_OT_BRGBL_cost.json`.
+- Latency basis for the added clocks: one multiply stage = 3 clocks; one adder level, compare or mux = 1 clock; one
+  level of the choice tree = 2 clocks.
+- Step 1 has at most 4 coordinates. The final fit is counted at the largest pattern, 8 surfaces = 16 coordinates.
+- **"Added end to end"** counts clocks added on the path from the OT track in to the fitted parameters out, against
+  today's chain. Stage 4 delays the start of the projection, so every clock it adds is on that path.
 
 | stage | clocks | DSPs | LUTs | UltraRAM |
 |---|---|---|---|---|
 | 1. projection (8 surfaces), fetch, differences, nearest 8 / 4 | 29-41 | 160 | 60k | – |
 | 2. outer ranking, 50 × depth 3 | 20-23 | 0 | 190k | – |
 | 3. step-1 fit | 15-18 | 40 | 2k (and 10 block RAM) | – |
-| 4. outer check | about +8-12 | about +72 | small | +26 numbers per step-1 set |
+| 4. outer check | see the arrangements below | see below | see below | (block RAM, step-1 table) |
 | 5. projection update, fetch, differences, nearest 8 / 4 | 27-32 | 80 | 60k | – |
 | 6. inner ranking, 50 × depth 3 | 20-23 | 0 | 196k | – |
-| 7. final fit and choice, reported chain (9 combinations, separate sets) | 33-41 | 2,220 | 10k | 110 (143 on the combinatorics study's set count) |
-| 7. adopted (27, subtraction, parameters after the choice) | about 43-53 | about 1,710 with K_R (P_RR)⁻¹ stored (222 UltraRAM), or 1,780 with only (P_RR)⁻¹ stored (122 UltraRAM) | about 30k | 222 or 122 per pair of pipelines, as paired |
-| 7. for comparison: 27 with separate sets | 34-42 | 5,710 | 30k | 299 |
+| 7. final fit and choice, today (9 combinations, separate sets) | 33-41 | 2,220 | 10k | 110 (143 on the combinatorics study's count) |
+| 7. adopted | see the layouts below | see below | about 30k | see below |
 
-On the VP1802 (3 units on 4 pipelines) the adopted stage 7 puts the DSPs at 40-47 % against 47-53 % today.
+### Stage 4 arrangements (the outer check)
+
+In every arrangement the step-1 fit's estimate and z₁ = P₁ x₁ are formed in parallel, with the same depth.
+
+| arrangement | what is computed | added end to end | DSPs per unit | stored per step-1 set | extra LUTs |
+|---|---|---|---|---|---|
+| serial subtraction | removal χ² from z₁, the decision, then the one subtraction for the chosen surface | **+16** | +44 | 26 numbers ((P₁,ss)⁻¹, K₁,s (P₁,ss)⁻¹) | small |
+| three tracks in parallel, then a mux | both subtractions in parallel with the removal χ²; the decision selects | **+11** | +64 | 26 | small |
+| direct forms of the measurements | the two without-surface tracks as K′_s x₁ (K′_s = K₁ − K₁,s (P₁,ss)⁻¹ P₁,s:), ready with the step-1 fit; the removal χ² as \|L_s x₁\|² with L_s = chol((P₁,ss)⁻¹) P₁,s:; decision, then a mux | **+6** | +120 | 56 | small |
+| **direct forms, all three tracks projected, mux after the projection** | as above, and three projection units run in parallel; the decision (ready about 6 clocks after the step-1 estimate) arrives before the projections end | **+1** | +280 (two more projection units) | 56 | +10-20k |
+
+The last arrangement takes stage 4 off the serial path. The window values for n and n − 1 are looked up in parallel and
+muxed with the projection.
+
+### Stage 7 layouts (27 combinations by subtraction)
+
+| layout | added end to end | DSPs per unit (with step 1 and projection) | UltraRAM per pair of pipelines |
+|---|---|---|---|
+| today (9 combinations, separate sets) | 0 | 2,344 | 143 |
+| 27 combinations with separate sets (for comparison) | +2 (one more choice level) | 5,832 | 299 |
+| **subtraction, every combination's parameters in parallel** | **+7** (the removal χ² is about 5 clocks behind a direct χ², plus one choice level) | 2,488 | 222 (K_R (P_RR)⁻¹ stored) |
+| subtraction, the winner's parameters only, K_R (P_RR)⁻¹ stored | **+15** (+8 after the choice: mux, multiply, sum, subtract) | 1,828 | 222 |
+| subtraction, the winner's parameters only, formed after the choice | **+21** (+14 after the choice: two multiply stages) | 1,900 | 122 |
+
+- A direct χ² for every combination, with no added latency, exists as quadratic forms stored per removal set. It costs
+  about what separate sets cost, so it is not listed.
+- The Python reference chain gives the same numbers for every layout and arrangement. They differ only in hardware.
+
+### End to end, the combinations to choose from
+
+| stage 4 | stage 7 | added clocks | DSPs per unit | VP1802 DSPs (3 units on 4 pipelines) |
+|---|---|---|---|---|
+| all three tracks projected | parameters in parallel | **+8** (about 22 ns) | 2,768 | 53-59 % |
+| direct forms, mux before the projection | parameters in parallel | +13 | 2,608 | 51-57 % |
+| all three tracks projected | winner only, K_R (P_RR)⁻¹ stored (the 2026-11-25 ruling's layout) | +16 | 2,108 | 44-50 % |
+| serial subtraction | winner only, K_R (P_RR)⁻¹ stored | +31 | 1,872 | 40-46 % |
+
+Today the VP1802 sits at 47-53 %. How the percentages were obtained:
+- they scale that range by the added DSPs per pipeline, with the VP1802 at about 14,300 DSPs (the figure implied by
+  `TRAINING_STUDY.md`'s own percentages);
+- a projection unit is taken as 40 DSPs per pipeline (stage 5's 80 per unit).
+
+LUTs are about as today plus 20k (choice over 27), and 10-20k more per unit for the projected-tracks arrangement. LUTs
+do not bind on the VP1802.
 
 ---
 
@@ -649,6 +707,8 @@ Paths are relative to `~/smartpixels/scratch_local/`. Line numbers are as of 202
 | set counts (915, 367), ladder medians, measurement errors | the tables pickle `eval/cmb_AAAA_OT_BRGBL_tables.pkl`, read 2026-11-25 (`br_gbl_skips/logs/algorithm_counts.log`) |
 | track-MVA inputs | `track_mva_shared_network/brgbl_inputs.py`: `features` (61-131) |
 | costs | `br_gbl_skips/cost_skips.py`: `cost` (43) |
+| **the Python reference chain (all stages as adopted)** | `br_gbl_skips/adopted_chain.py`: `build` (step-1 and final tables), `outer_top` (stage 2's kept clusters), `stage4` (the outer check by subtraction, the −1 rule, the explicit refit for the open check), `recand` (stage 5), `inner_choices` (stage 6), `Combinations` and `final_fit` (stage 7: 4 base fits, 27 combinations, price, ties, the winner's parameters), `outputs` (stage 8, today's `tracks_BRGBL` keys) |
+| its evaluation and checks | `br_gbl_skips/adopted_eval.py`; outputs `eval/adopted_{val,test}.json`, check files `/Volumes/WDMac/smartpixels_scratch/br_gbl_skips/build/` |
 
 ## Appendix B. Disagreements between documents and code (the code is followed)
 
@@ -668,45 +728,44 @@ Paths are relative to `~/smartpixels/scratch_local/`. Line numbers are as of 202
 
 ## Appendix C. Open questions
 
-1. **The open check:** the step-1 removal by subtraction against the explicit step-1 fit without that surface
-   (section 10).
-2. **Step-1 χ² input after the check removes the only outer cluster:** the subtraction gives 0, the trained code is
-   −1. This needs a rule (set −1) and the open check should confirm it.
-3. **IL3 at the barrel end** (the physicist: "something is wrong here, we need to understand what").
+1. **IL3 at the barrel end** (the physicist: "something is wrong here, we need to understand what").
    - At |η| 1.6-2.0 the final fit leaves out an own IL3 cluster on about half of the tracks that have one. It does so
      with the subtraction too, so the sub-pattern sets are not the cause.
    - The full fit's measurement error for IL3 v in that |η| interval is the 5 µm floor (11.1 µm at 1.2-1.6, 20.8 µm
      at 0-0.4). Many other (surface, |η|) values are also at the floor.
    - The floor means the fitted core width is below the model's scattering width there. The cause is not established:
      the scattering model, the error fit, or the ladder radius.
-4. **Fetch size of the inner search.** The code searches every SmartPixels cluster of the surface in the narrowed
+2. **Fetch size of the inner search.** The code searches every SmartPixels cluster of the surface in the narrowed
    window. Whether a hardware fetch of the narrowed window (or of the OT-only window, capped at 64 / 32 / 64 / 32)
    always contains all of them has not been counted.
-5. **Seconds on another ladder:** on 7.2 % of test tracks a second sits on the other ladder of a barrel surface, so
+3. **Seconds on another ladder:** on 7.2 % of test tracks a second sits on the other ladder of a barrel surface, so
    the four base fits do not share one coefficient set. Either fetch the second set, or use the top's set for both;
    neither has been measured.
-6. **Storage of K_R (P_RR)⁻¹:** whether to store it (more memory, fewer DSPs and clocks) or compute it after the
+4. **Storage of K_R (P_RR)⁻¹:** whether to store it (more memory, fewer DSPs and clocks) or compute it after the
    choice. This has not been ruled.
-7. **Which coefficient sets the hardware table holds.** The key space (26 × 4 × 16 ladder codes × patterns) is much
+5. **Which coefficient sets the hardware table holds.** The key space (26 × 4 × 16 ladder codes × patterns) is much
    larger than the sets addressed in the studies (8,137 in validation and test for 27 combinations). How the table
    covers keys never seen is not decided.
-8. **The inner forests with the outer check:** they were trained without it. Whether retraining on the checked
+6. **The inner forests with the outer check:** they were trained without it. Whether retraining on the checked
    projection helps has not been tested.
-9. **The full adopted chain on validation:** the outer check together with the 27-combination subtraction form exists
-   on the test files only (an extra line). Its validation numbers have not been made.
-10. **Why a track leaves several own clusters on one surface** (44 % of ID3 crossings, 35 % of ID4, 3-4 % of IL3 and
-    IL4).
-    - Module overlaps are consistent with the code's description of four disc sub-planes and two barrel ladder radii.
-    - Split clusters within one module are another possibility.
-    - Not checked.
-    - Related: whether to use both (two measurements on one surface) or a disc sub-plane bit. Neither is in the
-      algorithm.
-11. **Overflow beyond the slots** (ID3 20 %, ID4 29 %, IL1 49 % of crossings): whether the dropped clusters ever
-    include the own cluster is in the matrix agent's study (the "slots" column of its loss table: 0.0-0.3 % on the
-    outer surfaces). It is not re-checked here for the inner surfaces.
-12. **The OT track's covariance is not used by the fit** (section 1a): the prior is a fixed table per |η| and pT; a
-    per-track option exists in the code and is off. Whether the per-track covariance from the track word helps has
-    not been measured.
+7. **Why a track leaves several own clusters on one surface** (44 % of ID3 crossings, 35 % of ID4, 3-4 % of IL3 and
+   IL4).
+   - Module overlaps are consistent with the code's description of four disc sub-planes and two barrel ladder radii.
+   - Split clusters within one module are another possibility.
+   - Not checked.
+   - Related: whether to use both (two measurements on one surface) or a disc sub-plane bit. Neither is in the
+     algorithm.
+8. **Overflow beyond the slots** (ID3 20 %, ID4 29 %, IL1 49 % of crossings): whether the dropped clusters ever
+   include the own cluster is in the matrix agent's study (the "slots" column of its loss table: 0.0-0.3 % on the
+   outer surfaces). It is not re-checked here for the inner surfaces.
+9. **The OT track's covariance is not used by the fit** (section 1a): the prior is a fixed table per |η| and pT; a
+   per-track option exists in the code and is off. Whether the per-track covariance from the track word helps has
+   not been measured.
+
+Closed on 2026-11-25 by the build:
+- the open check: the subtraction is equivalent to the explicit step-1 refit;
+- the −1 rule for the step-1 χ² input, now a stated rule in stage 4;
+- the validation numbers of the full adopted chain.
 
 ## Appendix D. Not covered yet (added by the coordinator, 2026-11-25)
 

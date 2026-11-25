@@ -728,3 +728,199 @@ written before any number.
   - `..._evala_*.json`, `..._mech_*.json`, `..._evalr_*.json`, `..._remedy_picks.json`, `..._cost.json`;
   - `..._report.md`.
 - **Logs:** `/Volumes/WDMac/smartpixels_scratch/br_gbl_skips/logs/` (the frozen plan copy, `jobs.log`, `run.log`).
+
+---
+
+# BUILD: the adopted chain as the new reference chain (plan, written 2026-11-25 14:53 CST, before any number of it)
+
+The physicist's go-ahead (2026-11-25): "1. go ahead" (stages 4 and 7 as described in `ALGORITHM.md`, with the open
+check, the validation numbers and the −1 rule) and "4. We need to take extreme care in adding additional latency, we are
+near the threshold". Not in scope: retraining the inner forests, the IL3 barrel end, pair ranking, window sizes.
+
+## What is built (Python, the reported chain's code, nothing retrained, no table rebuilt)
+
+- **Code:** `scratch_local/br_gbl_skips/adopted_chain.py`. It imports `brgbl_chain.py` (model, coefficient tables and
+  the per-track output layout) and uses the study's existing step-1 table (`eval/cmb_AAAA_OT_BRGBL_tables.pkl`, `T1`).
+- **Stages 1-3** as today: the stored outer selection (`sel_rkmx_out_d3_n50c_*`), the step-1 fit recomputed with the
+  step-1 table through a recorder, and checked against the stored step-1 files.
+- **Stage 4 by subtraction:** for each kept outer cluster, its removal χ² from the step-1 fit's set. If the larger one
+  is strictly above 25:
+  - with 2 outer clusters, the projection is the step-1 track minus that cluster's subtraction, the χ² input is
+    χ² − removal χ², and the number of outer clusters is 1, so the narrowed-window values for 1 are used;
+  - with 1 outer cluster, the projection is the OT track, the number of outer clusters is 0, so the OT-only 98 % window
+    is used, and **the step-1 χ² input is −1** (the trained value).
+  - Ties go to the first pair surface.
+- **Stage 5:** the inner candidates rebuilt for every track from the nano clusters with the projection of stage 4. This
+  uses the same code as the combinatorics study's rebuild, and the unchanged tracks are checked against the stored
+  candidates.
+- **Stage 6:** the stored inner forests, with inputs from the chosen projection.
+- **Stage 7 as adopted:**
+  - four base fits (inner top or second on the inner pair, outer top), with the final ladder-bit table;
+  - each of the 27 combinations' χ² by subtraction;
+  - cost = χ² + 100 × (outer and inner skips by choice);
+  - ties go to the earlier combination;
+  - the winner's parameters by subtraction from its base fit.
+- **Outputs, the new reference chain:**
+  - Folder: `/Volumes/WDMac/smartpixels_scratch/track_mva_brgbl/chain/AAAA_none_rkmx_out_d3_n50c_adopted/`.
+  - Format: per role file, `<sample>_f<NN>.npz`, with the keys of today's `tracks_BRGBL` (`brgbl_chain.one_file`),
+    plus `model_constants.npz` and a meta file.
+  - The track-MVA input code reads it with `--ranker rkmx_out_d3_n50c_adopted`. Today's folder stays untouched.
+  - Changed meanings (stated in the meta file):
+    - `kept_comb` is 0-26 (9 × outer combination + inner combination);
+    - `nskip` counts outer and inner skips by choice;
+    - `chi2` is the subtraction χ².
+  - Extra keys: `check_fired`, `check_surface`, `nouter_proj`, `chi2_proj`.
+  - `sig_fix`, `var_tab` and `cxx_tab` keep today's definition: the kept surface pattern's own coefficient set. The
+    parameters come from the subtraction on the base set. This is a declared approximation, minor.
+- **Estimated size:** about 100 MB for the chain folder (today's is 98 MB) plus about 30 MB of check files. That is
+  well under the 1.5 GB limit.
+
+## The open check (declared before any number)
+
+Stage 4 by subtraction (the adopted form) against stage 4 by the explicit step-1 refit without that surface (as
+evaluated in the study). Both are run in the same job on the same tracks. Reported on the tracks where the check fires:
+
+- the projection: |difference| per parameter (median, 95 % and 99 % points), and the χ² input;
+- the inner candidates and slots: the share of (track, inner surface) pairs with identical slot lists (the same
+  clusters in the same order) and identical window counts;
+- the step-2 scores: the share with identical top and second choices, and the |score difference| of the top choice;
+- the final resolution on the five decision columns (b/c-daughter d0, prompt z0 core, prompt z0 95 % width,
+  displaced d0, prompt d0), paired, 200 event-bootstrap draws.
+
+**The reading (declared):** the subtraction form is **equivalent** if none of the five decision columns differs from
+the explicit-refit form by more than 2 paired errors on the **combined validation files**. Test is reported for
+information. Otherwise the differing columns are named and the physicist decides.
+
+## Validation and test numbers of the full adopted chain (declared)
+
+- Against today's chain (`AAAA_none_rkmx_out_d3_n50c`: outer top × inner top, second or skip, separate sets), on the
+  five decision columns plus displaced-not-b/c d0. Paired, 200 event-bootstrap draws (seed 7). TTbar, H→ττ and
+  combined.
+- **Validation is primary, test for reporting only.** The rule of `COMBINATORICS_PLAN.md` (better beyond 2 paired
+  errors on one decision column, worse beyond 2 on none) is stated for both. Nothing is chosen.
+
+## Checks (declared)
+
+- the recomputed step-1 track equals the stored one;
+- on tracks where the check does not fire, the rebuilt inner choices equal today's stored ones (share reported);
+- on those tracks, the adopted final estimate equals this study's 27-combination subtraction form (`fs27|c` of
+  `evala`).
+
+## Cost and latency [E] (declared basis)
+
+Per pipeline, at 360 MHz:
+- **Clocks:** one multiply stage = 3 clocks; one adder level, compare or mux = 1 clock.
+- **DSPs:** one multiplication = one DSP, at the largest pattern k = 8, step 1 at m = 4 coordinates.
+
+For each arrangement I give its DSPs and the clocks it adds to the end-to-end path (OT track in, parameters out),
+against today's chain:
+- **Stage 7:**
+  - every combination's parameters in parallel;
+  - the winner's only, with K_R (P_RR)⁻¹ stored;
+  - the winner's only, with K_R (P_RR)⁻¹ formed after the choice.
+- **Stage 4:**
+  - the serial subtraction;
+  - the three projection tracks in parallel with the removal χ², then a mux;
+  - arrangements that take stage 4 off the serial path. Candidates:
+    - the without-surface tracks and removal χ² stored as direct linear and quadratic forms of the measurements, so
+      they are ready with the step-1 fit;
+    - projecting all three tracks and muxing after the projection.
+
+## Material and minor
+
+- **Material** (a ruling first): any retraining, table or window change; changing the 25, the −1 rule, the price, the
+  combinations or the reading after a number is seen.
+- **Minor** (documented): job splitting; tolerances of the checks; the `var_tab` approximation; extra report lines.
+
+## Jobs
+
+On the shared lane, alternating with the reviewer; ≤ 3 threads, < 1.4 GB per job. New jobs stop if WDMac drops below
+5 GB.
+- `adopted_chain.py --files ...`: 3-4 groups of files, about 2-4 minutes each.
+- `adopted_eval.py`: evaluation, about 2 minutes per set.
+
+## BUILD results (2026-11-25, 14:56-15:30 CST)
+
+The adopted chain runs in Python as the new reference chain:
+- outputs: `/Volumes/WDMac/smartpixels_scratch/track_mva_brgbl/chain/AAAA_none_rkmx_out_d3_n50c_adopted/`, all 13 role
+  files, today's `tracks_BRGBL` keys;
+- code: `scratch_local/br_gbl_skips/adopted_chain.py`, evaluated by `adopted_eval.py`;
+- check files: `/Volumes/WDMac/smartpixels_scratch/br_gbl_skips/build/`;
+- evaluations: `eval/adopted_{val,test}.json`.
+
+**The declared checks, all passed:**
+- the recomputed step-1 track equals the stored one on every file (largest difference 0.0);
+- the number of outer clusters is identical;
+- the coefficient sets are as before (915 final and 367 step-1 sets from training tracks);
+- where the outer check does not fire, the rebuilt inner top and second choices equal the stored chain's on 100 % of
+  tracks;
+- the adopted estimate equals this study's 27-combination subtraction form on 100 % of those tracks (no difference
+  > 0.01 µm).
+
+**How often the check fires:** on 2.5 % of validation tracks (2.1 % from 2 → 1, 0.4 % from 1 → 0), on 2.4 % of
+test tracks, and on 4,724 of the 193,276 tracks of all 13 files.
+
+**Size and memory:** the chain folder is 99 MB and the check files 18 MB. One job per file peaked at 1.30 GB at
+most. Today's folder is untouched.
+
+### The open check: subtraction against the explicit step-1 refit
+
+**Equivalent** by the declared reading. No decision column differs beyond 2 paired errors on the combined validation
+files, nor on test.
+
+| combined, adopted (subtraction) minus explicit refit, µm | b/c d0 | prompt z0 core | prompt z0 95 % | displaced d0 | prompt d0 | displaced, not b/c, d0 |
+|---|---|---|---|---|---|---|
+| validation | +0.00 ± 0.00 | +0.01 ± 0.03 | +1.0 ± 2.3 | +0.0 ± 0.0 | +0.00 ± 0.01 | +7 ± 12 |
+| test | +0.00 ± 0.00 | −0.00 ± 0.03 | −0.9 ± 1.8 | −4.5 ± 3.4 | −0.01 ± 0.01 | −1.7 ± 2.9 |
+
+On the tracks where the check fires (671 validation, 1,093 test), the two forms differ as follows:
+- **Projection:** |difference| median / 95 % / 99 % of 1.3 / 48 / 132 µm in d0 and 3.5 / 125 / 390 µm in z0
+  (validation; test 1.2 / 55 / 168 and 2.8 / 123 / 289). The step-1 χ² input differs by 0.02 / 0.6 / 2.0.
+- **Number of outer clusters:** identical.
+- **Crossing decisions:** identical on 99.96-100 %.
+- **Slot lists:** identical on 91 % of (track, inner surface) pairs; window counts identical on 93-94 %.
+- **Top choice:** identical on 98.2 %; the second on 96.8-96.9 %. The top-choice score differs by 0.000 / 0.03 /
+  0.10.
+- **Kept estimate:** differs on 3-5 % of these tracks, so on about 0.1 % of all tracks.
+
+### The full adopted chain against today's chain
+
+The adopted chain is better than today's beyond 2 paired errors **on all five decision columns, on validation
+(primary) and on test**, and worse on none. Changes against today ± paired error, µm:
+
+| set | sample | b/c d0 | prompt z0 core | prompt z0 95 % | displaced d0 | prompt d0 | displaced, not b/c, d0 |
+|---|---|---|---|---|---|---|---|
+| validation | combined | 21.39 (−2.58 ± 0.82) | 91.20 (−2.55 ± 0.37) | 793 (−404 ± 87) | 455 (−60 ± 29) | 38.04 (−0.89 ± 0.13) | 1148 (−207 ± 69) |
+| validation | TTbar | 20.87 (−2.34 ± 0.86) | 90.41 (−2.37 ± 0.51) | 831 (−400 ± 103) | 381 (−55 ± 34) | 37.51 (−0.92 ± 0.15) | 1329 (−285 ± 117) |
+| validation | H→ττ | — | 93.33 (−2.55 ± 0.81) | 746 (−324 ± 144) | 846 (−56 ± 100) | 38.92 (−0.87 ± 0.18) | 900 (−70 ± 109) |
+| test | combined | 20.80 (−1.06 ± 0.51) | 89.22 (−2.92 ± 0.29) | 783 (−411 ± 61) | 497 (−58 ± 21) | 37.37 (−0.82 ± 0.10) | 1211 (−160 ± 41) |
+| test | TTbar | 20.87 (−1.00 ± 0.45) | 88.75 (−2.85 ± 0.34) | 782 (−435 ± 72) | 439 (−59 ± 20) | 37.38 (−0.69 ± 0.09) | 1294 (−196 ± 50) |
+| test | H→ττ | — | 92.11 (−2.95 ± 0.70) | 791 (−452 ± 142) | 843 (−12 ± 81) | 37.86 (−0.74 ± 0.19) | 867 (−48 ± 86) |
+
+Today's chain, for reference:
+
+| set | b/c d0 | prompt z0 core | prompt z0 95 % | displaced d0 | prompt d0 | displaced, not b/c, d0 |
+|---|---|---|---|---|---|---|
+| validation combined | 23.97 | 93.74 | 1196 | 515 | 38.93 | 1354 |
+| test combined | 21.85 | 92.15 | 1194 | 554 | 38.19 | 1372 |
+
+The 27-combination form without the outer check, on test: 90.52 / 813 / 21.07 / 502 / 37.68 (prompt z0 core, 95 %,
+b/c d0, displaced d0, prompt d0). The outer check adds a further −1.3 µm in prompt z0 and −30 in the 95 % width.
+
+### Latency and cost [E]
+
+`ALGORITHM.md`, section 11, gives the full tables. In short, clocks added end to end against today's chain:
+
+| | stage 4 arrangement | stage 7 layout | added clocks | DSPs per unit |
+|---|---|---|---|---|
+| lowest latency | the three projection tracks from direct forms, all projected, mux after the projection | every combination's parameters in parallel | **+8** | 2,768 |
+| | direct forms, mux before the projection | parameters in parallel | +13 | 2,608 |
+| as ruled for stage 7 | all three projected | winner only, K_R (P_RR)⁻¹ stored | +16 | 2,108 |
+| | serial subtraction | winner only, K_R (P_RR)⁻¹ stored | +31 | 1,872 |
+
+Today's chain uses 2,344 DSPs per unit.
+
+**Deviations (minor):**
+- the first ttbar 10 job was stopped by the memory guard, so the combinations are now built on demand; the refactor
+  reproduced the first output file key for key;
+- `var_tab`, `sig_fix` and `cxx_tab` follow the kept pattern's own set, as declared.
