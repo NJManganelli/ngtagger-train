@@ -1,0 +1,6 @@
+kmeans:2 corr km2c
+kmeans:1 corr km1c
+pc1:4 corr pc4c
+kmeans:2 asis km2a
+nstub corr nsc
+chi2:0 corr chi0c

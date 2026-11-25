@@ -22,8 +22,12 @@ description still documents the chain as it is):
 5. The disc difference v (Δr at the cluster's z) is non-linear in tan λ. Δz at the cluster's radius is exactly linear.
 6. The model-computed disc sets sit on the third of the four disc sub-planes.
 7. The prior's 1/R width is 2-3 times too wide at high pT in the barrel (found by the covariance study,
-   `OT_COVARIANCE_BITS.md`, interim). At pT of 10 GeV and above the chain makes prompt 1/R worse than the OT track
-   alone: 1.91 against 1.44 × 1e-5/cm.
+   `OT_COVARIANCE_BITS.md`). At pT of 10 GeV and above the chain makes prompt 1/R worse than the OT track
+   alone: 1.91 against 1.44 × 1e-5/cm. Re-levelling only the 1/R prior in the pT ≥ 10 GeV bins repairs most of it
+   (−0.26 ± 0.10); re-levelling all five parameters costs +23 ± 10 µm in the prompt z0 95 % width.
+
+The fix package (defects 1-7, then the price and the outer-check threshold retuned) was accepted by the physicist on
+2026-11-25, with the z0 class studied at 2, 3 and 4 bits against the fit's local memory.
 
 ---
 
@@ -604,10 +608,10 @@ The angles are placeholders from a stand-in network. No real-detector conclusion
 | 1. fetch, OT-only window, slots | built in the Python reference chain (unchanged from the studies) |
 | 2. outer ranking | built (unchanged) |
 | 3. step-1 fit | built (recomputed with the step-1 table; equal to the stored step 1) |
-| 4. outer check | **adopted and built in Python, 2026-11-25** (subtraction; equivalent to the explicit refit). Firmware not built; the arrangement for latency (section 11) not chosen |
+| 4. outer check | **adopted and built in Python, 2026-11-25** (subtraction; equivalent to the explicit refit). Firmware not built. Arrangement (physicist, 2026-11-25): nominally direct forms with all three tracks projected and the mux after the projection; the serial subtraction is kept as the DSP-light alternative for a single unit on the VU13P demonstrator (section 11) |
 | 5. projection, narrowed window, slots | built (candidates rebuilt from the clusters with stage 4's projection) |
 | 6. inner ranking | built (the stored forests, trained without the outer check; retraining is open question 6) |
-| 7. final fit and choice, 27 combinations by subtraction | **adopted and built in Python, 2026-11-25.** The 2026-11-25 ruling computes the winner's parameters only; the latency of that layout against the parallel one (section 11) is for the physicist |
+| 7. final fit and choice, 27 combinations by subtraction | **adopted and built in Python, 2026-11-25.** Layout (physicist, 2026-11-25, replacing the morning's winner-only ruling): nominally every combination's parameters in parallel; the winner's parameters only, K_R (P_RR)⁻¹ stored, is kept as the DSP-light alternative for the VU13P demonstrator (section 11). The Python reference gives the same numbers for both |
 | 8. output | built: today's `tracks_BRGBL` layout, for every role file |
 
 **Validation and test of the whole chain** (`SKIPS_IN_THE_FIT.md`, BUILD results). It is better than the previous
@@ -675,10 +679,20 @@ muxed with the projection.
 
 | stage 4 | stage 7 | added clocks | DSPs per unit | VP1802 DSPs (3 units on 4 pipelines) |
 |---|---|---|---|---|
-| all three tracks projected | parameters in parallel | **+8** (about 22 ns) | 2,768 | 53-59 % |
+| all three tracks projected | parameters in parallel (**nominal**, physicist 2026-11-25) | **+8** (about 22 ns) | 2,768 | 53-59 % |
 | direct forms, mux before the projection | parameters in parallel | +13 | 2,608 | 51-57 % |
-| all three tracks projected | winner only, K_R (P_RR)⁻¹ stored (the 2026-11-25 ruling's layout) | +16 | 2,108 | 44-50 % |
-| serial subtraction | winner only, K_R (P_RR)⁻¹ stored | +31 | 1,872 | 40-46 % |
+| all three tracks projected | winner only, K_R (P_RR)⁻¹ stored (the morning's ruling, replaced) | +16 | 2,108 | 44-50 % |
+| serial subtraction | winner only, K_R (P_RR)⁻¹ stored (**kept on the side** for the VU13P demonstrator) | +31 | 1,872 | 40-46 % |
+
+**Unit** = one nonant in one time slice = both eta-sector streams of one track finder = 1.33 tracks per clock
+(2 pipelines, each two-thirds used). The VP1802 percentages are for 3 units on the board sharing 4 pipelines through
+the fixed-slot interleave (6 streams × 2/3 = 4 tracks per clock; `TRAINING_STUDY.md`, "The interleave at 360 MHz").
+Per-track logic cannot be shared beyond that: every pipeline takes one track per clock.
+
+**VU13P demonstrator, one unit** (coordinator's scaling of `TRAINING_STUDY.md`'s recommended unit, 3,976-4,176 DSPs,
+LUTs 43-51 %): DSPs 32-34 % today, about 36-37 % with the nominal layout, about 28-30 % with the DSP-light one. LUTs
+bind there, not DSPs: about 45-53 % with either layout (+20k for the choice over 27, +10-20k for the projected
+tracks). The fits' DSP counts are taken as equal on the DSP48E2 and the DSP58.
 
 Today the VP1802 sits at 47-53 %. How the percentages were obtained:
 - they scale that range by the added DSPs per pipeline, with the VP1802 at about 14,300 DSPs (the figure implied by
@@ -774,8 +788,13 @@ Paths are relative to `~/smartpixels/scratch_local/`. Line numbers are as of 202
    include the own cluster is in the matrix agent's study (the "slots" column of its loss table: 0.0-0.3 % on the
    outer surfaces). It is not re-checked here for the inner surfaces.
 9. **The OT track's covariance is not used by the fit** (section 1a): the prior is a fixed table per |η| and pT; a
-   per-track option exists in the code and is off. Whether the per-track covariance from the track word helps has
-   not been measured.
+   per-track option exists in the code and is off. **Measured 2026-11-25** (`OT_COVARIANCE_BITS.md`): carrying the
+   track word's covariance diagonal into the fit changes none of the five decision columns (per-track ceiling, test,
+   all within 2 paired errors); its information saturates at about 4 bits per term (a joint 2-bit code carries
+   76 %). The one real effect, prompt 1/R at pT ≥ 10 GeV, is mostly a defect of the binned prior (defect 7):
+   re-levelling those bins at 0 bits gives −0.26 ± 0.10 × 1e-5/cm, and the covariance adds −0.05 ± 0.08 on top.
+   The study recommends 0 bits in the fit (physicist's decision pending). The rankers and track MVAs still use the
+   covariance.
 
 Closed on 2026-11-25 by the build:
 - the open check: the subtraction is equivalent to the explicit step-1 refit;
