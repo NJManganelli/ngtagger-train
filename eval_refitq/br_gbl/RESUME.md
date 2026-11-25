@@ -342,3 +342,25 @@ The headline tables then are in `logs/fu5_rkmx_out_d4_n50c.log` and `logs/fu5_rk
   needs a fresh test sample (H->tautau 7, 8 are still clean).
 - Not done: the lean selection's 20 x 3 ranker with the conditional threshold; a condition that spares b/c daughters;
   the displaced-trained second inner ranker (code path for one more candidate exists: pricecond.choose_general).
+
+## Update 2026-11-24 22:45 CST: second inner ranker trained on displaced tracks (the physicist's go of 2026-11-24)
+
+- Plan (pre-declared 22:16-22:22, before any training): doc-archive/br-gbl/DISPLACED_RANKER_PLAN.md; frozen copy
+  logs/DISPLACED_RANKER_PLAN_as_declared_2026-11-24_2222.md on WDMac. Write-up: TRAINING_STUDY.md section "A second
+  inner-surface ranker trained on displaced tracks" (before the price section).
+- Code: dranker.py (look, train, select, cand, tune, test, report, extra), run_dr_a.sh (12 trials + selection +
+  validation candidates), run_dr_b.sh (tuning), run_dr_c.sh (test, once). Outputs eval/dr_*, models/dr_*, logs/dr_*
+  on WDMac. Every step idempotent; nothing running.
+- Training class: matched, production radius > 1 mm, NOT b/c daughters (9,130 training tracks); same inputs and
+  candidates as the prompt step-2 ranker; seeds 1-3, deployed the best by validation log-loss (seed 1 everywhere).
+  Pairings: prompt 50 x 3 with displaced 20 x 3 and 50 x 3; prompt 50 x 4 with displaced 20 x 3 and 50 x 4.
+- Verdict: chain 4 (top + displaced top, two fits) does NOT replace the 3 x 3 (TTbar prompt z0 +2.4-3.3 um, b/c d0
+  +1.2-1.9 um, 95 % width 1.21-1.31 x; displaced d0 equal); chain 3 (3 x 3 + 1) not met (prompt z0 +0.4-0.5 um at
+  2.1-2.6 paired errors; displaced -37/-40 um on the 50 x 3 prompt side); chain 4 as an upgrade of the top choice
+  met for 50 x 3 prompt + 20 x 3 displaced (-323 +- 39 um at +0.2 um prompt z0). Recommendation: keep the 3 x 3.
+- Cost [E]: chain 4 about 1,408 DSPs per unit (two fits + two chi2 at k = 8), i.e. saves about 810, not 1,700;
+  displaced forests 72k (20 x 3) / 161k (50 x 3) / 255k (50 x 4) LUTs per unit; LUTs bind, units per board unchanged.
+- Diagnostic after the test quote (validation only, not pre-declared): inner 2 x 2 + displaced candidate within
+  +0.3-1.2 um of the 3 x 3 in prompt z0 and -40 to -77 um in displaced d0, about 1,400 DSPs: candidate for a
+  pre-declared test (needs a test sample decision: TTbar 9, 10 + H->tautau 5 now seen by two displacement studies).
+- Not done: chain 4 with the lean selection's 20 x 3 prompt chain (rkmx_out_d3_n20c, broken-line chain exists).

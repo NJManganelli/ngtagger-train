@@ -5,6 +5,8 @@ Desk work plus cheap measurements on stored per-track arrays; nothing trained, n
 Detector scenario AAAA, 200 pileup, study tier, placeholder angles and the stand-in cluster network: **no statement
 here is about the real detector.**
 
+> **Input-track mismatch, flagged 2026-11-24 22:29 CST.** Every track-MVA number in this document (clean-track MVA, the five predicted widths, the start-radius output, the shared network's size and cost) comes from models trained on **seedlessRefit (Kalman refit) tracks**: the `_seedlessRefit` models. The BR-GBL board feeds its track MVAs BR-GBL tracks, so these numbers do not describe it. They stay here as the benchmark. The `_BRGBL` models (the track MVAs and the joint network with the five regressed parameters, trained on BR-GBL tracks) are being trained; their numbers will replace these where they describe the board. From now on every track MVA names its input tracks: `_BRGBL`, `_seedlessRefit`, `_OT`, `_OTextended`.
+
 Labels: **[M]** measured here on stored test outputs; **[W]** from `TTTrack_TrackWord.h` (the present 96-bit word);
 **[L]** looked up, source given; **[E]** estimated (arithmetic or rough, said which); **[given]** by the physicist or by
 the two studies this builds on.

@@ -7,10 +7,17 @@ by stage, consolidated for the VP1802 and the VU13P side by side at 360 MHz, wit
 GTT and the GMT (rulings of 2026-11-24).** The present work is the ranking form: boosted decision trees choose the
 clusters (Parts C and B) and a fixed-coefficient broken-line fit gives the parameters. **Part A, regressing the track
 parameters directly with trees, was the earlier attempt and is abandoned; it is kept for the record.**
-**Newest (2026-11-24, 21:29-22:05 CST): a leave-out price that depends on how displaced the track looks** (section
+**Newest (2026-11-24, 22:16-22:46 CST): a second inner-surface ranker trained on displaced tracks** (section "A
+second inner-surface ranker trained on displaced tracks", before the price section). Verdict by the pre-declared
+criteria: the top choice plus the displaced ranker's top choice (two fits) does **not** replace the inner 3 × 3 (it
+matches its displaced d0 but loses its prompt gain: TTbar prompt z0 +2.4-3.3 µm, b/c-daughter d0 +1.2-1.9 µm); the
+3 × 3 plus the displaced candidate is not met either (TTbar prompt z0 +0.4-0.5 µm, just over the bound); as an upgrade of the
+top-choice form it is met for one line of four (displaced d0 −323 ± 39 µm at no prompt cost). Keep the inner 3 × 3.
+**Before it (21:29-22:05 CST): a leave-out price that depends on how displaced the track looks** (section
 "A leave-out price that depends on how displaced the track looks", before "Board budget and time slices"). Verdict by
 the pre-declared criterion: not met for the inner 3 × 3 (keep price 100); met for the top-choice form's inner score
 threshold with 50 trees × depth 3, not with 50 trees × depth 4.
+**Input-track mismatch, flagged 2026-11-24 22:47 CST.** The track-MVA stage counted in this document's board budget and final tables (stage 11: the clean-track trees and the six-output network; their information numbers, sizes and costs) uses models trained on **seedlessRefit (Kalman refit) tracks**, the `_seedlessRefit` models. The BR-GBL board feeds its track MVAs BR-GBL tracks, so stage 11 does not describe this board. The `_seedlessRefit` numbers stay as the benchmark. The `_BRGBL` models are being trained: the clean-track trees and one joint network with the five widths, the start-radius output and the five parameter corrections, on the recommended chain's tracks. Their numbers will replace stage 11 where it describes the board. Every track MVA now names its input tracks: `_BRGBL`, `_seedlessRefit`, `_OT`, `_OTextended`. The rankers, fits and their resolutions are unaffected.
 
 Labels: **[M]** measured here, **[E]** estimated (arithmetic or the hardware document's formula given). **†** = depends
 on the score threshold or the leave-out variant, which were introduced after test-file numbers had been seen (see the
@@ -2673,6 +2680,389 @@ Same TTbar test tracks; "previous chain" = forests trained on TTbar only, coeffi
   tracks).
 - **H→ττ 7 and 8 remain untouched** and are the only clean files left; TTbar 9 and 10 and now H→ττ 5 have been
   looked at.
+
+## A second inner-surface ranker trained on displaced tracks (2026-11-24, 22:16-22:46 CST)
+
+The physicist's go of 2026-11-24: train a second step-2 (inner-surface) ranker on displaced tracks, running beside the
+prompt step-2 ranker on the same fetched candidates, and give its top choice to the final choice as one more
+candidate combination. Four chains on the same tracks: (1) top choice; (2) inner 3 × 3 at price 100; (3) the 3 × 3
+plus the displaced candidate; (4) the top choice plus the displaced candidate (two fits). The physicist's hope:
+chain 4 good enough to drop the 3 × 3 back to two fits. The plan, with the classes, sizes, seeds, tuning, success
+criteria and deviation classes, was written before any displaced ranker was trained and before any validation
+width of the new chains (`DISPLACED_RANKER_PLAN.md` in this folder; frozen copy
+`logs/DISPLACED_RANKER_PLAN_as_declared_2026-11-24_2222.md` on WDMac). Code: `dranker.py`, `run_dr_a.sh`,
+`run_dr_b.sh`, `run_dr_c.sh`; numbers: `eval/dr_*`, `logs/dr_*` on WDMac. All results are [M] unless marked.
+
+### Answer first
+
+- **Dropping the 3 × 3 to two fits (chain 4 as a replacement of chain 2): not met, for any of the four lines.**
+  Chain 4 matches the 3 × 3's displaced d0 (combined test, 50 trees × depth 3 prompt side, 20 trees × depth 3
+  displaced ranker: 543 ± 49 against 554 ± 54 µm), but it keeps the top choice's prompt behaviour:
+  - TTbar prompt z0 +2.5 ± 0.4 µm against chain 2 (allowed: +1.0 µm);
+  - prompt z0 95 % width 1,572 against 1,217 µm (1.29 ×; allowed 1.10 ×);
+  - TTbar b/c-daughter d0 +1.8 ± 0.7 µm (allowed +1.0 µm); H→ττ prompt z0 +4.0 ± 1.2 µm.
+  The other three lines: TTbar prompt z0 +2.4 to +3.3 µm, b/c-daughter d0 +1.2 to +1.9 µm, H→ττ prompt z0 +2.6 to
+  +3.6 µm, 95 % width 1.21-1.31 ×; displaced d0 within errors of chain 2 everywhere (−26 to −3 µm).
+- **Why:** the 3 × 3's prompt gain comes from its "second" options, its displaced gain from its "empty" options. The
+  displaced candidate supplies only the empty kind: it leaves wrong inner offers out (wrong IL1 offers left out
+  48-60 % against 34-36 %), but it does not offer the second-best cluster that repairs a prompt track's wrong top
+  choice. A validation-only diagnostic after the test quote (not pre-declared) confirms it: the inner 2 × 2 plus the
+  displaced candidate is within +0.3-1.2 µm of chain 2 in prompt z0 and 40-77 µm better in displaced d0.
+- **3 × 3 + 1 (chain 3 as an add-on): not met, for any line, but close for the 50 trees × depth 3 prompt side:**
+  displaced d0 −37 ± 17 and −40 ± 19 µm (combined; met), at TTbar prompt z0 +0.5 ± 0.2 and +0.4 ± 0.2 µm (inside the
+  0.5 µm bound but above 2 paired errors) and b/c-daughter d0 +0.1 ± 0.2 µm. For the 50 trees × depth 4 prompt side
+  the displaced gain is not significant (−12 ± 16, −28 ± 16 µm).
+- **Chain 4 as an upgrade of the top-choice form: met for one line of four** (50 trees × depth 3 prompt side,
+  20 trees × depth 3 displaced ranker): displaced d0 −323 ± 39 µm combined, prompt z0 +0.2 ± 0.3 µm, b/c-daughter d0
+  +0.0 ± 0.4 µm. The three other lines gain as much (−284 to −338 µm) but cost +0.6-1.0 µm of TTbar prompt z0 (bound
+  +0.5 µm). The price study's conditional inner threshold gave −121 ± 30 µm on the same tracks for about 50 LUTs.
+- **The DSP saving is smaller than hoped and does not change the board count [E]:** chain 4 needs about 1,410 DSPs
+  per unit at the largest pattern (two fits and **two** χ² values: the top choice needs its χ² once it has a rival),
+  against 2,220 for the 3 × 3: a saving of about 810, not 1,700. It adds 72k LUTs (20 trees × depth 3 displaced
+  forests), and LUTs, not DSPs, bind the recommended selection on both devices, so the units per board stay the same.
+- **Recommendation: keep the inner 3 × 3 at price 100.** Do not drop it to two fits; do not add the displaced
+  candidate to it on this evidence (+161k LUTs and +700 DSPs for −40 µm displaced d0 at a prompt z0 cost just over the
+  declared bound). If a cheaper fit stage is wanted, the next candidate is the inner 2 × 2 plus the displaced
+  candidate (about the same DSPs as chain 4), which needs its own pre-declared test.
+
+### What was built
+
+**The training class and sample** (training files only; prompt side 50 trees × depth 3; `eval/dr_look_rkmx_out_d3_n50c_g.json`):
+
+| class (TTbar training files) | tracks | own IL1 cluster | no own cluster on any inner surface | production radius 1-5 mm / 5-20 mm / 2-5 cm / > 5 cm |
+|---|---|---|---|---|
+| prompt (≤ 1 mm) | 81,591 | 96 % | 0.1 % | — |
+| b/c-hadron daughters | 3,554 (2,957 above 1 mm) | 94 % | 0.5 % | 39 / 38 / 6 / 0.6 % |
+| displaced (> 1 mm), all | 9,942 | 45 % | 34 % | 21 / 19 / 16 / 45 % |
+| **displaced (> 1 mm), not b/c: the training class** | **6,985** | **24 %** | **49 %** | 10 / 8 / 19 / 64 % |
+
+- **Sample:** matched tracks with production radius above 1 mm that are **not** b/c-hadron daughters (TTbar 6,985 +
+  H→ττ 2,145 = 9,130 tracks), every candidate in their inner-surface slots (54,333 on IL1, 14,237 on IL2, 27,954 on
+  ID1, 13,613 on ID2), label = own cluster. Truth enters only as label and class.
+- **b/c-hadron daughters excluded (pre-declared):** on the inner surfaces they behave like prompt tracks (94 % own
+  IL1 cluster against 24 % in the training class), they are 30 % of the TTbar displaced class, and the price study
+  showed what happens when they are treated like far-displaced tracks. They stay in the prompt ranker's sample
+  (unchanged). τ daughters and other short-lived non-b/c decays stay in the training class (10 % at 1-5 mm).
+- **Inputs:** exactly the prompt step-2 ranker's (`partb.feats2`); the same fetched candidates (the prompt chain's
+  cand2 tables); no new projection or window.
+- **Forests:** one per inner surface, the prompt step-2 parameters (hist, max_bin 256, eta 0.3, min_child_weight 20,
+  subsample 0.8, binary logistic, 3 threads); sizes 20 trees × depth 3 and 50 trees × depth 3 beside the
+  50 trees × depth 3 prompt side; 20 trees × depth 3 and 50 trees × depth 4 beside the 50 trees × depth 4 prompt side.
+- **The displaced candidate:** outer surfaces as the top choice; on each inner surface the displaced ranker's
+  top-scoring candidate if its score is at least t_d, else empty. Surfaces left empty = inner surfaces where the
+  prompt top choice (0.1) has a cluster and the displaced candidate has none. Its own price P_d per such surface;
+  the nine others keep 100. Choice: lowest χ² + price × (surfaces left empty) over all candidates; ties to the
+  earlier candidate, so a displaced candidate identical to the top choice never wins.
+
+**Consistency checks [M].**
+- The nine combinations, the displaced choice and the track tables are aligned by (file, event index, track index),
+  asserted in the code (all from the same per-file tables; no cross-source pairing).
+- Chains 1 and 2 on the test files equal the stored reported-chain estimates (`fu5_est_rkmx_out_d4_n50c_1full.npz`):
+  largest difference 0.0. For 50 trees × depth 3 they equal the price study's lines (TTbar 21.9 / 91.6 / 499 µm).
+- A displaced candidate identical to the top choice changes nothing (asserted).
+
+### The trials (validation log-loss on the training class's candidates; not a width) [M]
+
+| prompt side | displaced ranker | seed 1 / 2 / 3 | discarded | deployed | prompt ranker on the same candidates | split nodes IL1 / IL2 / ID1 / ID2 |
+|---|---|---|---|---|---|---|
+| 50 trees × depth 3 | 20 trees × depth 3 | 0.0973 / 0.0985 / 0.0996 | seed 3 (1.07 % above the median) | seed 1 | 0.1069 | 119 / 119 / 133 / 131 |
+| 50 trees × depth 3 | 50 trees × depth 3 | 0.0894 / 0.0902 / 0.0905 | — | seed 1 | 0.1069 | 267 / 261 / 299 / 283 |
+| 50 trees × depth 4 | 20 trees × depth 3 | 0.0987 / 0.1003 / 0.1000 | — | seed 1 | 0.0999 | 121 / 122 / 130 / 127 |
+| 50 trees × depth 4 | 50 trees × depth 4 | 0.0878 / 0.0888 / 0.0894 | — | seed 1 | 0.0999 | 409 / 414 / 475 / 477 |
+
+- The displaced forests describe their population better than the prompt forests do (log-loss 0.088-0.099 against
+  0.100-0.107), mostly by scoring wrong offers lower. **They rank the own cluster first no more often** (validation,
+  training-class tracks with an own cluster in the slots: IL1 95.5-97.3 % against 97.1-97.3 %, IL2 97.2-97.8 %
+  against 98.7-98.8 %, ID2 94.5-96.0 % against 94.6-94.7 %): they learn from 9,130 tracks, the prompt forests from
+  about 120,000.
+- The forests are sparser than the prompt forests of the same size (small sample, min_child_weight 20), hence the
+  lower LUTs below. Each training took about 3 s.
+
+### Validation (TTbar 8 + H→ττ 4): the picks [M]
+
+Rule (declared): chain 3 admissible if prompt z0 and b/c-daughter d0 are at most +0.3 µm above chain 2; chain 4 the
+same against chain 1; pick = smallest displaced d0 core; grid t_d ∈ {0.1, 0.2, 0.3, 0.5, 0.7}, P_d ∈ {0, 4, 9.21,
+16, 30, 50, 100}. No pick lay on the edge of the t_d grid. Combined validation set, µm:
+
+| prompt side | displaced ranker | chain 3 pick (admissible / 35) | change against chain 2: prompt z0 / b/c d0 / displaced d0 | chain 4 pick (admissible / 35) | change against chain 1 | chain 4 against chain 2: prompt z0 / displaced d0 |
+|---|---|---|---|---|---|---|
+| 50 trees × depth 3 | 20 trees × depth 3 | t_d 0.2, P_d 50 (6) | +0.2 ± 0.3 / −0.0 ± 0.4 / −35 ± 27 | t_d 0.3, P_d 30 (12) | −0.2 ± 0.4 / +0.1 ± 0.8 / −389 ± 58 | +2.4 / −14 |
+| 50 trees × depth 3 | 50 trees × depth 3 | t_d 0.2, P_d 50 (7) | +0.2 ± 0.2 / +0.0 ± 0.4 / −35 ± 27 | t_d 0.3, P_d 16 (14) | +0.1 ± 0.4 / +0.3 ± 0.9 / −425 ± 66 | +2.8 / −50 |
+| 50 trees × depth 4 | 20 trees × depth 3 | t_d 0.3, P_d 50 (11) | +0.2 ± 0.2 / −0.1 ± 0.4 / −71 ± 29 | t_d 0.5, P_d 50 (11) | +0.2 ± 0.4 / +0.3 ± 0.7 / −335 ± 58 | +1.8 / −49 |
+| 50 trees × depth 4 | 50 trees × depth 4 | t_d 0.3, P_d 50 (11) | +0.3 ± 0.2 / −0.2 ± 0.4 / −75 ± 30 | t_d 0.3, P_d 30 (15) | −0.2 ± 0.4 / +0.3 ± 0.6 / −350 ± 62 | +1.4 / −64 |
+
+- **Every pick uses an own price below 100.** At P_d = 100 (no own price) the displaced candidate seldom beats the
+  nine combinations (chain 3: displaced d0 −5 to +8 µm against chain 2), because a surface it leaves empty costs as
+  much as the 3 × 3's own empty options. For chain 4 at P_d = 100: prompt z0 −0.4 to −1.0 µm against chain 1, displaced
+  d0 −302 to −343 µm.
+- Validation already showed chain 4's prompt cost against chain 2 (+1.4 to +2.8 µm); the replacement criterion was
+  declared on the test files only, so it was carried to the test as declared.
+- Full curves: `logs/dr_tune_<ranker>_<size>.log`, `eval/dr_tune_<ranker>_g_<size>.json`.
+
+### Test files, quoted once [M]
+
+Core width ± error (prompt z0: 95 % width in brackets), µm. For H→ττ the first column is prompt d0 (25 b/c
+daughters). TTbar test: 33,506 prompt, 1,429 b/c daughters, 4,060 displaced, 2,868 displaced not b/c. Rates from the
+kept combination: own cluster kept on IL1, wrong IL1 offers left out, own IL1 top choices dropped (left empty) and
+replaced (by another cluster), the χ² tail share (kept combination's χ² probability below 1 %, matched tracks), and
+how often the displaced candidate wins, per class ("displaced" includes the b/c daughters above 1 mm; the training
+class in brackets).
+
+**Prompt side 50 trees × depth 3 (the recommended selection).** Picks: with the 20 trees × depth 3 displaced ranker
+chain 3 t_d 0.2, P_d 50, chain 4 t_d 0.3, P_d 30; with 50 trees × depth 3, chain 3 t_d 0.2, P_d 50, chain 4 t_d 0.3,
+P_d 16.
+
+| sample | chain | b/c-daughter d0 (H→ττ: prompt d0) | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced, not b/c, d0 | own IL1 kept | wrong IL1 left out | own IL1 dropped | own IL1 replaced | χ² tail | displaced candidate wins: prompt / b/c / displaced (not b/c) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| TTbar | seedlessRefit | 19.8 ± 0.7 | 89.4 ± 1.1 (1502) | 365 ± 49 | 36.3 ± 0.2 | 1127 ± 86 |  | | | |  |  |
+| TTbar | 1. top choice | 23.9 ± 1.4 | 94.1 ± 1.1 (1667) | 800 ± 72 | 39.0 ± 0.3 | 2029 ± 137 | 0.937 | 0.0 % | 0.0 % | 0.0 % | 21.8 % |  |
+| TTbar | 2. inner 3 × 3 | 21.9 ± 1.1 | 91.6 ± 1.1 (1217) | 499 ± 54 | 38.1 ± 0.3 | 1490 ± 127 | 0.932 | 36.1 % | 1.0 % | 0.4 % | 17.4 % |  |
+| TTbar | 3. 3 × 3 + 1 (20 trees × depth 3) | 22.0 ± 1.0 | 92.1 ± 1.0 (1269) | 470 ± 49 | 38.1 ± 0.3 | 1374 ± 131 | 0.929 | 48.1 % | 1.4 % | 0.4 % | 16.6 % | 7.7 / 6.6 / 17.5 (21.9) % |
+| TTbar | 4. top + displaced top (20 trees × depth 3) | 23.7 ± 1.4 | 94.1 ± 1.0 (1572) | 494 ± 52 | 39.0 ± 0.3 | 1345 ± 128 | 0.920 | 53.9 % | 2.0 % | 0.0 % | 17.1 % | 12.9 / 12.3 / 25.9 (31.5) % |
+| TTbar | 3. 3 × 3 + 1 (50 trees × depth 3) | 22.0 ± 1.1 | 92.0 ± 1.0 (1261) | 465 ± 48 | 38.1 ± 0.3 | 1337 ± 132 | 0.929 | 48.8 % | 1.4 % | 0.3 % | 16.5 % | 7.2 / 6.7 / 18.2 (22.9) % |
+| TTbar | 4. top + displaced top (50 trees × depth 3) | 23.7 ± 1.4 | 94.9 ± 1.1 (1583) | 477 ± 54 | 39.2 ± 0.3 | 1334 ± 129 | 0.917 | 60.1 % | 2.3 % | 0.0 % | 16.5 % | 13.1 / 12.5 / 28.5 (35.0) % |
+| H→ττ | seedlessRefit | 37.3 ± 0.6 | 92.0 ± 2.4 (1477) | 741 ± 132 | 37.3 ± 0.6 | 772 ± 131 |  | | | |  |  |
+| H→ττ | 1. top choice | 39.4 ± 0.6 | 97.8 ± 2.7 (1747) | 1291 ± 263 | 39.4 ± 0.6 | 1449 ± 261 | 0.940 | 0.0 % | 0.0 % | 0.0 % | 21.4 % |  |
+| H→ττ | 2. inner 3 × 3 | 38.6 ± 0.5 | 95.1 ± 2.6 (1243) | 855 ± 225 | 38.6 ± 0.5 | 914 ± 237 | 0.931 | 35.4 % | 1.3 % | 0.6 % | 16.7 % |  |
+| H→ττ | 3. 3 × 3 + 1 (20 trees × depth 3) | 38.5 ± 0.6 | 94.8 ± 2.7 (1241) | 802 ± 222 | 38.5 ± 0.6 | 841 ± 237 | 0.930 | 43.5 % | 1.5 % | 0.5 % | 15.8 % | 7.6 / 8.0 / 18.6 (19.0) % |
+| H→ττ | 4. top + displaced top (20 trees × depth 3) | 39.6 ± 0.5 | 99.0 ± 2.7 (1493) | 803 ± 202 | 39.6 ± 0.5 | 846 ± 218 | 0.921 | 49.8 % | 2.1 % | 0.0 % | 16.9 % | 13.0 / 8.0 / 25.7 (26.2) % |
+| H→ττ | 3. 3 × 3 + 1 (50 trees × depth 3) | 38.4 ± 0.6 | 94.5 ± 2.7 (1180) | 755 ± 199 | 38.4 ± 0.6 | 819 ± 216 | 0.930 | 42.6 % | 1.4 % | 0.5 % | 15.8 % | 7.0 / 0.0 / 18.9 (19.3) % |
+| H→ττ | 4. top + displaced top (50 trees × depth 3) | 39.7 ± 0.6 | 98.6 ± 2.7 (1428) | 813 ± 199 | 39.7 ± 0.6 | 867 ± 209 | 0.920 | 51.7 % | 2.3 % | 0.0 % | 16.5 % | 13.2 / 4.0 / 28.1 (28.7) % |
+| combined | seedlessRefit | 19.8 ± 0.8 | 89.8 ± 1.1 (1492) | 418 ± 54 | 36.4 ± 0.2 | 1040 ± 72 |  | | | |  |  |
+| combined | 1. top choice | 23.6 ± 1.3 | 94.7 ± 1.2 (1675) | 866 ± 72 | 39.0 ± 0.3 | 1899 ± 125 | 0.938 | 0.0 % | 0.0 % | 0.0 % | 21.7 % |  |
+| combined | 2. inner 3 × 3 | 21.9 ± 1.0 | 92.1 ± 1.2 (1194) | 554 ± 54 | 38.2 ± 0.3 | 1372 ± 106 | 0.932 | 35.9 % | 1.1 % | 0.5 % | 17.3 % |  |
+| combined | 3. 3 × 3 + 1 (20 trees × depth 3) | 22.0 ± 1.0 | 92.5 ± 1.1 (1249) | 517 ± 48 | 38.2 ± 0.3 | 1272 ± 109 | 0.929 | 47.3 % | 1.4 % | 0.4 % | 16.4 % | 7.6 / 6.7 / 17.7 (21.3) % |
+| combined | 4. top + displaced top (20 trees × depth 3) | 23.6 ± 1.2 | 94.9 ± 1.2 (1568) | 543 ± 49 | 39.1 ± 0.3 | 1259 ± 103 | 0.920 | 53.2 % | 2.0 % | 0.0 % | 17.1 % | 12.9 / 12.2 / 25.9 (30.5) % |
+| combined | 3. 3 × 3 + 1 (50 trees × depth 3) | 21.9 ± 1.1 | 92.4 ± 1.1 (1225) | 514 ± 48 | 38.2 ± 0.3 | 1239 ± 110 | 0.929 | 47.7 % | 1.4 % | 0.4 % | 16.4 % | 7.1 / 6.6 / 18.3 (22.2) % |
+| combined | 4. top + displaced top (50 trees × depth 3) | 23.7 ± 1.2 | 95.5 ± 1.2 (1561) | 529 ± 52 | 39.2 ± 0.3 | 1258 ± 105 | 0.917 | 58.6 % | 2.3 % | 0.0 % | 16.5 % | 13.1 / 12.4 / 28.5 (33.8) % |
+
+Changes against chain 2 on the same tracks, with the paired error (prompt side 50 trees × depth 3), µm: b/c-daughter
+d0 (H→ττ: prompt d0) / prompt z0 / displaced d0 / prompt d0 / displaced not b/c d0:
+
+| chain | TTbar | H→ττ | combined |
+|---|---|---|---|
+| 1. top choice | +2.0 ± 0.7 / +2.5 ± 0.5 / +301 ± 39 / +0.9 ± 0.1 / +539 ± 78 | +0.8 ± 0.3 / +2.7 ± 1.0 / +435 ± 138 / +0.8 ± 0.3 / +535 ± 136 | +1.8 ± 0.7 / +2.5 ± 0.4 / +312 ± 39 / +0.8 ± 0.1 / +528 ± 69 |
+| 3. 3 × 3 + 1 (20 trees × depth 3) | +0.1 ± 0.2 / +0.5 ± 0.2 / −29 ± 19 / +0.1 ± 0.0 / −116 ± 43 | −0.1 ± 0.1 / −0.3 ± 0.5 / −53 ± 50 / −0.1 ± 0.1 / −74 ± 59 | +0.1 ± 0.2 / +0.3 ± 0.2 / −37 ± 17 / +0.0 ± 0.0 / −99 ± 35 |
+| 4. top + displaced top (20 trees × depth 3) | +1.8 ± 0.7 / +2.5 ± 0.4 / −5 ± 24 / +0.9 ± 0.1 / −145 ± 56 | +1.0 ± 0.2 / +4.0 ± 1.2 / −52 ± 95 / +1.0 ± 0.2 / −68 ± 106 | +1.8 ± 0.7 / +2.7 ± 0.4 / −12 ± 23 / +0.9 ± 0.1 / −113 ± 45 |
+| 3. 3 × 3 + 1 (50 trees × depth 3) | +0.1 ± 0.2 / +0.4 ± 0.2 / −34 ± 20 / +0.1 ± 0.1 / −153 ± 40 | −0.2 ± 0.1 / −0.5 ± 0.5 / −100 ± 74 / −0.2 ± 0.1 / −95 ± 81 | +0.1 ± 0.2 / +0.3 ± 0.2 / −40 ± 19 / +0.0 ± 0.0 / −133 ± 36 |
+| 4. top + displaced top (50 trees × depth 3) | +1.9 ± 0.7 / +3.3 ± 0.4 / −22 ± 26 / +1.1 ± 0.1 / −156 ± 56 | +1.1 ± 0.3 / +3.6 ± 1.1 / −43 ± 94 / +1.1 ± 0.3 / −47 ± 106 | +1.8 ± 0.7 / +3.4 ± 0.4 / −26 ± 25 / +1.0 ± 0.1 / −113 ± 44 |
+
+Chain 4 against chain 1 (prompt z0 / b/c-daughter d0 (H→ττ: prompt d0) / displaced d0), µm:
+
+| displaced ranker | TTbar | H→ττ | combined |
+|---|---|---|---|
+| 20 trees × depth 3 | −0.0 ± 0.4 / −0.1 ± 0.5 / −306 ± 42 | +1.3 ± 1.0 / +0.2 ± 0.2 / −488 ± 151 | +0.2 ± 0.3 / +0.0 ± 0.4 / −323 ± 39 |
+| 50 trees × depth 3 | +0.7 ± 0.3 / −0.1 ± 0.5 / −323 ± 43 | +0.9 ± 0.9 / +0.3 ± 0.2 / −478 ± 142 | +0.8 ± 0.3 / +0.1 ± 0.5 / −338 ± 39 |
+
+**Prompt side 50 trees × depth 4 (best resolution).** Picks: with the 20 trees × depth 3 displaced ranker chain 3
+t_d 0.3, P_d 50, chain 4 t_d 0.5, P_d 50; with 50 trees × depth 4, chain 3 t_d 0.3, P_d 50, chain 4 t_d 0.3, P_d 30.
+
+| sample | chain | b/c-daughter d0 (H→ττ: prompt d0) | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced, not b/c, d0 | own IL1 kept | wrong IL1 left out | own IL1 dropped | own IL1 replaced | χ² tail | displaced candidate wins: prompt / b/c / displaced (not b/c) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| TTbar | 1. top choice | 22.8 ± 1.3 | 92.8 ± 1.1 (1335) | 756 ± 77 | 38.5 ± 0.3 | 1874 ± 136 | 0.941 | 0.0 % | 0.0 % | 0.0 % | 21.0 % |  |
+| TTbar | 2. inner 3 × 3 | 21.5 ± 1.0 | 91.0 ± 1.0 (1041) | 468 ± 49 | 37.8 ± 0.3 | 1367 ± 120 | 0.935 | 34.3 % | 1.0 % | 0.4 % | 17.3 % |  |
+| TTbar | 3. 3 × 3 + 1 (20 trees × depth 3) | 21.4 ± 1.0 | 91.5 ± 1.0 (1127) | 472 ± 50 | 37.9 ± 0.3 | 1319 ± 122 | 0.931 | 45.5 % | 1.5 % | 0.3 % | 16.2 % | 7.4 / 7.0 / 16.1 (19.7) % |
+| TTbar | 4. top + displaced top (20 trees × depth 3) | 22.8 ± 1.3 | 93.8 ± 1.2 (1368) | 477 ± 56 | 38.5 ± 0.3 | 1395 ± 130 | 0.925 | 47.9 % | 1.8 % | 0.0 % | 16.9 % | 11.4 / 11.0 / 21.0 (25.0) % |
+| TTbar | 3. 3 × 3 + 1 (50 trees × depth 4) | 21.5 ± 1.0 | 91.5 ± 1.0 (1109) | 451 ± 47 | 37.9 ± 0.3 | 1306 ± 125 | 0.931 | 46.4 % | 1.4 % | 0.3 % | 16.2 % | 7.2 / 7.3 / 16.1 (19.8) % |
+| TTbar | 4. top + displaced top (50 trees × depth 4) | 22.7 ± 1.3 | 93.4 ± 1.1 (1261) | 475 ± 50 | 38.4 ± 0.3 | 1356 ± 132 | 0.926 | 50.9 % | 1.7 % | 0.0 % | 17.1 % | 12.2 / 11.8 / 21.8 (26.0) % |
+| H→ττ | 1. top choice | 38.6 ± 0.6 | 94.8 ± 2.5 (1126) | 1151 ± 234 | 38.6 ± 0.6 | 1226 ± 237 | 0.945 | 0.0 % | 0.0 % | 0.0 % | 20.2 % |  |
+| H→ττ | 2. inner 3 × 3 | 38.3 ± 0.6 | 93.7 ± 2.5 (1019) | 800 ± 236 | 38.3 ± 0.6 | 865 ± 250 | 0.935 | 33.5 % | 1.2 % | 0.4 % | 16.4 % |  |
+| H→ττ | 3. 3 × 3 + 1 (20 trees × depth 3) | 38.4 ± 0.6 | 94.7 ± 2.5 (1026) | 748 ± 234 | 38.4 ± 0.6 | 768 ± 252 | 0.932 | 44.5 % | 1.6 % | 0.3 % | 15.5 % | 7.6 / 8.0 / 18.8 (19.0) % |
+| H→ττ | 4. top + displaced top (20 trees × depth 3) | 39.0 ± 0.6 | 96.3 ± 2.7 (1282) | 755 ± 236 | 39.0 ± 0.6 | 800 ± 255 | 0.926 | 46.7 % | 2.0 % | 0.0 % | 16.2 % | 11.6 / 16.0 / 23.1 (23.3) % |
+| H→ττ | 3. 3 × 3 + 1 (50 trees × depth 4) | 38.4 ± 0.6 | 94.3 ± 2.7 (1053) | 755 ± 226 | 38.4 ± 0.6 | 778 ± 241 | 0.932 | 45.1 % | 1.7 % | 0.3 % | 15.4 % | 7.6 / 4.0 / 18.9 (19.3) % |
+| H→ττ | 4. top + displaced top (50 trees × depth 4) | 39.0 ± 0.6 | 96.4 ± 2.6 (1202) | 763 ± 236 | 39.0 ± 0.6 | 817 ± 243 | 0.928 | 49.5 % | 1.8 % | 0.0 % | 16.4 % | 12.2 / 8.0 / 24.4 (24.8) % |
+| combined | 1. top choice | 22.7 ± 1.2 | 93.2 ± 1.2 (1310) | 803 ± 72 | 38.5 ± 0.3 | 1733 ± 129 | 0.942 | 0.0 % | 0.0 % | 0.0 % | 20.8 % |  |
+| combined | 2. inner 3 × 3 | 21.4 ± 1.0 | 91.3 ± 1.2 (1037) | 523 ± 51 | 37.8 ± 0.3 | 1265 ± 100 | 0.935 | 34.1 % | 1.0 % | 0.4 % | 17.1 % |  |
+| combined | 3. 3 × 3 + 1 (20 trees × depth 3) | 21.3 ± 1.0 | 92.2 ± 1.1 (1110) | 511 ± 48 | 38.0 ± 0.3 | 1218 ± 101 | 0.931 | 45.4 % | 1.5 % | 0.3 % | 16.1 % | 7.5 / 7.0 / 16.5 (19.5) % |
+| combined | 4. top + displaced top (20 trees × depth 3) | 22.7 ± 1.2 | 94.2 ± 1.2 (1340) | 519 ± 53 | 38.6 ± 0.3 | 1295 ± 108 | 0.925 | 47.7 % | 1.8 % | 0.0 % | 16.8 % | 11.4 / 11.1 / 21.3 (24.7) % |
+| combined | 3. 3 × 3 + 1 (50 trees × depth 4) | 21.4 ± 1.0 | 91.9 ± 1.1 (1097) | 495 ± 47 | 37.9 ± 0.3 | 1208 ± 102 | 0.931 | 46.1 % | 1.5 % | 0.3 % | 16.1 % | 7.3 / 7.3 / 16.5 (19.7) % |
+| combined | 4. top + displaced top (50 trees × depth 4) | 22.6 ± 1.2 | 93.9 ± 1.2 (1256) | 515 ± 50 | 38.5 ± 0.3 | 1275 ± 107 | 0.927 | 50.7 % | 1.7 % | 0.0 % | 17.0 % | 12.2 / 11.8 / 22.2 (25.8) % |
+
+(seedlessRefit as in the first table.)
+
+Changes against chain 2 (prompt side 50 trees × depth 4), µm, the same columns:
+
+| chain | TTbar | H→ττ | combined |
+|---|---|---|---|
+| 1. top choice | +1.3 ± 0.7 / +1.8 ± 0.4 / +288 ± 43 / +0.7 ± 0.1 / +507 ± 77 | +0.3 ± 0.3 / +1.1 ± 1.1 / +350 ± 126 / +0.3 ± 0.3 / +362 ± 122 | +1.3 ± 0.7 / +1.8 ± 0.4 / +280 ± 41 / +0.6 ± 0.1 / +468 ± 71 |
+| 3. 3 × 3 + 1 (20 trees × depth 3) | −0.0 ± 0.3 / +0.5 ± 0.2 / +4 ± 16 / +0.1 ± 0.1 / −47 ± 35 | +0.1 ± 0.1 / +1.0 ± 0.6 / −52 ± 73 / +0.1 ± 0.1 / −96 ± 78 | −0.0 ± 0.3 / +0.8 ± 0.2 / −12 ± 16 / +0.1 ± 0.1 / −48 ± 32 |
+| 4. top + displaced top (20 trees × depth 3) | +1.4 ± 0.7 / +2.8 ± 0.4 / +8 ± 22 / +0.8 ± 0.1 / +29 ± 48 | +0.7 ± 0.3 / +2.6 ± 1.1 / −45 ± 78 / +0.7 ± 0.3 / −65 ± 78 | +1.3 ± 0.6 / +2.8 ± 0.4 / −3 ± 22 / +0.8 ± 0.1 / +29 ± 41 |
+| 3. 3 × 3 + 1 (50 trees × depth 4) | +0.1 ± 0.2 / +0.5 ± 0.2 / −17 ± 16 / +0.1 ± 0.1 / −61 ± 35 | +0.0 ± 0.1 / +0.6 ± 0.5 / −45 ± 63 / +0.0 ± 0.1 / −86 ± 66 | +0.0 ± 0.2 / +0.6 ± 0.2 / −28 ± 16 / +0.1 ± 0.1 / −58 ± 31 |
+| 4. top + displaced top (50 trees × depth 4) | +1.2 ± 0.7 / +2.4 ± 0.4 / +6 ± 20 / +0.6 ± 0.1 / −10 ± 51 | +0.7 ± 0.2 / +2.7 ± 1.1 / −37 ± 75 / +0.7 ± 0.2 / −47 ± 84 | +1.2 ± 0.6 / +2.5 ± 0.4 / −8 ± 19 / +0.6 ± 0.1 / +10 ± 40 |
+
+Chain 4 against chain 1 (50 trees × depth 4 prompt side): 20 trees × depth 3 displaced ranker, combined prompt z0
++1.0 ± 0.3 / b/c d0 +0.0 ± 0.3 / displaced d0 −284 ± 38 µm (TTbar prompt z0 +1.0 ± 0.3, H→ττ +1.5 ± 0.6);
+50 trees × depth 4: +0.7 ± 0.3 / −0.1 ± 0.4 / −288 ± 40 (TTbar +0.6 ± 0.3, H→ττ +1.6 ± 0.7).
+
+Full tables: `logs/dr_report_<ranker>_<size>.md`, `logs/dr_test_<ranker>_<size>.log`, `eval/dr_test_<ranker>_g_<size>.json`.
+
+### Verdicts against the pre-declared criteria
+
+(A) chain 3 against chain 2: TTbar b/c d0 and prompt z0 each ≤ +2 paired errors and ≤ +0.5 µm, H→ττ prompt z0
+≤ +2 paired errors, combined displaced d0 better by more than 2 paired errors. (B) chain 4 against chain 1: the same.
+(C) chain 4 against chain 2: TTbar b/c d0, TTbar and H→ττ prompt z0 each ≤ +1.0 µm, TTbar prompt z0 95 % width
+≤ 1.10 ×, combined displaced d0 not worse by more than 2 paired errors.
+
+| prompt side | displaced ranker | (A) 3 × 3 + 1 as an add-on | (B) chain 4 as an upgrade of the top choice | (C) chain 4 replacing the 3 × 3 |
+|---|---|---|---|---|
+| 50 trees × depth 3 | 20 trees × depth 3 | **not met**: TTbar prompt z0 +0.50 ± 0.20 (2.5 errors; 0.5 µm bound held); displaced −37 ± 17 met | **met**: −323 ± 39 displaced; prompt z0 −0.0 ± 0.4; b/c −0.1 ± 0.5 | **not met**: b/c +1.85, prompt z0 +2.50, H→ττ +3.98 µm, 95 % width 1.29 ×; displaced −12 ± 23 held |
+| 50 trees × depth 3 | 50 trees × depth 3 | **not met**: TTbar prompt z0 +0.42 ± 0.20 (2.1 errors); displaced −40 ± 19 met | not met: TTbar prompt z0 +0.72 ± 0.33 | **not met**: b/c +1.86, prompt z0 +3.27, H→ττ +3.58, 1.30 ×; displaced −26 ± 25 held |
+| 50 trees × depth 4 | 20 trees × depth 3 | not met: prompt z0 +0.53 ± 0.21; displaced −12 ± 16 | not met: TTbar prompt z0 +0.98 ± 0.35; H→ττ +1.51 ± 0.65 | not met: b/c +1.37, prompt z0 +2.81, H→ττ +2.62, 1.31 × |
+| 50 trees × depth 4 | 50 trees × depth 4 | not met: prompt z0 +0.51 ± 0.19; displaced −28 ± 16 | not met: TTbar prompt z0 +0.59 ± 0.30; H→ττ +1.63 ± 0.72 | not met: b/c +1.20, prompt z0 +2.42, H→ττ +2.74, 1.21 × |
+
+**Overall, as declared: "drop the 3 × 3" is not supported (C not met on any line); "3 × 3 + 1" is not supported (A
+not met on any line); chain 4 as an upgrade of the top-choice form is met on one line of four** (and it is the line
+with the cheaper displaced forest). Per-line verdicts: `eval/dr_verdict_<ranker>_g_<size>.json`. With 12 verdict
+lines, the one "met" is weaker evidence than it would be alone; the other three B lines gain as much displaced d0
+(−284 to −338 µm) and fail only on +0.6-1.0 µm of TTbar prompt z0.
+
+### Why chain 4 cannot replace the 3 × 3 [M; validation only, a diagnostic after the test quote, not pre-declared]
+
+The inner 2 × 2 (best / second on the two innermost used inner surfaces, no empty option) alone and with the
+displaced candidate at chain 4's frozen (t_d, P_d); combined validation set; no choice was made from it
+(`dranker.py extra`, `eval/dr_extra22_<ranker>_g_<size>_val.json`). Change against chain 2, µm (prompt z0 /
+b/c-daughter d0 / displaced d0):
+
+| prompt side | displaced ranker (t_d, P_d of chain 4) | chain 4 | inner 2 × 2 | inner 2 × 2 + displaced candidate |
+|---|---|---|---|---|
+| 50 trees × depth 3 | 20 trees × depth 3 (0.3, 30) | +2.4 ± 0.5 / +0.2 ± 0.8 / −14 ± 34 | +0.0 ± 0.3 / −1.0 ± 0.7 / +257 ± 48 | +0.5 ± 0.3 / −0.2 ± 0.6 / −40 ± 31 |
+| 50 trees × depth 3 | 50 trees × depth 3 (0.3, 16) | +2.8 ± 0.5 / +0.4 ± 0.9 / −50 ± 34 | the same | +1.2 ± 0.4 / +0.1 ± 0.7 / −67 ± 34 |
+| 50 trees × depth 4 | 20 trees × depth 3 (0.5, 50) | +1.8 ± 0.5 / +0.5 ± 0.9 / −49 ± 31 | −0.4 ± 0.3 / +0.2 ± 0.6 / +234 ± 51 | +0.3 ± 0.3 / +0.2 ± 0.6 / −67 ± 31 |
+| 50 trees × depth 4 | 50 trees × depth 4 (0.3, 30) | +1.4 ± 0.5 / +0.5 ± 0.9 / −64 ± 33 | the same | +0.4 ± 0.4 / +0.1 ± 0.6 / −77 ± 34 |
+
+- **The 3 × 3's two gains come from different options.** The second-best options (the 2 × 2) carry its prompt gain:
+  the 2 × 2 equals the 3 × 3 in prompt z0 and is 234-257 µm worse in displaced d0. The empty options carry its
+  displaced gain.
+- **The displaced candidate does the empty options' work, and more of it:** chain 4 leaves 48-60 % of wrong IL1
+  offers out (the 3 × 3: 34-36 %) and its displaced d0 equals the 3 × 3's; for the training class (displaced, not b/c)
+  it is 113 µm better (50 trees × depth 3 prompt side, combined test). It cannot repair a prompt track whose top
+  choice is wrong, because its own top choice is usually the same cluster (identical to the top choice for 53-74 %
+  of tracks on validation, and it ranks the own cluster first no more often than the prompt forests).
+- **The 2 × 2 plus the displaced candidate** comes within +0.3-0.5 µm of the 3 × 3 in prompt z0 at P_d 30-50
+  (+1.2 µm at P_d 16) and beats it by 40-77 µm in displaced d0, on validation, at about the same DSPs as chain 4
+  (cost table below). It is a candidate for a pre-declared test; it is not one here.
+
+### Cost per unit (2 pipelines) [E]
+
+Basis: the final tables (12 LUTs per trained split node, 24 forests per pipeline in slots 8 / 4 / 8 / 4; fits 10 k and
+a χ² n² + n per candidate at the largest pattern k = 8, n = 2k; coefficient sets of 80 fit and 136 χ² coefficients at
+18 bits; 360 MHz with each 240 MHz count × 1.5). The displaced forest LUTs are from the deployed trials' node counts
+[M nodes].
+
+| chain (prompt side 50 trees × depth 3) | displaced forests: LUTs | other LUTs (fit and choice; displaced top-1 and threshold) | DSPs, fits + χ² | coefficient UltraRAM (per pair of pipelines) | final fit and choice, clocks at 360 MHz | ranking round 2, clocks |
+|---|---|---|---|---|---|---|
+| 1. top choice | — | 5k | **160** (2 × 80: one fit, no χ²) | 40 | 15-18 | 20-23 |
+| 2. inner 3 × 3 | — | 10k | **2,220** | 110 | 33-41 | 20-23 |
+| 3. 3 × 3 + 1, 20 trees × depth 3 | **72k** | about 12k + 4-6k | **2,924** (+ 2 × (80 + 272)) | about 218 (+108) | 33-41 (argmin over 10, still 4 levels) | 20-23 (the displaced 17-21 runs beside) |
+| 3. 3 × 3 + 1, 50 trees × depth 3 | **161k** | the same | 2,924 | about 218 | 33-41 | 20-23 |
+| 4. top + displaced top, 20 trees × depth 3 | **72k** | about 8k + 4-6k | **1,408** (2 × (80 + 272 + 80 + 272)) | about 216 (two reads with χ² coefficients) | 27-33 (fit 10-12, χ² 7-8, choice 1-2 at 240 MHz) | 20-23 |
+| 4. top + displaced top, 50 trees × depth 3 | **161k** | the same | 1,408 | about 216 | 27-33 | 20-23 |
+| (diagnostic) inner 2 × 2 + displaced, 20 trees × depth 3 | 72k | about 9k + 4-6k | about 1,400 (2 × (348 + 352)) | about 216 | about 30-38 | 20-23 |
+
+With the 50 trees × depth 4 prompt side: displaced forests 72k (20 trees × depth 3) or **255k** (50 trees × depth 4);
+ranking round 2 21-24 clocks either way; DSPs, UltraRAM and the final-stage clocks as above.
+
+- **Displaced forest LUTs:** 12 × 2 pipelines × (8 × IL1 + 4 × IL2 + 8 × ID1 + 4 × ID2 split nodes):
+  20 trees × depth 3: 72,384 (beside 50 trees × depth 3) and 72,096 (beside 50 trees × depth 4); 50 trees × depth 3:
+  160,896; 50 trees × depth 4: 255,264. Lower than the prompt forests of the same size (80k / 196k / 381k): the small
+  training sample stops many splits.
+- **DSPs: why chain 4 saves about 810, not about 1,700.** Chain 1 needs no χ² (one candidate). As soon as there are two
+  candidates both need their χ², and at k = 8 each is a full quadratic form of 272 multiplications that shares nothing
+  with the other when the surface patterns differ (the displaced candidate's often does). So chain 4 = 2 × (80 + 272)
+  per pipeline = 704, 1,408 per unit, against 2,220. If the two candidates' patterns were forced equal, the outer block
+  could be shared (about −156 per pipeline, about 1,100 per unit), but then the displaced candidate could not leave a
+  surface empty, which is its whole effect. At the mean pattern (k = 3.7; not a design point) chain 4 is about 400.
+- **Units per board do not change** [E, from the final tables]: the recommended selection is bound by LUTs on both
+  devices. On the VP1802 (3 units on 4 interleaved pipelines) chain 4 instead of the 3 × 3 adds about 150k LUTs
+  (52-66 % instead of 48-61 %) and frees about 1,620 DSPs (36-42 % instead of 47-53 %): still 3 units, and 4 units
+  would need 77-95 % of the LUTs. On the VU13P (1 unit, 43-51 % LUTs) it is 47-56 %: still 1. The freed DSPs could
+  serve the network unpacked; they do not buy a unit.
+- **UltraRAM:** the final tables' 40 (top choice) is 20 words of 72 bits (80 fit coefficients) × 2 deep; one read with
+  the χ² coefficients is 54 words × 2 deep = 108. The 3 × 3's 110 is carried as given; it is about one such read,
+  while it makes four pattern reads per track, so it may be low by up to a factor of 4 (not re-derived here).
+  UltraRAM never binds (at most 31 % before; +108 is 4.2 % of a VP1802 and 8.4 % of a VU13P).
+- **Latency:** chain 4 is 6-8 clocks (17-22 ns) shorter than the 3 × 3, chain 3 the same as the 3 × 3; the displaced
+  forest never lengthens ranking round 2 (it is no deeper than the prompt forest beside it).
+
+### Recommendation on dropping the 3 × 3
+
+**Keep the inner 3 × 3 at price 100.** Chain 4 fails the declared replacement test on every line, by margins far
+outside the errors (TTbar prompt z0 +2.4 to +3.3 µm, b/c-daughter d0 +1.2 to +1.9 µm, prompt z0 95 % width 1.21-1.31
+×), and the DSP saving (about 810 per unit) buys no unit per board while it costs 72k LUTs. Adding the displaced
+candidate to the 3 × 3 (chain 3) buys about −40 µm of displaced d0 and about −100 to −130 µm for the training class on the
+50 trees × depth 3 prompt side, but at +0.4-0.5 µm of prompt z0 (just over the declared 2-error bound), +72-161k LUTs
+and +700 DSPs: not recommended on this evidence. For a selection that keeps the top choice (the lean one), chain 4 is
+the largest displaced gain measured so far at no prompt cost (one line met; the price study's conditional threshold
+gives a third of it for almost no hardware).
+
+### Choices for the physicist (each with the alternative)
+
+1. **The replacement tolerance.** Declared: +1.0 µm in b/c-daughter d0 and prompt z0, 95 % width at most 1.10 ×.
+   Measured: +1.2 to +3.3 µm and 1.21-1.31 ×. Chain 4 is the top choice for prompt tracks and the 3 × 3 for displaced
+   ones; accepting it means accepting the top choice's prompt z0 (+1.8 to +2.6 µm against the 3 × 3) for 810 DSPs per
+   unit that do not change the board count. If the board were DSP-bound (for example the network unpacked on the
+   VU13P), the trade would read differently.
+2. **The inner 2 × 2 plus the displaced candidate** (validation only, not pre-declared): close to the 3 × 3 in prompt
+   z0 (+0.3-0.5 µm at P_d 30-50), better in displaced d0 (−40 to −77 µm), about 1,400 DSPs per unit (as chain 4) and
+   72k LUTs. Your ruling of 2026-11-24 kept the 2 × 2 out because it has no empty option; the displaced candidate gives
+   it one. It needs its own pre-declared test. TTbar 9, 10 and H→ττ 5 have now been seen by two displacement studies;
+   H→ττ 7 and 8 are still clean but closed by the file rules: your decision.
+3. **3 × 3 + 1 for the recommended selection:** −40 ± 19 µm displaced d0 and −133 ± 36 µm for the training class
+   (50 trees × depth 3 displaced ranker) at +0.4 ± 0.2 µm prompt z0, +161k LUTs, +700 DSPs. Not met by 2.1 paired
+   errors on prompt z0; the 20 trees × depth 3 ranker gives −37 ± 17 µm for 72k LUTs. Alternative: leave it.
+4. **Chain 4 for the lean selection** (top choice): not run with the lean selection's 20 trees × depth 3 prompt chain
+   (about 10 minutes of jobs). Cost against the top choice: +72k LUTs, +1,248 DSPs, +12-15 clocks; the conditional
+   inner threshold of the price study costs about 50 LUTs for about a third of the gain.
+5. **b/c daughters excluded from the displaced training** (declared). Alternatives: include them as displaced (the
+   price study suggests it would cost b/c-daughter d0), or weight them (one more knob, on a validation set with 735
+   b/c daughters). Measured here: the displaced candidate wins for 12 % of b/c daughters in chain 4 and 7 % in chain 3,
+   with b/c-daughter d0 equal to the top choice's (chain 4) and to the 3 × 3's (chain 3) within ±0.1 µm.
+6. **Own price P_d** (declared, tuned): every pick took P_d 16-50, not 100. Without an own price the displaced
+   candidate adds nothing to the 3 × 3 (−5 to +8 µm), and chain 4 keeps a smaller gain (−302 to −343 µm against
+   chain 1 on validation) with better prompt z0 (−0.4 to −1.0 µm against chain 1).
+7. **Deployed trial:** the single best of 3 by validation log-loss (seed 1 in all four configurations). An average
+   of the best 3 would triple the forest LUTs; not tried.
+8. **The validation bound (+0.3 µm) was optimistic:** the picks' TTbar test prompt z0 cost came out at +0.4-0.5 µm
+   (chain 3) and up to +1.0 µm (chain 4 against chain 1, 50 trees × depth 4 prompt side), against +0.2-0.3 µm on
+   validation. A pick that is the minimum over 35 grid points inherits the validation set's noise (displaced d0
+   errors ±27-66 µm). A tighter bound (for example +0.1 µm) or a smaller grid would be the lesson for a next plan.
+9. **The cost basis:** the 3 × 3's carried 110 UltraRAM may be low (see above); the DSPs are worst-case (k = 8).
+
+### Deviations from the plan
+
+- **Minor, documented:** the plan's header first gave its writing time as 22:21-22:35; it was corrected to
+  22:16-22:22 before any training (the first frozen copy, with the wrong header and otherwise identical, was replaced
+  by `..._2222.md`). The 2 × 2 diagnostic after the test quote (validation only, not pre-declared, no choice made from
+  it). The training-class d0 line was declared as an extra line. Four `extra` runs stopped on an argument error (a
+  shell word-splitting slip) and were rerun.
+- **Material: none.** No test file entered a choice; the class, candidate, grids, rule and criteria are as written
+  before training; no truth and no track-MVA output as an input; the reference chains are unchanged (chains 1 and 2
+  equal the stored estimates).
+
+### Resources [M]
+
+- 46 guarded jobs (`run_guarded.py`: 1.4 GB kill, 12 GB disk floor, one at a time), none killed; the heavy-lane lock
+  was checked before every `dranker.py` start (it held a finished job of 2026-11-22, process gone). 3 threads
+  (xgboost `nthread` 3, `OMP_NUM_THREADS=3`).
+- Peaks: training 0.2-0.4 GB (3 s); the candidate fits 0.91-1.13 GB (69-90 s); tuning 0.76-0.84 GB (24 s); test
+  0.62-0.67 GB (5 s); everything else below 0.5 GB.
+- Internal disk free 23.4 → 23.3 GB (this study writes only to WDMac). Outputs on WDMac: 73 MB (`eval/dr_*`, 41 files)
+  + 2 MB (`models/dr_*`, 48 forests). Nothing deleted except the one superseded plan copy this study had made.
+
+### Files
+
+- Plan: `doc-archive/br-gbl/DISPLACED_RANKER_PLAN.md`; frozen copy `logs/DISPLACED_RANKER_PLAN_as_declared_2026-11-24_2222.md` on WDMac.
+- Code (`scratch_local/direct_regression_bdt/`): `dranker.py` (`look`, `train`, `select`, `cand`, `tune`, `test`,
+  `report`, `extra`), `run_dr_a.sh` (trials, selection, validation candidates), `run_dr_b.sh` (tuning),
+  `run_dr_c.sh` (test, once).
+- WDMac `models/`: `dr_<ranker>_g_slots8-4-8-4_d<D>n<N>s<S>_<surface>.ubj` (12 trials × 4 surfaces).
+- WDMac `eval/`: `dr_look_rkmx_out_d3_n50c_g.json`; `dr_<ranker>_g_slots8-4-8-4_d<D>n<N>s<S>_train.json`,
+  `..._d<D>n<N>_deployed.json`; `dr_cand_<ranker>_g_<size>_{val,test}.npz`; `dr_tune_<ranker>_g_<size>.json`;
+  `dr_test_<ranker>_g_<size>.json`; `dr_verdict_<ranker>_g_<size>.json`; `dr_extra22_<ranker>_g_<size>_val.json`.
+- WDMac `logs/`: `dr_a.log`, `dr_b.log`, `dr_c.log`, `dr_look_*.log`, `dr_train_*.log`, `dr_select_*.log`,
+  `dr_cand_*.log`, `dr_tune_*.log`, `dr_test_*.log`, `dr_report_*.md`, `dr_extra22_*_val.log`.
+- Ranker names: prompt 50 trees × depth 3 = `rkmx_out_d3_n50c`, 50 trees × depth 4 = `rkmx_out_d4_n50c`; sizes
+  `d3n20`, `d3n50`, `d4n50`.
 
 ## A leave-out price that depends on how displaced the track looks (2026-11-24, 21:29-22:05 CST)
 

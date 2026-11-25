@@ -5,6 +5,8 @@ study. The build plan (the header, section 0 items 1 and 4, sections 1-4 and 7-9
 the **emulation-only path**, by the physicist's ruling of 2026-11-24: no Vitis or Vivado build tools for now; only
 HLS, hls4ml and emulation.
 
+> **Input-track mismatch, flagged 2026-11-24 22:29 CST.** Every track-MVA number in this document (clean-track MVA, the five predicted widths, the start-radius output, the shared network's size and cost) comes from models trained on **seedlessRefit (Kalman refit) tracks**: the `_seedlessRefit` models. The BR-GBL board feeds its track MVAs BR-GBL tracks, so these numbers do not describe it. They stay here as the benchmark. The `_BRGBL` models (the track MVAs and the joint network with the five regressed parameters, trained on BR-GBL tracks) are being trained; their numbers will replace these where they describe the board. From now on every track MVA names its input tracks: `_BRGBL`, `_seedlessRefit`, `_OT`, `_OTextended`.
+
 What was run on this Mac:
 - Python API, version and model-structure checks, and one da4ml cost trace;
 - **two blocks emulated bit-accurately in C++** (clang++ with the open ap_fixed headers): the clean-track trees and
