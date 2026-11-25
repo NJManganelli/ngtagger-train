@@ -432,3 +432,20 @@ The headline tables then are in `logs/fu5_rkmx_out_d4_n50c.log` and `logs/fu5_rk
   Not renamed: verbatim quotes, the key tables, file/code names (cand22, dr22_*, x22, inner3x3 model dir, cells),
   grid-cell blocks in CLUSTER_PREPROCESSING.md, N = slots in TRANSFORMER_AND_CONDENSATION_LOOKUP.md, tree sizes,
   "TRUTH-ONLY" truth-leak markers of Parts A-C. Frozen WDMac plan copies untouched. Nothing running.
+
+## Update 2026-11-25 10:30 CST: outer skip in the final fit only; which clusters get dropped
+
+- Plan: COMBINATORICS_PLAN.md second addendum (09:55, before any number) and third addendum (10:15; the physicist's
+  16-fit request and the dropped-cluster study). Frozen copies logs/COMBINATORICS_PLAN_with_addendum{2_..._0955,3_..._1015}.md.
+- combi.py: variant refactored into gather / inner_sources / merged (outer-00 fits reproduce the stored ones exactly);
+  new commands finalskip, fscells, fsreport, dropfits, dropped, dropreport; runners run_finalskip.sh, run_dropped.sh.
+- Result (combined test): outer top or skip, never both, in the final fit only x inner top, second or skip (27 fits)
+  passes the rule on 4 columns: prompt z0 -1.6 +- 0.2, 95 % -381, prompt d0 -0.5, displaced -47 +- 19 um (63 % / 103 %
+  / 86 % of the step-1-rerun form's gains). The 36-fit form adds nothing. Outer and inner top or skip (16) final fit
+  only: 95 % width only. Cost [E]: +3,490 DSPs, +20k LUTs per unit; VP1802 3 units only at the lower estimate (2 else),
+  VU13P 1.
+- Dropped clusters: IL1 / IL2 other-particle top choice with own in slots (prompt), IL1 / IL2 no own (displaced); the
+  outer skip adds IL3 and ID3 / ID4 at |eta| 1.6-2.4. Flag: IL3 at |eta| 1.6-2.0 skipped 54 %, mostly own clusters.
+- Drag reading confirmed (inner candidates spoiled by the moved step 1; the outer second is as often own as the top).
+- The parallel agent (closed-form leave-one-out) reads eval/cmb_AAAA_OT_BRGBL_{val,test}_o<ab>.npz and
+  _finalskip.npz: names kept stable. Nothing running. WDMac 9.5 GB free.

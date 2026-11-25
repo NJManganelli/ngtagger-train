@@ -49,7 +49,25 @@ File and code names that still carry an old handle (kept, so that logs and froze
 - **Model directory:** `models_sep/brgbl_sep_*_inner3x3_*` (`SHARED_NETWORK.md`): networks trained on the tracks of
   inner top, second or skip.
 
-**Newest (2026-11-25, 07:13-10:00 CST): the full matrix of outer × inner options, with "top or skip" and the plain names**
+**Newest (2026-11-25, 09:45-10:30 CST): the outer skip in the final fit only, and which clusters get dropped** (section
+"The outer skip in the final fit only, and which clusters get dropped"):
+- **Outer "top or skip, never both" in the final fit only × inner "top, second or skip"** (27 final fits; step 1 and
+  the inner candidates as today) beats today's pairing beyond 2 paired errors on four columns and is worse on none:
+  prompt z0 −1.6 ± 0.2 µm, 95 % width −381 µm, prompt d0 −0.5 µm, displaced d0 −47 ± 19 µm. That is 63 % of the
+  step-1-rerun form's prompt z0 gain and all of its 95 % width gain.
+- **Its cost:** +3,490 DSPs and +20k LUTs per unit (no extra forests, fetch or store copies). The VU13P keeps 1 unit;
+  the VP1802 keeps 3 units only at the lower estimate, else 2, unless about 250 multiplications go into LUTs.
+- Outer and inner "top or skip" (16 fits) gains only the 95 % width in the final-fit-only form, at the same DSPs.
+- **Which clusters get dropped:**
+  - for the prompt gain, IL1, then IL2, at |η| 1.2-2.0, when the top choice is another particle's cluster with the own
+    cluster among the slots;
+  - for the displaced gain, IL1 and IL2 on tracks produced beyond them;
+  - the outer skip adds IL3 (prompt core) and ID3 / ID4 at |η| 1.6-2.4 (tails);
+  - IL3 at |η| 1.6-2.0 (the barrel end) is skipped 54 % of the time, mostly own clusters: flagged.
+- The drag reading of the section below is confirmed: the inner candidates, not the outer second, go wrong when step
+  1 is rerun.
+
+**Before it (2026-11-25, 07:13-10:00 CST): the full matrix of outer × inner options, with "top or skip" and the plain names**
 (section "Outer × inner combinatorics, and what the inner "top, second or skip" option catches"):
 - **Outer top or skip** (4) × **inner top, second or skip** (9) beats today's pairing (outer top × inner top, second or
   skip) beyond 2 paired errors on every column: prompt z0 −2.5 ± 0.3 µm, 95 % width −370 µm, b/c-daughter d0 −1.1 µm,
@@ -2745,6 +2763,478 @@ Same TTbar test tracks; "previous chain" = forests trained on TTbar only, coeffi
 - **H→ττ 7 and 8 remain untouched** and are the only clean files left; TTbar 9 and 10 and now H→ττ 5 have been
   looked at.
 
+## The outer skip in the final fit only, and which clusters get dropped (2026-11-25, 09:45-10:30 CST)
+
+The coordinator's go-ahead (09:45 CST) for the study recommended in the section below, and the physicist's additions
+(09:5x CST): "I need a clear idea of which clusters most often need to be dropped, and yes finish the top/skip x
+top/skip (16 fits)."
+
+- **Plan:** `COMBINATORICS_PLAN.md`, second addendum (written 09:55 CST, before any number) and third addendum (10:15
+  CST). Frozen copies: `logs/COMBINATORICS_PLAN_with_addendum2_2026-11-25_0955.md` and
+  `logs/COMBINATORICS_PLAN_with_addendum3_2026-11-25_1015.md`.
+- **Timing of the third addendum:** the physicist's additions reached me after the second addendum's numbers. The
+  16-fit pairing was already declared there and computed as declared; making it primary changes no number or rule.
+- Truth is used for evaluation only. The test files (TTbar 9, 10, H→ττ 5) made no choice; the validation files
+  (TTbar 8, H→ττ 4) only tuned the declared secondary price.
+
+**The form.** Step 1, the inner candidates, step 2 and the displaced ranker are today's (outer "top", 0.1 threshold).
+Only the final fit may leave out an outer surface of the outer pair: the two innermost outer surfaces, in the order
+IL3, IL4, ID3, ID4, where the step-1 top choice is above 0.1. The measured form of the section below reruns step 1
+and the inner search for each outer combination; it is called "with step 1 rerun" here.
+
+### Answer first
+
+1. **The outer skip survives in the final fit only, with inner "top, second or skip".** Combined test, change
+   against today's pairing (outer "top" × inner "top, second or skip"), ± paired error:
+
+   | pairing | final fits | prompt z0 core | prompt z0 95 % | b/c d0 | prompt d0 | displaced d0 |
+   |---|---|---|---|---|---|---|
+   | today | 9 | 92.1 µm | 1,194 µm | 21.9 µm | 38.2 µm | 554 µm |
+   | **outer "top or skip, never both", final fit only × inner "top, second or skip"** | **27** | **−1.6 ± 0.2** | **−381 ± 57** | −0.7 ± 0.4 | **−0.5 ± 0.1** | **−47 ± 19** |
+   | outer "top or skip", final fit only × inner "top, second or skip" | 36 | −1.6 ± 0.2 | −386 ± 57 | −0.7 ± 0.4 | −0.5 ± 0.1 | −47 ± 19 |
+   | outer "top or skip", final fit only × inner "top or skip" | 16 | +0.1 ± 0.4 | −358 ± 59 | +0.1 ± 0.5 | +0.2 ± 0.1 | −31 ± 22 |
+   | outer "top or skip", step 1 rerun × inner "top, second or skip" | 36 | −2.5 ± 0.3 | −370 ± 57 | −1.1 ± 0.5 | −0.7 ± 0.1 | −55 ± 20 |
+   | outer "top or skip", step 1 rerun × inner "top or skip" | 16 | −0.7 ± 0.4 | −354 ± 58 | −0.4 ± 0.5 | −0.0 ± 0.1 | −51 ± 25 |
+
+   - **The 27-fit pairing passes the declared rule** on four columns (prompt z0 core, 95 % width, prompt d0, displaced
+     d0) and is worse on none. TTbar and H→ττ agree (prompt z0 −1.5 ± 0.2 and −1.7 ± 0.5); so does validation
+     (−1.3 ± 0.3).
+   - **It keeps of the step-1-rerun form's gain:** 63 % of the prompt z0 core, all of the 95 % width (103 %), 86 % of
+     displaced d0, 62 % of prompt d0, 68 % of b/c d0.
+   - **Skipping both outer surfaces adds nothing** (36 against 27 fits: +0.0 ± 0.0 µm prompt z0, +5 ± 3 µm 95 % width,
+     0 µm displaced). The reduced form, declared before the numbers, is the one to take.
+   - **The 16-fit pairing (outer and inner "top or skip"),** primary at the physicist's request:
+     - final fit only, it gains the 95 % width only (−358 ± 59 µm) and passes the rule on that column alone. It
+       loses the inner second's prompt core gain (+1.7 ± 0.4 µm against the 36);
+     - with step 1 rerun, it passes on two columns (95 % width, displaced d0).
+     - Neither form is cheaper in DSPs than the final-fit-only 36 (next point).
+2. **Cost [E], per unit (2 pipelines), on the final tables' basis:**
+
+   | pairing | DSPs | LUTs | final fit and choice, clocks at 360 MHz | VP1802 units per board | VU13P units per board |
+   |---|---|---|---|---|---|
+   | today | 2,340 | 266k | 33-41 | 3 | 1 (2 at the lower estimates) |
+   | **outer "top or skip, never both", final fit only × inner "top, second or skip" (27)** | **5,830** | **286k** | **34-42** | **2; 3 at the lower estimate (96-102 % of the DSPs)** | **1 (2 only marginally at the lower estimates: 71 % LUTs)** |
+   | outer "top or skip", final fit only × inner "top, second or skip" (36) | 7,160 | 296k | 35-43 | 2 | 1 |
+   | outer "top or skip", final fit only × inner "top or skip" (16) | 7,160 | 274k | 32-40 | 2 | 1 |
+   | outer "top or skip", step 1 rerun × inner "top, second or skip" (36) | 9,360 | 1,064k | (4 parallel step 2) | 1 | 0 |
+   | outer "top or skip", step 1 rerun × inner "top or skip" (16) | 8,400 | 1,056k | (4 parallel step 2) | 1 | 0 |
+
+   - No extra forests, fetch or store copies in the final-fit-only forms. The DSPs grow with the number of surface
+     patterns (one coefficient set and one χ² each): 12 patterns for the 27-fit form, 16 for the others, 4 today.
+   - **The VP1802 becomes DSP-bound.** 3 units on 4 pipelines need 13,700-14,600 of its 14,352 DSPs. LUTs (49-62 %)
+     and UltraRAM do not bind.
+3. **Which clusters get dropped** (test, all matched tracks; the denominator is the tracks whose top choice has a
+   cluster on that surface):
+   - **The outer skips sit on IL3 and on the outer discs:** IL3 1.9 %, IL4 0.7 %, ID3 2.7 %, ID4 3.4 % of top choices
+     (final fit only × inner "top, second or skip"; the 27-fit form is within 0.3 points). The inner skips are IL1
+     2.4 %, IL2 2.0 %, ID1 2.0 %, ID2 1.4 % (today 2.8, 2.6, 2.9, 2.2 %).
+   - **Skips grow with |η|, and with production radius.** Displaced tracks produced beyond 5 cm skip IL1 34 %, IL2
+     28 %, ID1 24 % and IL3 12 %; prompt tracks skip 0.6-2.8 % per surface.
+   - **What the skipped top choice was differs by surface:**
+     - on ID3 and ID4 it is mostly another particle's cluster while the own cluster is among the slots (41 % and 58 %);
+     - on IL1 it is mostly a surface with no own cluster (42 %);
+     - on IL3 it is half the time the own cluster (50 %).
+   - **The ranking, outer skip against today** (the 36's gain; contributions to the change in today's width):
+     - **prompt z0 core (−1.6 µm in all):** IL3 carries about 1.0 µm, mostly at |η| 0.8-1.6, whether its top choice
+       was own (−0.47), another particle's with the own cluster in the slots (−0.32) or with no own cluster (−0.20);
+     - **prompt z0 95 % width (−386 µm):** ID4 with another particle's cluster on top and the own cluster in the slots
+       (−107, of which −90 at |η| 2.0-2.4); IL3 with no own cluster (−92); ID3 the same as ID4 (−68, mostly |η|
+       1.6-2.0);
+     - **displaced d0 (−47 µm):** IL3 with no own cluster (−21).
+   - **The ranking, every skip against the top on every surface** (outer and inner "top or skip", final fit only; in
+     all −2.4 µm prompt z0, −839 µm 95 %, −343 µm displaced d0):
+     - **prompt:** IL1 with another particle's cluster on top and the own cluster in the slots, at |η| 1.2-2.0
+       (−0.68 µm core, −413 µm 95 %); then IL2 the same (−0.45 µm core);
+     - **displaced:** IL1 with no own cluster (−159 µm), i.e. tracks produced beyond IL1.
+   - **The truth view:**
+     - the top choice is not the own cluster for 1-9 % of top choices: least on IL4 (1.3 %), most on ID4 (8.9 %);
+     - leaving out a top choice that is not own brings the fit closer to the truth in 45-83 % of cases (IL1 with the
+       own cluster in the slots: 83 %);
+     - leaving out an own one does so in 27 % (IL1) to 49 %;
+     - with the true own clusters on every surface, leaving one out is closer in 27-49 %, median change ≥ 0. Own
+       clusters do not hurt on average, so a "merged" own cluster is not a visible effect. (It cannot be separated
+       here: each cluster carries one particle index.)
+   - **One anomaly, flagged and not checked:** IL3 at |η| 1.6-2.0, the end of the barrel layer (190 test tracks). The
+     selection skips it 54 % of the time (59 % on validation, 50 of 57 own clusters). Yet leaving it out brings the fit
+     closer to the truth in only 38 %. Its χ² is large there, which points to a mis-modelled measurement error or
+     ladder-bit radius at the barrel end.
+4. **The drag reading of the section below is confirmed, with a correction.**
+   - Outer "top or second" in the final fit only beats outer "top or second" with step 1 rerun by 1.9 ± 0.3 µm
+     prompt z0, 498 ± 95 µm 95 % width and 61 ± 23 µm displaced d0. It also beats today (−1.4 ± 0.2 µm).
+   - On the 12.7 % of prompt tracks where the step-1-rerun form keeps an outer second, that second is own 87.0 % of
+     the time (today's top there: 88.1 %), so it is not mostly wrong.
+   - What goes wrong is the inner side: the inner top candidate after the moved step 1 is own 85.9 % against 91.3 %,
+     and the kept inner clusters 84.7 % against 87.8 %.
+   - In the final fit only, the kept outer second is own 96.5 % (top 88.6 %).
+5. **Coefficient tables:**
+   - Every pattern the outer skips create gets a fixed set. For most tracks it is a set computed from the model:
+     59-94 % of the tracks of each outer-skip combination fall in bins with fewer than 20 training tracks (33 % for
+     the combination that also skips both inner surfaces, where many tracks have no surface left).
+   - This is the same fallback that serves today's inner skips (72-88 %) and 20.1 % of today's top-choice fits. On the
+     kept fits, 21.2 % of tracks use a model-computed set, against 20.7 % today.
+   - The model was fitted on the training files, so no set uses validation or test data; no table was rebuilt.
+
+### The decision for the physicist
+
+**Does this replace today's selection?** On resolution, yes: outer "top or skip, never both" in the final fit only ×
+inner "top, second or skip" (27 final fits) meets the declared rule on four columns, and no column is worse.
+
+**At what cost [E]:**
+- +3,490 DSPs and +20k LUTs per unit (5,830 against 2,340 DSPs), +1 clock, 299 against 143 coefficient UltraRAM per
+  pair of pipelines;
+- VU13P: 1 unit per board, as today; the lower-estimate 2 units would now need 71 % of the LUTs, just over the 70 %
+  guide;
+- VP1802: 3 units per board only at the lower estimate; at the upper estimate the DSPs bind, and that means 2 units
+  and 81 boards instead of 54.
+
+**My recommendation:** adopt it as the new baseline, with the VP1802 DSP margin as an open item. At the upper
+estimate 3 units are about 230 DSPs over. Two ways to close that, neither estimated carefully:
+- build about 250 of the multiplications in LUTs: very roughly 0.1M LUTs, 3 points of the device, against 8-21
+  points of LUT headroom at 3 units;
+- a cheaper χ² arithmetic for a surface left out of the full fit.
+
+**Alternatives:**
+- keep today's selection;
+- take the 36-fit form: no better, and 1,330 more DSPs.
+
+### What was built
+
+- `combi.py finalskip`: today's step 1, candidate rebuild and scoring, as for the outer top-only combination (the 9
+  inner fits reproduce the stored ones exactly). Then the final fit for 7 outer combinations × 9 inner = 63 fits per
+  track:
+  - outer combinations `00`, `02`, `20`, `22` ("top or skip");
+  - outer combinations `01`, `10`, `11` (the diagnostic "top or second").
+  Each fit also records which coefficient sets it addresses and which tracks sit on a model-computed set.
+- `fscells`: the picks (χ² + 100 × skips by choice), the evaluation (200 event-bootstrap draws, paired), the declared
+  secondary (validation first), the mechanism check and the drag check.
+- `dropfits`: the top choice on every surface and the true own clusters on every surface, each refitted without each
+  surface (18 fits).
+- `dropped`: the skip shares, what each skipped cluster was, the truth view and the rankings.
+- Runners: `run_finalskip.sh`, `run_dropped.sh`, through `lane_run.sh`.
+
+### Results, combined test [M]
+
+Value, and change against today ± paired error, µm:
+
+| pairing | prompt z0 core | prompt z0 95 % | b/c d0 | prompt d0 | displaced d0 | displaced, not b/c, d0 |
+|---|---|---|---|---|---|---|
+| today: outer top × inner top, second or skip | 92.1 | 1194 | 21.9 | 38.2 | 554 | 1372 |
+| outer top or skip, never both, in the final fit only × inner top, second or skip | 90.6 (−1.6 ± 0.2) | 813 (−381 ± 57) | 21.1 (−0.7 ± 0.4) | 37.7 (−0.5 ± 0.1) | 507 (−47 ± 19) | 1262 (−109 ± 37) |
+| outer top or skip in the final fit only × inner top, second or skip | 90.6 (−1.6 ± 0.2) | 808 (−386 ± 57) | 21.1 (−0.7 ± 0.4) | 37.7 (−0.5 ± 0.1) | 507 (−47 ± 19) | 1266 (−106 ± 37) |
+| outer top or skip in the final fit only × inner top or skip | 92.3 (+0.1 ± 0.4) | 836 (−358 ± 59) | 21.9 (+0.1 ± 0.5) | 38.4 (+0.2 ± 0.1) | 523 (−31 ± 22) | 1280 (−92 ± 46) |
+| outer top or second in the final fit only × inner top, second or skip (diagnostic) | 90.8 (−1.4 ± 0.2) | 872 (−323 ± 54) | 21.2 (−0.7 ± 0.3) | 37.9 (−0.3 ± 0.1) | 527 (−27 ± 15) | 1306 (−66 ± 30) |
+| outer top or skip with step 1 rerun × inner top, second or skip | 89.7 (−2.5 ± 0.3) | 825 (−370 ± 57) | 20.8 (−1.1 ± 0.5) | 37.5 (−0.7 ± 0.1) | 499 (−55 ± 20) | 1230 (−141 ± 43) |
+| outer top or skip with step 1 rerun × inner top or skip | 91.4 (−0.7 ± 0.4) | 840 (−354 ± 58) | 21.4 (−0.4 ± 0.5) | 38.1 (−0.0 ± 0.1) | 503 (−51 ± 25) | 1258 (−113 ± 55) |
+| outer top or second with step 1 rerun × inner top, second or skip | 92.7 (+0.5 ± 0.3) | 1369 (+175 ± 81) | 21.4 (−0.5 ± 0.5) | 38.3 (+0.1 ± 0.1) | 589 (+34 ± 22) | 1452 (+80 ± 46) |
+| seedlessRefit | 89.8 | 1492 | 19.8 | 36.4 | 418 | 1040 |
+
+- Prompt 1/R, φ0 and tan λ cores: the final-fit-only 27 and 36 improve all three (1/R −0.08 × 10⁻⁵ /cm, φ0 −0.02
+  mrad, tan λ −0.07 × 10⁻³, each beyond 5 paired errors), like the step-1-rerun form.
+- Own-cluster fractions (27-fit form against today): outer own kept 0.958 against 0.964; kept outer not own 0.027
+  against 0.039; inner unchanged. χ² tail (p < 1 %) 15.7 % against 17.3 %.
+- **Against the step-1-rerun form, same inner option** (option minus that form; combined test):
+  - 27 against step-1-rerun 36: +0.9 ± 0.2 µm prompt z0, −12 ± 12 µm 95 %, +0.3 ± 0.3 µm b/c d0, +0.3 ± 0.1 µm
+    prompt d0, +8 ± 13 µm displaced d0;
+  - final-fit-only 16 against step-1-rerun 16: +0.8 ± 0.2, −4 ± 12, +0.5 ± 0.4, +0.2 ± 0.1, +20 ± 14.
+- **Per sample (change against today), the 27-fit form:**
+  - TTbar: prompt z0 −1.5 ± 0.2, 95 % −409 ± 66, b/c −0.7 ± 0.4, prompt d0 −0.4 ± 0.1, displaced −52 ± 20;
+  - H→ττ: −1.7 ± 0.5, −381 ± 131, prompt d0 −0.5 ± 0.2, displaced −89 ± 96 (25 b/c daughters, no width).
+- All tables, both samples and the secondary: `eval/cmb_AAAA_OT_BRGBL_finalskip_report.md`.
+
+### Against the declared rule [M]
+
+Better than today beyond 2 paired errors on one of the five columns, worse beyond 2 on none; combined test:
+
+| pairing | better beyond 2 errors | worse beyond 2 errors | changes the recommendation |
+|---|---|---|---|
+| outer top or skip, never both, in the final fit only × inner top, second or skip | prompt z0 core, 95 %, displaced d0, prompt d0 | — | **yes** |
+| outer top or skip in the final fit only × inner top, second or skip | prompt z0 core, 95 %, displaced d0, prompt d0 | — | **yes** |
+| outer top or skip in the final fit only × inner top or skip | prompt z0 95 % | — | **yes** (one column) |
+| outer top or skip with step 1 rerun × inner top or skip (from the section below) | prompt z0 95 %, displaced d0 | — | yes (two columns) |
+
+**Secondary (one price per option, tuned on validation):** all three final-fit-only options keep 100 (admissible 100
+and 200; 200 gives up 30-40 µm of displaced d0 on validation).
+
+### Which clusters get dropped [M; truth for evaluation only]
+
+The denominator is the tracks whose top choice has a cluster on that surface:
+- outer surfaces: the step-1 top choice (≥ 0.1);
+- inner surfaces: the inner top choice after the kept outer combination's step 1.
+A skip means the kept fit has no cluster there. All counts are for matched test tracks.
+
+**Skip share per surface** (skips in brackets):
+
+| selection | tracks with any skip | IL1 | IL2 | IL3 | IL4 | ID1 | ID2 | ID3 | ID4 |
+|---|---|---|---|---|---|---|---|---|---|
+| today | 5.4 % | 2.8 % (1157) | 2.6 % (834) | — | — | 2.9 % (617) | 2.2 % (381) | — | — |
+| outer top or skip, step 1 rerun × inner top, second or skip | 6.6 % | 1.8 % (738) | 1.7 % (565) | 2.2 % (542) | 0.9 % (172) | 1.4 % (291) | 0.8 % (132) | 3.8 % (517) | 3.8 % (358) |
+| outer top or skip, step 1 rerun × inner top or skip | 7.8 % | 2.7 % (1088) | 2.3 % (760) | 2.2 % (550) | 0.9 % (177) | 1.6 % (342) | 0.9 % (148) | 3.9 % (529) | 4.0 % (375) |
+| outer top or skip, final fit only × inner top, second or skip | 6.5 % | 2.4 % (971) | 2.0 % (651) | 1.9 % (463) | 0.7 % (141) | 2.0 % (422) | 1.4 % (246) | 2.7 % (367) | 3.4 % (322) |
+| outer top or skip, final fit only × inner top or skip | 7.7 % | 3.4 % (1373) | 2.7 % (867) | 1.8 % (452) | 0.7 % (139) | 2.3 % (495) | 1.6 % (287) | 2.7 % (367) | 3.3 % (306) |
+| outer top or skip, never both, final fit only × inner top, second or skip | 6.5 % | 2.4 % (986) | 2.0 % (651) | 1.9 % (461) | 0.7 % (141) | 2.1 % (437) | 1.5 % (258) | 2.5 % (347) | 3.1 % (291) |
+
+**By class, outer "top or skip" in the final fit only × inner "top, second or skip":**
+
+| class | IL1 | IL2 | IL3 | IL4 | ID1 | ID2 | ID3 | ID4 |
+|---|---|---|---|---|---|---|---|---|
+| prompt | 1.6 % | 1.6 % | 1.6 % | 0.6 % | 1.1 % | 0.7 % | 1.9 % | 2.8 % |
+| b/c daughters | 3.6 % | 1.6 % | 3.1 % | 2.3 % | 1.9 % | 0.8 % | 2.0 % | 3.0 % |
+| displaced, not b/c, 1-5 mm | 1.5 % | 0.4 % | 2.0 % | 0.6 % | 1.1 % | 0.0 % | 1.6 % | 4.0 % |
+| displaced, not b/c, 5-20 mm | 3.9 % | 3.8 % | 1.4 % | 0.0 % | 2.1 % | 0.8 % | 1.1 % | 3.8 % |
+| displaced, not b/c, 2-5 cm | 20.0 % | 2.5 % | 1.9 % | 0.4 % | 4.4 % | 2.1 % | 3.3 % | 4.8 % |
+| displaced, not b/c, beyond 5 cm | 33.9 % | 27.5 % | 11.5 % | 4.0 % | 23.6 % | 16.6 % | 17.1 % | 12.5 % |
+
+**By |η| of the OT track, the same selection** (— = no top choice there):
+
+| \|η\| | IL1 | IL2 | IL3 | IL4 | ID1 | ID2 | ID3 | ID4 |
+|---|---|---|---|---|---|---|---|---|
+| 0.0-0.4 | 0.6 % | 0.5 % | 0.7 % | 0.4 % | — | — | — | — |
+| 0.4-0.8 | 1.2 % | 0.6 % | 0.8 % | 0.6 % | 0.0 % | — | — | — |
+| 0.8-1.2 | 1.8 % | 1.2 % | 1.5 % | 1.1 % | 0.6 % | 0.0 % | — | — |
+| 1.2-1.6 | 3.9 % | 3.2 % | 4.1 % | 3.3 % | 1.4 % | 0.8 % | 0.0 % | — |
+| 1.6-2.0 | 3.8 % | 5.1 % | **54.2 %** (104 of 192) | — | 1.6 % | 0.8 % | 2.6 % | 1.4 % |
+| 2.0-2.4 | 3.1 % | 5.5 % | — | — | 2.9 % | 2.2 % | 2.7 % | 3.9 % |
+| above 2.4 | 3.7 % | (1 track) | — | — | 3.4 % | 2.8 % | 4.7 % | 4.3 % |
+
+**By pT:** slightly more skips above 10 GeV (IL1 4.2 %, IL3 3.8 %, IL4 3.2 %, ID3 4.7 %) than below 3 GeV (2.3, 1.8,
+0.6, 2.6 %).
+
+**What the skipped top choices were** (same selection; counts in the order: own / another particle's with the own
+cluster in the slots / another particle's with the own cluster on the surface but not in the slots / no own cluster
+on the surface):
+
+| | IL1 | IL2 | IL3 | IL4 | ID1 | ID2 | ID3 | ID4 |
+|---|---|---|---|---|---|---|---|---|
+| today | 412 / 119 / 202 / 424 | 434 / 49 / 116 / 235 | — | — | 248 / 70 / 113 / 186 | 99 / 42 / 101 / 139 | — | — |
+| outer top or skip, final fit only × inner top, second or skip | 266 / 99 / 200 / 406 | 289 / 28 / 105 / 229 | 233 / 63 / 19 / 148 | 49 / 19 / 7 / 66 | 114 / 50 / 94 / 164 | 24 / 27 / 80 / 115 | 91 / 150 / 34 / 92 | 48 / 188 / 33 / 53 |
+| outer top or skip, final fit only × inner top or skip | 327 / 351 / 219 / 476 | 331 / 186 / 111 / 239 | 240 / 58 / 18 / 136 | 50 / 19 / 4 / 66 | 134 / 69 / 105 / 187 | 29 / 53 / 83 / 122 | 97 / 142 / 36 / 92 | 46 / 178 / 29 / 53 |
+| outer top or skip, step 1 rerun × inner top, second or skip | 232 / 87 / 122 / 297 | 270 / 24 / 85 / 186 | 259 / 71 / 37 / 175 | 68 / 35 / 12 / 57 | 109 / 37 / 50 / 95 | 29 / 18 / 31 / 54 | 191 / 149 / 53 / 124 | 79 / 186 / 28 / 65 |
+
+- **On ID3 and ID4** the skipped top choice is mostly another particle's cluster with the own cluster among the slots
+  (41 %, 58 %). A second choice there would often have been right, which fits the gain of the diagnostic outer "top
+  or second" in the final fit only.
+- **On IL3** half are own clusters. They are concentrated at |η| 1.2-2.0 and dominated by the barrel-end anomaly
+  (IL3 at |η| 1.6-2.0).
+- **The step-1-rerun form skips own ID3 clusters twice as often as the final-fit-only form** (191 against 91).
+
+**Truth view** (top choice on every surface, refitted without each surface; class column: z0 for prompt tracks, d0
+otherwise; all matched tracks):
+
+| surface | top choices | top choice not own (prompt) | leaving the top choice out is closer to the truth: own / another's, own in slots / another's, own not in slots / no own | true own clusters: leaving one out is closer (median change of the residual) |
+|---|---|---|---|---|
+| IL1 | 40,929 | 5.3 % (3.2 %) | 27 % / 83 % / 60 % / 70 % | 27 % (+38 µm) |
+| IL2 | 32,687 | 3.1 % (1.9 %) | 43 % / 79 % / 63 % / 65 % | 43 % (+1.5 µm) |
+| IL3 | 24,800 | 2.7 % (1.8 %) | 47 % / 65 % / 50 % / 70 % | 47 % (+0.3 µm) |
+| IL4 | 19,611 | 1.3 % (0.9 %) | 49 % / 75 % / 63 % / 72 % | 48 % (+0.1 µm) |
+| ID1 | 21,300 | 4.3 % (2.0 %) | 49 % / 64 % / 55 % / 61 % | 49 % (+0.1 µm) |
+| ID2 | 17,504 | 5.1 % (2.4 %) | 48 % / 58 % / 46 % / 55 % | 48 % (+0.3 µm) |
+| ID3 | 13,609 | 6.1 % (3.0 %) | 45 % / 53 % / 50 % / 51 % | 45 % (+2.0 µm) |
+| ID4 | 9,349 | 8.9 % (4.7 %) | 47 % / 56 % / 44 % / 45 % | 47 % (+1.6 µm) |
+
+- Not-own top choices are the ones whose removal helps, most clearly on the barrel layers (50-83 %). On the discs it
+  is closer to a coin toss (44-64 %).
+- Own clusters do not hurt on average, neither the top choice nor the true cluster (leaving one out is closer in
+  27-49 %, median change ≥ 0). By |η| this holds in every bin with more than 100 tracks (22-52 %, IL1 lowest).
+- **IL3 at |η| 1.6-2.0** (190 tracks): top choice not own 7.4 %, leaving it out closer in 38 %. Yet the selection
+  skips it 54 %. A large χ² from correctly assigned clusters there points to the tables or the measurement error at
+  the barrel end (not checked; see the answer).
+
+**Ranking: which skips carry the gain** (contribution = the change of the reference's width when only that group's
+tracks take the option's estimate; groups by skipped surface and what the skipped cluster was; test):
+
+- **Every skip, against the top on every surface** (outer and inner "top or skip", final fit only; in all prompt z0
+  −2.41 µm, 95 % −839 µm, displaced d0 −343 µm):
+
+  | group | tracks | prompt z0 core | prompt z0 95 % | displaced d0 |
+  |---|---|---|---|---|
+  | IL1, another particle's cluster, own in the slots | 292 | −0.68 | −413 | −12 |
+  | IL2, another particle's cluster, own in the slots | 143 | −0.45 | −107 | −11 |
+  | IL1, no own cluster | 363 | −0.41 | −175 | −159 |
+  | IL2, no own cluster | 169 | −0.31 | −66 | −37 |
+  | IL3, another particle's cluster, own in the slots | 51 | −0.18 | −17 | −4.5 |
+  | IL3, no own cluster | 107 | −0.17 | −99 | −8 |
+  | IL1, another particle's cluster, own not in the slots | 99 | −0.12 | −125 | 0 |
+  | IL1 and IL2, no own cluster | 36 | 0.00 | 0 | −23 |
+  | ID1, no own cluster | 120 | 0.00 | 0 | −22 |
+
+  With |η|: IL1 with another particle's cluster at |η| 1.2-1.6 and 1.6-2.0 gives −0.30 and −0.23 µm core and −217
+  and −177 µm 95 %. IL1 with no own cluster at |η| 0.8-2.4 gives −24 to −50 µm displaced d0 per bin.
+- **The outer skip, against today** (outer "top or skip" in the final fit only × inner "top, second or skip"; in all
+  −1.58 µm, −386 µm, −47 µm):
+
+  | group | tracks | prompt z0 core | prompt z0 95 % | displaced d0 |
+  |---|---|---|---|---|
+  | IL3, own cluster | 217 | −0.47 | −56 | +3 |
+  | IL3, another particle's cluster, own in the slots | 63 | −0.32 | −45 | −7 |
+  | IL3, no own cluster | 138 | −0.20 | −92 | −21 |
+  | ID4, another particle's cluster, own in the slots | 168 | −0.12 | −107 | −1 |
+  | IL4, no own cluster | 60 | −0.12 | −50 | −7 |
+  | IL4, own cluster | 45 | −0.11 | −6 | 0 |
+  | ID3, another particle's cluster, own in the slots | 128 | 0.00 | −68 | −11 |
+
+  With |η|: IL3 own at |η| 1.2-1.6 (−0.26 µm core); ID4 with another particle's cluster at |η| 2.0-2.4 (−90 µm 95 %);
+  ID3 the same at |η| 1.6-2.0 (−49 µm 95 %).
+- **Today's inner skips, against inner "top or second"** (today's +0.2 µm prompt, −281 µm displaced): IL1 with no
+  own cluster (−162 µm displaced), IL2 (−46), ID2 (−36), ID1 (−31).
+- Validation gives the same order (every skip: IL1 then IL2 with another particle's cluster on top; outer skip: IL3
+  first).
+
+**In plain words:**
+- most of the prompt gain from skipping is the first barrel layers (IL1, then IL2) at |η| 1.2-2.0 when the ranker's
+  top choice is another particle's cluster while the own one is among the slots;
+- most of the displaced gain is IL1 and IL2 on tracks produced beyond them;
+- the outer skip adds IL3 (|η| 0.8-2.0; half of it on own clusters at the barrel end) for the prompt core, and ID4 and
+  ID3 in the forward region (|η| 1.6-2.4, another particle's cluster on top) for the tails.
+
+### Mechanism of the outer skip and the drag check [M]
+
+**Outer skip kept** (27-fit form; combined test): prompt 2.2 % of tracks, b/c daughters 4.1 %, displaced not b/c
+7.9 % (beyond 5 cm 11.0 %).
+- The skipped outer cluster was the track's own in 40 % (prompt), 32 % (b/c) and 11 % (displaced not b/c). For the
+  top outer choices on the pair as a whole the shares are 97.8 %, 96.2 % and 70.4 %.
+- The step-1-rerun form skips more often (prompt 2.6 %, displaced not b/c 11.7 %) and more own clusters (44 % of the
+  prompt skips).
+
+**Fixes and breaks against today** (27-fit form; tracks whose estimate differs, a fix is closer to the truth;
+contributions to today's width):
+
+| column | differ | fixes / breaks | core: all / fixes / breaks | 95 %: all / fixes / breaks | an own outer cluster skipped: tracks, core, 95 % | only not-own outer clusters skipped: the same |
+|---|---|---|---|---|---|---|
+| prompt z0 | 907 of 40,936 | 713 / 194 | −1.55 / −1.73 / +0.22 | −381 / −391 / +23 | 359, −0.68, −73 | 548, −1.00, −337 |
+| b/c d0 | 59 of 1,454 | 49 / 10 | −0.71 / −0.75 / −0.03 | −187 / −195 / +38 | 19, −0.31, −2 | 40, −0.55, −123 |
+| displaced d0 | 333 of 4,780 | 223 / 110 | −47 / −69 / +22 | −274 / −344 / +185 | 48, −3, −42 | 285, −43, −254 |
+
+- Only tracks with an outer skip differ from today: when no outer skip is kept, the inner choice is today's.
+- With inner "top or skip" (16) instead, 5,670 prompt tracks differ, 2,885 fixes against 2,785 breaks. The inner
+  side then loses the second choice (+1.54 µm core on the tracks with no outer skip).
+
+**The drag check** (combined test):
+
+| form | prompt tracks with an outer second kept | own share: kept outer second / today's top there | inner own kept: this form / today | inner top candidate own: this form's step 1 / today's |
+|---|---|---|---|---|
+| outer top or second with step 1 rerun × inner top, second or skip | 5,206 (12.7 %) | 87.0 / 88.1 % | 84.7 / 87.8 % | 85.9 / 91.3 % |
+| outer top or second in the final fit only × inner top, second or skip | 4,569 (11.2 %) | 96.5 / 88.6 % | 91.6 / 89.0 % | (today's candidates) |
+
+- With step 1 rerun, the χ² picks a second outer cluster no better than the top. The moved step-1 track then finds
+  worse inner candidates, and those tracks add +0.52 µm and +175 µm to today's prompt z0 widths.
+- With the inner candidates fixed, the same option picks own seconds and gains (−1.38 µm, −323 µm).
+- The section below said the second-choice outer cluster was "wrong but self-consistent". The outer second is not
+  mostly wrong; the inner candidates are what the move spoils.
+
+### Coefficient tables [M counts, E memory]
+
+| pairing | tracks whose kept fit uses a model-computed set | pattern classes | sets addressed, one memory per class (model-computed) | sets as one memory (model-computed), Mbit | UltraRAM per pair of pipelines [E] |
+|---|---|---|---|---|---|
+| today | 20.7 % | 4 | 11,162 (10,046) | 6,830 (5,915), 6.1 | 143 (110 carried in the budget) |
+| outer top or skip, never both, final fit only × inner top, second or skip | 21.2 % | 12 | 24,300 (22,544) | 8,137 (7,222), 7.3 | 299 |
+| outer top or skip, final fit only × inner top, second or skip | 21.2 % | 16 | 27,249 (25,337) | 8,237 (7,322), 7.3 | 352 |
+| outer top or skip, final fit only × inner top or skip | 21.6 % | 16 | 26,968 (25,056) | 8,194 (7,279), 7.3 | 352 |
+
+- Sets addressed on validation and test together: a lower bound for what hardware must hold.
+- Memory: 10 k fit and k (2 k + 1) χ² numbers of 18 bits per set; UltraRAM = 72-bit words of the largest set of
+  the class × 4,096-deep blocks.
+- Per outer-skip combination, 59-94 % of the tracks sit on model-computed sets (33 % when both inner surfaces are
+  skipped too); today's inner skips 72-88 %; today's top choice 20.1 % (test).
+- The recount puts today's coefficient UltraRAM at 143, above the 110 carried in the budget (the budget already said
+  110 "may be low"). It never binds: 299 per pair of pipelines is 12 % of a VP1802 and 23 % of a VU13P.
+
+### Cost [E] and units per board [E]
+
+**DSPs, per pipeline, final fits and χ²** (largest pattern k = 8; one coefficient set and one χ² per surface
+pattern, shared within a pattern as for inner "top, second or skip"):
+- outer pattern with s outer surfaces left out: k = 8 − s, fits 40 k, χ² 4 n_o² + 12 n_o + 72 with n_o = 2 (k − 2);
+- one combination per pattern (inner "top or skip"): 10 k + (2 k)² + 2 k per pattern.
+
+| pairing | final fits | surface patterns | final fits and χ², per pipeline | DSPs per unit (with step 1 and projection) | added per unit | fit-logic LUTs per unit | final-choice levels | clocks at 360 MHz |
+|---|---|---|---|---|---|---|---|---|
+| today | 9 | 4 | 1,112 (1,110 carried) | 2,344 | — | 10k | 4 | 33-41 |
+| outer top or skip, never both, final fit only × inner top, second or skip | 27 | 12 | 2,856 | 5,832 | +3,488 | 30k | 5 | 34-42 |
+| outer top or skip, final fit only × inner top, second or skip | 36 | 16 | 3,520 | 7,160 | +4,816 | 40k | 6 | 35-43 |
+| outer top or skip, final fit only × inner top or skip | 16 | 16 | 3,520 | 7,160 | +4,816 | 18k | 4 | 32-40 (no second-best selection) |
+
+- The fit-logic LUTs scale today's 10k with the number of fits (rough).
+- The step-1-rerun forms, from the section below: 9,360 DSPs and 1,064k LUTs (36), 8,400 and 1,056k (16), with 4
+  step-2 instances and 4 store read copies.
+- The 16-fit forms are not cheaper than the 36 in DSPs on this count. The 16 patterns each need their own set and χ²
+  whether they hold one combination or four.
+
+**Units per board** (the consolidated budget's recommended unit: VP1802 745-887k LUTs, 3,361-3,733 DSPs; 3 units on
+4 interleaved pipelines 48-61 % LUTs, 47-53 % DSPs; VU13P 1 unit, 2 on 3 pipelines at the lower estimates; LUTs to
+70 %, DSPs to 100 %; the added DSPs are per pipeline):
+
+| device | pairing | 3 units on 4 pipelines | 2 units on 3 pipelines | 1 unit | units per board | boards (162 units) |
+|---|---|---|---|---|---|---|
+| VP1802 | today | DSPs 47-53 %, LUTs 48-61 % | | | 3 | 54 |
+| VP1802 | outer top or skip, never both, final fit only × inner top, second or skip | DSPs 96-102 % | DSPs 72-76 %, LUTs 36-45 % | | **2; 3 at the lower estimate** | **81 (54)** |
+| VP1802 | the 36- and 16-fit final-fit-only forms | DSPs 114-120 %: no | DSPs 86-90 % | | 2 | 81 |
+| VU13P | today | | DSPs 49-52 %, LUTs 69-85 % | DSPs 32-34 %, LUTs 43-51 % | 1 (2 at the lower estimates) | 162 (81) |
+| VU13P | outer top or skip, never both, final fit only × inner top, second or skip | | DSPs 92-95 %, LUTs 71-87 % (just over the 70 % guide at the lower estimate) | DSPs 61-62 %, LUTs 44-53 % | 1 (2 only marginally at the lower estimates) | 162 |
+| VU13P | the 36- and 16-fit final-fit-only forms | | DSPs 108-111 %: no | DSPs 72-73 % | 1 | 162 |
+| both | the step-1-rerun forms | | | | VP1802 1, VU13P 0 | 162 / — |
+
+- The interleaved 2-unit DSP figures come from splitting the budget's ranges into a per-unit part (23-141 DSPs) and a
+  per-pipeline-pair part (3,338-3,592). That is an estimate from rounded percentages.
+
+### Choices for the physicist (each with the alternative)
+
+1. **Adopt outer "top or skip, never both" in the final fit only × inner "top, second or skip" as the baseline.**
+   - The alternative is to keep today's.
+   - What it trades: on the VP1802 3 units per board need about 230 DSPs more than the device has (upper estimate).
+2. **How to close the VP1802 DSP margin.**
+   - Build part of the χ² multiplications in LUTs.
+   - A cheaper arithmetic for leaving one surface out of a full fit (an update from the full fit's residual with
+     per-pattern coefficients). It must be checked against the separate-pattern fit on the fixed tables.
+   - Accept 2 units per VP1802 (81 boards).
+   - None of these is estimated carefully. The cheaper arithmetic is close to what the parallel agent studies
+     (closed-form leave-one-out from the full fit).
+3. **A next study, cheap in DSPs, needing its own declaration:** outer "top, second or skip, never both" in the final
+   fit only.
+   - The diagnostic outer "top or second" in the final fit only gains −1.4 µm prompt z0 by itself.
+   - On ID3 and ID4 the skipped top choice is mostly another particle's cluster with the own cluster in the slots.
+   - A second candidate does not add a surface pattern, so it costs little beyond the 27-fit form (like inner "top or
+     second": about 270 more multiplications per pattern, not counted here).
+4. **The barrel-end anomaly (IL3 at |η| 1.6-2.0).** Check the measurement error and ladder-bit radius there before
+   tuning anything on it. The CNN angles are placeholders, and a cluster-length-dependent z error may be part of it.
+5. **The 16-fit pairings** are reported as asked. Neither form is recommended: the final-fit-only one gains only the
+   95 % width, at the 36's DSPs.
+
+### Deviations from the plan
+
+- **Minor, documented:**
+  - **The physicist's additions arrived after the second addendum's numbers.** The 16-fit pairing was already declared
+    and is reported as declared; it was made primary by the third addendum, which says so.
+  - **`variant` was refactored** into `gather`, `inner_sources` and `merged`, shared with `finalskip` and `dropfits`.
+    The rebuilt outer-00 fits equal the stored ones exactly (0.0 µm on every track), and the stored per-combination
+    files were not rewritten.
+  - **The first `dropped` outputs (10:20 CST) were deleted and redone at 10:24,** with a truth view by |η| added and
+    the group labels fixed for tables. The numbers did not change.
+  - **The units-per-board split** of the budget's ranges is my estimate.
+- **Material: none.** Nothing was retrained or rebuilt, and no test number entered a choice. The options, pair, skip
+  count, price and rule are as declared.
+
+### Resources [M]
+
+- 10 guarded jobs on the shared lane (`lane_run.sh`), none killed:
+  - `finalskip`: 186 s and 0.98 GB on validation, 244 s and 1.33 GB on test;
+  - `fscells`: 15-16 s;
+  - `dropfits`: 133-162 s, up to 1.09 GB;
+  - `dropped` and the reports: seconds.
+  3 threads.
+- WDMac 9.5 GB free at the end (the floor is 5 GB); internal disk about 22 GB free.
+
+### Files
+
+- Code (`scratch_local/direct_regression_bdt/`): `combi.py` (`finalskip`, `fscells`, `fsreport`, `dropfits`,
+  `dropped`, `dropreport`), `run_finalskip.sh`, `run_dropped.sh`.
+- WDMac `eval/`:
+  - `cmb_AAAA_OT_BRGBL_{val,test}_finalskip.npz` (keys `o<ab>_<pXY>_{d,chi2,nc,nsk,O,used,model}`, `o<ab>_nsk_o`; ab in
+    00 02 20 22 01 10 11);
+  - `..._finalskip_tables_{val,test}.json`, `..._finalskip_cells_{val,test}.json`,
+    `..._finalskip_secondary_picks.json`, `..._finalskip_report.md`;
+  - `..._{val,test}_dropfits.npz`, `..._dropped_{val,test}.json`, `..._dropped_report.md`.
+- The per-combination files of the section below (`..._{val,test}_o<ab>.npz`) are unchanged; the parallel agent reads
+  them.
+
 ## Outer × inner combinatorics, and what the inner "top, second or skip" option catches (2026-11-25, 07:13-08:14 CST; the "top or skip" option and the plain names added 09:20-10:00 CST)
 
 The physicist's questions (2026-11-25):
@@ -2841,6 +3331,8 @@ The physicist's questions (2026-11-25):
      without it. A second-choice outer cluster instead moves the step-1 track, the inner candidates are rebuilt
      around it, and a wrong but self-consistent outer and inner set can win on χ².
    This is a mechanism reading; it is consistent with the own-cluster fractions but was not checked track by track.
+   (Checked at 10:10 CST in the section above: the moved step-1 track does spoil the inner candidates, but the kept
+   outer second is as often own as the top. It is not "wrong", as written here.)
 4. **Inner "top or skip" (4) instead of inner "top, second or skip" (9), with outer "top":**
    - it keeps 97 % of the larger option's displaced d0 gain over inner "top" (563 against 554 µm) and 98 % of its
      95 % width gain (1,205 against 1,194);
@@ -3553,7 +4045,7 @@ option's width recomputed with that group's estimates swapped to today's. µm:
    95 % width −370 µm, displaced d0 −55 µm), but in the measured form it needs 4 × the step-2 hardware.
    - **Next study:** outer skip in the final fit only, keeping today's inner candidates. It costs more final fits
      (about 4 × the inner fit DSPs, or less with inner "top or second") and no extra forests, fetch or store copies.
-     It needs a pre-declaration and new fits, about 15 minutes of jobs.
+     It needs a pre-declaration and new fits, about 15 minutes of jobs. (Done 09:45-10:30 CST: the section above.)
    - **Alternative:** accept 1 unit per VP1802 for the measured form.
 2. **Keep today's pairing until then** (the buildable baseline), or switch the inner option to "top or skip". The
    switch keeps the displaced d0 and the tails for about 240 fewer DSPs, but costs +1.5 ± 0.4 µm of prompt z0 core and

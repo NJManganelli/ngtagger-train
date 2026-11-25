@@ -8,6 +8,12 @@ outputs eval/cmb_AAAA_OT_BRGBL_*. Prompt rankers 50 trees x depth 3 (rkmx_out_d3
   DRB_SPLIT=mixed python -B combi.py recheck --set test|val      # rebuilt inner candidates vs the stored ones
   DRB_SPLIT=mixed python -B combi.py variant --set S --outer AB  # one outer combination (AB in 0-2 x 0-2, or T)
   DRB_SPLIT=mixed python -B combi.py cells   --set test|val      # the matrix: picks and evaluation
+  DRB_SPLIT=mixed python -B combi.py finalskip --set test|val    # second addendum: the outer skip in the final fit only
+  DRB_SPLIT=mixed python -B combi.py fscells   --set val, then test  # its picks, evaluation and mechanism check
+  DRB_SPLIT=mixed python -B combi.py fsreport                    # its report
+  DRB_SPLIT=mixed python -B combi.py dropfits --set test|val     # third addendum: top / true clusters without each surface
+  DRB_SPLIT=mixed python -B combi.py dropped  --set test|val     # which clusters get dropped
+  DRB_SPLIT=mixed python -B combi.py dropreport                  # its report
 """
 from __future__ import annotations
 
@@ -406,16 +412,15 @@ def outer_arrays(D, c, s_, choice):
     return U, V, R_, Z, O, nskip
 
 
-def variant(a):
-    """One outer combination on one set: step-1 refit, rebuilt inner candidates, prompt and displaced scores, and the 14
-    inner fits (the 9 of the inner 3 x 3, the TRUTH-ONLY inner, the displaced top and 3 more displaced 2 x 2)."""
+def gather(set_, choice, tb, extra=()):
+    """One outer combination on one set: step-1 refit, rebuilt inner candidates, prompt and displaced scores, per-file;
+    concatenated. extra: further outer combinations whose outer clusters (not their step 1) are kept beside, as
+    '<k>o<oa><ob>' and 'nsk_o<oa><ob>' (the outer skip in the final fit only). -> G, Dall, info."""
     import fu2
     import xgboost as xgb
     from fu2c import with_code
     from dranker import MOD, tag_of
-    tb = pickle.load(open(TPKL, "rb"))
-    M, T, T1 = tb["M"], tb["T"], tb["T1"]
-    choice = "T" if a.outer == "T" else (int(a.outer[0]), int(a.outer[1]))
+    M, T1 = tb["M"], tb["T1"]
     W = windows()
     pm, dm = {}, {}
     for si in INNER:
@@ -425,11 +430,16 @@ def variant(a):
         pm[si].set_param({"nthread": 3})
         dm[si].set_param({"nthread": 3})
     parts, info = [], {}
-    for sample, f in set_files(a.set):
+    for sample, f in set_files(set_):
         D = fu2.load([(sample, f)], [R0])
         c = rank.load_file(sample, f)
         s_ = np.load(os.path.join(EV, f"sel_{R0}_{sample}_f{f:02d}.npz"))
         Uo, Vo, Ro, Zo, Oo, nsk_o = outer_arrays(D, c, s_, choice)
+        ext = {}
+        for ch in extra:
+            tag = f"{ch[0]}{ch[1]}"
+            for k_, A_ in zip(("Uo", "Vo", "Ro", "Zo", "Oo", "nsk_o"), outer_arrays(D, c, s_, ch)):
+                ext[f"{k_}{tag}"] = A_
         d1, chi1, nc1 = M.estimate(with_code(D, Ro, Zo), Uo, Vo, Ro, Zo, table=T1)
         par = D["ot"] + d1
         nouter = (nc1 // 2).astype(int)
@@ -449,7 +459,7 @@ def variant(a):
                 sp[k], sd[k] = pm[si].inplace_predict(F), dm[si].inplace_predict(F)
         cc = {"trk": X["trk"], "sidx": X["sidx"], "t_ot": X["t_ot"]}
         tops = {"p": rank.top2(cc, sp), "d": rank.top2(cc, sd)}
-        o = {"Uo": Uo, "Vo": Vo, "Ro": Ro, "Zo": Zo, "Oo": Oo, "nsk_o": nsk_o, "nouter": nouter.astype(np.int8)}
+        o = {"Uo": Uo, "Vo": Vo, "Ro": Ro, "Zo": Zo, "Oo": Oo, "nsk_o": nsk_o, "nouter": nouter.astype(np.int8), **ext}
         for side, (i1, i2, q1, q2) in tops.items():
             for pre, idx, q in (("1", i1, q1), ("2", i2, q2)):
                 ok = idx >= 0
@@ -482,20 +492,19 @@ def variant(a):
         del X, D
     G = {k: np.concatenate([p_[k] for p_ in parts]) for k in parts[0]}
     del parts
-    Dall = fu2.load(set_files(a.set), [R0])
+    Dall = fu2.load(set_files(set_), [R0])
     assert np.array_equal(Dall["ids"], G["Dids"]), "not aligned"
-    ests = lambda U, V, R_, Z: M.estimate(with_code(Dall, R_, Z), U, V, R_, Z, table=T)        # noqa: E731
-    n = len(Dall["ot"])
+    return G, Dall, info
+
+
+def inner_sources(G, names=None):
+    """The inner part of each inner fit, on the inner candidates in G: the 9 of inner "top, second or skip" (p<oa><ob>),
+    the true own clusters (truth) and the displaced ranker's top and its 3 other top-or-second combinations (d<oa><ob>).
+    -> {name: (inner U, V, R, Z, O dict, inner surfaces skipped by choice)}; names: only these."""
+    n = len(G["nouter"])
     rows_ = np.arange(n)
-
-    def merge(src):                       # outer part of this variant + inner part from `src` prefix (or masks)
-        U, V, R_, Z, Oa = (G[f"{k}o"].copy() for k in "UVRZO")
-        for k_, A_ in (("U", U), ("V", V), ("R", R_), ("Z", Z)):
-            A_[:, INNER] = src[k_][:, INNER]
-        Oa[:, INNER] = src["O"][:, INNER]
-        return U, V, R_, Z, Oa
-
-    fits = {}
+    want = (lambda nm: True) if names is None else (lambda nm: nm in names)   # noqa: E731
+    srcs = {}
     # the prompt inner top choice (0.1) and its two innermost used surfaces
     top = {k: G[f"p1{k}"].copy() for k in "UVRZO"}
     drop = ~(G["p1q"] >= THR)
@@ -509,6 +518,8 @@ def variant(a):
     sec = {k: G[f"p2{k}"] for k in "UVRZO"}
     for oa in range(3):
         for ob in range(3):
+            if not want(f"p{oa}{ob}"):
+                continue
             src = {k: v.copy() for k, v in top.items()}
             nsk = np.zeros(n, np.int8)
             for jj, opt in ((0, oa), (1, ob)):
@@ -523,9 +534,10 @@ def variant(a):
                         src[k][rows_[w], sj[w]] = np.nan
                     src["O"][rows_[w], sj[w]] = False
                     nsk += w
-            fits[f"p{oa}{ob}"] = (merge(src), nsk)
-    fits["truth"] = (merge({k: G[f"t{k}"] for k in "UVRZO"}), np.zeros(n, np.int8))
-    # displaced top and displaced 2 x 2 (t_d frozen; per-surface empty rule of the follow-up)
+            srcs[f"p{oa}{ob}"] = (src, nsk)
+    if want("truth"):
+        srcs["truth"] = ({k: G[f"t{k}"] for k in "UVRZO"}, np.zeros(n, np.int8))
+    # displaced top and displaced top or second (t_d frozen; per-surface empty rule of the follow-up)
     db = {k: G[f"d1{k}"].copy() for k in "UVRZO"}
     kd = G["d1q"] >= TDF
     for k in "UVRZ":
@@ -538,6 +550,8 @@ def variant(a):
     dsec = {k: G[f"d2{k}"] for k in "UVRZO"}
     for oa in range(2):
         for ob in range(2):
+            if not want(f"d{oa}{ob}"):
+                continue
             src = {k: v.copy() for k, v in db.items()}
             for jj, opt in ((0, oa), (1, ob)):
                 if opt == 1:
@@ -546,16 +560,42 @@ def variant(a):
                     for k in "UVRZO":
                         src[k][rows_[w], sj[w]] = dsec[k][rows_[w], sj[w]]
             nsk = (top_inner & ~np.isfinite(src["U"][:, INNER])).sum(1).astype(np.int8)
-            fits[f"d{oa}{ob}"] = (merge(src), nsk)
+            srcs[f"d{oa}{ob}"] = (src, nsk)
+    return srcs
+
+
+def merged(G, src, tag=""):
+    """Outer part of the outer combination `tag` ('' = the one step 1 ran on) + inner part from `src`."""
+    U, V, R_, Z, Oa = (G[f"{k}o{tag}"].copy() for k in "UVRZO")
+    for k_, A_ in (("U", U), ("V", V), ("R", R_), ("Z", Z)):
+        A_[:, INNER] = src[k_][:, INNER]
+    Oa[:, INNER] = src["O"][:, INNER]
+    return U, V, R_, Z, Oa
+
+
+def fit_fields(out, nm, d, chi2, nc, nsk, Oa, U):
+    out[f"{nm}_d"] = d.astype(np.float32)
+    out[f"{nm}_chi2"] = np.where(np.isfinite(chi2), chi2, 0.0).astype(np.float32)
+    out[f"{nm}_nc"] = nc.astype(np.int8)
+    out[f"{nm}_nsk"] = nsk
+    out[f"{nm}_O"] = Oa
+    out[f"{nm}_used"] = np.isfinite(U)
+
+
+def variant(a):
+    """One outer combination on one set: step-1 refit, rebuilt inner candidates, prompt and displaced scores, and the 14
+    inner fits (the 9 of inner "top, second or skip", the true own clusters, the displaced ranker's top and its 3 other
+    top-or-second combinations)."""
+    from fu2c import with_code
+    tb = pickle.load(open(TPKL, "rb"))
+    M, T = tb["M"], tb["T"]
+    choice = "T" if a.outer == "T" else (int(a.outer[0]), int(a.outer[1]))
+    G, Dall, info = gather(a.set, choice, tb)
     out = {"nsk_o": G["nsk_o"], "nouter": G["nouter"], "ids": Dall["ids"][:, :3].astype(np.int32)}
-    for nm, ((U, V, R_, Z, Oa), nsk) in fits.items():
-        d, chi2, nc = ests(U, V, R_, Z)
-        out[f"{nm}_d"] = d.astype(np.float32)
-        out[f"{nm}_chi2"] = np.where(np.isfinite(chi2), chi2, 0.0).astype(np.float32)
-        out[f"{nm}_nc"] = nc.astype(np.int8)
-        out[f"{nm}_nsk"] = nsk
-        out[f"{nm}_O"] = Oa
-        out[f"{nm}_used"] = np.isfinite(U)
+    for nm, (src, nsk) in inner_sources(G).items():
+        U, V, R_, Z, Oa = merged(G, src)
+        d, chi2, nc = M.estimate(with_code(Dall, R_, Z), U, V, R_, Z, table=T)
+        fit_fields(out, nm, d, chi2, nc, nsk, Oa, U)
     # check against the stored nine combinations for the top-only outer combination
     if choice == (0, 0):
         Zc = np.load(os.path.join(EV, f"pcond_combos_{R0}{SUF}_{a.set}.npz"))
@@ -566,7 +606,89 @@ def variant(a):
                 info[f"inner {oa}{ob}: share of tracks with |d0| or |z0| differing by > 0.01 um from the stored candidates"] = float((dd.max(1) > 0.01).mean())
     out["info"] = np.array(json.dumps(info))
     np.savez_compressed(os.path.join(EV, f"{P}_{a.set}_o{a.outer}.npz"), **out)
-    print("variant", a.set, a.outer, "tracks", n, json.dumps(info), flush=True)
+    print("variant", a.set, a.outer, "tracks", len(Dall["ot"]), json.dumps(info), flush=True)
+
+
+# ==================================================================================================== the outer skip in the final fit only
+# Second addendum of the plan (2026-11-25 09:55 CST): step 1, the inner candidates and step 2 as today (outer top); only
+# the final fit may leave out an outer surface of the outer pair. Outer final-fit combinations: "top or skip" (00, 02,
+# 20, 22) and, as a diagnostic, "top or second" (00, 01, 10, 11).
+FS_OUT = ["00", "02", "20", "22", "01", "10", "11"]
+FS_IN = [f"p{x}{y}" for x in range(3) for y in range(3)]
+STATE = {"0": "kept", "1": "kept", "2": "skipped"}          # what a combination does to a surface's presence
+
+
+def nwords(k):
+    """72-bit words of one coefficient set at k surfaces: 10 k fit and k (2 k + 1) chi2 numbers of 18 bits."""
+    return int(np.ceil((10 * k + k * (2 * k + 1)) * 18 / 72))
+
+
+class LoggedTable:
+    """The fixed table, recording which sets (bin, pattern) a fit addresses and which tracks sit on a model-computed
+    set; the fit's ids carry the track index in column 6."""
+
+    def __init__(self, T, n):
+        self.T, self.n = T, n
+        self.reset()
+
+    def reset(self):
+        self.keys, self.model = set(), np.zeros(self.n, bool)
+
+    def __call__(self, ids, pat, S, K, Pinv):
+        res = self.T(ids, pat, S, K, Pinv)
+        for code in np.unique(ids[:, 5]):
+            kc = np.flatnonzero(ids[:, 5] == code)
+            self.T._code = int(code)
+            eb, pb, _ = self.T.keys(ids[kc])
+            for e, p_ in set(zip(eb.tolist(), pb.tolist())):
+                key = (int(e), int(p_), int(pat))
+                self.keys.add(key)
+                if len(self.T.sum[key]) > 3:
+                    self.model[ids[kc[(eb == e) & (pb == p_)], 6].astype(np.int64)] = True
+        return res
+
+
+def finalskip(a):
+    """Today's step 1 and inner candidates (outer top), and the final fit for each outer final-fit combination of FS_OUT
+    x the 9 inner combinations: 63 final fits. Also which coefficient sets each fit addresses."""
+    from fu2c import with_code
+    tb = pickle.load(open(TPKL, "rb"))
+    M, T = tb["M"], tb["T"]
+    G, Dall, info = gather(a.set, (0, 0), tb, extra=[(int(o[0]), int(o[1])) for o in FS_OUT])
+    srcs = inner_sources(G, FS_IN)
+    n = len(Dall["ot"])
+    LT = LoggedTable(T, n)
+    V0 = np.load(os.path.join(EV, f"{P}_{a.set}_o00.npz"))
+    out = {"ids": Dall["ids"][:, :3].astype(np.int32)}
+    tabs = {}
+    for o in FS_OUT:
+        out[f"o{o}_nsk_o"] = G[f"nsk_o{o}"]
+        for fi in FS_IN:
+            src, nsk = srcs[fi]
+            U, V, R_, Z, Oa = merged(G, src, o)
+            LT.reset()
+            ns0 = T.n_synth
+            E = with_code(Dall, R_, Z)
+            E["ids"] = np.column_stack([E["ids"], np.arange(n)])
+            d, chi2, nc = M.estimate(E, U, V, R_, Z, table=LT)
+            del E
+            fit_fields(out, f"o{o}_{fi}", d, chi2, nc, nsk, Oa, U)
+            out[f"o{o}_{fi}_model"] = LT.model.copy()
+            tabs[f"{o} {fi}"] = {"sets addressed": len(LT.keys),
+                                 "model-computed sets addressed": sum(1 for k in LT.keys if len(T.sum[k]) > 3),
+                                 "model-computed sets made in this fit": T.n_synth - ns0,
+                                 "share of tracks on model-computed sets": float(LT.model.mean()),
+                                 "share of tracks fitted (some surface)": float((nc > 0).mean()),
+                                 "keys": sorted(LT.keys), "model keys": sorted(k for k in LT.keys if len(T.sum[k]) > 3)}
+            if o == "00":
+                dd = np.abs(V0[f"{fi}_d"][:, :2] - out[f"o00_{fi}_d"][:, :2]) * 1e4
+                info[f"outer 00, inner {fi}: share of tracks with |d0| or |z0| differing by > 0.01 um from the stored combination"] = float((dd.max(1) > 0.01).mean())
+            del U, V, R_, Z, Oa, d, chi2, nc
+        print(time.strftime("%H:%M:%S"), "final-fit outer", o, "done", flush=True)
+    out["info"] = np.array(json.dumps(info))
+    np.savez_compressed(os.path.join(EV, f"{P}_{a.set}_finalskip.npz"), **out)
+    json.dump({"tracks": n, "fits": tabs, "model-computed sets made in the job": T.n_synth}, open(os.path.join(EV, f"{P}_finalskip_tables_{a.set}.json"), "w"))
+    print("finalskip", a.set, "tracks", n, json.dumps(info), flush=True)
 
 
 # ==================================================================================================== Part 2: cells
@@ -590,9 +712,13 @@ def load_variants(set_):
 
 
 def pick(V, row, col, price):
-    """Lowest chi2 + price x (outer + inner surfaces left empty) over the cell's outer x inner combinations; ties to the
-    earlier one. -> kept outer index, kept inner index, and the kept fit's d, chi2, nc, O, used."""
-    keys = [(o, fi) for o in ROWS[row] for fi in COLS[col]]
+    return pick_keys(V, ROWS[row], COLS[col], price)
+
+
+def pick_keys(V, outs, fis, price):
+    """Lowest chi2 + price x (outer + inner surfaces left empty) over the pairing's outer x inner combinations; ties to
+    the earlier one. -> kept outer index, kept inner index, and the kept fit's d, chi2, nc, O, used."""
+    keys = [(o, fi) for o in outs for fi in fis]
     cost = np.stack([V[o][f"{fi}_chi2"].astype(np.float64) + price * (V[o]["nsk_o"] + V[o][f"{fi}_nsk"]) for o, fi in keys])
     k = np.argmin(cost, axis=0)
     del cost
@@ -604,8 +730,8 @@ def pick(V, row, col, price):
             m = k == i
             arr[m] = V[o][f"{fi}_{key}"][m]
         out[key] = arr
-    oi = np.array([ROWS[row].index(o) for o, _ in keys])[k]
-    ii = np.array([COLS[col].index(fi) for _, fi in keys])[k]
+    oi = np.array([outs.index(o) for o, _ in keys])[k]
+    ii = np.array([fis.index(fi) for _, fi in keys])[k]
     return oi, ii, out
 
 
@@ -884,9 +1010,678 @@ def report(a):
     print(txt)
 
 
+# ==================================================================================================== final fit only: picks, report
+FTS = "outer top or skip in the final fit only"
+FTSN = "outer top or skip, never both, in the final fit only"
+FTOS = "outer top or second in the final fit only (diagnostic)"
+RTS, RTOS = "outer top or skip with step 1 rerun", "outer top or second with step 1 rerun"
+TS_FI = ["p00", "p02", "p20", "p22"]
+FS_TODAY = f"today: outer top × inner {TSS}"
+FS_OPTS = {f"{FTS} × inner {TSS}": ("fs", ["00", "02", "20", "22"], FS_IN),
+           f"{FTS} × inner {TS}": ("fs", ["00", "02", "20", "22"], TS_FI),
+           f"{FTSN} × inner {TSS}": ("fs", ["00", "02", "20"], FS_IN),
+           f"{FTOS} × inner {TSS}": ("fs", ["00", "01", "10", "11"], FS_IN),
+           f"{RTS} × inner {TSS}": ("v", ROWS[TS], COLS[TSS]),
+           f"{RTS} × inner {TS}": ("v", ROWS[TS], COLS[TS]),
+           f"{RTOS} × inner {TSS}": ("v", ROWS["top or second"], COLS[TSS])}
+FS_DECL = list(FS_OPTS)[:3]
+FS_REF = {FS_DECL[0]: f"{RTS} × inner {TSS}", FS_DECL[1]: f"{RTS} × inner {TS}", FS_DECL[2]: f"{RTS} × inner {TSS}",
+          f"{FTOS} × inner {TSS}": f"{RTOS} × inner {TSS}"}
+FS_V = ["00", "01", "10", "11", "02", "20", "22"]              # step-1-rerun combination files needed
+
+
+def load_fs(set_):
+    Z = np.load(os.path.join(EV, f"{P}_{set_}_finalskip.npz"))
+    V = {o: {"nsk_o": Z[f"o{o}_nsk_o"]} for o in FS_OUT}
+    for o in FS_OUT:
+        for fi in FS_IN:
+            for k in FK + ("nsk", "model"):
+                V[o][f"{fi}_{k}"] = Z[f"o{o}_{fi}_{k}"]
+    return V, Z["ids"], json.loads(str(Z["info"]))
+
+
+def swap_widths(r_new, r_ref, m, g):
+    y = r_ref.copy()
+    y[g] = r_new[g]
+    c0, w0 = widths(r_ref[m])
+    c1, w1 = widths(y[m])
+    return float(c1[0] - c0[0]), float(w1[0] - w0[0])
+
+
+def mechanism(Ds, today, kepts, est, V):
+    """Truth for evaluation only. Per option: outer skips kept, by class, and whether the skipped cluster was own; the
+    fixes / breaks against today; for the outer top-or-second forms, the own share of the kept outer second and the
+    inner own shares on those tracks."""
+    tru = Ds["truth"]
+    matched = tru[:, 0] > 0
+    M = class_masks(tru)
+    M["displaced (all)"] = classes(tru)[DI]
+    M["all matched tracks"] = matched
+    k0 = kepts[today][0]
+    t_used, t_O = k0["used"][:, OUTER], k0["O"][:, OUTER]
+    order = np.argsort(~t_used, axis=1, kind="stable")[:, :2]
+    pair_has = np.take_along_axis(t_used, order, 1)
+    pair_own = np.take_along_axis(t_O, order, 1)
+    hown_in = Ds["has_own"][:, INNER] & matched[:, None]
+    rows_ = np.arange(len(tru))
+    out = {}
+    est0 = est[today]
+    for nm, (kept, oi, ii, src, outs) in kepts.items():
+        if nm == today:
+            continue
+        r = {}
+        ko = np.array(outs)[oi]
+        nsko = np.zeros(len(tru), np.int8)
+        for j, o in enumerate(outs):
+            nsko[oi == j] = src[o]["nsk_o"][oi == j]
+        skipped = t_used & ~kept["used"][:, OUTER]
+        sk_tr = skipped.any(1)
+        r["outer skip kept"] = {}
+        for cn, m in M.items():
+            if not m.sum():
+                continue
+            base_n = (pair_has & m[:, None]).sum()
+            r["outer skip kept"][cn] = {
+                "tracks": int(m.sum()), "share with an outer skip kept": float(sk_tr[m].mean()),
+                "skipped outer clusters": int(skipped[m].sum()),
+                "own share of the skipped clusters": float(t_O[m][skipped[m]].mean()) if skipped[m].sum() else float("nan"),
+                "own share of the top outer clusters on the pair (all tracks of the class)": float(pair_own[m][pair_has[m]].mean()) if base_n else float("nan"),
+                "kept outer combination not the top": float((oi[m] > 0).mean()),
+                "share with an outer skip counted by choice": float((nsko[m] > 0).mean())}
+        own_sk = (skipped & t_O).any(1)
+        notown_sk = (skipped & ~t_O).any(1) & ~own_sk
+        nosk = ~sk_tr
+        diff = np.any(est[nm] != est0, axis=1)
+        fb = {}
+        for cn, col, m in (("prompt z0", 1, M["prompt"]), ("b/c-daughter d0", 0, M["b/c daughters"]), ("displaced d0", 0, M["displaced (all)"]),
+                           (f"{DCLS} d0", 0, M[DCLS])):
+            tcol = fitc.TR_COL[col]
+            r1 = (est[nm][:, col] - tru[:, tcol]) * 1e4
+            r0 = (est0[:, col] - tru[:, tcol]) * 1e4
+            md = m & diff
+            fix = md & (np.abs(r1) < np.abs(r0))
+            brk = md & (np.abs(r1) > np.abs(r0))
+            g = {"tracks": int(m.sum()), "differ": int(md.sum()), "fixes": int(fix.sum()), "breaks": int(brk.sum())}
+            g["core: option minus today"], g["w95: option minus today"] = swap_widths(r1, r0, m, md)
+            g["core: from the fixes"], g["w95: from the fixes"] = swap_widths(r1, r0, m, fix)
+            g["core: from the breaks"], g["w95: from the breaks"] = swap_widths(r1, r0, m, brk)
+            for gn, gm in (("own outer cluster skipped", own_sk), ("only not-own outer clusters skipped", notown_sk), ("no outer skip (inner change only)", nosk)):
+                gg = md & gm
+                g[f"{gn}: tracks"] = int(gg.sum())
+                g[f"{gn}: fixes"] = int((gg & fix).sum())
+                g[f"{gn}: breaks"] = int((gg & brk).sum())
+                g[f"{gn}: core"], g[f"{gn}: w95"] = swap_widths(r1, r0, m, gg)
+            fb[cn] = g
+        r["fixes and breaks against today"] = fb
+        if "01" in outs:                                        # the outer top-or-second forms: the drag check
+            sec = np.zeros((len(tru), 2), bool)                  # pair side j carries the second in the kept combination
+            for j in range(2):
+                sec[:, j] = np.array([o[j] == "1" for o in outs])[oi] & pair_has[:, j]
+            surf = np.array(OUTER)[order]
+            kO = kept["O"]
+            has_sec = sec.any(1) & np.any(kept["d"] != k0["d"], axis=1)
+            dr = {}
+            for cn in ("prompt", "b/c daughters", "displaced (all)", "all matched tracks"):
+                m = M[cn] & has_sec
+                if not m.sum():
+                    continue
+                own2 = np.concatenate([kO[rows_[m & sec[:, j]], surf[m & sec[:, j], j]] for j in range(2)])
+                own1 = np.concatenate([k0["O"][rows_[m & sec[:, j]], surf[m & sec[:, j], j]] for j in range(2)])
+                h = hown_in[m]
+                q = {"tracks with an outer second kept": int(m.sum()), "share of the class": float(m.sum() / max(M[cn].sum(), 1)),
+                     "own share of the kept outer second": float(own2.mean()), "own share of today's top on those surfaces": float(own1.mean()),
+                     "inner own kept, this form (on surfaces with an own cluster)": float(kept["O"][:, INNER][m][h].mean()) if h.sum() else float("nan"),
+                     "inner own kept, today": float(k0["O"][:, INNER][m][h].mean()) if h.sum() else float("nan")}
+                if src is V:                                      # the inner top candidates after the moved step 1
+                    ptop = np.zeros((len(tru), len(INNER)), bool)
+                    for o in outs:
+                        w = ko == o
+                        ptop[w] = V[o]["p00_O"][:, INNER][w]
+                    q["inner top candidate own, after this form's step 1"] = float(ptop[m][h].mean()) if h.sum() else float("nan")
+                    q["inner top candidate own, today's step 1"] = float(V["00"]["p00_O"][:, INNER][m][h].mean()) if h.sum() else float("nan")
+                if cn == "prompt":
+                    r1 = (est[nm][:, 1] - tru[:, fitc.TR_COL[1]]) * 1e4
+                    r0 = (est0[:, 1] - tru[:, fitc.TR_COL[1]]) * 1e4
+                    q["prompt z0: core change from these tracks"], q["prompt z0: w95 change from these tracks"] = swap_widths(r1, r0, M["prompt"], m)
+                dr[cn] = q
+            r["outer second kept"] = dr
+        if "model" in kept:
+            r["share of tracks whose kept fit uses a model-computed coefficient set"] = float(kept["model"][matched].mean())
+        out[nm] = r
+    out["today: share of tracks whose kept fit uses a model-computed coefficient set"] = float(k0["model"][matched].mean())
+    return out
+
+
+def fscells(a):
+    set_ = a.set
+    D = fitc.load_role(set_files(set_), [])
+    ids = D["ids"][:, :3].astype(np.int32)
+    F, fids, info = load_fs(set_)
+    assert np.array_equal(fids, ids), "final-fit file not aligned"
+    V = {o: dict(np.load(os.path.join(EV, f"{P}_{set_}_o{o}.npz"))) for o in FS_V}
+    for o in FS_V:
+        assert np.array_equal(V[o]["ids"], ids), f"combination {o} not aligned"
+    srcs = {"fs": F, "v": V}
+    n1 = int((D["sample"] == 0).sum())
+    est, kepts = {"seedlessRefit": D["refit"][:, :5]}, {}
+
+    def pk(src, outs, fis, price):
+        if src is F:
+            oi, ii, kept = pick_keys(F, outs, fis, price)
+            kept["model"] = np.zeros(len(oi), bool)
+            for x, o in enumerate(outs):
+                for y, fi in enumerate(fis):
+                    w = (oi == x) & (ii == y)
+                    kept["model"][w] = F[o][f"{fi}_model"][w]
+            return oi, ii, kept
+        return pick_keys(src, outs, fis, price)
+    oi0, ii0, k0 = pk(F, ["00"], FS_IN, PHI)
+    est[FS_TODAY] = D["ot"] + k0["d"].astype(np.float64)
+    kepts[FS_TODAY] = (k0, oi0, ii0, F, ["00"])
+    kv = pick_keys(V, ["00"], COLS[TSS], PHI)[2]
+    info["today: largest |d| difference, final-fit file against the combination file (cm)"] = float(np.abs(kv["d"] - k0["d"]).max())
+    for nm, (sk, outs, fis) in FS_OPTS.items():
+        oi, ii, kept = pk(srcs[sk], outs, fis, PHI)
+        est[nm] = D["ot"] + kept["d"].astype(np.float64)
+        kepts[nm] = (kept, oi, ii, srcs[sk], outs)
+    sec_file = os.path.join(EV, f"{P}_finalskip_secondary_picks.json")
+    if set_ == "val":
+        for nm in FS_DECL:
+            _, outs, fis = FS_OPTS[nm]
+            for pr_ in PRICES:
+                if pr_ != PHI:
+                    est[f"{nm} | price {pr_:g}"] = D["ot"] + pick_keys(F, outs, fis, pr_)[2]["d"].astype(np.float64)
+    else:
+        sp = json.load(open(sec_file))
+        for nm in FS_DECL:
+            _, outs, fis = FS_OPTS[nm]
+            pr_ = sp[nm]["price"]
+            if pr_ != PHI:
+                est[f"{nm} | price {pr_:g} (secondary)"] = D["ot"] + pick_keys(F, outs, fis, pr_)[2]["d"].astype(np.float64)
+    pairs = list(FS_REF.items()) + [(FS_DECL[2], FS_DECL[0]), (FS_DECL[1], FS_DECL[0])]
+    res = {}
+    for lab, sl in (("TTbar", slice(0, n1)), ("H->tautau", slice(n1, None)), ("combined", slice(None))):
+        Ds = {k: v[sl] for k, v in D.items() if isinstance(v, np.ndarray) and len(v) == len(D["ot"])}
+        es = {n: e[sl] for n, e in est.items()}
+        ks = {n: ({k: v[sl] for k, v in kk.items()}, oi[sl], ii[sl], src, outs) for n, (kk, oi, ii, src, outs) in kepts.items()}
+        Fs = {o: {k: v[sl] for k, v in F[o].items()} for o in F}
+        Vs = {o: {k: v[sl] for k, v in V[o].items() if isinstance(v, np.ndarray) and v.ndim and len(v) == len(D["ot"])} for o in V}
+        ks = {n: (kk, oi, ii, Fs if src is F else Vs, outs) for n, (kk, oi, ii, src, outs) in ks.items()}
+        res[lab] = {"widths": evaluate2(Ds, es, FS_TODAY, a.nboot, pairs),
+                    "extras": {n: cell_extras(Ds, kk, oi, ii) for n, (kk, oi, ii, _, _) in ks.items()},
+                    "mechanism": mechanism(Ds, FS_TODAY, ks, es, Vs)}
+        del Fs, Vs, ks
+    if set_ == "val":
+        W = res["combined"]["widths"]
+        picks = {}
+        for base in FS_DECL:
+            pts = [(PHI, base)] + [(pr_, f"{base} | price {pr_:g}") for pr_ in PRICES if pr_ != PHI]
+            adm = []
+            for pr_, nm in pts:
+                if pr_ == PHI:
+                    adm.append((pr_, nm))
+                    continue
+                dz = W[nm]["prompt z0"]["core"] - W[base]["prompt z0"]["core"]
+                db = W[nm]["b/c d0"]["core"] - W[base]["b/c d0"]["core"]
+                rw = W[nm]["prompt z0"]["w95"] / W[base]["prompt z0"]["w95"]
+                if dz <= 0.1 and db <= 0.1 and rw <= 1.05:
+                    adm.append((pr_, nm))
+            dmin = min(W[nm]["displaced d0"]["core"] for _, nm in adm)
+            best = max([x for x in adm if W[x[1]]["displaced d0"]["core"] <= dmin + 15.0], key=lambda x: x[0])
+            picks[base] = {"price": best[0], "admissible": [x[0] for x in adm]}
+        json.dump(picks, open(sec_file, "w"), indent=1)
+    out = {"set": set_, "results": res, "options": {k: list(v[1:]) for k, v in FS_OPTS.items()}, "info": info,
+           "written": time.strftime("%Y-%m-%d %H:%M:%S %Z")}
+    json.dump(out, open(os.path.join(EV, f"{P}_finalskip_cells_{set_}.json"), "w"), indent=1)
+    W = res["combined"]["widths"]
+    print(f"##### {set_} combined (core; prompt z0 95 % in brackets; vs today)", json.dumps(info))
+    for n in est:
+        w = W[n]
+        v = w["prompt z0"].get("vs today")
+        s = (f" | vs today: bc {w['b/c d0']['vs today']['core']:+.2f}±{w['b/c d0']['vs today']['core_err']:.2f} z0 {v['core']:+.2f}±{v['core_err']:.2f} "
+             f"w95 {v['w95']:+.0f}±{v['w95_err']:.0f} displ {w['displaced d0']['vs today']['core']:+.0f}±{w['displaced d0']['vs today']['core_err']:.0f} "
+             f"pd0 {w['prompt d0']['vs today']['core']:+.2f}±{w['prompt d0']['vs today']['core_err']:.2f}") if v else ""
+        print(f"  {n:90s} bc {w['b/c d0']['core']:5.1f} z0 {w['prompt z0']['core']:6.1f} ({w['prompt z0']['w95']:5.0f}) displ {w['displaced d0']['core']:5.0f} "
+              f"pd0 {w['prompt d0']['core']:5.1f}{s}")
+
+
+# cost basis [E] (final tables; per pipeline; largest pattern k = 8): an inner "top, second or skip" block on an outer
+# pattern with s outer surfaces left out: k = 8 - s, fits 40 k, chi2 4 n_o^2 + 12 n_o + 72 with n_o = 2 (k - 2);
+# a lone combination per pattern (inner "top or skip"): 10 k + (2 k)^2 + 2 k.
+FS_COST = {FS_DECL[0]: ([0, 1, 1, 2], TSS, 36, 6), FS_DECL[1]: ([0, 1, 1, 2], TS, 16, 4), FS_DECL[2]: ([0, 1, 1], TSS, 27, 5)}
+
+
+def fs_dsp(outer_skips, inner):
+    tot = 0
+    for so in outer_skips:
+        if inner == TSS:
+            k = 8 - so
+            no = 2 * (k - 2)
+            tot += 40 * k + 4 * no * no + 12 * no + 72
+        else:
+            for si in (0, 1, 1, 2):
+                k = 8 - so - si
+                tot += 10 * k + 4 * k * k + 2 * k
+    return tot
+
+
+def fit_class(o, fi):
+    return (STATE[o[0]], STATE[o[1]]), (STATE[fi[1]], STATE[fi[2]])
+
+
+def table_classes(outs, fis):
+    """Sets addressed (validation and test together) per surface-pattern class of the option's fits."""
+    cls = {}
+    for set_ in ("val", "test"):
+        tj = json.load(open(os.path.join(EV, f"{P}_finalskip_tables_{set_}.json")))["fits"]
+        for o in outs:
+            for fi in fis:
+                c = fit_class(o, fi)
+                e = cls.setdefault(c, {"keys": set(), "model": set()})
+                e["keys"].update(tuple(k) for k in tj[f"{o} {fi}"]["keys"])
+                e["model"].update(tuple(k) for k in tj[f"{o} {fi}"]["model keys"])
+    rows = []
+    union, umodel = set(), set()
+    for c, e in cls.items():
+        ks = e["keys"]
+        kk = [bin(k[2]).count("1") for k in ks]
+        bits = sum((10 * k + k * (2 * k + 1)) * 18 for k in kk)
+        kmax = max(kk) if kk else 0
+        rows.append({"class": c, "sets": len(ks), "model-computed": len(e["model"] & ks), "Mbit": bits / 1e6,
+                     "largest k": kmax, "UltraRAM": nwords(kmax) * int(np.ceil(len(ks) / 4096))})
+        union |= ks
+        umodel |= e["model"] & ks
+    ubits = sum((10 * bin(k[2]).count("1") + bin(k[2]).count("1") * (2 * bin(k[2]).count("1") + 1)) * 18 for k in union)
+    return rows, {"sets": len(union), "model-computed": len(umodel), "Mbit": ubits / 1e6}
+
+
+def fsreport(a):
+    T = json.load(open(os.path.join(EV, f"{P}_finalskip_cells_test.json")))
+    sp = json.load(open(os.path.join(EV, f"{P}_finalskip_secondary_picks.json")))
+    L = []
+    pd_ = lambda w, m, k="core", f=1, ref="vs today": (f"{w[m][ref][k]:+.{f}f} ± {w[m][ref][k + '_err']:.{f}f}" if ref in w[m] and np.isfinite(w[m][ref][k]) else "—")  # noqa: E731
+    cols = (("prompt z0", "core", 1, "prompt z0 core"), ("prompt z0", "w95", 0, "prompt z0 95 %"), ("b/c d0", "core", 1, "b/c d0"),
+            ("prompt d0", "core", 1, "prompt d0"), ("displaced d0", "core", 0, "displaced d0"), ("displaced not b/c d0", "core", 0, "displaced, not b/c, d0"))
+    names = [FS_TODAY] + list(FS_OPTS) + ["seedlessRefit"]
+    for lab in ("combined", "TTbar", "H->tautau"):
+        W = T["results"][lab]["widths"]
+        L += [f"\n**{lab.replace('H->tautau', 'H→ττ')} test: value, and change against today ± paired error, µm**\n",
+              "| pairing | " + " | ".join(c[3] for c in cols) + " |", "|---|" + "---|" * len(cols)]
+        for n in names + [x for x in W if "(secondary)" in x]:
+            w = W[n]
+            L.append(f"| {n} | " + " | ".join(f"{w[m][k]:.{f}f}" + ("" if n in (FS_TODAY, "seedlessRefit") else f" ({pd_(w, m, k, f)})") for m, k, f, _ in cols) + " |")
+    W = T["results"]["combined"]["widths"]
+    L += ["\n**Against the step-1-rerun form with the same inner option, combined test** (option minus that form ± paired error, µm; share kept = (today − option) / (today − step-1-rerun form), where that form's gain is beyond 2 paired errors)\n",
+          "| pairing | compared with | " + " | ".join(c[3] for c in cols) + " |", "|---|---|" + "---|" * len(cols)]
+    for n, ref in FS_REF.items():
+        cells_ = []
+        for m, k, f, _ in cols:
+            g_o = -W[n][m]["vs today"][k]
+            g_r, e_r = -W[ref][m]["vs today"][k], W[ref][m]["vs today"][k + "_err"]
+            sh = f"; kept {100 * g_o / g_r:.0f} %" if abs(g_r) > 2 * e_r else ""
+            cells_.append(f"{pd_(W[n], m, k, f, 'vs ' + ref)}{sh}")
+        L.append(f"| {n} | {ref} | " + " | ".join(cells_) + " |")
+    for n, ref in ((FS_DECL[2], FS_DECL[0]), (FS_DECL[1], FS_DECL[0])):
+        L.append(f"| {n} | {ref} | " + " | ".join(pd_(W[n], m, k, f, 'vs ' + ref) for m, k, f, _ in cols) + " |")
+    keys = (("b/c d0", "core"), ("prompt z0", "core"), ("prompt z0", "w95"), ("displaced d0", "core"), ("prompt d0", "core"))
+    L += ["\n**The declared rule** (combined test; better than today beyond 2 paired errors on one column, worse beyond 2 on none)\n",
+          "| pairing | better beyond 2 errors | worse beyond 2 errors | changes the recommendation |", "|---|---|---|---|"]
+    for n in FS_DECL + [f"{FTOS} × inner {TSS}"] + [FS_REF[FS_DECL[0]], FS_REF[FS_DECL[1]]]:
+        w = W[n]
+        better = [f"{m} {'95 %' if k == 'w95' else 'core'}" for m, k in keys if w[m]["vs today"][k] < -2 * w[m]["vs today"][k + "_err"]]
+        worse = [f"{m} {'95 %' if k == 'w95' else 'core'}" for m, k in keys if w[m]["vs today"][k] > 2 * w[m]["vs today"][k + "_err"]]
+        tag = "(diagnostic)" if n not in FS_DECL else ("**yes**" if better and not worse else "no")
+        L.append(f"| {n} | {', '.join(better) or '—'} | {', '.join(worse) or '—'} | {tag} |")
+    L += ["\n**Secondary (declared): one price per option tuned on validation** (test: change against the same option at 100: b/c d0 / prompt z0 / 95 % / displaced d0)\n",
+          "| pairing | picked price (admissible) | test change |", "|---|---|---|"]
+    for base, v in sp.items():
+        nm = f"{base} | price {v['price']:g} (secondary)"
+        if nm in W:
+            w, w0 = W[nm], W[base]
+            ch = (f"{w['b/c d0']['core'] - w0['b/c d0']['core']:+.1f} / {w['prompt z0']['core'] - w0['prompt z0']['core']:+.1f} / "
+                  f"{w['prompt z0']['w95'] - w0['prompt z0']['w95']:+.0f} / {w['displaced d0']['core'] - w0['displaced d0']['core']:+.0f}")
+        else:
+            ch = "(the primary)"
+        L.append(f"| {base} | {v['price']:g} ({', '.join(f'{x:g}' for x in v['admissible'])}) | {ch} |")
+    # mechanism
+    Mc = T["results"]["combined"]["mechanism"]
+    L += ["\n**How often an outer skip is kept, and whether the skipped cluster was own** (combined test; truth for evaluation only)\n",
+          "| pairing | class | tracks | share with an outer skip kept | skipped outer clusters | own share of the skipped | own share of the top outer clusters on the pair (whole class) |",
+          "|---|---|---|---|---|---|---|"]
+    for n in FS_DECL + [FS_REF[FS_DECL[0]]]:
+        for cn, q in Mc[n]["outer skip kept"].items():
+            L.append(f"| {n} | {cn} | {q['tracks']} | {100 * q['share with an outer skip kept']:.1f} % | {q['skipped outer clusters']} | "
+                     f"{100 * q['own share of the skipped clusters']:.1f} % | {100 * q['own share of the top outer clusters on the pair (all tracks of the class)']:.1f} % |")
+    L += ["\n**Fixes and breaks against today** (tracks whose estimate differs; a fix is closer to the truth; contributions = the change in today's width when only those tracks take the option's estimate, µm)\n",
+          "| pairing | column | differ | fixes / breaks | core: all / fixes / breaks | 95 %: all / fixes / breaks | own outer skipped: tracks, fixes / breaks, core, 95 % | only not-own outer skipped: the same | no outer skip: the same |",
+          "|---|---|---|---|---|---|---|---|---|"]
+    for n in FS_DECL + [FS_REF[FS_DECL[0]]]:
+        for cn, g in Mc[n]["fixes and breaks against today"].items():
+            grp = " | ".join(f"{g[f'{x}: tracks']}, {g[f'{x}: fixes']} / {g[f'{x}: breaks']}, {g[f'{x}: core']:+.2f}, {g[f'{x}: w95']:+.0f}"
+                             for x in ("own outer cluster skipped", "only not-own outer clusters skipped", "no outer skip (inner change only)"))
+            L.append(f"| {n} | {cn} | {g['differ']} of {g['tracks']} | {g['fixes']} / {g['breaks']} | {g['core: option minus today']:+.2f} / {g['core: from the fixes']:+.2f} / "
+                     f"{g['core: from the breaks']:+.2f} | {g['w95: option minus today']:+.0f} / {g['w95: from the fixes']:+.0f} / {g['w95: from the breaks']:+.0f} | {grp} |")
+    L += ["\n**The drag check: tracks on which an outer second is kept** (combined test)\n",
+          "| form | class | tracks (share of class) | own share: kept outer second / today's top there | inner own kept: this form / today | inner top candidate own: after this form's step 1 / today's | prompt z0 core, 95 % from these tracks |",
+          "|---|---|---|---|---|---|---|"]
+    for n in (f"{RTOS} × inner {TSS}", f"{FTOS} × inner {TSS}"):
+        for cn, q in Mc[n].get("outer second kept", {}).items():
+            ta, tb_ = "inner top candidate own, after this form's step 1", "inner top candidate own, today's step 1"
+            it = f"{100 * q[ta]:.1f} / {100 * q[tb_]:.1f} %" if tb_ in q else "today's candidates"
+            pz = ""
+            if "prompt z0: core change from these tracks" in q:
+                pz = f"{q['prompt z0: core change from these tracks']:+.2f}, {q['prompt z0: w95 change from these tracks']:+.0f}"
+            o2, o1 = q["own share of the kept outer second"], q["own share of today's top on those surfaces"]
+            i2, i1 = q["inner own kept, this form (on surfaces with an own cluster)"], q["inner own kept, today"]
+            L.append(f"| {n} | {cn} | {q['tracks with an outer second kept']} ({100 * q['share of the class']:.1f} %) | {100 * o2:.1f} / {100 * o1:.1f} % | "
+                     f"{100 * i2:.1f} / {100 * i1:.1f} % | {it} | {pz} |")
+    # coefficient tables
+    L += ["\n**Coefficient sets** (validation and test together; a set is per |η| 0.1, pT bin, ladder bits and surface pattern; model-computed = fewer than 20 training tracks, computed from the model at the bin centre)\n",
+          "| pairing | tracks whose kept fit uses a model-computed set (test) | pattern classes | sets addressed, per-class memories summed (model-computed) | as one memory: sets (model-computed), Mbit | UltraRAM per pair of pipelines, one memory per class [E] |",
+          "|---|---|---|---|---|---|"]
+    tabrows = {}
+    for n, (outs, fis) in ((FS_TODAY, (["00"], FS_IN)), *[(x, tuple(FS_OPTS[x][1:])) for x in FS_DECL]):
+        rows, u = table_classes(outs, fis)
+        tabrows[n] = (rows, u)
+        sh = Mc["today: share of tracks whose kept fit uses a model-computed coefficient set"] if n == FS_TODAY else Mc[n]["share of tracks whose kept fit uses a model-computed coefficient set"]
+        L.append(f"| {n} | {100 * sh:.1f} % | {len(rows)} | {sum(r['sets'] for r in rows):,} ({sum(r['model-computed'] for r in rows):,}) | "
+                 f"{u['sets']:,} ({u['model-computed']:,}), {u['Mbit']:.1f} | {sum(r['UltraRAM'] for r in rows)} |")
+    # costs
+    d0 = fs_dsp([0], TSS)
+    L += [f"\n**Cost [E]** (final tables' basis; per pipeline the final fits and χ² of today's pairing are {d0:,} on this formula, 1,110 as carried; step 1 and the projection unchanged; no extra forests, fetch or store copies)\n",
+          "| pairing | final fits per track | surface patterns | final fits and χ², per pipeline | DSPs per unit (with step 1 and projection) | added DSPs per unit | fit-logic LUTs per unit | final-choice levels | final fit and choice, clocks at 360 MHz |",
+          "|---|---|---|---|---|---|---|---|---|"]
+    L.append(f"| {FS_TODAY} | 9 | 4 | {d0:,} | {2 * (d0 + 60):,} | — | 10k | 4 | 33-41 |")
+    for n, (osk, inn, nf, lev) in FS_COST.items():
+        x = fs_dsp(osk, inn)
+        clk = {6: "35-43", 5: "34-42", 4: "32-40 (no second-best selection)"}[lev]
+        L.append(f"| {n} | {nf} | {len(osk) * 4} | {x:,} | {2 * (x + 60):,} | {2 * (x - d0):+,} | {10 * nf / 9:.0f}k | {lev} | {clk} |")
+    txt = "\n".join(L) + "\n"
+    open(os.path.join(EV, f"{P}_finalskip_report.md"), "w").write(txt)
+    print(txt)
+    print(json.dumps({n: [{"class": str(r["class"]), **{k: v for k, v in r.items() if k != "class"}} for r in rows] for n, (rows, _) in tabrows.items()}, indent=0)[:6000])
+
+
+# ==================================================================================================== which clusters get dropped
+# Third addendum of the plan (2026-11-25 10:15 CST); truth for evaluation only, no choice is made from it.
+SNAME = ["IL1", "IL2", "IL3", "IL4", "ID1", "ID2", "ID3", "ID4"]           # surface index order of the arrays
+WHAT = ["own cluster", "another particle's, own in the slots", "another particle's, own on the surface but not in the slots",
+        "no own cluster on the surface"]
+WSHORT = ["own", "other, own in slots", "other, own not in slots", "no own"]
+ETAB = [(0.0, 0.4), (0.4, 0.8), (0.8, 1.2), (1.2, 1.6), (1.6, 2.0), (2.0, 2.4), (2.4, 9.0)]
+PTB = [("below 3 GeV", 0.0, 3.0), ("3-10 GeV", 3.0, 10.0), ("above 10 GeV", 10.0, 1e9)]
+DROP_SEL = {FS_TODAY: ("fs", ["00"], FS_IN),
+            f"{RTS} × inner {TSS}": ("v", ROWS[TS], COLS[TSS]),
+            f"{RTS} × inner {TS}": ("v", ROWS[TS], COLS[TS]),
+            FS_DECL[0]: ("fs", ["00", "02", "20", "22"], FS_IN),
+            FS_DECL[1]: ("fs", ["00", "02", "20", "22"], TS_FI),
+            FS_DECL[2]: ("fs", ["00", "02", "20"], FS_IN)}
+TOPALL = "outer top × inner top (top on every surface)"
+TOS_IN = "outer top × inner top or second"
+DROP_RANK = [(FS_DECL[1], TOPALL), (FS_DECL[0], FS_TODAY), (FS_TODAY, TOS_IN)]
+
+
+def dropfits(a):
+    """The top choice on every surface (outer top x inner top) and the true own clusters on every surface, each also
+    refitted without each one surface: 18 fits."""
+    from fu2c import with_code
+    tb = pickle.load(open(TPKL, "rb"))
+    M, T = tb["M"], tb["T"]
+    G, Dall, info = gather(a.set, (0, 0), tb)
+    src, _ = inner_sources(G, ["p00"])["p00"]
+    top = merged(G, src)
+    tru = tuple(Dall[f"truth|{k}"].astype(np.float64) for k in "UVRZ")
+    out = {"ids": Dall["ids"][:, :3].astype(np.int32), "top_used": np.isfinite(top[0]), "top_O": top[4], "true_used": np.isfinite(tru[0])}
+    for nm, arrs in (("top", top[:4]), ("true", tru)):
+        for s in [None] + list(range(8)):
+            U, V, R_, Z = (A_.copy() for A_ in arrs)
+            if s is not None:
+                for A_ in (U, V, R_, Z):
+                    A_[:, s] = np.nan
+            d, chi2, nc = M.estimate(with_code(Dall, R_, Z), U, V, R_, Z, table=T)
+            key = nm if s is None else f"{nm}_no{SNAME[s]}"
+            out[f"{key}_d"], out[f"{key}_nc"] = d.astype(np.float32), nc.astype(np.int8)
+    V0 = np.load(os.path.join(EV, f"{P}_{a.set}_o00.npz"))
+    info["top: largest |d0|, |z0| difference from the stored outer 00 x inner p00 fit (um)"] = float(np.abs(V0["p00_d"][:, :2] - out["top_d"][:, :2]).max() * 1e4)
+    out["info"] = np.array(json.dumps(info))
+    np.savez_compressed(os.path.join(EV, f"{P}_{a.set}_dropfits.npz"), **out)
+    print("dropfits", a.set, json.dumps(info), flush=True)
+
+
+def kept_of(srcs, sel):
+    sk, outs, fis = sel
+    src = srcs[sk]
+    oi, ii, kept = pick_keys(src, outs, fis, PHI)
+    return kept, np.array(outs)[oi], src
+
+
+def split_masks(D):
+    tru = D["truth"]
+    m = tru[:, 0] > 0
+    S = {"class": {}, "|η|": {}, "pT": {}}
+    cm = class_masks(tru)
+    S["class"]["all matched tracks"] = m
+    S["class"]["prompt"] = cm["prompt"]
+    S["class"]["b/c daughters"] = cm["b/c daughters"]
+    for nm, _, _ in RBINS:
+        S["class"][f"displaced, not b/c, {nm}"] = cm[f"{DCLS}, {nm}"]
+    ae = np.abs(D["ids"][:, 4])
+    for lo, hi in ETAB:
+        S["|η|"][f"{lo:.1f}-{hi:.1f}" if hi < 9 else f"above {lo:.1f}"] = m & (ae >= lo) & (ae < hi)
+    for nm, lo, hi in PTB:
+        S["pT"][nm] = m & (D["ids"][:, 3] >= lo) & (D["ids"][:, 3] < hi)
+    return S
+
+
+def dropped(a):
+    set_ = a.set
+    D = fitc.load_role(set_files(set_), [])
+    ids = D["ids"][:, :3].astype(np.int32)
+    F, fids, _ = load_fs(set_)
+    V = {o: dict(np.load(os.path.join(EV, f"{P}_{set_}_o{o}.npz"))) for o in ["00", "02", "20", "22", "T"]}
+    X = dict(np.load(os.path.join(EV, f"{P}_{set_}_dropfits.npz")))
+    for arr in [fids, X["ids"]] + [V[o]["ids"] for o in V]:
+        assert np.array_equal(arr, ids), "not aligned"
+    srcs = {"fs": F, "v": V}
+    tru = D["truth"]
+    n = len(tru)
+    matched = tru[:, 0] > 0
+    has_own = D["has_own"] & matched[:, None]
+    own_out_slots = V["T"]["p00_used"][:, OUTER]
+    S = split_masks(D)
+    rows_ = np.arange(n)
+    res = {"set": set_, "selections": {}, "truth view": {}, "rankings": {}}
+    ests, skips, cats = {}, {}, {}
+    for nm, sel in DROP_SEL.items():
+        kept, ko, src = kept_of(srcs, sel)
+        top_used = np.zeros((n, 8), bool)
+        top_O = np.zeros((n, 8), bool)
+        in_slots = np.zeros((n, 8), bool)
+        top_used[:, OUTER], top_O[:, OUTER], in_slots[:, OUTER] = F["00"]["p00_used"][:, OUTER], F["00"]["p00_O"][:, OUTER], own_out_slots
+        for o in np.unique(ko):
+            w = ko == o
+            s_in = src[o] if sel[0] == "v" else F["00"]
+            top_used[np.ix_(w, INNER)] = s_in["p00_used"][w][:, INNER]
+            top_O[np.ix_(w, INNER)] = s_in["p00_O"][w][:, INNER]
+            in_slots[np.ix_(w, INNER)] = V[o if sel[0] == "v" else "00"]["truth_used"][w][:, INNER]
+        skip = top_used & ~kept["used"]
+        cat = np.select([top_O, in_slots, has_own], [0, 1, 2], default=3)
+        ests[nm], skips[nm], cats[nm] = D["ot"] + kept["d"].astype(np.float64), skip, cat
+        r = {}
+        for sv, bins in S.items():
+            r[sv] = {}
+            for bn, m in bins.items():
+                q = {}
+                for s in range(8):
+                    den = top_used[:, s] & m
+                    sk = skip[:, s] & m
+                    q[SNAME[s]] = {"top choices": int(den.sum()), "skips": int(sk.sum()), "share": float(sk.sum() / max(den.sum(), 1)),
+                                   "what": {WHAT[c]: int((sk & (cat[:, s] == c)).sum()) for c in range(4)}}
+                r[sv][bn] = q
+        r["tracks with any skip (matched)"] = float(skip[matched].any(1).mean())
+        res["selections"][nm] = r
+    # truth view (selection independent): top choice on every surface, and the true own clusters, without each surface
+    col = np.where(S["class"]["prompt"], 1, 0)
+    tcol = np.array(fitc.TR_COL)[col]
+
+    def absres(d):
+        return np.abs((D["ot"][rows_, col] + d.astype(np.float64)[rows_, col] - tru[rows_, tcol]) * 1e4)
+    r_top, r_true = absres(X["top_d"]), absres(X["true_d"])
+    top_used, top_O = X["top_used"], X["top_O"]
+    in_slots0 = np.zeros((n, 8), bool)
+    in_slots0[:, OUTER], in_slots0[:, INNER] = own_out_slots, V["00"]["truth_used"][:, INNER]
+    cat0 = np.select([top_O, in_slots0, has_own], [0, 1, 2], default=3)
+    tv = {}
+    for cn in ["all matched tracks", "prompt", "b/c daughters"] + [f"displaced, not b/c, {nm}" for nm, _, _ in RBINS]:
+        m = S["class"][cn]
+        q = {}
+        for s in range(8):
+            nm_ = SNAME[s]
+            den = top_used[:, s] & m
+            dr = absres(X[f"top_no{nm_}_d"]) - r_top
+            ok = den & (X[f"top_no{nm_}_nc"] > 0)
+            dt = absres(X[f"true_no{nm_}_d"]) - r_true
+            okt = X["true_used"][:, s] & m & (X[f"true_no{nm_}_nc"] > 0)
+            e = {"top choices": int(den.sum()), "top choice not own": float((~top_O[:, s])[den].mean()) if den.sum() else float("nan"),
+                 "leaving the top choice out is closer to the truth": float((dr[ok] < 0).mean()) if ok.sum() else float("nan"),
+                 "median change of |residual| leaving it out (um)": float(np.median(dr[ok])) if ok.sum() else float("nan"),
+                 "by what the top choice was": {WHAT[c]: {"n": int((ok & (cat0[:, s] == c)).sum()),
+                                                          "closer without it": float((dr[ok & (cat0[:, s] == c)] < 0).mean()) if (ok & (cat0[:, s] == c)).sum() else float("nan"),
+                                                          "median change (um)": float(np.median(dr[ok & (cat0[:, s] == c)])) if (ok & (cat0[:, s] == c)).sum() else float("nan")}
+                                                for c in range(4)},
+                 "true own clusters: tracks with one here": int(okt.sum()),
+                 "true own clusters: closer without it": float((dt[okt] < 0).mean()) if okt.sum() else float("nan"),
+                 "true own clusters: median change (um)": float(np.median(dt[okt])) if okt.sum() else float("nan")}
+            q[nm_] = e
+        tv[cn] = q
+    res["truth view"] = tv
+    # the same by |eta| bin of the OT track, per surface (prompt tracks: z0; all matched: the class column)
+    tve = {}
+    ae = np.abs(D["ids"][:, 4])
+    for cn in ("all matched tracks", "prompt"):
+        tve[cn] = {}
+        for lo, hi in ETAB:
+            bn = f"{lo:.1f}-{hi:.1f}" if hi < 9 else f"above {lo:.1f}"
+            m = S["class"][cn] & (ae >= lo) & (ae < hi)
+            q = {}
+            for s in range(8):
+                nm_ = SNAME[s]
+                ok = top_used[:, s] & m & (X[f"top_no{nm_}_nc"] > 0)
+                dr = absres(X[f"top_no{nm_}_d"]) - r_top
+                okt = X["true_used"][:, s] & m & (X[f"true_no{nm_}_nc"] > 0)
+                dt = absres(X[f"true_no{nm_}_d"]) - r_true
+                q[nm_] = {"top choices": int(ok.sum()), "top choice not own": float((~top_O[:, s])[ok].mean()) if ok.sum() else float("nan"),
+                          "top choice left out: closer": float((dr[ok] < 0).mean()) if ok.sum() else float("nan"),
+                          "top choice left out: median change (um)": float(np.median(dr[ok])) if ok.sum() else float("nan"),
+                          "true own clusters: tracks": int(okt.sum()),
+                          "true own clusters: closer without it": float((dt[okt] < 0).mean()) if okt.sum() else float("nan"),
+                          "true own clusters: median change (um)": float(np.median(dt[okt])) if okt.sum() else float("nan")}
+            tve[cn][bn] = q
+    res["truth view by |eta|"] = tve
+    # rankings: which skipped surfaces and situations carry the gain
+    ests[TOPALL] = D["ot"] + F["00"]["p00_d"].astype(np.float64)
+    skips[TOPALL] = np.zeros((n, 8), bool)
+    k_tos = pick_keys(F, ["00"], P2, PHI)[2]
+    ests[TOS_IN] = D["ot"] + k_tos["d"].astype(np.float64)
+    skips[TOS_IN] = np.zeros((n, 8), bool)
+    etab = np.digitize(np.abs(D["ids"][:, 4]), [b[1] for b in ETAB[:-1]])
+    ename = [f"|η| {lo:.1f}-{hi:.1f}" if hi < 9 else f"|η| above {lo:.1f}" for lo, hi in ETAB]
+    CM = class_masks(tru)
+    cols_ = (("prompt z0 core", 1, CM["prompt"], "core"), ("prompt z0 95 %", 1, CM["prompt"], "w95"),
+             ("b/c d0 core", 0, CM["b/c daughters"], "core"), ("displaced d0 core", 0, classes(tru)[DI], "core"))
+    for opt, ref in DROP_RANK:
+        new = skips[opt] & ~skips[ref]
+        cat = cats[opt]
+        diff = np.any(ests[opt] != ests[ref], axis=1)
+        labels = np.full(n, "", dtype=object)
+        for t in np.flatnonzero(diff & matched):
+            ss = np.flatnonzero(new[t])
+            labels[t] = " + ".join(f"{SNAME[s]} ({WSHORT[cat[t, s]]})" for s in ss) if len(ss) else "no new skip (another change)"
+        out_r = {}
+        for fine in (False, True):
+            key = np.where(labels != "", labels + (np.array([", " + ename[e] for e in etab], dtype=object) if fine else ""), "")
+            groups = [g for g in np.unique(key[key != ""])]
+            rows = []
+            for g in groups:
+                gm = key == g
+                row = {"group": str(g), "tracks": int(gm.sum())}
+                for cname, c_, mc, kk in cols_:
+                    r1 = (ests[opt][:, c_] - tru[:, fitc.TR_COL[c_]]) * 1e4
+                    r0 = (ests[ref][:, c_] - tru[:, fitc.TR_COL[c_]]) * 1e4
+                    cc, ww = swap_widths(r1, r0, mc, gm & mc)
+                    row[cname] = cc if kk == "core" else ww
+                    row[f"{cname}: tracks"] = int((gm & mc).sum())
+                rows.append(row)
+            out_r["with |η| bins" if fine else "surface and situation"] = rows
+        tot = {}
+        for cname, c_, mc, kk in cols_:
+            r1 = (ests[opt][:, c_] - tru[:, fitc.TR_COL[c_]]) * 1e4
+            r0 = (ests[ref][:, c_] - tru[:, fitc.TR_COL[c_]]) * 1e4
+            cc, ww = swap_widths(r1, r0, mc, mc)
+            tot[cname] = cc if kk == "core" else ww
+        out_r["total"] = tot
+        res["rankings"][f"{opt} against {ref}"] = out_r
+    json.dump(res, open(os.path.join(EV, f"{P}_dropped_{set_}.json"), "w"), indent=1)
+    print("dropped", set_, "written", flush=True)
+
+
+def dropreport(a):
+    R = json.load(open(os.path.join(EV, f"{P}_dropped_test.json")))
+    L = []
+    sels = list(R["selections"])
+    pc = lambda x: f"{100 * x:.1f} %"   # noqa: E731
+    L += ["\n**Skip share per surface, all matched tracks, test** (skips / tracks whose top choice has a cluster there)\n",
+          "| selection | tracks with any skip | " + " | ".join(SNAME) + " |", "|---|---|" + "---|" * 8]
+    for nm in sels:
+        q = R["selections"][nm]["class"]["all matched tracks"]
+        L.append(f"| {nm} | {pc(R['selections'][nm]['tracks with any skip (matched)'])} | " + " | ".join(f"{pc(q[s]['share'])} ({q[s]['skips']})" for s in SNAME) + " |")
+    for sv in ("class", "|η|", "pT"):
+        for nm in (FS_TODAY, FS_DECL[0], FS_DECL[1], f"{RTS} × inner {TSS}"):
+            L += [f"\n**Skip share per surface by {sv}: {nm}** (test; share, skips in brackets)\n",
+                  f"| {sv} | " + " | ".join(SNAME) + " |", "|---|" + "---|" * 8]
+            for bn, q in R["selections"][nm][sv].items():
+                L.append(f"| {bn} | " + " | ".join((f"{pc(q[s]['share'])} ({q[s]['skips']})" if q[s]["top choices"] else "—") for s in SNAME) + " |")
+    L += ["\n**What the skipped top choices were** (test, all matched tracks; counts: " + " / ".join(WSHORT) + ")\n",
+          "| selection | " + " | ".join(SNAME) + " |", "|---|" + "---|" * 8]
+    for nm in sels:
+        q = R["selections"][nm]["class"]["all matched tracks"]
+        L.append(f"| {nm} | " + " | ".join(" / ".join(str(q[s]["what"][w]) for w in WHAT) for s in SNAME) + " |")
+    for cn in ("all matched tracks", "prompt", "b/c daughters", "displaced, not b/c, beyond 5 cm"):
+        tv = R["truth view"][cn]
+        L += [f"\n**Truth view, {cn}, test** (top choice on every surface; class column: z0 for prompt, d0 otherwise)\n",
+              "| surface | top choices | top choice not own | top choice left out: closer to the truth (median change of the residual, µm) | the same, by what the top choice was: " + " / ".join(WSHORT) + " | true own clusters: closer without this one (median change, µm) |",
+              "|---|---|---|---|---|---|"]
+        for s in SNAME:
+            e = tv[s]
+            by = " / ".join((f"{pc(e['by what the top choice was'][w]['closer without it'])} of {e['by what the top choice was'][w]['n']}" if e["by what the top choice was"][w]["n"] else "—") for w in WHAT)
+            L.append(f"| {s} | {e['top choices']} | {pc(e['top choice not own'])} | {pc(e['leaving the top choice out is closer to the truth'])} ({e['median change of |residual| leaving it out (um)']:+.1f}) | {by} | "
+                     f"{pc(e['true own clusters: closer without it'])} of {e['true own clusters: tracks with one here']} ({e['true own clusters: median change (um)']:+.1f}) |")
+    for cn, tb_ in R["truth view by |eta|"].items():
+        L += [f"\n**Truth view by |η|, {cn}, test** (per surface: top choices; top choice not own; top choice left out closer / true own cluster left out closer)\n",
+              "| |η| | " + " | ".join(SNAME) + " |", "|---|" + "---|" * 8]
+        for bn, q in tb_.items():
+            L.append(f"| {bn} | " + " | ".join((f"{q[s]['top choices']}; {pc(q[s]['top choice not own'])}; {pc(q[s]['top choice left out: closer'])} / {pc(q[s]['true own clusters: closer without it'])}"
+                                                 if q[s]["top choices"] else "—") for s in SNAME) + " |")
+    for key, rr in R["rankings"].items():
+        tot = rr["total"]
+        L.append(f"\n**Ranking: {key}** (test; contribution = the change of the reference's width when only the group's tracks take the option's estimate, µm; all differing tracks together: "
+                 + ", ".join(f"{k} {v:+.2f}" if "95" not in k else f"{k} {v:+.0f}" for k, v in tot.items()) + ")\n")
+        for gran in ("surface and situation", "with |η| bins"):
+            rows = rr[gran]
+            for cname in ("prompt z0 core", "prompt z0 95 %", "displaced d0 core"):
+                top = sorted(rows, key=lambda x: x[cname])[:8]
+                L += [f"\n{gran}, ranked by {cname}:\n", "| group | tracks (in the ranked column's class) | prompt z0 core | prompt z0 95 % | b/c d0 core | displaced d0 core |",
+                      "|---|---|---|---|---|---|"]
+                for x in top:
+                    L.append(f"| {x['group']} | {x['tracks']} ({x[cname + ': tracks']}) | {x['prompt z0 core']:+.2f} | {x['prompt z0 95 %']:+.0f} | {x['b/c d0 core']:+.2f} | {x['displaced d0 core']:+.1f} |")
+    txt = "\n".join(L) + "\n"
+    open(os.path.join(EV, f"{P}_dropped_report.md"), "w").write(txt)
+    print(txt[:3000])
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["diag", "tables", "recheck", "variant", "cells", "report"])
+    ap.add_argument("cmd", choices=["diag", "tables", "recheck", "variant", "cells", "report", "finalskip", "fscells", "fsreport", "dropfits", "dropped", "dropreport"])
     ap.add_argument("--set", default="test", choices=["val", "test"])
     ap.add_argument("--outer", default="00")
     ap.add_argument("--nboot", type=int, default=200)
