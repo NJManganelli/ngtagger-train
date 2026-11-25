@@ -10,6 +10,18 @@ appendix C the open questions. Study results appear only where they explain a fi
 Python and not yet in firmware: the outer check (stage 4) and the final fit with 27 combinations computed from one
 full fit by subtraction (stage 7). Section 10 gives the status per stage.
 
+**Known defects, found by the independent review of 2026-11-25 and not yet fixed** (`FIT_MODEL_REVIEW.md`; this
+description still documents the chain as it is):
+1. The coefficient sets ignore z0. The model-computed sets are made at z0 = 0 (section 6b), which causes the IL3
+   barrel-end skips. Against per-track coefficients this costs prompt z0 core 5.0 µm overall and 38 µm at |η| ≥ 2.
+2. The crossing rules don't match the sensors. The barrel modules end at |z| = 20.07 cm (19.94 on IL1), not 20.5,
+   and outer-ladder clusters sit beyond the nominal radius. The discs are active out to about 16.5 cm, not 16.
+3. The measurement errors (section 6a) sit at the 5 µm floor on 41 of 56 r-φ values, and the scattering is about
+   7 % low. This affects the χ² scale, and so the price and the outer-check threshold, but not the resolution.
+4. The prior's robust covariance divides by 0.6535 instead of 0.8487, so the prior is about 14 % too wide.
+5. The disc difference v (Δr at the cluster's z) is non-linear in tan λ. Δz at the cluster's radius is exactly linear.
+6. The model-computed disc sets sit on the third of the four disc sub-planes.
+
 ---
 
 ## 0. Terms (each in one sentence)
