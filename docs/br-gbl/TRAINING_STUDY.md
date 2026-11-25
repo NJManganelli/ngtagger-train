@@ -7,30 +7,78 @@ by stage, consolidated for the VP1802 and the VU13P side by side at 360 MHz, wit
 GTT and the GMT (rulings of 2026-11-24).** The present work is the ranking form: boosted decision trees choose the
 clusters (Parts C and B) and a fixed-coefficient broken-line fit gives the parameters. **Part A, regressing the track
 parameters directly with trees, was the earlier attempt and is abandoned; it is kept for the record.**
-**Newest (2026-11-25, 07:13-08:14 CST): the full matrix of outer × inner choices, and what the inner 3 × 3 catches** (section
-"Outer × inner combinatorics, and what the inner 3 × 3 catches"). Keep today's cell (outer top-only × inner 3 × 3): the only
-cells better beyond 2 paired errors (outer 3 × 3 rows: prompt z0 −0.8 ± 0.4, prompt d0 −0.3 ± 0.1 µm) need about 9 × the
-step-2 hardware and fit on neither device; the outer top choice costs 3.3 µm of prompt z0 and 191 µm of displaced d0 against
-perfect outer clusters, which combinatorics does not recover. The 3 × 3's gain over the 2 × 2 is its empty option on
-far-displaced tracks. **It also corrects the two sections below**: their displaced ranker used the regression chain's
-candidates; the measured effect is inside the errors and their verdicts stand.
-**Before it (2026-11-24, 23:15-23:46 CST): the inner 2 × 2 plus the displaced ranker's top choice, and plus a displaced
-2 × 2** (section "The inner 2 × 2 with the displaced ranker", before the next one). Verdict by the pre-declared
-criterion (protected columns and a displaced gain against the 3 × 3): **not met on any of 8 lines**: with the
-tighter validation bound every pick took the common price 100, and the displaced gain is gone (−7 to +24 µm). On the
-declared second reading ("equivalent at fewer DSPs") the inner 2 × 2 plus the displaced top choice holds on all 4
-lines: it equals the 3 × 3 within errors on every column, with 5 fits and about 1,400 instead of 2,220 DSPs per unit,
-for +72k LUTs; units per board do not change (LUTs bind). The displaced 2 × 2 adds nothing over the displaced top.
-**Before it (22:16-22:46 CST): a second inner-surface ranker trained on displaced tracks** (section "A
-second inner-surface ranker trained on displaced tracks", before the price section). Verdict by the pre-declared
-criteria: the top choice plus the displaced ranker's top choice (two fits) does **not** replace the inner 3 × 3 (it
-matches its displaced d0 but loses its prompt gain: TTbar prompt z0 +2.4-3.3 µm, b/c-daughter d0 +1.2-1.9 µm); the
-3 × 3 plus the displaced candidate is not met either (TTbar prompt z0 +0.4-0.5 µm, just over the bound); as an upgrade of the
-top-choice form it is met for one line of four (displaced d0 −323 ± 39 µm at no prompt cost). Keep the inner 3 × 3.
-**Before it (21:29-22:05 CST): a leave-out price that depends on how displaced the track looks** (section
-"A leave-out price that depends on how displaced the track looks", before "Board budget and time slices"). Verdict by
-the pre-declared criterion: not met for the inner 3 × 3 (keep price 100); met for the top-choice form's inner score
-threshold with 50 trees × depth 3, not with 50 trees × depth 4.
+**Naming key (2026-11-25, the physicist: "Rename throughout, it's important for posterity").** Every set of cluster
+combinations is named by what each surface of a pair may take, with its number of combinations, and always with the
+pair it acts on (inner or outer). Earlier text, the frozen plan copies on WDMac and some file and code names still carry the
+old handles; this key maps them.
+
+| plain name | combinations | old handles (where they appear) |
+|---|---|---|
+| inner (or outer) **top** | 1 | "top choice", "top-only", "chain 1" |
+| **top on every surface** | 1 | "N = 1" (Parts A, B, C) |
+| inner **top or second** | 4 | "inner 2 × 2", "prompt 2 × 2", "the 2 × 2", "the second-best option" (follow-up 1) |
+| inner **top or skip** | 4 | "{best, empty}²", "best / empty" (`fu8_best_empty.json`, `DRB_FU5_BE`, key `be`) |
+| inner **top, second or skip** | 9 | "inner 3 × 3", "the 3 × 3", "the 3 × 3 choice", "chain 2", "the nine combinations" |
+| outer **top or second** / **top or skip** / **top, second or skip** | 4 / 4 / 9 | "outer 2 × 2" / (new) / "outer 3 × 3"; "2 × 2 outer hypotheses" (follow-up 1) |
+| inner **top or second, plus the displaced ranker's top** | 5 | "A", "chain A", "2 × 2 + displaced top" |
+| inner **top or second, plus the displaced ranker's top or second** | 8 | "B", "chain B", "2 × 2 + displaced 2 × 2"; "displaced 2 × 2" = "the displaced ranker's top or second" |
+| inner **top, second or skip, plus the displaced ranker's top** | 10 | "chain 3", "3 × 3 + 1", "3 × 3 + displaced top" |
+| inner **top, plus the displaced ranker's top** | 2 | "chain 4", "top + displaced top" |
+| **top or second on the 3 (or 4) closest-scored surfaces** | 8 (16) | "N = 8" ("N = 16"), Parts B and C; closest-scored = the surfaces where the two best scores are closest |
+| **top, second or skip on the two least certain surfaces** | 9 | "9 combinations with leave-out" / "with the option of no cluster" (Parts B, C): the surface with the lowest top score and, of the others, the one with the closest two scores |
+| **true own clusters** | — | "TRUTH-ONLY ceiling" (the combinatorics section) |
+| a **pairing** of an outer and an inner option | — | "cell" (the combinatorics section) |
+
+File and code names that still carry an old handle (kept, so that logs and frozen copies keep working):
+- **Displaced-ranker follow-up:**
+  - `DISPLACED_2X2_PLAN.md`: the plan of inner top or second, plus the displaced ranker's top / top or second;
+  - `dranker.py` commands `cand22`, `tune22`, `test22`, `report22`, the runner `run_dr22.sh` and the outputs
+    `dr22_AAAA_OT_BRGBL_*`: "22" means top or second;
+  - `eval/dr_extra22_*`: inner top or second plus the displaced candidate.
+- **Combination keys in stored files:**
+  - `fu5_est_*_1full.npz` keys `top`, `x22`, `p100`: inner top, inner top or second, inner top, second or skip at
+    price 100;
+  - `pcond_combos_*` keys `c00`-`c22` and `cmb_AAAA_OT_BRGBL_*_o<ab>.npz` fit keys `p<ab>`, `d<ab>`: one combination
+    each. The first digit is the first surface of the pair and the second the second; 0 = top, 1 = second, 2 = skip.
+    The outer combination `o<ab>` reads the same way; `oT` is true own clusters.
+- **Code:**
+  - `fitc.combos` (top or second on the N closest-scored surfaces), `fitc.combos_skip` (top, second or skip on the two
+    least certain surfaces) and `fu3.all_options` (inner top, second or skip);
+  - the `partb_results_*.json` keys "N = 1", "N = 8", "9 combinations with leave-out";
+  - the `combi.py` command `cells` (the pairings).
+- **Model directory:** `models_sep/brgbl_sep_*_inner3x3_*` (`SHARED_NETWORK.md`): networks trained on the tracks of
+  inner top, second or skip.
+
+**Newest (2026-11-25, 07:13-10:00 CST): the full matrix of outer × inner options, with "top or skip" and the plain names**
+(section "Outer × inner combinatorics, and what the inner "top, second or skip" option catches"):
+- **Outer top or skip** (4) × **inner top, second or skip** (9) beats today's pairing (outer top × inner top, second or
+  skip) beyond 2 paired errors on every column: prompt z0 −2.5 ± 0.3 µm, 95 % width −370 µm, b/c-daughter d0 −1.1 µm,
+  prompt d0 −0.7 µm, displaced d0 −55 ± 20 µm. It recovers most of the loss to perfect outer clusters.
+- It needs 4 × the step-2 hardware in the measured form. Keep today's pairing as the buildable baseline; the next
+  study is the outer skip in the final fit only.
+- Inner top or skip keeps the displaced d0 and the tails of inner top, second or skip, but only 42 % of its prompt z0
+  core gain.
+- **The section also corrects the two sections below:** their displaced ranker used the regression chain's
+  candidates; the effect is within the errors and their verdicts stand.
+
+**Before it (2026-11-24, 23:15-23:46 CST): inner top or second, plus the displaced ranker's top (5) or top or second
+(8)** (section "Inner top or second with the displaced ranker"):
+- **The pre-declared criterion** (protected columns and a displaced gain against inner top, second or skip) is not met
+  on any of 8 lines.
+- **On the declared second reading,** inner top or second, plus the displaced ranker's top equals inner top, second or
+  skip within errors on all 4 lines, with 5 fits and about 1,400 instead of 2,220 DSPs per unit, for +72k LUTs. Units
+  per board do not change.
+
+**Before it (22:16-22:46 CST): a second inner-surface ranker trained on displaced tracks** (section "A second
+inner-surface ranker trained on displaced tracks"):
+- inner top, plus the displaced ranker's top (2 fits) does not replace inner top, second or skip (TTbar prompt z0
+  +2.4-3.3 µm, b/c-daughter d0 +1.2-1.9 µm);
+- inner top, second or skip, plus the displaced ranker's top (10) is not met either (TTbar prompt z0 +0.4-0.5 µm);
+- as an upgrade of inner top it is met for one line of four (displaced d0 −323 ± 39 µm).
+
+**Before it (21:29-22:05 CST): a leave-out price that depends on how displaced the track looks** (section of that
+name): not met for inner top, second or skip (keep price 100); met for inner top's score threshold with 50 trees ×
+depth 3, not with 50 trees × depth 4.
 **Input-track mismatch, flagged 2026-11-24 22:47 CST.** The track-MVA stage counted in this document's board budget and final tables (stage 11: the clean-track trees and the six-output network; their information numbers, sizes and costs) uses models trained on **seedlessRefit (Kalman refit) tracks**, the `_seedlessRefit` models. The BR-GBL board feeds its track MVAs BR-GBL tracks, so stage 11 does not describe this board. The `_seedlessRefit` numbers stay as the benchmark. The `_BRGBL` models are being trained: the clean-track trees and one joint network with the five widths, the start-radius output and the five parameter corrections, on the recommended chain's tracks. Their numbers will replace stage 11 where it describes the board. Every track MVA now names its input tracks: `_BRGBL`, `_seedlessRefit`, `_OT`, `_OTextended`. The rankers, fits and their resolutions are unaffected.
 
 **Update 2026-11-25 07:10 CST: the `_BRGBL` models are trained** (`track-mvas-unattached-clusters/SHARED_NETWORK.md`, section "Track MVAs_BRGBL"). No single joint network with the 11 outputs passes the pre-declared criterion on test at 8 bits. The six-output network at today's 1,554 multiplications, trained alone on BR-GBL tracks, is worse than the BR-GBL trees. The six outputs of the joint network (1,554) plus a separate 16 × 16 correction network (+1,888; 3,442 multiplications, 2,922 needing a DSP) pass both parts on test, but the validation pick rule does not choose them. Stage 11 stays the `_seedlessRefit` benchmark until the physicist rules which network the board carries.
@@ -56,7 +104,7 @@ physicist or by the shared-network study; **[looked up]** with source; **[E]** e
 **Rulings applied:**
 - every track is processed (104 per link is the limit); latency fixed, no queues;
 - broken-line fit in both steps; slots 8 / 4 / 8 / 4; score threshold 0.1 and price 100 (†);
-- the inner fit is the top choice or the inner 3 × 3 (best / second / empty). The inner 2 × 2 has no "empty"
+- the inner fit is the top choice or the inner top, second or skip (9 combinations). The inner top or second has no "empty"
   option and is not a selection;
 - clean-track MVA as trees; start-radius MVA as a distilled output of the shared network; |d0| beside the d0
   variance;
@@ -213,7 +261,7 @@ Percentages are of the VP1802 / of the VU13P. Bold: the alternative in the recom
 | | **50 trees × depth 3** | 196k (5.8 / 11 %) | – | – | 0 | | 20-23 (13-15) | C | M, E |
 | | 50 trees × depth 4 | 381k (11 / 22 %) | – | – | 0 | | 21-24 (14-16) | C | M, E |
 | 10. final fit (broken-line, one pass) and choice | top choice | 5k (0.1 / 0.3 %) | – | 40 (1.6 / 3.1 %) | 160 (1.1 / 1.3 %) | | 15-18 (10-12) | C | E |
-| | **inner 3 × 3 (best / second / empty)** | 10k (0.3 / 0.6 %) | – | 110 (4.3 / 8.6 %) | 2,220 (15 / 18 %) | | 33-41 (22-27) | C | E |
+| | **inner top, second or skip (9 combinations)** | 10k (0.3 / 0.6 %) | – | 110 (4.3 / 8.6 %) | 2,220 (15 / 18 %) | | 33-41 (22-27) | C | E |
 | 11a. track MVAs: clean-track trees, two copies (in parallel with 11b, so the stage latency is the network's) | **100 trees × depth 3 per window** | 33k (1.0 / 1.9 %) | – | – | 0 | | 18 (12), in parallel | C | given |
 | | 100 trees × depth 4 per window (+0.0013 nats prompt, +0.0076 displaced; no gain at the 10 % working point) | 69k (2.1 / 4.0 %) | – | – | 0 | | 20 (13), in parallel | C | given |
 | 11b. track MVAs: network (six outputs, distilled; 1,554 multiplications per track, 8 bits) | **packed** (VP1802 ÷ 2.5-3; VU13P ÷ 1.75) | 65k (1.9 / 3.8 %) | – | – | VP1802 861-1,033 (6.0-7.2 %); VU13P 1,476 (12 %) | | 50-69 (33-46) | C | given; packing E from the looked-up DSP modes |
@@ -225,9 +273,9 @@ Percentages are of the VP1802 / of the VU13P. Bold: the alternative in the recom
   the projections or the arithmetic preprocessing (16-27-bit operands); the rankers use no DSPs. The fits'
   DSP counts are taken as equal on both devices (the DSP58's wider multiplier is not used to lower them).
 - Dropped from this table (kept in the recorded 240 MHz table): the 35-tree rankers and 20 trees of depth 4; the
-  low-cost per-node case; the inner 2 × 2; the grid stores; the all-in-one network and the all-trees track MVAs.
+  low-cost per-node case; the inner top or second; the grid stores; the all-in-one network and the all-trees track MVAs.
 - **Correction against the earlier totals:** the recorded per-slice totals of the recommended and best-resolution
-  selections took the top-choice fit's 5k LUTs instead of the inner 3 × 3's 10k (5k per unit too low). Corrected here.
+  selections took the top-choice fit's 5k LUTs instead of the inner top, second or skip's 10k (5k per unit too low). Corrected here.
 
 ### The interleave at 360 MHz (fixed latency, no queue; both devices)
 
@@ -259,8 +307,8 @@ network packing). LUTs to 70 % of the device, everything else to 100 %. Links: 1
 | selection | LUTs (% VP1802 / VU13P) | DSPs, VP1802 / VU13P | block RAM | UltraRAM, VP1802 / VU13P | links, VP1802 / VU13P | TTbar test: b/c d0 / prompt z0 / displaced d0 [M] |
 |---|---|---|---|---|---|---|
 | **lean:** 20 trees × depth 3 ranker, top choice, table preprocessing, packed network | 514-656k (15-20 / 30-38 %) | 1,301-1,673 / 1,916-2,116 | 168-843 | 116-138 / 110-130 | 27-29 / 30-32; 61 / 74 | 25.1 / 98.5 / 958 µm |
-| **recommended:** 50 trees × depth 3, inner 3 × 3, table preprocessing, packed network | 745-887k (22-26 / 43-51 %) | 3,361-3,733 / 3,976-4,176 | 168-843 | 186-208 / 180-200 | the same | 21.8 / 91.8 / 503 µm (measured with the regression-fitted step 1; the broken-line step 1 is equal within errors for 50 trees × depth 4 and 20 trees × depth 3) |
-| **best resolution:** 50 trees × depth 4, inner 3 × 3, arithmetic preprocessing, network not packed | 1,091-1,233k (32-37 / 63-71 %) | 5,596-6,350 on both | 130-157 | 186-208 / 180-200 | the same | 21.5 / 91.0 / 468 µm |
+| **recommended:** 50 trees × depth 3, inner top, second or skip, table preprocessing, packed network | 745-887k (22-26 / 43-51 %) | 3,361-3,733 / 3,976-4,176 | 168-843 | 186-208 / 180-200 | the same | 21.8 / 91.8 / 503 µm (measured with the regression-fitted step 1; the broken-line step 1 is equal within errors for 50 trees × depth 4 and 20 trees × depth 3) |
+| **best resolution:** 50 trees × depth 4, inner top, second or skip, arithmetic preprocessing, network not packed | 1,091-1,233k (32-37 / 63-71 %) | 5,596-6,350 on both | 130-157 | 186-208 / 180-200 | the same | 21.5 / 91.0 / 468 µm |
 | seedlessRefit | | | | | | 19.8 / 89.4 / 365 µm |
 
 **Units per board** (links: 12,000 / 16,000 clusters; "words": over the output word sizes of the tables above):
@@ -304,15 +352,15 @@ Broken-line chain; TTbar test (H→ττ in brackets); inner variants at price 10
 |---|---|---|---|---|---|---|---|---|
 | — | seedlessRefit | 19.8 ± 0.7 | 89.4 ± 1.1 (1502) [92.0] | 365 ± 49 [741] | 0.924 | | | |
 | 50 trees × depth 4 | top choice | 22.8 ± 1.3 | 92.8 ± 1.1 (1335) [94.8] | 756 ± 77 [1151] | 0.941 | 0 | 0 | 160 |
-| 50 trees × depth 4 | inner 2 × 2 | 22.1 ± 1.2 | 90.8 ± 1.0 (982) [93.2] | 708 ± 75 [1149] | 0.944 | 0 | 0 | 696 |
-| 50 trees × depth 4 | **inner 3 × 3** | 21.5 ± 1.0 | 91.0 ± 1.0 (1041) [93.7] | 468 ± 49 [800] | 0.935 | 34 % | 1.0 % | 2,220 |
+| 50 trees × depth 4 | inner top or second | 22.1 ± 1.2 | 90.8 ± 1.0 (982) [93.2] | 708 ± 75 [1149] | 0.944 | 0 | 0 | 696 |
+| 50 trees × depth 4 | **inner top, second or skip** | 21.5 ± 1.0 | 91.0 ± 1.0 (1041) [93.7] | 468 ± 49 [800] | 0.935 | 34 % | 1.0 % | 2,220 |
 | 20 trees × depth 3 | top choice | 25.1 ± 1.5 | 98.5 ± 1.3 (3167) [100.9] | 958 ± 85 [1477] | 0.926 | 0 | 0 | 160 |
-| 20 trees × depth 3 | inner 2 × 2 | 23.8 ± 1.3 | 94.7 ± 1.2 (1999) [95.4] | 898 ± 75 [1362] | 0.933 | 0 | 0 | 696 |
-| 20 trees × depth 3 | inner 3 × 3 | 22.3 ± 1.1 | 94.5 ± 1.2 (1812) [96.6] | 542 ± 56 [892] | 0.921 | 47 % | 1.3 % | 2,220 |
+| 20 trees × depth 3 | inner top or second | 23.8 ± 1.3 | 94.7 ± 1.2 (1999) [95.4] | 898 ± 75 [1362] | 0.933 | 0 | 0 | 696 |
+| 20 trees × depth 3 | inner top, second or skip | 22.3 ± 1.1 | 94.5 ± 1.2 (1812) [96.6] | 542 ± 56 [892] | 0.921 | 47 % | 1.3 % | 2,220 |
 
-- The inner {best, empty}² variant (4 fits) was measured (50 trees × depth 4: 21.9 / 92.4 / 470 µm; 20 trees × depth 3: 23.4 / 96.3 / 529 µm;
+- Inner top or skip (4 combinations) was measured (50 trees × depth 4: 21.9 / 92.4 / 470 µm; 20 trees × depth 3: 23.4 / 96.3 / 529 µm;
   `eval/fu8_best_empty.json`) and is **dropped by the physicist's ruling**: the inner layers take the top choice or the
-  inner 3 × 3 only.
+  inner top, second or skip only.
 
 ### Latency (board only) into CL1, the GTT and the GMT (both devices)
 
@@ -373,10 +421,10 @@ to 8 surfaces); one track per clock per pipeline at 360 MHz; DSPs per pipeline (
 | fit stage | multiplications per track | sequential reciprocals | DSPs per pipeline, VP1802 / VU13P | latency at 360 MHz | label |
 |---|---|---|---|---|---|
 | **fixed broken-line coefficients, top choice (as built)** | 80 (5 parameters × up to 16 coordinates; the coefficients are a table read) | 0 | 80 / 80 | 15-18 clocks, 42-50 ns | E (stage 10) |
-| fixed broken-line coefficients, inner 3 × 3 (as built: 9 fits and their χ²) | about 1,110 | 0 | 1,110 / 1,110 | 33-41 clocks, 92-114 ns | E (stage 10) |
+| fixed broken-line coefficients, inner top, second or skip (as built: 9 fits and their χ²) | about 1,110 | 0 | 1,110 / 1,110 | 33-41 clocks, 92-114 ns | E (stage 10) |
 | **per-track broken-line solve, dense LDLᵀ (17 × 17)** | 2,000-2,800 | 17 (+12 in parallel) | about 2,100-2,900 / 3,100-4,300 | 294-374 clocks, 0.82-1.04 µs (DSP58); 332-412, 0.92-1.14 µs (DSP48E2); 490-670, 1.4-1.9 µs with a LUT divider | E |
 | **per-track broken-line solve, banded (bordered band, m = 5, b = 1)** | 1,450-2,150 | 17 (+12 in parallel) | about 1,500-2,250 / 2,250-3,350 | the same as dense; 168-212 clocks, 0.47-0.59 µs if the two directions decouple | E; operation scaling L |
-| the same, with the inner 3 × 3 (4 distinct matrices from the empty choices: 4 factorisations, 9 substitutions) | about 4,500-5,300 | 4 × 17 | about 4,700-5,500 / about 7,000-8,200 | about the same as one solve, if the 4 run in parallel | E |
+| the same, with the inner top, second or skip (4 distinct matrices from the empty choices: 4 factorisations, 9 substitutions) | about 4,500-5,300 | 4 × 17 | about 4,700-5,500 / about 7,000-8,200 | about the same as one solve, if the 4 run in parallel | E |
 | Kalman refit, update only, 8 sequential updates | about 8 × 52-67 | 8, one inside each update | 416-536 (measured on DSP48E2 devices) | 8 × 40-55 = 320-440 clocks, 0.89-1.22 µs | L per update (arXiv:1910.12668 §4.1, Tables 1-2); E for 8 |
 | Kalman fit given the clusters, at the track finder's per-layer time | — | 8 | — | about 8 × 128 ns = 1.02 µs | L (Schuh: 894 ns for 7 layers at 360 MHz); E for 8 |
 | seedlessRefit chain as costed (projection, fetch, sequential ranking and update on 8 (6) surfaces) | — | 8 | about 950 (1,900 per 2 pipelines) | 1.45-2.8 µs | E (`HARDWARE_ESTIMATE.md`, section 9) |
@@ -384,7 +432,7 @@ to 8 surfaces); one track per clock per pipeline at 360 MHz; DSPs per pipeline (
 
 - **Per unit on the board:** the banded solve with the top choice takes 3,000-4,500 DSPs per unit on the VP1802
   (21-31 % of the device) and 4,500-6,700 on the VU13P (37-55 %), against 160 for the fixed top-choice fit. With
-  the inner 3 × 3 it would take 65-76 % of a VP1802's DSPs per unit (at most 1 unit per board), and more than a VU13P
+  the inner top, second or skip it would take 65-76 % of a VP1802's DSPs per unit (at most 1 unit per board), and more than a VU13P
   holds.
 - **Against the Kalman update:** the per-track solve needs 3-7 times the DSPs of 8 Kalman updates (3-5 for the banded
   form) and about the same latency (0.5-1.0 µs against 0.9-1.2 µs). Its operation count is the lower one only in software, where
@@ -462,8 +510,8 @@ Flip-flops are not tabulated: trees use about 0.45 per LUT (conifer) and the dev
 **Rulings applied:** every track is processed (104 per link is the limit); clean-track MVA as trees; start-radius MVA
 as a distilled output of the shared network; |d0| beside the d0 variance in the network; broken-line fit in both
 steps; slots 8 / 4 / 8 / 4; score threshold 0.1 and price 100 (†). **The physicist's reading, stated plainly: the
-inner 2 × 2 (best / second-best) has no "empty" option; the comparison of interest is the top choice on the outer
-layers with the inner 3 × 3 (best / second / empty), which is this study's "inner 3 × 3".**
+inner top or second (4 combinations) has no "empty" option; the comparison of interest is the top choice on the outer
+layers with the inner top, second or skip (9 combinations), which is this study's "inner top, second or skip".**
 
 #### Stages, per time slice (two full-rate track pipelines)
 
@@ -495,8 +543,8 @@ arrive over its whole 450 ns on its own links: scales with k); **C** per track (
 |  | **50 trees × depth 3** | 196k / 72k (11 / 4.2 % ; 5.8 / 2.1 %) | – | – | 0 (0.0 % / 0.0 %) |  | 13-15 | C | as 5 | M, E |
 |  | 50 trees × depth 4 | 381k / 96k (22 / 5.6 % ; 11 / 2.9 %) | – | – | 0 (0.0 % / 0.0 %) |  | 14-16 | C | as 5 | M, E |
 | 10. final fit (broken-line, one pass) and choice | top choice | 5k (0.3 % / 0.1 %) | – | 40 (3.1 % / 1.6 %) | 160 (1.3 % / 1.1 %) |  | 10-12 | C | as 5 | E |
-|  | inner 2 × 2 (best / second; no empty option) | 8k (0.5 % / 0.2 %) | – | 110 (8.6 % / 4.3 %) | 696 (5.7 % / 4.8 %) |  | 20-25 | C | as 5 | E |
-|  | **inner 3 × 3 (best / second / empty)** | 10k (0.6 % / 0.3 %) | – | 110 (8.6 % / 4.3 %) | 2,220 (18 % / 15 %) |  | 22-27 | C | as 5 | E |
+|  | inner top or second (4 combinations; no skip) | 8k (0.5 % / 0.2 %) | – | 110 (8.6 % / 4.3 %) | 696 (5.7 % / 4.8 %) |  | 20-25 | C | as 5 | E |
+|  | **inner top, second or skip (9 combinations)** | 10k (0.6 % / 0.3 %) | – | 110 (8.6 % / 4.3 %) | 2,220 (18 % / 15 %) |  | 22-27 | C | as 5 | E |
 | 11a. track MVAs: clean-track trees (by ruling; in parallel with 11b, so the stage latency is the network's) | **(a) 100 trees × depth 3 per window, two copies (present)** | 33k (1.9 % / 1.0 %) | – | – | 0 | | 12, in parallel | C | as 5 | given (shared-network study, measured there) |
 | | (b) 100 trees × depth 4 per window, two copies: +0.0013 nats prompt, +0.0076 displaced; no gain at the 10 % working point | 69k (4.0 % / 2.1 %) | – | – | 0 | | 13, in parallel | C | as 5 | given |
 | 11b. track MVAs: network (start-radius as its distilled output; \|d0\| beside the d0 variance) | **six outputs (distilled), 1,554 multiplications per track, 8 bits: no packing** (98,302 LUTs with the present clean trees) | 65k (3.8 % / 1.9 %) | – | – | 2,583 (21 % / 18 %) |  | 33-46 | C | as 5 | given |
@@ -543,8 +591,8 @@ arrive over its whole 450 ns on its own links: scales with k); **C** per track (
 | selection | ranker | final fit | preprocessing | store | track MVAs (clean trees always) | TTbar test: b/c d0 / prompt z0 / displaced d0 [M] |
 |---|---|---|---|---|---|---|
 | lean | 20 trees × depth 3, high cost | top choice | tables | sorted list | six-output network, packed | 25.1 / 98.5 / 958 µm |
-| **recommended** | 50 trees × depth 3, high cost | inner 3 × 3 | tables | sorted list | six-output network, packed | 21.8 / 91.8 / 503 µm (measured with the regression-fitted step 1; the broken-line step 1 is equal within errors for 50 trees × depth 4 and 20 trees × depth 3) |
-| best resolution | 50 trees × depth 4, high cost | inner 3 × 3 | arithmetic | sorted list | six-output network, not packed | 21.5 / 91.0 / 468 µm |
+| **recommended** | 50 trees × depth 3, high cost | inner top, second or skip | tables | sorted list | six-output network, packed | 21.8 / 91.8 / 503 µm (measured with the regression-fitted step 1; the broken-line step 1 is equal within errors for 50 trees × depth 4 and 20 trees × depth 3) |
+| best resolution | 50 trees × depth 4, high cost | inner top, second or skip | arithmetic | sorted list | six-output network, not packed | 21.5 / 91.0 / 468 µm |
 | seedlessRefit | | | | | | 19.8 / 89.4 / 365 µm |
 
 Per time slice [E]; percentages of VU13P / VP1802:
@@ -581,7 +629,7 @@ SmartPixels board, which then feeds both. Per eta sector: **2 input links at 25 
 Correlator Layer 1 and to the GTT, **208 tracks of 256 bits each per nonant and time slice**. **Assumption to flag:
 the GMT link stays on the Apollo** (superseded: by the later ruling the board feeds the GMT too). The 128-bit-format conflict of the previous subsection is resolved by this
 ruling: up to 192 bits per track, 104 per eta sector, covariance included. Latency stays fixed; the inner fit is the
-top choice or the inner 3 × 3; both eta sectors of a nonant share one cluster store (no eta duplication; the 28 % of
+top choice or the inner top, second or skip; both eta sectors of a nonant share one cluster store (no eta duplication; the 28 % of
 the previous subsection remains the cost of splitting them).
 
 **A unit** = one nonant in one time slice = both eta sectors = 2 input streams (one per eta sector, each 2 links).
@@ -625,8 +673,8 @@ store; numbers from the stage table; percentages of one SLR taken as a quarter o
 | selection | LUTs per unit | DSPs per unit, VP1802 (VU13P) | block RAM | UltraRAM | VP1802: 1 SLR? | VP1802: 2 SLRs | VU13P (prototype) |
 |---|---|---|---|---|---|---|---|
 | lean (20 trees × depth 3, top choice) | 524-719k | 1,301-1,773 (1,916-2,216) | 250-1,260 | 153-179 | **fits at the lower estimates** (62-86 % of an SLR's LUTs, 36-49 % of its DSPs; block RAM over one SLR only with 7-bit-angle tables) | 31-43 % | 2 SLRs at the lower estimates (61-83 %), 2-3 at the upper |
-| recommended (50 trees × depth 3, inner 3 × 3) | 750-945k | 3,361-3,833 (3,976-4,276) | 250-1,260 | 223-249 | no (89-112 % of the LUTs, 94-107 % of the DSPs) | **45-56 % of the LUTs, 47-53 % of the DSPs** | 3 SLRs by the 70 % rule; 1 unit per device |
-| best resolution (50 trees × depth 4, inner 3 × 3, arithmetic preprocessing, unpacked network) | 1,096-1,291k | 5,853-6,983 (the same) | 190-230 | 223-249 | no | 65-77 % of the LUTs, **82-97 % of the DSPs** (tight) | 63-75 % of the device; 0-1 unit |
+| recommended (50 trees × depth 3, inner top, second or skip) | 750-945k | 3,361-3,833 (3,976-4,276) | 250-1,260 | 223-249 | no (89-112 % of the LUTs, 94-107 % of the DSPs) | **45-56 % of the LUTs, 47-53 % of the DSPs** | 3 SLRs by the 70 % rule; 1 unit per device |
+| best resolution (50 trees × depth 4, inner top, second or skip, arithmetic preprocessing, unpacked network) | 1,096-1,291k | 5,853-6,983 (the same) | 190-230 | 223-249 | no | 65-77 % of the LUTs, **82-97 % of the DSPs** (tight) | 63-75 % of the device; 0-1 unit |
 
 - **Transceivers per SLR:** the VP1802's quad placement was not found; I assume the board's 120 links spread evenly,
   30 per SLR [assumption]. A lean unit in one SLR needs 28-33 links at 56 Gb/s: about one SLR's share.
@@ -718,7 +766,7 @@ delivers at most 0.5 tracks per pipeline clock in fixed slots [E]:
 - At 360 MHz the cluster lanes carry about 50-57 clusters per clock instead of 75-86 (two thirds as many lanes for
   the same cluster rate).
 
-**Per-unit building blocks** [E; recommended selection: 50 trees × depth 3 ranker, inner 3 × 3 (top choice in brackets), table
+**Per-unit building blocks** [E; recommended selection: 50 trees × depth 3 ranker, inner top, second or skip (top choice in brackets), table
 preprocessing, packed network, clean trees 100 trees × depth 3 (100 trees × depth 4: +18k LUTs per pipeline)]:
 
 | block | LUTs | DSPs, VP1802 packed (VU13P packed) [unpacked] | UltraRAM | links (56 Gb/s; 25 Gb/s) |
@@ -729,7 +777,7 @@ preprocessing, packed network, clean trees 100 trees × depth 3 (100 trees × de
 | the same at 360 MHz lanes | 105-247k | 0-200 | the same | the same |
 | track links in / out per Apollo (128-bit) | — | — | — | 2 in (25 Gb/s) / 2 out at 56, 4 at 25 Gb/s |
 
-**The three fills of one VP1802** (and the VU13P prototype); all fixed latency; recommended selection, inner 3 × 3,
+**The three fills of one VP1802** (and the VU13P prototype); all fixed latency; recommended selection, inner top, second or skip,
 packed network, 56 Gb/s cluster links unless stated; percentages of VP1802 [VU13P]:
 
 | fill | per-track pipelines and clock | track format needed | LUTs | DSPs | UltraRAM | links | SLR placement and what crosses | latency | boards in the system |
@@ -776,13 +824,13 @@ line; change against it with the paired error.
 |---|---|---|---|---|---|---|---|---|
 | — | seedlessRefit as stored | 19.8 ± 0.7 (673) | 89.4 ± 1.1 (1502) | 365 ± 49 (8481) | 36.3 | | 92.0 ± 2.4 (1477) | 741 ± 132 |
 | 50 trees × depth 4 | top choice | 22.8 ± 1.3 (604) | 92.8 ± 1.1 (1335) | 756 ± 77 | 38.5 | +0.2 ± 0.4 / +0.6 ± 0.4 / +12 ± 36 | 94.8 ± 2.5 (1126) | 1151 ± 234 |
-| 50 trees × depth 4 | inner 2 × 2 | 22.1 ± 1.2 (600) | 90.8 ± 1.0 (982) | 708 ± 75 | 37.7 | (not run for the comparison line) | 93.2 ± 2.5 (875) | 1149 ± 238 |
-| 50 trees × depth 4 | **inner 3 × 3, price 100** | **21.5 ± 1.0 (633)** | **91.0 ± 1.0 (1041)** | **468 ± 49** | 37.8 | 0.0 ± 0.2 / −0.1 ± 0.2 / +2 ± 15 | **93.7 ± 2.5 (1019)** | **800 ± 236** |
+| 50 trees × depth 4 | inner top or second | 22.1 ± 1.2 (600) | 90.8 ± 1.0 (982) | 708 ± 75 | 37.7 | (not run for the comparison line) | 93.2 ± 2.5 (875) | 1149 ± 238 |
+| 50 trees × depth 4 | **inner top, second or skip, price 100** | **21.5 ± 1.0 (633)** | **91.0 ± 1.0 (1041)** | **468 ± 49** | 37.8 | 0.0 ± 0.2 / −0.1 ± 0.2 / +2 ± 15 | **93.7 ± 2.5 (1019)** | **800 ± 236** |
 | 20 trees × depth 3 | top choice | 25.1 ± 1.5 (1010) | 98.5 ± 1.3 (3167) | 958 ± 85 | 40.3 | −0.8 ± 0.5 / +0.2 ± 0.4 / +15 ± 43 | 100.9 ± 3.1 (2786) | 1477 ± 273 |
-| 20 trees × depth 3 | inner 2 × 2 | 23.8 ± 1.3 (859) | 94.7 ± 1.2 (1999) | 898 ± 75 | 38.9 | (not run) | 95.4 ± 2.4 (1988) | 1362 ± 233 |
-| 20 trees × depth 3 | inner 3 × 3, price 100 | 22.3 ± 1.1 (722) | 94.5 ± 1.2 (1812) | 542 ± 56 | 38.9 | −0.4 ± 0.3 / +0.2 ± 0.3 / −18 ± 22 | 96.6 ± 2.5 (1866) | 892 ± 224 |
+| 20 trees × depth 3 | inner top or second | 23.8 ± 1.3 (859) | 94.7 ± 1.2 (1999) | 898 ± 75 | 38.9 | (not run) | 95.4 ± 2.4 (1988) | 1362 ± 233 |
+| 20 trees × depth 3 | inner top, second or skip, price 100 | 22.3 ± 1.1 (722) | 94.5 ± 1.2 (1812) | 542 ± 56 | 38.9 | −0.4 ± 0.3 / +0.2 ± 0.3 / −18 ± 22 | 96.6 ± 2.5 (1866) | 892 ± 224 |
 
-Combined test sample (TTbar + H→ττ), inner 3 × 3 at price 100: 50 trees × depth 4: 21.4 ± 1.0 / 91.3 ± 1.2 / 523 ± 51 µm;
+Combined test sample (TTbar + H→ττ), inner top, second or skip at price 100: 50 trees × depth 4: 21.4 ± 1.0 / 91.3 ± 1.2 / 523 ± 51 µm;
 20 trees × depth 3: 22.2 ± 1.1 / 94.5 ± 1.2 / 601 ± 54 µm (seedlessRefit 19.8 / 89.8 / 418).
 
 - **The switch changes no headline number by more than about two paired errors on TTbar**; on H→ττ the broken-line
@@ -820,12 +868,12 @@ outputs to CL1, the GTT and the GMT.)
   for the physicist: at how many tracks per sector does the track finder truncate?**
 - **With the measured track-MVA designs (2026-11-24) the recommended design (six-output network + clean-track trees,
   2,583 DSPs per slice) makes the DSPs bind:** on the VP1802 board **2 slices at 25 Gb/s (links), 3-5 at 56 and
-  112 Gb/s with the top-choice fit (DSPs; 3-4 with the 50 trees × depth 3 ranker), 2 with the inner 3 × 3 fit**. All trees: LUTs
+  112 Gb/s with the top-choice fit (DSPs; 3-4 with the 50 trees × depth 3 ranker), 2 with the inner top, second or skip fit**. All trees: LUTs
   bind at 1-2 (842k LUTs per slice for the seven track MVAs as trees, two copies). All in one network: 1. Cluster
   preprocessing as table lookups (0-300 DSPs instead of up to 1,900) is worth about one slice. VP1802 totals
   unverified.
 - **Latency** of the full chain with the recommended track-MVA design: 124-158 clocks (0.52-0.66 µs) with the top
-  choice, 137-173 (0.57-0.72 µs) with the inner 3 × 3; with all trees 105-126 and 118-141.
+  choice, 137-173 (0.57-0.72 µs) with the inner top, second or skip; with all trees 105-126 and 118-141.
 - **Step 1 as the broken-line fit** gives the same headline as the regression-fitted step 1; it does not narrow the
   windows, and disc group bits do not fix that (prompt z0 +1.5 ± 0.5 µm worse). **By the physicist's ruling of
   2026-11-24 it is the reported chain** (table at the top). Inner slots 4 / 4 / 4 / 4 cost 1.1-1.3 µm of prompt z0.
@@ -849,27 +897,27 @@ node / at 1.5 per node plus 20 per tree [E]. Clocks at 240 MHz [E].
 | — | **seedlessRefit as stored** | 19.8 ± 0.7 (673) | 89.4 ± 1.1 (1502) | 365 ± 49 (8481) | Kalman arithmetic | — | 349-682 |
 | 20 trees × depth 3 | regression-fitted coefficients, top choice (comparison line) | 27.9 ± 1.6 (890) | 109.6 ± 1.6 (3374) | 800 ± 63 (9254) | 175 | 159k (9 %) / 58k (3 %) | 110-131 |
 | 20 trees × depth 3 | broken-line ladder-bit tables, top choice | 25.1 ± 1.4 (1008) | 98.8 ± 1.3 (3248) | 967 ± 79 (10224) | 115 | same | 110-131 |
-| 20 trees × depth 3 | the same, inner 2 × 2 | 24.0 ± 1.3 (909) | 94.5 ± 1.1 (2021) | 925 ± 76 (10065) | 208 | same | 121-144 |
-| 20 trees × depth 3 | the same, inner 3 × 3, price 100 † | 22.9 ± 1.1 (763) | 94.2 ± 1.1 (1909) | 548 ± 56 (10277) | about 390 | same | 123-146 |
-| 20 trees × depth 3 | the same, inner 3 × 3, model's 9.21 | 25.5 ± 1.4 (729) | 120.0 ± 2.3 (2719) | 466 ± 54 (10181) | about 390 | same | 123-146 |
-| 20 trees × depth 3 | the same, inner 3 × 3, price 16 (chosen on the validation file) | 23.5 ± 1.1 (706) | 104.7 ± 1.5 (2599) | 492 ± 54 (10181) | about 390 | same | 123-146 |
+| 20 trees × depth 3 | the same, inner top or second | 24.0 ± 1.3 (909) | 94.5 ± 1.1 (2021) | 925 ± 76 (10065) | 208 | same | 121-144 |
+| 20 trees × depth 3 | the same, inner top, second or skip, price 100 † | 22.9 ± 1.1 (763) | 94.2 ± 1.1 (1909) | 548 ± 56 (10277) | about 390 | same | 123-146 |
+| 20 trees × depth 3 | the same, inner top, second or skip, model's 9.21 | 25.5 ± 1.4 (729) | 120.0 ± 2.3 (2719) | 466 ± 54 (10181) | about 390 | same | 123-146 |
+| 20 trees × depth 3 | the same, inner top, second or skip, price 16 (chosen on the validation file) | 23.5 ± 1.1 (706) | 104.7 ± 1.5 (2599) | 492 ± 54 (10181) | about 390 | same | 123-146 |
 | 50 trees × depth 4 | regression-fitted coefficients, top choice (comparison line) | 26.2 ± 1.5 (513) | 102.7 ± 1.5 (2111) | 670 ± 50 (9000) | 175 | 710k (41 %) / 185k (11 %) | 110-131 |
 | 50 trees × depth 4 | broken-line ladder-bit tables, top choice | 22.8 ± 1.3 (539) | 92.6 ± 1.0 (1394) | 742 ± 78 (10350) | 115 | same | 110-131 |
-| 50 trees × depth 4 | the same, inner 2 × 2 | 22.4 ± 1.2 (510) | 90.5 ± 1.0 (972) | 718 ± 80 (10028) | 208 | same | 121-144 |
-| 50 trees × depth 4 | **the same, inner 3 × 3, price 100 †** | **21.4 ± 1.0 (537)** | **91.0 ± 1.0 (1035)** | **473 ± 56 (9821)** | about 390 | same | 123-146 |
-| 50 trees × depth 4 | the same, inner 3 × 3, model's 9.21 | 24.7 ± 1.3 (633) | 112.8 ± 1.8 (1844) | 426 ± 50 (9697) | about 390 | same | 123-146 |
-| 50 trees × depth 4 | the same, inner 3 × 3, price 16 (chosen on the validation file) | 22.6 ± 1.1 (603) | 99.4 ± 1.4 (1698) | 452 ± 53 (9722) | about 390 | same | 123-146 |
+| 50 trees × depth 4 | the same, inner top or second | 22.4 ± 1.2 (510) | 90.5 ± 1.0 (972) | 718 ± 80 (10028) | 208 | same | 121-144 |
+| 50 trees × depth 4 | **the same, inner top, second or skip, price 100 †** | **21.4 ± 1.0 (537)** | **91.0 ± 1.0 (1035)** | **473 ± 56 (9821)** | about 390 | same | 123-146 |
+| 50 trees × depth 4 | the same, inner top, second or skip, model's 9.21 | 24.7 ± 1.3 (633) | 112.8 ± 1.8 (1844) | 426 ± 50 (9697) | about 390 | same | 123-146 |
+| 50 trees × depth 4 | the same, inner top, second or skip, price 16 (chosen on the validation file) | 22.6 ± 1.1 (603) | 99.4 ± 1.4 (1698) | 452 ± 53 (9722) | about 390 | same | 123-146 |
 
 - Every track is on fixed coefficient sets here (7,139 sets: 985 from training tracks, 6,154 computed from the
   model). The seedlessRefit clocks are the hardware document's estimate for the Kalman refit.
-- **Best hardware-form line: 50 trees × depth 4, inner 3 × 3 at the frozen price of 100: 1.08 ×, 1.02 × and 1.30 ×
+- **Best hardware-form line: 50 trees × depth 4, inner top, second or skip at the frozen price of 100: 1.08 ×, 1.02 × and 1.30 ×
   seedlessRefit**, with a narrower 95 % width in prompt z0 (1,035 against 1,502 µm) and b/c-daughter d0 (537 against
   673 µm).
 - **The in-between price picked on the validation file by the pre-stated rule is 16.** On the test files it gives
   displaced tracks 452 instead of 473 µm and costs prompt z0 8 µm (99.4 instead of 91.0): a poor trade. The
   validation curve is shallow between 12 and 75.
 - The model's own 9.21 is too low on fixed tables: 13 % of own IL1 clusters dropped.
-- The plain second-best option (inner 2 × 2) costs about 90 multiplications and 10-13 clocks and buys 0.4-1.1 µm
+- The plain second-best option (inner top or second) costs about 90 multiplications and 10-13 clocks and buys 0.4-1.1 µm
   in d0, 2-4 µm in z0 and 30-40 % in the 95 % width of prompt z0.
 - The χ² tails that make 9.21 too low come mainly from the OT track's non-Gaussian errors, with a further share from
   bin averaging on tracks with 5-6 surfaces.
@@ -877,7 +925,7 @@ node / at 1.5 per node plus 20 per tree [E]. Clocks at 240 MHz [E].
 ### The same form with H→ττ mixed into training, per sample
 
 Training TTbar 1, 2, 3, 5, 7 + H→ττ 1, 2, 3; validation TTbar 8 + H→ττ 4; test TTbar 9, 10 and H→ττ 5. Every
-forest and table re-derived from the training files only. Ladder-bit tables, inner 3 × 3. Core width ± error (95 %
+forest and table re-derived from the training files only. Ladder-bit tables, inner top, second or skip. Core width ± error (95 %
 width), µm [M]. H→ττ has 25 b/c daughters, so no b/c-daughter number there.
 
 | ranker | choice | TTbar: b/c d0 | prompt z0 | displaced d0 | H→ττ: prompt z0 | displaced d0 | combined: b/c d0 | prompt z0 | displaced d0 |
@@ -915,11 +963,11 @@ fixed-coefficient linear fit compute the parameters, best in two steps.
 | seedlessRefit as stored | 20 ± 1 | 89 ± 1 | 365 ± 49 | — | (Kalman arithmetic) | 1.5-2.8 µs |
 | target: 1.5 × seedlessRefit | 30 | 134 | | | | |
 | **A. one-step tree regression**, best size inside the 5-output budget (100 trees of depth 6) | 212 ± 12 | 639 ± 9 | about 1000 | 5 forests × 2 pipelines: 17 % | 0 | 0.20-0.28 µs |
-| **C. ranking + linear fit, one stage**, ranker 20 trees × depth 3, N = 8 † | 37 ± 4 | 126 ± 2 | 1091 ± 74 | 45 % | 1,280 | 0.36-0.43 µs |
-| C. the same, ranker 50 trees × depth 4, N = 8 † | 28 ± 2 | 106 ± 1 | 989 ± 73 | 212 % | 1,280 | 0.36-0.43 µs |
-| **B. ranking + linear fit, two steps**, ranker 20 trees × depth 3, N = 1 † | 28 ± 2 | 110 ± 2 | 800 ± 63 | **9 %** | 175 | 0.46-0.55 µs |
-| B. the same, ranker 50 trees × depth 4, N = 1 † | 26 ± 2 | 103 ± 2 | 670 ± 50 | **41 %** | 175 | 0.46-0.55 µs |
-| B. the same, ranker 50 trees × depth 4, 9 combinations with leave-out † | 25 ± 1 | 101 ± 1 | 596 ± 44 | 41 % | about 1,400 | 0.54-0.63 µs |
+| **C. ranking + linear fit, one stage**, ranker 20 trees × depth 3, top or second on the 3 closest-scored surfaces (8) † | 37 ± 4 | 126 ± 2 | 1091 ± 74 | 45 % | 1,280 | 0.36-0.43 µs |
+| C. the same, ranker 50 trees × depth 4, top or second on the 3 closest-scored surfaces (8) † | 28 ± 2 | 106 ± 1 | 989 ± 73 | 212 % | 1,280 | 0.36-0.43 µs |
+| **B. ranking + linear fit, two steps**, ranker 20 trees × depth 3, top on every surface † | 28 ± 2 | 110 ± 2 | 800 ± 63 | **9 %** | 175 | 0.46-0.55 µs |
+| B. the same, ranker 50 trees × depth 4, top on every surface † | 26 ± 2 | 103 ± 2 | 670 ± 50 | **41 %** | 175 | 0.46-0.55 µs |
+| B. the same, ranker 50 trees × depth 4, top, second or skip on the two least certain surfaces (9) † | 25 ± 1 | 101 ± 1 | 596 ± 44 | 41 % | about 1,400 | 0.54-0.63 µs |
 | **B with a second-best option on the two innermost layers (follow-up 1)**, 50 trees × depth 4, 4 fits † | 25 ± 1 | 101 ± 2 | 654 ± 48 | 41 % (unchanged) | about 330 (shared terms) | 0.50-0.60 µs |
 | the same with "no cluster" as a third option, 9 fits † | 25 ± 2 | 102 ± 2 | 620 ± 46 | 41 % | about 680 | 0.50-0.60 µs |
 | **B with broken-line coefficients (follow-up 2)**: fixed tables with ladder groups, 50 trees × depth 4, top choice † | 22 ± 1 | 92 ± 1 | 735 ± 77 | 41 % | about 115 (one-pass fit) | 0.46-0.55 µs |
@@ -935,18 +983,18 @@ slots. Test tracks: 1,429 b/c daughters, 33,506 prompt, 4,060 displaced.)
 - **Part A: failure.** No size on the grid (depth 3-8, 100-2000 trees) comes within a factor 6 of seedlessRefit in
   either headline number. The d0 forest learns "prompt tracks have d0 = 0" and is worse than the OT track for
   displaced tracks; z0 fails because the own cluster is the nearest one on IL1 in only 53 % of crossings.
-- **Part C: not met with N = 1** (b/c-daughter d0 37 ± 4 or 32 ± 3 µm against 30), **met with N = 8 or 16** from the
-  50 trees × depth 4 outward-aware ranker up (28 and 106 µm). The combinations are worth it (N = 8 against N = 1:
+- **Part C: not met with top on every surface** (b/c-daughter d0 37 ± 4 or 32 ± 3 µm against 30), **met with top or second on the 3 or 4 closest-scored surfaces (8 or 16)** from the
+  50 trees × depth 4 outward-aware ranker up (28 and 106 µm). The combinations are worth it (top or second on the 3 closest-scored surfaces (8) against top on every surface:
   −9 to −20 µm in d0, −14 to −39 µm in z0, paired errors 1-7 µm). The fit is not the limit: with the true clusters
   it is within 1.19 × and 1.08 × of seedlessRefit.
 - **Part B: the declared success line is not met, because of the slot rule I declared; the form itself does what
   was hoped.**
   - Declared rule (slots that hold every cluster of the narrowed window in 98 % of crossings): IL1 128, IL2 32,
     ID1 32, ID2 32, which is no reduction; the 50 trees × depth 4 forests are then 239 % of a VU13P. Cost condition failed.
-  - Resolution condition met: two steps are better than one stage with the same ranker (N = 8: −3.2 ± 1.1 µm in d0,
+  - Resolution condition met: two steps are better than one stage with the same ranker (top or second on the 3 closest-scored surfaces (8): −3.2 ± 1.1 µm in d0,
     −6.6 ± 0.6 µm in z0).
   - **With 8 / 4 / 8 / 4 slots filled nearest first (not the declared rule) the resolution is the same and the depth
-    50 trees × depth 4 ranker takes 41 % of a VU13P in the high-cost case.** With two steps N = 1 is enough.
+    50 trees × depth 4 ranker takes 41 % of a VU13P in the high-cost case.** With two steps top on every surface is enough.
   - The narrowed 98 % window halves the mean occupancy (IL1 38 → 19 clusters) but keeps a long tail, and 15 % of
     tracks have no outer cluster and keep the OT-only window.
 
@@ -955,7 +1003,7 @@ slots. Test tracks: 1,429 b/c daughters, 33,506 prompt, 4,060 displaced.)
   multiplications more than the top choice at the mean (250 against 99 for the final fit and its χ² values), 5-7
   comparators per inner surface, 3 for the final choice, and about 10-13 clocks.
 - It buys 1.1-1.4 µm in b/c-daughter d0 and 1.4-3.0 µm in prompt z0 (paired errors 0.7 and 0.4-0.5), and 15-18 %
-  in the 95 % width of prompt z0. It is equal to N = 8 in d0 and 1.5-2.4 µm behind it in z0.
+  in the 95 % width of prompt z0. It is equal to top or second on the 3 closest-scored surfaces (8) in d0 and 1.5-2.4 µm behind it in z0.
 - With "no cluster" as a third option (9 fits, about 600 multiplications) displaced tracks go from 670 to 620 µm
   (50 trees × depth 4) and from 800 to 625 µm (20 trees × depth 3).
 - Two options on all four layers was costed, not measured: 120 forests per pipeline instead of 48, because each
@@ -992,8 +1040,8 @@ exceeded 1.5 GB (1.65-1.99 GB); since then every job ran under a 1.4 GB kill gua
 
 **Choices for the physicist** (details in "Choices for the physicist" near the end): step 1 as ranker and fit
 (done here, the coordinator's choice) or as the tree regression of the task text (one-line comparison: 1.6 times
-wider in z0); ranker size 20 trees × depth 3 (9 % of the device, 28 and 110 µm) or 50 trees × depth 4 (41 %, 26 and 103 µm); N = 1 or the
-9 combinations with leave-out (displaced tracks 670 → 596 µm for 8 times the multiplications); whether 0.10-0.13 µs
+wider in z0); ranker size 20 trees × depth 3 (9 % of the device, 28 and 110 µm) or 50 trees × depth 4 (41 %, 26 and 103 µm); top on every surface or the
+top, second or skip on the two least certain surfaces (9) (displaced tracks 670 → 596 µm for 8 times the multiplications); whether 0.10-0.13 µs
 for the second stage is acceptable.
 
 ## Answer first, in detail (Parts C and A; Part B is in the summary and its own sections)
@@ -1007,24 +1055,24 @@ for the second stage is acceptable.
    | seedlessRefit as stored | 20 ± 1 | 89 ± 1 | 365 ± 49 |
    | target (1.5 × seedlessRefit) | 30 | 134 | — |
    | **TRUTH-ONLY ceiling** (true own clusters into the same fit; not a model) | 24 ± 1 | 96 ± 1 | 462 ± 34 |
-   | ranker 20 trees × depth 3 (outward-aware), N = 1 | 57 ± 9 | 165 ± 3 | 1128 ± 70 |
-   | the same, N = 8 / N = 16 | 37 ± 4 / 36 ± 3 | 126 ± 2 / 124 ± 2 | 1091 ± 74 / 1067 ± 77 |
+   | ranker 20 trees × depth 3 (outward-aware), top on every surface | 57 ± 9 | 165 ± 3 | 1128 ± 70 |
+   | the same, top or second on the 3 closest-scored surfaces (8) / top or second on the 4 closest-scored surfaces (16) | 37 ± 4 / 36 ± 3 | 126 ± 2 / 124 ± 2 | 1091 ± 74 / 1067 ± 77 |
    | the same, 9 combinations that may leave a surface without a cluster | 32 ± 3 | 124 ± 2 | 699 ± 47 |
-   | ranker 50 trees × depth 4 (outward-aware), N = 1 | 37 ± 4 | 120 ± 2 | 1089 ± 73 |
-   | the same, N = 8 / N = 16 | 28 ± 2 / 28 ± 2 | 106 ± 2 / 105 ± 2 | 989 ± 73 / 984 ± 73 |
+   | ranker 50 trees × depth 4 (outward-aware), top on every surface | 37 ± 4 | 120 ± 2 | 1089 ± 73 |
+   | the same, top or second on the 3 closest-scored surfaces (8) / top or second on the 4 closest-scored surfaces (16) | 28 ± 2 / 28 ± 2 | 106 ± 2 / 105 ± 2 | 989 ± 73 / 984 ± 73 |
    | the same, 9 combinations that may leave a surface without a cluster | 28 ± 2 | 107 ± 2 | 679 ± 46 |
    | best one-step size inside the 5-output budget (Part A) | 212 ± 12 | 639 ± 9 | about 1000 |
 
    - The fixed-coefficient fit with the true clusters is within 1.19 × (d0) and 1.08 × (z0) of seedlessRefit. Tree
      step size does not limit this form.
    - What is left is the selection: every wrong or missing cluster costs resolution.
-2. **Verdict by the pre-declared criterion: not met with N = 1; met with N = 8 or 16.**
-   - N = 1: prompt z0 passes from the 50 trees × depth 4 ranker up (120 µm ≤ 134). b/c-daughter d0 does not: 37 ± 4 µm
+2. **Verdict by the pre-declared criterion: not met with top on every surface; met with top or second on the 3 or 4 closest-scored surfaces (8 or 16).**
+   - Top on every surface: prompt z0 passes from the 50 trees × depth 4 ranker up (120 µm ≤ 134). b/c-daughter d0 does not: 37 ± 4 µm
      (50 trees × depth 4) and 32 ± 3 µm (200 trees of depth 6) against 30.
-   - N = 8: both pass for the outward-aware rankers of 50 trees × depth 4 and larger (28 µm and 106 µm).
-   - **Combinations are worth it** by the declared test: N = 8 against N = 1 lowers b/c-daughter d0 by 9-20 µm (paired
+   - Top or second on the 3 closest-scored surfaces (8): both pass for the outward-aware rankers of 50 trees × depth 4 and larger (28 µm and 106 µm).
+   - **Combinations are worth it** by the declared test: top or second on the 3 closest-scored surfaces (8) against top on every surface lowers b/c-daughter d0 by 9-20 µm (paired
      error 3-7), prompt z0 by 14-39 µm (paired error 1-2), and the 95 % width of prompt z0 by 2,200-2,400 µm.
-     N = 16 adds 0-2 µm over N = 8.
+     top or second on the 4 closest-scored surfaces (16) adds 0-2 µm over top or second on the 3 closest-scored surfaces (8).
 3. **The ranker, read against "nearest" and against seedlessRefit** (IL1, all |η|; share of crossings with an own
    cluster where the choice is that cluster) [M]:
    - nearest cluster 53.0 %; seedlessRefit's attached cluster 92.4 %; own cluster in the slots (ceiling) 98.2 %;
@@ -1035,7 +1083,7 @@ for the second stage is acceptable.
      200 trees of depth 4 and 200 trees × depth 6; missed by 0.2 points in one |η| interval at 50 trees × depth 4; not met at 20 trees × depth 3 (4-9 points
      below).
 4. **Consistency between layers is worth more than ranker size.** The outward-aware inputs (the nearest cluster of
-   the next surface outward) lift IL1 top-1 by 2-6 points at equal size, and N = 1 b/c-daughter d0 from 227 to 57 µm
+   the next surface outward) lift IL1 top-1 by 2-6 points at equal size, and the b/c-daughter d0 with top on every surface from 227 to 57 µm
    (20 trees × depth 3) and from 91 to 37 µm (50 trees × depth 4). They need one more decision step (a minimum search on the
    outer surface).
 5. **Hardware side, estimated: the scoring forests are the cost, not the fit.**
@@ -1043,16 +1091,16 @@ for the second stage is acceptable.
      VU13P); 50 trees × depth 4 is 3.7M (212 %); 200 trees × depth 6 is 37M. **Only 20 trees × depth 3 fits the high-cost case.** In the
      low-cost case 50 trees × depth 4 is about 0.93M (54 %) [E].
    - One fit (two passes) is about 97 multiplications and its χ² about 63, at the measured mean of 3.7 surfaces;
-     N = 8 is about 1,280 and N = 16 about 2,560 multiplications per pipeline [E], i.e. 21 % and 42 % of the device's
+     top or second on the 3 closest-scored surfaces (8) is about 1,280 and top or second on the 4 closest-scored surfaces (16) about 2,560 multiplications per pipeline [E], i.e. 21 % and 42 % of the device's
      DSP slices for two pipelines.
-   - So the configuration that fits today's high-cost assumptions is: outward-aware ranker 20 trees × depth 3, N = 8 or the
-     9 combinations with leave-out: **32-37 µm and 124-126 µm, i.e. 1.6-1.9 × and 1.4 × seedlessRefit.** The d0
+   - So the configuration that fits today's high-cost assumptions is: outward-aware ranker 20 trees × depth 3, top or second on the 3 closest-scored surfaces (8) or the
+     top, second or skip on the two least certain surfaces (9): **32-37 µm and 124-126 µm, i.e. 1.6-1.9 × and 1.4 × seedlessRefit.** The d0
      target (1.5 ×) is missed narrowly there.
 6. **Displaced tracks are the weak class.** Only 43 % of them have an own cluster on IL1 and 24 % have none on any
    surface [M]. A ranker that always picks something gives 900-1100 µm (the OT track: 953). Letting a combination
    leave a surface empty brings 660-700 µm. The ceiling is 462 µm and seedlessRefit 365 µm.
 7. **Angle inputs matter to the ranker in today's simulation** (IL1 top-1 at 50 trees × depth 4: 91.8 % with, 83.0 %
-   without; prompt z0 at N = 1: 120 against 157 µm). The angles are placeholders: no detector conclusion.
+   without; prompt z0 at top on every surface: 120 against 157 µm). The angles are placeholders: no detector conclusion.
 
 ### Part A, the one-step form (the earlier, abandoned attempt; kept for the record)
 
@@ -1127,13 +1175,13 @@ crossings. Failure otherwise, reported per condition.
 
 **Part C (ranking form), declared before any Part C code was run.** The combination variant is fixed in the shape the physicist asked for: from
 the per-surface ranked clusters, up to N combinations across the surfaces, each fitted with the fixed-coefficient
-linear step (N fits in parallel in hardware), one kept by a final ranking; N = 1, 8 and 16.
-- Success of the form: with N = 1 (the top-ranked cluster on every surface) both headline core widths are within
+linear step (N fits in parallel in hardware), one kept by a final ranking; top on every surface (1), top or second on the 3 closest-scored surfaces (8) and top or second on the 4 closest-scored surfaces (16).
+- Success of the form: with top on every surface (the top-ranked cluster on every surface) both headline core widths are within
   1.5 × seedlessRefit's.
 - Ranking "as good as seedlessRefit": the top-ranked cluster is the own one at least as often as seedlessRefit's
   attached cluster is, within 2 percentage points, on IL1 at every |η| benchmark.
-- N = 8 or 16 "are worth it" if they lower a headline core width or 95 % width by more than twice the paired error
-  against N = 1.
+- Top or second on the 3 or 4 closest-scored surfaces (8 or 16) "are worth it" if they lower a headline core width or 95 % width by more than twice the paired error
+  against top on every surface.
 - "Precision not limited by tree step size" shows if the form's core widths are below those of the best one-step size
   inside the 5-output budget (212 µm and 639 µm).
 - To be reported per N: how often the kept combination has the own cluster on every surface and on IL1; the resolution
@@ -1141,7 +1189,7 @@ linear step (N fits in parallel in hardware), one kept by a final ranking; N = 1
   combinations; the final choice).
 
 **Part B in the coordinator's form, declared at 23:37 CST before any Part B code was run.** Step 1 is the Part C
-outward-aware ranker plus the fixed-coefficient fit on IL3, IL4, ID3, ID4 (top-ranked cluster, N = 1); its estimate
+outward-aware ranker plus the fixed-coefficient fit on IL3, IL4, ID3, ID4 (top-ranked cluster, top on every surface); its estimate
 is projected to IL1, IL2, ID1, ID2; a narrowed 98 % window is sized there; step 2 ranks the clusters of that window
 and the fit runs over all surfaces. (The form in the task text, a tree regression as step 1, is replaced; the first
 of the two conditions declared for it above, "better than the one-step form at equal total trees", no longer
@@ -1150,8 +1198,8 @@ applies. The second, "IL1 needs at most 8 slots to hold every cluster in 98 % of
   the smallest powers of two that hold every cluster of the narrowed window in at least 98 % of the crossings of that
   surface (all |η| together).
 - **Success:** with those slot counts, the 50 trees × depth 4 ranker in both steps fits the high-cost VU13P case (all
-  scoring forests of both pipelines within 864,000 LUTs at 12 LUTs per trained split node), AND its N = 8 result is
-  not worse than Part C's N = 8 with the same ranker by more than twice the paired error, in b/c-daughter d0 and in
+  scoring forests of both pipelines within 864,000 LUTs at 12 LUTs per trained split node), AND its top or second on the 3 closest-scored surfaces (8) result is
+  not worse than Part C's top or second on the 3 closest-scored surfaces (8) with the same ranker by more than twice the paired error, in b/c-daughter d0 and in
   prompt z0.
 - **Partial:** the resolution condition holds but the cost condition holds only for the 20 trees × depth 3 ranker or only
   in the low-cost case.
@@ -1165,7 +1213,7 @@ the regression-fitted coefficients of Part C on the same tracks.
 - "Closes the gap": the ceiling is within twice the paired error of seedlessRefit in both.
 - "Helps displaced tracks": displaced d0 improves by more than twice the paired error, both at the ceiling and with
   the two-step ranker's top choice (references 462 ± 34 µm, and 670 ± 50 or 800 ± 63 µm).
-- "The statistical leave-out rule is better than the fixed price": in the inner 3 × 3 case displaced d0 improves by
+- "The statistical leave-out rule is better than the fixed price": in the inner top, second or skip case displaced d0 improves by
   more than twice the paired error against the price of 100, with neither headline number worse by more than twice
   its paired error.
 - The statistical leave-out rule, fixed at 05:43 CST before it was run: keep the combination with the lowest
@@ -1178,7 +1226,7 @@ the regression-fitted coefficients of Part C on the same tracks.
 before any test-file number at such a price existed.** Among the scanned prices strictly between 9.21 and 100 (12,
 16, 20, 30, 50, 75), take the one that minimises, on the validation file (TTbar 8) only, the sum of the three core
 widths (b/c-daughter d0, prompt z0, displaced d0), each divided by seedlessRefit's on that file. Fit: fixed
-broken-line tables with the ladder bit; inner 3 × 3. The test files are then quoted once at that price. (Seen
+broken-line tables with the ladder bit; inner top, second or skip. The test files are then quoted once at that price. (Seen
 before fixing the rule: one short run with coefficients from a single training file, whose validation scan had its
 minimum at 100.)
 
@@ -1189,7 +1237,7 @@ minimum at 100.)
   windows, the fitted OT prior and measurement errors, the regression-fitted and the broken-line coefficient tables.
   H→ττ 4 and 5, which earlier contributed to coefficient tables, contribute to none of them.
 - Ejection price, two rules, both applied on the mixed validation set (TTbar 8 + H→ττ 4 together), fixed ladder-bit
-  tables, inner 3 × 3, scan 9.21, 12, 16, 20, 30, 50, 75, 100, 150, 200:
+  tables, inner top, second or skip, scan 9.21, 12, 16, 20, 30, 50, 75, 100, 150, 200:
   - **Rule 1 (unchanged):** among 12-75, the price with the smallest sum of the three core widths (b/c-daughter d0,
     prompt z0, displaced d0), each divided by seedlessRefit's on the same tracks.
   - **Rule 2 (protects the prompt core):** the lowest scanned price at which the core widths of prompt z0 AND of
@@ -1206,7 +1254,7 @@ Part B verdicts [M], against the line declared at 23:37:
 |---|---|---|
 | slot counts by the declared rule (every cluster of the narrowed window in at least 98 % of crossings) | IL1 128, IL2 32, ID1 32, ID2 32 | 98 % points: 127, 31, 23, 18 clusters |
 | cost: 50 trees × depth 4 forests of both steps within 864k LUTs (high-cost case) with those slots | **not met** | 4,134k LUTs (239 % of a VU13P); 20 trees × depth 3: 888k (51 %); 50 trees × depth 4 in the low-cost case: 1,053k (61 %) |
-| resolution: N = 8 not worse than Part C's N = 8 by more than twice the paired error | **met (it is better)** | b/c-daughter d0 −3.2 ± 1.1 µm, prompt z0 −6.6 ± 0.6 µm |
+| resolution: top or second on the 3 closest-scored surfaces (8) not worse than Part C's top or second on the 3 closest-scored surfaces (8) by more than twice the paired error | **met (it is better)** | b/c-daughter d0 −3.2 ± 1.1 µm, prompt z0 −6.6 ± 0.6 µm |
 | **Success / Partial / Failure as declared** | **none applies cleanly: not Success (cost), not Partial (neither fallback fits with the rule's slots), not Failure (resolution holds)** | |
 | outside the declared rule: 8 / 4 / 8 / 4 slots in both steps, nearest first | cost met, resolution met | 710k LUTs (41 %); −3.4 ± 1.1 and −6.2 ± 0.6 µm against Part C |
 | first-form condition "IL1 at most 8 slots hold every cluster in 98 % of crossings" | **not met** | 8 slots hold every cluster in 56 % of crossings |
@@ -1215,10 +1263,10 @@ Part C verdicts [M]:
 
 | criterion (as declared) | verdict | numbers |
 |---|---|---|
-| Success of the form: N = 1 within 1.5 × seedlessRefit in both headlines (30 µm, 134 µm) | **not met** (z0 yes, d0 no) | best N = 1: 32 ± 3 µm and 109 ± 2 µm (200 trees × depth 6); 37 ± 4 and 120 ± 2 (50 trees × depth 4); 57 ± 9 and 165 ± 3 (20 trees × depth 3) |
-| the same with N = 8 (not the declared success test) | met from 50 trees × depth 4 up | 28 ± 2 and 106 ± 2; 20 trees × depth 3: 37 ± 4 and 126 ± 2 (d0 not met) |
+| Success of the form: top on every surface within 1.5 × seedlessRefit in both headlines (30 µm, 134 µm) | **not met** (z0 yes, d0 no) | best top on every surface: 32 ± 3 µm and 109 ± 2 µm (200 trees × depth 6); 37 ± 4 and 120 ± 2 (50 trees × depth 4); 57 ± 9 and 165 ± 3 (20 trees × depth 3) |
+| the same with top or second on the 3 closest-scored surfaces (8) (not the declared success test) | met from 50 trees × depth 4 up | 28 ± 2 and 106 ± 2; 20 trees × depth 3: 37 ± 4 and 126 ± 2 (d0 not met) |
 | Ranking as good as seedlessRefit on IL1 at every \|η\| within 2 points | **met at 200 trees × depth 4 and 200 trees × depth 6 (outward-aware); not at 50 trees × depth 4 (−2.2 points at \|η\| 1.7-1.9) or 20 trees × depth 3** | table below |
-| N = 8 or 16 worth it (more than twice the paired error) | **worth it** | d0 −9.4 ± 2.8, z0 −14.3 ± 0.9 µm at 50 trees × depth 4; larger for smaller rankers; N = 16 over N = 8: 0-2 µm |
+| top or second on the 3 or 4 closest-scored surfaces (8 or 16) worth it (more than twice the paired error) | **worth it** | d0 −9.4 ± 2.8, z0 −14.3 ± 0.9 µm at 50 trees × depth 4; larger for smaller rankers; top or second on the 4 closest-scored surfaces (16) over top or second on the 3 closest-scored surfaces (8): 0-2 µm |
 | Precision not limited by tree step size (below 212 µm and 639 µm) | **shows** | 26-57 µm and 100-165 µm; ceiling 24 and 96 |
 
 ## Part A: what was done (the earlier, abandoned attempt; kept for the record)
@@ -1517,11 +1565,11 @@ the slots of the matched tracks of TTbar 1, 2, 3, 5, 7, at most 800,000 clusters
 
 **Combinations, in the shape asked for ("up to 8 or 16 combinations across layers, in parallel, with a final ranked
 choice").**
-- N = 1: the top-ranked cluster on every used surface.
-- N = 8 / N = 16: the top-2 clusters are varied on the 3 / 4 surfaces **where the two best scores are closest**; all
+- Top on every surface: the top-ranked cluster on every used surface.
+- Top or second on the 3 closest-scored surfaces (8) / top or second on the 4 closest-scored surfaces (16): the top-2 clusters are varied on the 3 / 4 surfaces **where the two best scores are closest**; all
   2³ / 2⁴ combinations are fitted; the one with the lowest χ² is kept. **This rule for which combinations to form is
   my choice.**
-- Added by me after seeing the displaced tracks: **9 combinations with the option of no cluster.** On two surfaces
+- Added by me after seeing the displaced tracks: **top, second or skip on the two least certain surfaces (9 combinations).** On two surfaces
   (the one with the lowest top score, and of the others the one with the closest two scores) the options are
   top-ranked, second-ranked, or no cluster. The kept combination has the lowest χ² + price × (surfaces left out);
   price chosen on the validation file (100; 50 for the largest ranker).
@@ -1534,9 +1582,9 @@ choice").**
 | nearest cluster of the outer surface | a minimum search (comparator tree, about 5-6 levels for 32-64 slots) | the outward-aware inputs only |
 | top-ranked (and second) cluster per surface | a comparator tree over the slots' scores, about 6 levels for 64 slots | every variant |
 | score threshold | one comparison per surface | every variant |
-| choosing the 3 or 4 surfaces to vary | sorting 8 score margins (19 compare-exchanges, 6 levels) | N = 8, 16 |
-| lowest and next-lowest criteria for the leave-out variant | two minimum searches over 8 values | the 9-combination variant |
-| the final choice | a minimum over N χ² values, 3-4 levels | N > 1 |
+| choosing the 3 or 4 surfaces to vary | sorting 8 score margins (19 compare-exchanges, 6 levels) | top or second on the 3 or 4 closest-scored surfaces |
+| lowest and next-lowest criteria for the leave-out variant | two minimum searches over 8 values | top, second or skip on the two least certain surfaces |
+| the final choice | a minimum over N χ² values, 3-4 levels | more than one combination |
 
 A rough chain by the hardware document's stage numbers [E]: projection 10-15, fetch 3-4, differences 2, slot
 filling without sorting 5-7, outer nearest 6, scoring forest 10-12, top-2 6, choice of surfaces 6, two-pass fit and
@@ -1604,56 +1652,56 @@ variant: `tables_part_c.md`.
 | **TRUTH-ONLY ceiling:** true own clusters, one-pass fit | 25 ± 1 | 1.28 | 103 ± 1 | 1.16 | 468 ± 33 | 44 ± 0 |
 | **TRUTH-ONLY ceiling:** true own clusters, two-pass fit | 24 ± 1 | 1.19 | 96 ± 1 | 1.08 | 462 ± 34 | 40 ± 0 |
 | nearest cluster on every surface (no ranker) | 336 ± 26 | 16.9 | 2117 ± 41 | 23.7 | 1381 ± 57 | 561 ± 10 |
-| slot-only 20 trees × depth 3, N = 1 | 227 ± 25 | 11.4 | 323 ± 9 | 3.61 | 1186 ± 53 | 102 ± 2 |
-| slot-only 20 trees × depth 3, N = 16 | 51 ± 7 | 2.58 | 142 ± 2 | 1.58 | 1098 ± 58 | 54 ± 1 |
-| outward-aware 20 trees × depth 3, N = 1 | 57 ± 9 | 2.89 | 165 ± 3 | 1.85 | 1128 ± 70 | 59 ± 1 |
-| outward-aware 20 trees × depth 3, N = 8 | 37 ± 4 | 1.89 | 126 ± 2 | 1.41 | 1091 ± 74 | 49 ± 1 |
-| outward-aware 20 trees × depth 3, N = 16 | 36 ± 3 | 1.83 | 124 ± 2 | 1.38 | 1067 ± 77 | 48 ± 1 |
+| slot-only 20 trees × depth 3, top on every surface | 227 ± 25 | 11.4 | 323 ± 9 | 3.61 | 1186 ± 53 | 102 ± 2 |
+| slot-only 20 trees × depth 3, top or second on the 4 closest-scored surfaces (16) | 51 ± 7 | 2.58 | 142 ± 2 | 1.58 | 1098 ± 58 | 54 ± 1 |
+| outward-aware 20 trees × depth 3, top on every surface | 57 ± 9 | 2.89 | 165 ± 3 | 1.85 | 1128 ± 70 | 59 ± 1 |
+| outward-aware 20 trees × depth 3, top or second on the 3 closest-scored surfaces (8) | 37 ± 4 | 1.89 | 126 ± 2 | 1.41 | 1091 ± 74 | 49 ± 1 |
+| outward-aware 20 trees × depth 3, top or second on the 4 closest-scored surfaces (16) | 36 ± 3 | 1.83 | 124 ± 2 | 1.38 | 1067 ± 77 | 48 ± 1 |
 | outward-aware 20 trees × depth 3, 9 with leave-out | 32 ± 3 | 1.62 | 124 ± 2 | 1.39 | 699 ± 47 | 49 ± 1 |
-| slot-only 50 trees × depth 4, N = 1 | 91 ± 13 | 4.57 | 149 ± 3 | 1.66 | 1089 ± 61 | 54 ± 1 |
-| slot-only 50 trees × depth 4, N = 8 | 35 ± 3 | 1.77 | 110 ± 2 | 1.23 | 1005 ± 67 | 44 ± 0 |
-| outward-aware 50 trees × depth 4, N = 1 | 37 ± 4 | 1.88 | 120 ± 2 | 1.35 | 1089 ± 73 | 47 ± 0 |
-| outward-aware 50 trees × depth 4, N = 8 | 28 ± 2 | 1.41 | 106 ± 1 | 1.19 | 989 ± 73 | 43 ± 0 |
-| outward-aware 50 trees × depth 4, N = 16 | 28 ± 2 | 1.40 | 105 ± 2 | 1.18 | 984 ± 73 | 43 ± 0 |
+| slot-only 50 trees × depth 4, top on every surface | 91 ± 13 | 4.57 | 149 ± 3 | 1.66 | 1089 ± 61 | 54 ± 1 |
+| slot-only 50 trees × depth 4, top or second on the 3 closest-scored surfaces (8) | 35 ± 3 | 1.77 | 110 ± 2 | 1.23 | 1005 ± 67 | 44 ± 0 |
+| outward-aware 50 trees × depth 4, top on every surface | 37 ± 4 | 1.88 | 120 ± 2 | 1.35 | 1089 ± 73 | 47 ± 0 |
+| outward-aware 50 trees × depth 4, top or second on the 3 closest-scored surfaces (8) | 28 ± 2 | 1.41 | 106 ± 1 | 1.19 | 989 ± 73 | 43 ± 0 |
+| outward-aware 50 trees × depth 4, top or second on the 4 closest-scored surfaces (16) | 28 ± 2 | 1.40 | 105 ± 2 | 1.18 | 984 ± 73 | 43 ± 0 |
 | outward-aware 50 trees × depth 4, 9 with leave-out | 28 ± 2 | 1.41 | 107 ± 2 | 1.20 | 679 ± 46 | 43 ± 0 |
-| outward-aware 200 trees × depth 6, N = 1 | 32 ± 3 | 1.60 | 109 ± 2 | 1.22 | 1017 ± 67 | 44 ± 0 |
-| outward-aware 200 trees × depth 6, N = 8 | 26 ± 1 | 1.33 | 101 ± 1 | 1.13 | 921 ± 67 | 41 ± 0 |
+| outward-aware 200 trees × depth 6, top on every surface | 32 ± 3 | 1.60 | 109 ± 2 | 1.22 | 1017 ± 67 | 44 ± 0 |
+| outward-aware 200 trees × depth 6, top or second on the 3 closest-scored surfaces (8) | 26 ± 1 | 1.33 | 101 ± 1 | 1.13 | 921 ± 67 | 41 ± 0 |
 | outward-aware 200 trees × depth 6, 9 with leave-out | 27 ± 2 | 1.35 | 103 ± 1 | 1.15 | 657 ± 45 | 42 ± 0 |
-| outward-aware 50 trees × depth 4 without angle inputs, N = 1 | 42 ± 5 | 2.09 | 157 ± 3 | 1.75 | 1110 ± 56 | 55 ± 1 |
-| outward-aware 50 trees × depth 4 without angle inputs, N = 8 | 31 ± 2 | 1.54 | 122 ± 2 | 1.37 | 1048 ± 58 | 48 ± 0 |
+| outward-aware 50 trees × depth 4 without angle inputs, top on every surface | 42 ± 5 | 2.09 | 157 ± 3 | 1.75 | 1110 ± 56 | 55 ± 1 |
+| outward-aware 50 trees × depth 4 without angle inputs, top or second on the 3 closest-scored surfaces (8) | 31 ± 2 | 1.54 | 122 ± 2 | 1.37 | 1048 ± 58 | 48 ± 0 |
 
 - **Without a ranker the fit is useless** (nearest cluster: as wide as the OT track). The selection is the whole
   problem, as in Part A; here it has a tool.
-- **Without the score threshold** N = 1 is 10-20 % wider for b/c daughters and prompt z0 and almost twice as wide for
+- **Without the score threshold** top on every surface is 10-20 % wider for b/c daughters and prompt z0 and almost twice as wide for
   displaced tracks (1,700-2,000 µm).
 - **Prompt d0 here is a measurement**, not the "d0 = 0" knowledge of the Part A trees: 43-49 µm against
   seedlessRefit's 36 µm, ceiling 40 µm.
 - **95 % widths** are where the combinations help most: prompt z0 from 5,260 to 3,060 µm (outward-aware 50 trees × depth 4,
-  N = 1 to N = 8); seedlessRefit 1,502 µm, ceiling 781 µm. The tails stay 2-4 times seedlessRefit's.
+  top on every surface to top or second on the 3 closest-scored surfaces (8)); seedlessRefit 1,502 µm, ceiling 781 µm. The tails stay 2-4 times seedlessRefit's.
 
-### Combinations against N = 1 [M]
+### Combinations against top on every surface [M]
 
 Change of the core width, µm (paired error):
 
 | ranker | variant | b/c-daughter d0 | prompt z0 | displaced d0 | own cluster kept on IL1 | on every surface |
 |---|---|---|---|---|---|---|
-| outward-aware 20 trees × depth 3 | N = 1 | — | — | — | 0.833 | 0.775 |
-| | N = 8 | −19.9 (± 6.5) | −39.4 (± 2.0) | −38 (± 34) | 0.873 | 0.838 |
-| | N = 16 | −21.0 (± 6.8) | −41.5 (± 2.0) | −61 (± 36) | 0.878 | 0.846 |
+| outward-aware 20 trees × depth 3 | top on every surface | — | — | — | 0.833 | 0.775 |
+| | top or second on the 3 closest-scored surfaces (8) | −19.9 (± 6.5) | −39.4 (± 2.0) | −38 (± 34) | 0.873 | 0.838 |
+| | top or second on the 4 closest-scored surfaces (16) | −21.0 (± 6.8) | −41.5 (± 2.0) | −61 (± 36) | 0.878 | 0.846 |
 | | 9 with leave-out | −25.3 (± 7.5) | −41.1 (± 2.1) | −429 (± 48) | 0.867 | 0.815 |
-| outward-aware 50 trees × depth 4 | N = 1 | — | — | — | 0.904 | 0.856 |
-| | N = 8 | −9.4 (± 2.8) | −14.3 (± 0.9) | −100 (± 27) | 0.929 | 0.897 |
-| | N = 16 | −9.5 (± 2.8) | −15.1 (± 0.9) | −105 (± 28) | 0.931 | 0.902 |
+| outward-aware 50 trees × depth 4 | top on every surface | — | — | — | 0.904 | 0.856 |
+| | top or second on the 3 closest-scored surfaces (8) | −9.4 (± 2.8) | −14.3 (± 0.9) | −100 (± 27) | 0.929 | 0.897 |
+| | top or second on the 4 closest-scored surfaces (16) | −9.5 (± 2.8) | −15.1 (± 0.9) | −105 (± 28) | 0.931 | 0.902 |
 | | 9 with leave-out | −9.4 (± 2.8) | −13.4 (± 0.8) | −410 (± 47) | 0.924 | 0.877 |
-| outward-aware 200 trees × depth 6 | N = 1 | — | — | — | 0.932 | 0.890 |
-| | N = 8 | −5.3 (± 1.8) | −8.7 (± 0.7) | −95 (± 24) | 0.947 | 0.920 |
+| outward-aware 200 trees × depth 6 | top on every surface | — | — | — | 0.932 | 0.890 |
+| | top or second on the 3 closest-scored surfaces (8) | −5.3 (± 1.8) | −8.7 (± 0.7) | −95 (± 24) | 0.947 | 0.920 |
 | | 9 with leave-out | −4.9 (± 1.9) | −6.6 (± 0.7) | −360 (± 40) | 0.941 | 0.897 |
 | TRUTH-ONLY ceiling | — | — | — | — | 0.982 | 0.974 |
 
 - "Own cluster kept on IL1": of matched tracks with an own cluster on IL1. "On every surface": of matched tracks
   with an own cluster somewhere, the kept choice is the own cluster on every surface that has one.
 - The χ² choice raises the share of fully correct choices by 3-6 points; the smaller the ranker, the more it gains.
-- N = 16 over N = 8: at most 2 µm. The fourth varied surface is rarely the wrong one.
+- Top or second on the 4 closest-scored surfaces (16) over top or second on the 3 closest-scored surfaces (8): at most 2 µm. The fourth varied surface is rarely the wrong one.
 
 ### Per |η| benchmark [M]
 
@@ -1663,18 +1711,18 @@ Core width, µm.
 |---|---|---|---|---|---|---|---|
 | prompt z0, seedlessRefit | 46 ± 1 | 37 ± 1 | 45 ± 1 | 90 ± 2 | 159 ± 5 | 312 ± 8 | 379 ± 14 |
 | prompt z0, TRUTH-ONLY ceiling | 48 ± 1 | 38 ± 1 | 47 ± 1 | 97 ± 3 | 175 ± 5 | 326 ± 10 | 395 ± 16 |
-| prompt z0, outward-aware 50 trees × depth 4, N = 1 | 51 ± 1 | 41 ± 1 | 54 ± 1 | 114 ± 3 | 226 ± 8 | 430 ± 12 | 608 ± 39 |
-| prompt z0, outward-aware 50 trees × depth 4, N = 8 | 50 ± 1 | 40 ± 1 | 50 ± 1 | 103 ± 2 | 187 ± 5 | 386 ± 11 | 501 ± 21 |
+| prompt z0, outward-aware 50 trees × depth 4, top on every surface | 51 ± 1 | 41 ± 1 | 54 ± 1 | 114 ± 3 | 226 ± 8 | 430 ± 12 | 608 ± 39 |
+| prompt z0, outward-aware 50 trees × depth 4, top or second on the 3 closest-scored surfaces (8) | 50 ± 1 | 40 ± 1 | 50 ± 1 | 103 ± 2 | 187 ± 5 | 386 ± 11 | 501 ± 21 |
 | prompt z0, one-step form, 100 trees × depth 6 (Part A) | 147 ± 5 | 159 ± 4 | 239 ± 7 | 746 ± 35 | 1527 ± 75 | 2131 ± 69 | 2790 ± 131 |
 | prompt d0, seedlessRefit | 24 ± 1 | 24 ± 1 | 27 ± 1 | 39 ± 1 | 49 ± 1 | 61 ± 2 | 67 ± 2 |
 | prompt d0, TRUTH-ONLY ceiling | 25 ± 1 | 26 ± 1 | 29 ± 1 | 45 ± 1 | 53 ± 2 | 79 ± 2 | 82 ± 2 |
-| prompt d0, outward-aware 50 trees × depth 4, N = 8 | 26 ± 1 | 27 ± 1 | 30 ± 1 | 48 ± 1 | 58 ± 2 | 90 ± 2 | 98 ± 4 |
+| prompt d0, outward-aware 50 trees × depth 4, top or second on the 3 closest-scored surfaces (8) | 26 ± 1 | 27 ± 1 | 30 ± 1 | 48 ± 1 | 58 ± 2 | 90 ± 2 | 98 ± 4 |
 | b/c-daughter d0, seedlessRefit | 14 ± 2 | 15 ± 2 | 21 ± 3 | 28 ± 61 | 20 ± 3 | 27 ± 10 | – |
 | b/c-daughter d0, TRUTH-ONLY ceiling | 17 ± 2 | 14 ± 2 | 24 ± 3 | 26 ± 11 | 31 ± 5 | 39 ± 10 | – |
-| b/c-daughter d0, outward-aware 50 trees × depth 4, N = 8 | 17 ± 2 | 17 ± 5 | 26 ± 4 | 46 ± 35 | 36 ± 10 | 123 ± 67 | – |
+| b/c-daughter d0, outward-aware 50 trees × depth 4, top or second on the 3 closest-scored surfaces (8) | 17 ± 2 | 17 ± 5 | 26 ± 4 | 46 ± 35 | 36 ± 10 | 123 ± 67 | – |
 | b/c-daughter d0, tracks | 89 | 162 | 140 | 101 | 117 | 45 | 12 |
 
-- Centrally (|η| < 0.9) the ranking form with N = 8 is within 8-13 % of seedlessRefit in prompt z0 and prompt d0
+- Centrally (|η| < 0.9) the ranking form with top or second on the 3 closest-scored surfaces (8) is within 8-13 % of seedlessRefit in prompt z0 and prompt d0
   (b/c daughters: 17-26 µm against 14-21 µm, on 89-162 tracks per interval).
 - Forward it is 15-30 % wider in prompt z0 and 20-50 % in prompt d0. Part of that is the fit itself: the ceiling is
   20-30 % wider than seedlessRefit in d0 at |η| ≥ 2.1, where the coefficient sets are per 0.1 of |η| and the disc
@@ -1687,10 +1735,10 @@ Core width, µm.
 | OT track as it is | 8.23 ± 0.06 | 3.75 ± 0.03 | 8.13 ± 0.08 |
 | seedlessRefit as stored | 7.97 ± 0.07 | 1.18 ± 0.01 | 2.57 ± 0.03 |
 | TRUTH-ONLY ceiling | 6.51 ± 0.05 | 1.25 ± 0.01 | 2.71 ± 0.03 |
-| outward-aware 50 trees × depth 4, N = 1 | 6.85 ± 0.06 | 1.41 ± 0.01 | 3.32 ± 0.05 |
-| outward-aware 50 trees × depth 4, N = 8 | 6.65 ± 0.06 | 1.31 ± 0.01 | 2.96 ± 0.04 |
+| outward-aware 50 trees × depth 4, top on every surface | 6.85 ± 0.06 | 1.41 ± 0.01 | 3.32 ± 0.05 |
+| outward-aware 50 trees × depth 4, top or second on the 3 closest-scored surfaces (8) | 6.65 ± 0.06 | 1.31 ± 0.01 | 2.96 ± 0.04 |
 
-tan λ, which the one-step trees left at 5.8-6.1, is at 3.0 with N = 8.
+tan λ, which the one-step trees left at 5.8-6.1, is at 3.0 with top or second on the 3 closest-scored surfaces (8).
 
 ### Cost [nodes M; LUTs, clocks and multiplications E]
 
@@ -1715,13 +1763,13 @@ trained split node.
 | one-pass fit | 5 n = 10 k | 37 | 80 |
 | two-pass fit | 2 n + 2 k + 5 (n + 2 k) = 26 k | 97 | 208 |
 | χ² | n² + n | 63 | 272 |
-| N = 1 (no χ² needed) | | 97 | 208 |
-| N = 8 | 8 × (fit + χ²) | 1,280 | 3,840 |
-| N = 16 | 16 × (fit + χ²) | 2,560 | 7,680 |
+| top on every surface (no χ² needed) | | 97 | 208 |
+| top or second on the 3 closest-scored surfaces (8) | 8 × (fit + χ²) | 1,280 | 3,840 |
+| top or second on the 4 closest-scored surfaces (16) | 16 × (fit + χ²) | 2,560 | 7,680 |
 | 9 with leave-out | 9 × (fit + χ²) | about 1,300 | 4,320 |
 
-- At one track per clock every multiplication is a DSP slice: N = 8 at the mean k is about 2,560 per processor
-  (21 % of 12,288), N = 16 about 5,120 (42 %). Hardware must provide for the largest k; a sharing of the terms
+- At one track per clock every multiplication is a DSP slice: top or second on the 3 closest-scored surfaces (8) at the mean k is about 2,560 per processor
+  (21 % of 12,288), top or second on the 4 closest-scored surfaces (16) about 5,120 (42 %). Hardware must provide for the largest k; a sharing of the terms
   common to all N combinations (only 3-4 surfaces change) would cut this several-fold and was not worked out.
 - Coefficients: 312 sets were enough for these numbers.
 
@@ -1751,10 +1799,10 @@ Part C ranker and fit). Full tables: `tables_part_b.md`, `tables_part_b_occupanc
     a helix that already passes through the outer clusters.
   - Slots are filled nearest first; clusters beyond the slot count are dropped.
 - **Final fit.** The Part C fit, unchanged (same 312 coefficient sets), over the step-1 clusters on the outer
-  surfaces and the step-2 choices on the inner ones; N = 1, N = 8, and the 9 combinations with leave-out.
+  surfaces and the step-2 choices on the inner ones; top on every surface, top or second on the 3 closest-scored surfaces, and top, second or skip on the two least certain surfaces (9).
 - **Fixed, not retuned:** score threshold 0.1 in both steps, leave-out price 100.
 - **Process note.** The score threshold and the leave-out variant were introduced in Part C after test-file numbers
-  had been seen (their values were then chosen on the validation file). Every N = 1 and N = 8 number of Parts C and B
+  had been seen (their values were then chosen on the validation file). Every number of Parts C and B with top on every surface, or with top or second on the 3 closest-scored surfaces (8),
   depends on the threshold, and every leave-out number on both; they are marked † in the summary. The truth-chosen
   ceiling and the "no score threshold" lines of Part C do not depend on them.
 
@@ -1901,26 +1949,26 @@ result with the same ranker and the same variant, with the paired error. All lin
 |---|---|---|---|---|---|---|---|---|
 | — | — | seedlessRefit as stored | 20 ± 1 (673) | 365 ± 49 | 89 ± 1 (1502) | 36 ± 0 | | |
 | — | — | TRUTH-ONLY ceiling of the fit (Part C) | 24 ± 1 | 462 ± 34 | 96 ± 1 | 40 ± 0 | | |
-| 50 trees × depth 4, 16 / 4 / 16 / 8 | 128 / 32 / 32 / 32 (declared rule) | N = 1 | 26 ± 1 (513) | 698 ± 57 | 103 ± 1 (2088) | 42 ± 0 | −11.3 (± 3.1) | −17.8 (± 1.0) |
-| | | N = 8 | 25 ± 1 (461) | 677 ± 51 | 99 ± 1 (1660) | 41 ± 0 | −3.2 (± 1.1) | −6.6 (± 0.6) |
-| 50 trees × depth 4, 16 / 4 / 16 / 8 | 8 / 4 / 8 / 4 | N = 1 | 26 ± 1 (537) | 668 ± 47 | 102 ± 1 (2064) | 42 ± 0 | −11.4 (± 3.1) | −18.1 (± 1.0) |
-| | | N = 8 | 25 ± 1 (471) | 645 ± 48 | 100 ± 1 (1650) | 41 ± 0 | −3.3 (± 1.1) | −6.4 (± 0.6) |
-| **50 trees × depth 4, 8 / 4 / 8 / 4** | **8 / 4 / 8 / 4** | **N = 1** | **26 ± 2 (513)** | **670 ± 50** | **103 ± 2 (2111)** | 42 ± 0 | −11.2 (± 3.1) | −17.7 (± 1.0) |
-| | | N = 8 | 25 ± 1 (480) | 635 ± 46 | 100 ± 1 (1680) | 41 ± 0 | −3.4 (± 1.1) | −6.2 (± 0.6) |
+| 50 trees × depth 4, 16 / 4 / 16 / 8 | 128 / 32 / 32 / 32 (declared rule) | top on every surface | 26 ± 1 (513) | 698 ± 57 | 103 ± 1 (2088) | 42 ± 0 | −11.3 (± 3.1) | −17.8 (± 1.0) |
+| | | top or second on the 3 closest-scored surfaces (8) | 25 ± 1 (461) | 677 ± 51 | 99 ± 1 (1660) | 41 ± 0 | −3.2 (± 1.1) | −6.6 (± 0.6) |
+| 50 trees × depth 4, 16 / 4 / 16 / 8 | 8 / 4 / 8 / 4 | top on every surface | 26 ± 1 (537) | 668 ± 47 | 102 ± 1 (2064) | 42 ± 0 | −11.4 (± 3.1) | −18.1 (± 1.0) |
+| | | top or second on the 3 closest-scored surfaces (8) | 25 ± 1 (471) | 645 ± 48 | 100 ± 1 (1650) | 41 ± 0 | −3.3 (± 1.1) | −6.4 (± 0.6) |
+| **50 trees × depth 4, 8 / 4 / 8 / 4** | **8 / 4 / 8 / 4** | **top on every surface** | **26 ± 2 (513)** | **670 ± 50** | **103 ± 2 (2111)** | 42 ± 0 | −11.2 (± 3.1) | −17.7 (± 1.0) |
+| | | top or second on the 3 closest-scored surfaces (8) | 25 ± 1 (480) | 635 ± 46 | 100 ± 1 (1680) | 41 ± 0 | −3.4 (± 1.1) | −6.2 (± 0.6) |
 | | | 9 with leave-out | 25 ± 1 (519) | 596 ± 44 | 101 ± 1 (2016) | 41 ± 0 | −3.2 (± 1.1) | −6.3 (± 0.7) |
-| 20 trees × depth 3, 16 / 4 / 16 / 8 | 128 / 32 / 32 / 32 (declared rule) | N = 8 | 27 ± 2 (780) | 799 ± 62 | 106 ± 2 (3060) | 43 ± 0 | −10.7 (± 3.1) | −19.2 (± 1.1) |
-| **20 trees × depth 3, 8 / 4 / 8 / 4** | **8 / 4 / 8 / 4** | **N = 1** | **28 ± 2 (890)** | **800 ± 63** | **110 ± 2 (3374)** | 44 ± 0 | −29.5 (± 8.4) | −55.4 (± 2.6) |
-| | | N = 8 | 26 ± 1 (694) | 757 ± 53 | 104 ± 2 (2602) | 42 ± 0 | −11.1 (± 3.1) | −21.5 (± 1.1) |
+| 20 trees × depth 3, 16 / 4 / 16 / 8 | 128 / 32 / 32 / 32 (declared rule) | top or second on the 3 closest-scored surfaces (8) | 27 ± 2 (780) | 799 ± 62 | 106 ± 2 (3060) | 43 ± 0 | −10.7 (± 3.1) | −19.2 (± 1.1) |
+| **20 trees × depth 3, 8 / 4 / 8 / 4** | **8 / 4 / 8 / 4** | **top on every surface** | **28 ± 2 (890)** | **800 ± 63** | **110 ± 2 (3374)** | 44 ± 0 | −29.5 (± 8.4) | −55.4 (± 2.6) |
+| | | top or second on the 3 closest-scored surfaces (8) | 26 ± 1 (694) | 757 ± 53 | 104 ± 2 (2602) | 42 ± 0 | −11.1 (± 3.1) | −21.5 (± 1.1) |
 | | | 9 with leave-out | 26 ± 2 (545) | 613 ± 39 | 105 ± 2 (2834) | 43 ± 0 | −5.6 (± 1.9) | −18.6 (± 1.1) |
 
-- **With two steps, N = 1 is enough**: 26-28 µm and 103-110 µm, inside the 1.5 × seedlessRefit targets (30 and
-  134 µm) for both ranker sizes, and at or below the one-stage N = 8 result of the 50 trees × depth 4 ranker (28 and 106 µm).
+- **With two steps, top on every surface is enough**: 26-28 µm and 103-110 µm, inside the 1.5 × seedlessRefit targets (30 and
+  134 µm) for both ranker sizes, and at or below the one-stage top or second on the 3 closest-scored surfaces (8) result of the 50 trees × depth 4 ranker (28 and 106 µm).
 - **The slot count hardly matters**: 128 / 32 / 32 / 32 and 8 / 4 / 8 / 4 agree within 1 µm; halving the outer slots
-  changes nothing for the 50 trees × depth 4 ranker and 0-1 µm for the 20 trees × depth 3 one (displaced d0 743 → 800 µm at N = 1).
-- **The small ranker gains most**: 20 trees × depth 3 with N = 1 goes from 57 and 165 µm (one stage) to 28 and 110 µm.
+  changes nothing for the 50 trees × depth 4 ranker and 0-1 µm for the 20 trees × depth 3 one (displaced d0 743 → 800 µm at top on every surface).
+- **The small ranker gains most**: 20 trees × depth 3 with top on every surface goes from 57 and 165 µm (one stage) to 28 and 110 µm.
 - **Displaced tracks**: 635-800 µm without leave-out (one stage: 990-1130), 596-627 µm with it; seedlessRefit 365,
   ceiling 462.
-- **Tails**: the 95 % width of prompt z0 is 2,100 µm at N = 1 and 1,650-1,680 µm at N = 8 for the 50 trees × depth 4 ranker
+- **Tails**: the 95 % width of prompt z0 is 2,100 µm at top on every surface and 1,650-1,680 µm at top or second on the 3 closest-scored surfaces (8) for the 50 trees × depth 4 ranker
   (one stage: 5,260 and 3,060; seedlessRefit 1,502).
 - Against the ceiling of the fit (24 and 96 µm) the two-step 50 trees × depth 4 result is within 1-3 µm in d0 and 4-7 µm in z0.
   What remains to seedlessRefit is then mostly the fixed-coefficient fit itself.
@@ -1945,7 +1993,7 @@ node plus 20 per tree. Budget for trees in the hardware document: 864k LUTs (hal
 Multiplications per pipeline (k = surfaces with a cluster; step-1 fit 26 k₁ with k₁ at most 2, mean 1.5; final fit
 26 k and χ² 4 k² + 2 k as in Part C; the step-2 projection update about 40, from the hardware document):
 
-| | one stage, N = 1 | one stage, N = 8 | two-step, N = 1 | two-step, N = 8 |
+| | one stage, top on every surface | one stage, top or second on the 3 closest-scored surfaces (8) | two-step, top on every surface | two-step, top or second on the 3 closest-scored surfaces (8) |
 |---|---|---|---|---|
 | at the mean k | 97 | about 1,280 | 38 + 40 + 97 = about 175 | 38 + 40 + 1,280 = about 1,360 |
 | at the largest k (8; 2 in step 1) | 208 | 3,840 | 52 + 40 + 208 = 300 | 52 + 40 + 3,840 = about 3,930 |
@@ -1953,7 +2001,7 @@ Multiplications per pipeline (k = surfaces with a cluster; step-1 fit 26 k₁ wi
 
 Latency, by the hardware document's stage numbers (rough; not a firmware estimate):
 
-| stage | one stage, N = 8 | two-step, N = 1 | two-step, N = 8 |
+| stage | one stage, top or second on the 3 closest-scored surfaces (8) | two-step, top on every surface | two-step, top or second on the 3 closest-scored surfaces (8) |
 |---|---|---|---|
 | receive, project, fetch, differences | 18-27 | 18-27 | 18-27 |
 | slot filling (no sort needed), outer nearest | 11-13 (up to 64 slots) | 7-9 (up to 8 slots) | 7-9 |
@@ -1966,8 +2014,8 @@ Latency, by the hardware document's stage numbers (rough; not a firmware estimat
 | output | 2-4 | 2-4 | 2-4 |
 | **total** | **87-102 clocks, 0.36-0.43 µs** | **110-131 clocks, 0.46-0.55 µs** | **130-151 clocks, 0.54-0.63 µs** |
 
-- The extra sequential stage costs about 25-30 clocks (0.10-0.13 µs) at equal N. Two steps with N = 1 are about 25
-  clocks slower than one stage with N = 8, for a better resolution, 7 times fewer multiplications and 5 times fewer
+- The extra sequential stage costs about 25-30 clocks (0.10-0.13 µs) at equal N. Two steps with top on every surface are about 25
+  clocks slower than one stage with top or second on the 3 closest-scored surfaces (8), for a better resolution, 7 times fewer multiplications and 5 times fewer
   forests.
 - Decision steps added by the second stage: the step-1 top-ranked cluster per outer surface (a comparator tree over
   at most 8 scores), and the step-1 class (a count of at most 4 flags) that selects the window table.
@@ -1978,15 +2026,15 @@ Two-step form, slots 8 / 4 / 8 / 4 on outer and inner surfaces, both ranker size
 price 100 frozen; every line below is †. Code: `fu1.py`; numbers: `eval/fu1_results.json` on WDMac.
 
 **What was measured.**
-- **Inner 2 × 2:** the top-ranked cluster on the outer surfaces; top-ranked or second-ranked on each of the track's
+- **Inner top or second:** the top-ranked cluster on the outer surfaces; top-ranked or second-ranked on each of the track's
   two innermost surfaces; 4 fits; the lowest χ² is kept.
-- **Inner 3 × 3:** the same with "no cluster on this surface" as a third option; 9 fits; the lowest
+- **Inner top, second or skip:** the same with "no cluster on this surface" as a third option; 9 fits; the lowest
   χ² + 100 × (surfaces left empty) is kept.
 - **"Two innermost surfaces" of a track** = the first two of IL1, IL2, ID1, ID2, in that order along the track, on
   which step 2 has a cluster above the threshold. That is IL1 + IL2 for barrel tracks, ID1 + ID2 for disc tracks,
   and for a mixed track the first two it meets (for example IL1 + ID1). A third or fourth inner surface keeps its
   top-ranked cluster. This treatment of mixed tracks is my choice.
-- Compared on the same test tracks with the top choice only (N = 1) and with my N = 8 (top-2 varied on the 3
+- Compared on the same test tracks with the top choice only (top on every surface) and with my top or second on the 3 closest-scored surfaces (8) (top-2 varied on the 3
   surfaces, outer or inner, with the closest scores).
 
 ### Resolution [M]
@@ -1996,30 +2044,30 @@ Core width ± error (95 % width), µm:
 | ranker | variant | b/c-daughter d0 | prompt z0 | displaced d0 |
 |---|---|---|---|---|
 | — | seedlessRefit as stored | 20 ± 1 (673) | 89 ± 1 (1502) | 365 ± 49 |
-| 20 trees × depth 3 | top choice only (N = 1) | 27.9 ± 1.6 (890) | 109.6 ± 1.6 (3374) | 800 ± 63 |
-| 20 trees × depth 3 | **inner 2 × 2 (4 fits)** | 26.5 ± 1.5 (734) | 106.6 ± 1.5 (2758) | 773 ± 54 |
-| 20 trees × depth 3 | **inner 3 × 3 with empty (9 fits)** | 26.7 ± 1.6 (629) | 106.4 ± 1.6 (2882) | 625 ± 44 |
-| 20 trees × depth 3 | N = 8 (any 3 surfaces) | 26.4 ± 1.4 (694) | 104.2 ± 1.6 (2602) | 757 ± 53 |
+| 20 trees × depth 3 | top choice only (top on every surface) | 27.9 ± 1.6 (890) | 109.6 ± 1.6 (3374) | 800 ± 63 |
+| 20 trees × depth 3 | **inner top or second (4 fits)** | 26.5 ± 1.5 (734) | 106.6 ± 1.5 (2758) | 773 ± 54 |
+| 20 trees × depth 3 | **inner top, second or skip (9 fits)** | 26.7 ± 1.6 (629) | 106.4 ± 1.6 (2882) | 625 ± 44 |
+| 20 trees × depth 3 | top or second on the 3 closest-scored surfaces (8) | 26.4 ± 1.4 (694) | 104.2 ± 1.6 (2602) | 757 ± 53 |
 | 20 trees × depth 3 | 9 with leave-out, Part C rule (any 2 surfaces) | 26.5 ± 1.6 (545) | 105.4 ± 1.6 (2834) | 613 ± 39 |
-| 50 trees × depth 4 | top choice only (N = 1) | 26.2 ± 1.5 (513) | 102.7 ± 1.5 (2111) | 670 ± 50 |
-| 50 trees × depth 4 | **inner 2 × 2 (4 fits)** | 25.0 ± 1.4 (477) | 101.3 ± 1.5 (1785) | 654 ± 48 |
-| 50 trees × depth 4 | **inner 3 × 3 with empty (9 fits)** | 25.0 ± 1.5 (589) | 101.8 ± 1.5 (2091) | 620 ± 46 |
-| 50 trees × depth 4 | N = 8 (any 3 surfaces) | 24.6 ± 1.3 (480) | 99.8 ± 1.4 (1680) | 635 ± 46 |
+| 50 trees × depth 4 | top choice only (top on every surface) | 26.2 ± 1.5 (513) | 102.7 ± 1.5 (2111) | 670 ± 50 |
+| 50 trees × depth 4 | **inner top or second (4 fits)** | 25.0 ± 1.4 (477) | 101.3 ± 1.5 (1785) | 654 ± 48 |
+| 50 trees × depth 4 | **inner top, second or skip (9 fits)** | 25.0 ± 1.5 (589) | 101.8 ± 1.5 (2091) | 620 ± 46 |
+| 50 trees × depth 4 | top or second on the 3 closest-scored surfaces (8) | 24.6 ± 1.3 (480) | 99.8 ± 1.4 (1680) | 635 ± 46 |
 | 50 trees × depth 4 | 9 with leave-out, Part C rule (any 2 surfaces) | 24.7 ± 1.4 (519) | 100.7 ± 1.5 (2016) | 596 ± 44 |
 
 Change of the core width with its paired error, µm:
 
-| ranker | variant | against top choice only: b/c d0 | prompt z0 | displaced d0 | against N = 8: b/c d0 | prompt z0 | displaced d0 |
+| ranker | variant | against top choice only: b/c d0 | prompt z0 | displaced d0 | against top or second on the 3 closest-scored surfaces (8): b/c d0 | prompt z0 | displaced d0 |
 |---|---|---|---|---|---|---|---|
-| 20 trees × depth 3 | inner 2 × 2 | −1.4 (± 0.7) | −3.0 (± 0.5) | −27 (± 19) | +0.1 (± 0.4) | +2.4 (± 0.5) | +16 (± 8) |
-| 20 trees × depth 3 | inner 3 × 3 with empty | −1.1 (± 0.7) | −3.2 (± 0.5) | −175 (± 37) | +0.4 (± 0.6) | +2.2 (± 0.5) | −132 (± 29) |
-| 50 trees × depth 4 | inner 2 × 2 | −1.1 (± 0.7) | −1.4 (± 0.4) | −17 (± 11) | +0.5 (± 0.5) | +1.5 (± 0.4) | +18 (± 10) |
-| 50 trees × depth 4 | inner 3 × 3 with empty | −1.1 (± 0.6) | −1.0 (± 0.4) | −50 (± 18) | +0.5 (± 0.6) | +1.9 (± 0.4) | −15 (± 15) |
+| 20 trees × depth 3 | inner top or second | −1.4 (± 0.7) | −3.0 (± 0.5) | −27 (± 19) | +0.1 (± 0.4) | +2.4 (± 0.5) | +16 (± 8) |
+| 20 trees × depth 3 | inner top, second or skip | −1.1 (± 0.7) | −3.2 (± 0.5) | −175 (± 37) | +0.4 (± 0.6) | +2.2 (± 0.5) | −132 (± 29) |
+| 50 trees × depth 4 | inner top or second | −1.1 (± 0.7) | −1.4 (± 0.4) | −17 (± 11) | +0.5 (± 0.5) | +1.5 (± 0.4) | +18 (± 10) |
+| 50 trees × depth 4 | inner top, second or skip | −1.1 (± 0.6) | −1.0 (± 0.4) | −50 (± 18) | +0.5 (± 0.6) | +1.9 (± 0.4) | −15 (± 15) |
 
-- **The inner 2 × 2 buys little in the core:** 1.1-1.4 µm in b/c-daughter d0 (1.5-2 paired errors) and 1.4-3.0 µm
+- **The inner top or second buys little in the core:** 1.1-1.4 µm in b/c-daughter d0 (1.5-2 paired errors) and 1.4-3.0 µm
   in prompt z0 (3-6 paired errors). It buys more in the tail: the 95 % width of prompt z0 goes from 3,374 to
   2,758 µm (20 trees × depth 3) and from 2,111 to 1,785 µm (50 trees × depth 4).
-- **It gets most of what N = 8 gets** in d0 (equal within errors) and is 1.5-2.4 µm behind it in z0: N = 8 can also
+- **It gets most of what top or second on the 3 closest-scored surfaces (8) gets** in d0 (equal within errors) and is 1.5-2.4 µm behind it in z0: top or second on the 3 closest-scored surfaces (8) can also
   vary an outer surface.
 - **The empty option is what moves displaced tracks:** 800 → 625 µm (20 trees × depth 3) and 670 → 620 µm (50 trees × depth 4), at no cost
   for the other two numbers. It is as good as the Part C leave-out rule within errors.
@@ -2031,13 +2079,13 @@ Matched test tracks.
 | ranker | variant | own cluster kept on IL1 | on IL2 | on every surface that has one |
 |---|---|---|---|---|
 | 20 trees × depth 3 | top choice only | 0.924 | 0.948 | 0.898 |
-| 20 trees × depth 3 | inner 2 × 2 | 0.930 | 0.954 | 0.907 |
-| 20 trees × depth 3 | inner 3 × 3 with empty | 0.927 | 0.942 | 0.900 |
-| 20 trees × depth 3 | N = 8 | 0.930 | 0.954 | 0.915 |
+| 20 trees × depth 3 | inner top or second | 0.930 | 0.954 | 0.907 |
+| 20 trees × depth 3 | inner top, second or skip | 0.927 | 0.942 | 0.900 |
+| 20 trees × depth 3 | top or second on the 3 closest-scored surfaces (8) | 0.930 | 0.954 | 0.915 |
 | 50 trees × depth 4 | top choice only | 0.941 | 0.956 | 0.918 |
-| 50 trees × depth 4 | inner 2 × 2 | 0.943 | 0.957 | 0.922 |
-| 50 trees × depth 4 | inner 3 × 3 with empty | 0.942 | 0.950 | 0.918 |
-| 50 trees × depth 4 | N = 8 | 0.944 | 0.958 | 0.929 |
+| 50 trees × depth 4 | inner top or second | 0.943 | 0.957 | 0.922 |
+| 50 trees × depth 4 | inner top, second or skip | 0.942 | 0.950 | 0.918 |
+| 50 trees × depth 4 | top or second on the 3 closest-scored surfaces (8) | 0.944 | 0.958 | 0.929 |
 | — | seedlessRefit's attached cluster | 0.924 | 0.937 | — |
 
 Leaving a surface empty, against seedlessRefit on the same tracks (3,330 crossings of IL1 and 2,529 of IL2 by
@@ -2047,13 +2095,13 @@ matched tracks that have no own cluster there):
 |---|---|---|---|
 | seedlessRefit | 73.4 % | 91.7 % | 5.0 % attached nothing, 2.6 % attached another |
 | two-step 50 trees × depth 4, top choice only | 75.0 % (threshold or empty window) | 84.6 % | 0.6 % below the threshold; 5.3 % another or none offered |
-| two-step 50 trees × depth 4, inner 3 × 3 with empty | 76.7 % | 87.4 % | 0.8 % left out; 5.0 % another or none offered |
+| two-step 50 trees × depth 4, inner top, second or skip | 76.7 % | 87.4 % | 0.8 % left out; 5.0 % another or none offered |
 | two-step 20 trees × depth 3, top choice only | 59.4 % | 72.1 % | 1.0 %; 6.6 % |
-| two-step 20 trees × depth 3, inner 3 × 3 with empty | 64.9 % | 81.0 % | 1.3 %; 6.0 % |
+| two-step 20 trees × depth 3, inner top, second or skip | 64.9 % | 81.0 % | 1.3 %; 6.0 % |
 
-- The second-best option raises the share of tracks with every surface right by 0.4-0.9 points; N = 8 by 1.1-1.7.
+- The second-best option raises the share of tracks with every surface right by 0.4-0.9 points; top or second on the 3 closest-scored surfaces (8) by 1.1-1.7.
 - **Most of the "leave empty" work is done by the score threshold and the narrow window, not by the leave-out
-  option.** Of the cases where a cluster is offered on IL1 although none is the track's own, the 3 × 3 choice with
+  option.** Of the cases where a cluster is offered on IL1 although none is the track's own, inner top, second or skip with
   the price of 100 empties only 6.6 % (50 trees × depth 4) and 13.6 % (20 trees × depth 3). A choice rule on a statistical footing
   (follow-up 2) has room to work here.
 - The 50 trees × depth 4 two-step form leaves IL1 empty about as often as seedlessRefit when there is nothing to attach, and
@@ -2081,13 +2129,13 @@ changes.
 | per pipeline | at the mean k = 3.7 | at k = 8 | without sharing, mean k |
 |---|---|---|---|
 | top choice only: fit, 24 k + 10 | 99 | 202 | 97 |
-| inner 2 × 2: 4 fits, 24 (k + 2) + 40 | 177 | 280 | 388 |
-| inner 2 × 2: 4 χ² values | 73 | 248 | 252 |
-| **inner 2 × 2, total** | **250** | **528** | 640 |
-| inner 3 × 3: 9 fits, 96 k + 90 | 445 | 858 | 873 |
-| inner 3 × 3: 9 χ² values, 4 n_o² + 12 n_o + 72 | 159 | 792 | 567 |
-| **inner 3 × 3, total** | **about 600** | **1,650** | 1,440 |
-| for comparison, N = 8 on any 3 surfaces, unshared | 1,280 | 3,840 | |
+| inner top or second: 4 fits, 24 (k + 2) + 40 | 177 | 280 | 388 |
+| inner top or second: 4 χ² values | 73 | 248 | 252 |
+| **inner top or second, total** | **250** | **528** | 640 |
+| inner top, second or skip: 9 fits, 96 k + 90 | 445 | 858 | 873 |
+| inner top, second or skip: 9 χ² values, 4 n_o² + 12 n_o + 72 | 159 | 792 | 567 |
+| **inner top, second or skip, total** | **about 600** | **1,650** | 1,440 |
+| for comparison, top or second on the 3 closest-scored surfaces (8), unshared | 1,280 | 3,840 | |
 
 Add 38-52 for the step-1 fit and about 40 for the step-2 projection update in every case. So the second-best
 option costs about 150 multiplications more than the top choice at the mean (250 against 99), and about 330 at the
@@ -2098,14 +2146,14 @@ largest pattern: 2.4 % and 5.4 % of the device's DSP slices for two pipelines if
   (4 slots) 5 instead of 3; one more level.
 - The final choice among 4: 3 comparators, 2 levels; among 9: 8 comparators, 4 levels, plus the price added to the
   χ² (one small adder per combination).
-- No choice of "which surfaces to vary" is needed (N = 8 needs a sort of the score margins, 6 levels).
+- No choice of "which surfaces to vary" is needed (top or second on the 3 closest-scored surfaces (8) needs a sort of the score margins, 6 levels).
 - Added clocks against the top choice only: the χ² (multiplication 3, adder tree 4-5), the final choice 2-4, one
   level for the top-2: **about 10-13 clocks.** Two-step chain: 110-131 clocks with the top choice, about 121-144
-  (0.50-0.60 µs) with the inner 2 × 2, 130-151 with N = 8.
+  (0.50-0.60 µs) with the inner top or second, 130-151 with top or second on the 3 closest-scored surfaces (8).
 
 ### Two options on all four layers: cost only, not measured [E]
 
-- Each of the 2 × 2 outer hypotheses is its own step-1 track, so each needs its own projection update, window
+- Each of the outer top-or-second combinations is its own step-1 track, so each needs its own projection update, window
   fetch, slot filling and **its own instance of the step-2 forests**: 4 × 24 inner forests + 24 outer = 120 forests
   per pipeline instead of 48.
   - Depth 20 trees × depth 3: about 400k LUTs per processor (23 % of a VU13P) instead of 159k.
@@ -2233,7 +2281,7 @@ regression-fitted fit with the same choices, paired error.
 
 ### Step 3: ejecting a cluster on a statistical footing [M]
 
-Inner 3 × 3 (top-ranked, second-ranked or no cluster on each of the two innermost surfaces; 9 fits). Per-track
+Inner top, second or skip (top-ranked, second-ranked or no cluster on each of the two innermost surfaces; 9 fits). Per-track
 broken-line coefficients unless stated. The rule fixed before the run: lowest χ² + 9.21 × (surfaces left empty),
 9.21 = the 99 % point of a χ² with 2 degrees of freedom.
 
@@ -2277,7 +2325,7 @@ Tracks with no own cluster on IL1 (3,330 crossings by matched test tracks), shar
   tails than a χ² distribution: the own-cluster differences are not Gaussian beyond their core.
 - **On fixed coefficients without the ladder bit the χ² is too blunt for this** (13-14 % of own top choices
   dropped). The ejection was not run on the ladder-group tables.
-- The second-best option alone (inner 2 × 2) adds little on top of the broken-line fit: −0.3 to −1.2 µm in d0,
+- The second-best option alone (inner top or second) adds little on top of the broken-line fit: −0.3 to −1.2 µm in d0,
   −2.1 to −3.6 µm in z0, and 30-40 % in the 95 % width of prompt z0.
 
 ### Verdicts against the lines declared before the run
@@ -2345,7 +2393,7 @@ text locally).
   from the model at the bin centre: the two ladder-group radii per barrel layer (2.78 / 3.30, 5.91 / 6.42,
   10.23 / 10.75, 14.42 / 14.93 cm), the nominal disc positions, pT 2.4, 3.8, 6.8 or 15 GeV, both charges averaged.
 - **Sets stored: 985 from training tracks + 6,154 computed from the model = 7,139.** Most of the computed ones
-  serve the unusual surface patterns that the 9 combinations create. At up to 216 numbers of 18 bits per set that
+  serve the unusual surface patterns that inner top, second or skip creates. At up to 216 numbers of 18 bits per set that
   is at most 28 Mbit; at the mean of 3.7 surfaces about 9 Mbit [E].
 - 15.2 % of the matched test tracks (true clusters) sit in such bins. On them, all-matched core widths: d0 30.5 µm
   per track against 31.8 µm with the computed set; z0 58.3 against 62.8 µm. The computed sets cost 4-8 % there.
@@ -2354,7 +2402,7 @@ text locally).
 
 ### 2. Ejection on the fixed tables: the curve on the validation file, then the test files once [M]
 
-Inner 3 × 3 (top-ranked, second-ranked or empty on each of the two innermost layers), fixed ladder-bit tables,
+Inner top, second or skip (top-ranked, second-ranked or empty on each of the two innermost layers; 9 combinations), fixed ladder-bit tables,
 kept combination = lowest χ² + price × (surfaces left empty). **Validation file (TTbar 8) only:**
 
 | price | 20 trees × depth 3: b/c d0 | prompt z0 | displaced d0 | wrong IL1 offers left out | own IL1 top choices dropped | 50 trees × depth 4: b/c d0 | prompt z0 | displaced d0 | wrong IL1 offers left out | own IL1 top choices dropped |
@@ -2386,31 +2434,31 @@ kept combination = lowest χ² + price × (surfaces left empty). **Validation fi
 | — | seedlessRefit as stored | 19.8 ± 0.7 (673) | 89.4 ± 1.1 (1502) | 365 ± 49 (8481) | 0.924 | | |
 | 20 trees × depth 3 | regression-fitted, top choice (Part B) | 27.9 ± 1.6 (890) | 109.6 ± 1.6 (3374) | 800 ± 63 (9254) | 0.924 | — | — |
 | 20 trees × depth 3 | ladder-bit tables, top choice | 25.1 ± 1.4 (1008) | 98.8 ± 1.3 (3248) | 967 ± 79 (10224) | 0.924 | — | — |
-| 20 trees × depth 3 | ladder-bit tables, inner 2 × 2 | 24.0 ± 1.3 (909) | 94.5 ± 1.1 (2021) | 925 ± 76 (10065) | 0.930 | — | — |
-| 20 trees × depth 3 | ladder-bit tables, inner 3 × 3, price 100 † | 22.9 ± 1.1 (763) | 94.2 ± 1.1 (1909) | 548 ± 56 (10277) | 0.919 | 47.4 % | 1.2 % |
-| 20 trees × depth 3 | ladder-bit tables, inner 3 × 3, 9.21 | 25.5 ± 1.4 (729) | 120.0 ± 2.3 (2719) | 466 ± 54 (10181) | 0.808 | 74.7 % | 13.1 % |
-| 20 trees × depth 3 | **ladder-bit tables, inner 3 × 3, price 16 (chosen on the validation file)** | 23.5 ± 1.1 (706) | 104.7 ± 1.5 (2599) | 492 ± 54 (10181) | 0.863 | 68.7 % | 7.2 % |
+| 20 trees × depth 3 | ladder-bit tables, inner top or second | 24.0 ± 1.3 (909) | 94.5 ± 1.1 (2021) | 925 ± 76 (10065) | 0.930 | — | — |
+| 20 trees × depth 3 | ladder-bit tables, inner top, second or skip, price 100 † | 22.9 ± 1.1 (763) | 94.2 ± 1.1 (1909) | 548 ± 56 (10277) | 0.919 | 47.4 % | 1.2 % |
+| 20 trees × depth 3 | ladder-bit tables, inner top, second or skip, 9.21 | 25.5 ± 1.4 (729) | 120.0 ± 2.3 (2719) | 466 ± 54 (10181) | 0.808 | 74.7 % | 13.1 % |
+| 20 trees × depth 3 | **ladder-bit tables, inner top, second or skip, price 16 (chosen on the validation file)** | 23.5 ± 1.1 (706) | 104.7 ± 1.5 (2599) | 492 ± 54 (10181) | 0.863 | 68.7 % | 7.2 % |
 | 50 trees × depth 4 | regression-fitted, top choice (Part B) | 26.2 ± 1.5 (513) | 102.7 ± 1.5 (2111) | 670 ± 50 (9000) | 0.941 | — | — |
 | 50 trees × depth 4 | ladder-bit tables, top choice | 22.8 ± 1.3 (539) | 92.6 ± 1.0 (1394) | 742 ± 78 (10350) | 0.941 | — | — |
-| 50 trees × depth 4 | ladder-bit tables, inner 2 × 2 | 22.4 ± 1.2 (510) | 90.5 ± 1.0 (972) | 718 ± 80 (10028) | 0.944 | — | — |
-| 50 trees × depth 4 | ladder-bit tables, inner 3 × 3, price 100 † | 21.4 ± 1.0 (537) | 91.0 ± 1.0 (1035) | 473 ± 56 (9821) | 0.935 | 34.4 % | 1.0 % |
-| 50 trees × depth 4 | ladder-bit tables, inner 3 × 3, 9.21 | 24.7 ± 1.3 (633) | 112.8 ± 1.8 (1844) | 426 ± 50 (9697) | 0.825 | 64.3 % | 12.6 % |
-| 50 trees × depth 4 | **ladder-bit tables, inner 3 × 3, price 16 (chosen on the validation file)** | 22.6 ± 1.1 (603) | 99.4 ± 1.4 (1698) | 452 ± 53 (9722) | 0.880 | 56.4 % | 6.7 % |
+| 50 trees × depth 4 | ladder-bit tables, inner top or second | 22.4 ± 1.2 (510) | 90.5 ± 1.0 (972) | 718 ± 80 (10028) | 0.944 | — | — |
+| 50 trees × depth 4 | ladder-bit tables, inner top, second or skip, price 100 † | 21.4 ± 1.0 (537) | 91.0 ± 1.0 (1035) | 473 ± 56 (9821) | 0.935 | 34.4 % | 1.0 % |
+| 50 trees × depth 4 | ladder-bit tables, inner top, second or skip, 9.21 | 24.7 ± 1.3 (633) | 112.8 ± 1.8 (1844) | 426 ± 50 (9697) | 0.825 | 64.3 % | 12.6 % |
+| 50 trees × depth 4 | **ladder-bit tables, inner top, second or skip, price 16 (chosen on the validation file)** | 22.6 ± 1.1 (603) | 99.4 ± 1.4 (1698) | 452 ± 53 (9722) | 0.880 | 56.4 % | 6.7 % |
 
 Change against "regression-fitted, top choice" (paired error), µm:
 
 | ranker | variant | b/c-daughter d0 | prompt z0 | displaced d0 |
 |---|---|---|---|---|
 | 20 trees × depth 3 | top choice | −2.8 (± 1.1) | −10.8 (± 1.1) | +167 (± 49) |
-| 20 trees × depth 3 | inner 2 × 2 | −3.8 (± 1.0) | −15.0 (± 1.1) | +126 (± 49) |
-| 20 trees × depth 3 | inner 3 × 3, price 100 | −4.9 (± 1.2) | −15.4 (± 1.1) | −252 (± 44) |
-| 20 trees × depth 3 | inner 3 × 3, 9.21 | −2.3 (± 1.3) | +10.4 (± 1.6) | −333 (± 45) |
-| 20 trees × depth 3 | inner 3 × 3, price 16 | −4.3 (± 1.2) | −4.9 (± 1.2) | −308 (± 45) |
+| 20 trees × depth 3 | inner top or second | −3.8 (± 1.0) | −15.0 (± 1.1) | +126 (± 49) |
+| 20 trees × depth 3 | inner top, second or skip, price 100 | −4.9 (± 1.2) | −15.4 (± 1.1) | −252 (± 44) |
+| 20 trees × depth 3 | inner top, second or skip, 9.21 | −2.3 (± 1.3) | +10.4 (± 1.6) | −333 (± 45) |
+| 20 trees × depth 3 | inner top, second or skip, price 16 | −4.3 (± 1.2) | −4.9 (± 1.2) | −308 (± 45) |
 | 50 trees × depth 4 | top choice | −3.3 (± 0.9) | −10.1 (± 1.1) | +72 (± 43) |
-| 50 trees × depth 4 | inner 2 × 2 | −3.8 (± 1.0) | −12.2 (± 1.1) | +48 (± 49) |
-| 50 trees × depth 4 | inner 3 × 3, price 100 | −4.7 (± 1.1) | −11.7 (± 1.1) | −197 (± 34) |
-| 50 trees × depth 4 | inner 3 × 3, 9.21 | −1.5 (± 1.2) | +10.1 (± 1.3) | −245 (± 34) |
-| 50 trees × depth 4 | inner 3 × 3, price 16 | −3.5 (± 1.2) | −3.3 (± 1.1) | −218 (± 35) |
+| 50 trees × depth 4 | inner top or second | −3.8 (± 1.0) | −12.2 (± 1.1) | +48 (± 49) |
+| 50 trees × depth 4 | inner top, second or skip, price 100 | −4.7 (± 1.1) | −11.7 (± 1.1) | −197 (± 34) |
+| 50 trees × depth 4 | inner top, second or skip, 9.21 | −1.5 (± 1.2) | +10.1 (± 1.3) | −245 (± 34) |
+| 50 trees × depth 4 | inner top, second or skip, price 16 | −3.5 (± 1.2) | −3.3 (± 1.1) | −218 (± 35) |
 
 - **On the fixed tables the model's 9.21 is too low:** it drops 13 % of own IL1 clusters and prompt z0 goes to
   113-120 µm, worse than the regression-fitted fit.
@@ -2447,7 +2495,7 @@ the median χ² per coordinate.
   surfaces, where 0.8-0.9 is expected). A measurement-error tail cannot be separated from the prior's tail with
   this diagnostic.
 
-### 4. The plain second-best case (inner 2 × 2) on the fixed tables, and its multiplications
+### 4. The plain second-best case (inner top or second) on the fixed tables, and its multiplications
 
 - Measured (table above): against the top choice, b/c-daughter d0 −0.4 to −1.1 µm, prompt z0 −2.1 to −4.3 µm,
   and the 95 % width of prompt z0 3,248 → 2,021 µm (20 trees × depth 3) and 1,394 → 972 µm (50 trees × depth 4). Displaced tracks hardly
@@ -2459,12 +2507,12 @@ the median χ² per coordinate.
   | per pipeline | at the mean k = 3.7 surfaces | at k = 8 |
   |---|---|---|
   | top choice only: fit, 10 k (no χ² needed) | 37 | 80 |
-  | inner 2 × 2: 4 fits, 10 (k + 2) | 57 | 100 |
-  | inner 2 × 2: 4 χ² values, n_o² + 5 n_o + 44 with n_o = 2 (k − 2) | 73 | 248 |
-  | **inner 2 × 2, total** | **130** | **348** |
-  | inner 3 × 3: 9 fits, 40 k (four surface patterns, shared within each) | 148 | 320 |
-  | inner 3 × 3: 9 χ² values, 4 n_o² + 12 n_o + 72 | 159 | 792 |
-  | **inner 3 × 3, total** | **about 310** | **about 1,110** |
+  | inner top or second: 4 fits, 10 (k + 2) | 57 | 100 |
+  | inner top or second: 4 χ² values, n_o² + 5 n_o + 44 with n_o = 2 (k − 2) | 73 | 248 |
+  | **inner top or second, total** | **130** | **348** |
+  | inner top, second or skip: 9 fits, 40 k (four surface patterns, shared within each) | 148 | 320 |
+  | inner top, second or skip: 9 χ² values, 4 n_o² + 12 n_o + 72 | 159 | 792 |
+  | **inner top, second or skip, total** | **about 310** | **about 1,110** |
 
   Add the step-1 fit (38-52 with the regression-fitted two-pass fit used there; 15-20 if it also becomes one-pass)
   and about 40 for the projection update.
@@ -2602,7 +2650,7 @@ Step 1's surfaces (one-stage rankers, top-1; nearest cluster and seedlessRefit f
 
 ### The ejection curve on the mixed validation set, and the two picks [M]
 
-Inner 3 × 3 on the fixed ladder-bit tables. 50 trees × depth 4 ranker; core widths in µm; the last column is the change of
+Inner top, second or skip on the fixed ladder-bit tables. 50 trees × depth 4 ranker; core widths in µm; the last column is the change of
 prompt z0 and of b/c-daughter d0 against price 100 with the paired error, on the combined validation set.
 
 | price | TTbar 8: b/c d0 / prompt z0 / displaced d0 | wrong IL1 offers left out / own dropped | H→ττ 4: b/c d0 / prompt z0 / displaced d0 | wrong left out / own dropped | combined: b/c d0 / prompt z0 / displaced d0 | sum (rule 1) | against 100: prompt z0; b/c d0 (rule 2) |
@@ -2645,16 +2693,16 @@ its place for H→ττ (25 b/c daughters only).
 | — | TRUTH-ONLY ceiling, ladder-bit tables | 20.1 ± 0.8 (131) | 85.7 ± 0.9 (560) | 214 ± 20 | — | 89.7 ± 2.4 (582) | 318 ± 58 | 20.0 ± 0.7 (130) | 86.2 ± 1.0 (567) | 233 ± 18 |
 | 50 trees × depth 4 | regression-fitted, top choice | 26.4 ± 1.5 (631) | 103.0 ± 1.4 (2339) | 688 ± 50 | — | 107.5 ± 2.9 (2197) | 1014 ± 147 | 26.2 ± 1.4 (602) | 103.8 ± 1.3 (2315) | 740 ± 50 |
 | 50 trees × depth 4 | ladder-bit tables, top choice | 22.6 ± 1.4 (670) | 92.2 ± 1.0 (1295) | 744 ± 76 | 38.9 | 96.1 ± 2.6 (1319) | 1494 ± 253 | 22.4 ± 1.3 (661) | 92.9 ± 1.2 (1294) | 837 ± 76 |
-| 50 trees × depth 4 | ladder-bit tables, inner 2 × 2 | 22.2 ± 1.3 (683) | 90.4 ± 1.0 (948) | 707 ± 70 | — | 93.6 ± 2.6 (991) | 1323 ± 269 | 21.9 ± 1.2 (661) | 91.1 ± 1.2 (945) | 791 ± 68 |
-| 50 trees × depth 4 | **inner 3 × 3, price 100 (rule 2 pick; †)** | **21.5 ± 1.1 (656)** | **91.0 ± 1.0 (1050)** | **466 ± 48** | 38.1 ± 0.6 | **94.3 ± 2.6 (1043)** | **948 ± 239** | **21.3 ± 1.1 (612)** | **91.5 ± 1.2 (1047)** | **533 ± 51** |
-| 50 trees × depth 4 | inner 3 × 3, model's 9.21 | 25.5 ± 1.5 (737) | 112.8 ± 1.6 (1847) | 449 ± 51 | — | 119.2 ± 4.4 (1836) | 752 ± 203 | 25.3 ± 1.5 (721) | 113.9 ± 1.8 (1843) | 488 ± 52 |
-| 50 trees × depth 4 | inner 3 × 3, price 16 (rule 1 pick) | 22.8 ± 1.2 (708) | 99.8 ± 1.4 (1723) | 459 ± 51 | — | 102.4 ± 3.1 (1654) | 767 ± 219 | 22.7 ± 1.2 (684) | 100.3 ± 1.5 (1714) | 506 ± 54 |
+| 50 trees × depth 4 | ladder-bit tables, inner top or second | 22.2 ± 1.3 (683) | 90.4 ± 1.0 (948) | 707 ± 70 | — | 93.6 ± 2.6 (991) | 1323 ± 269 | 21.9 ± 1.2 (661) | 91.1 ± 1.2 (945) | 791 ± 68 |
+| 50 trees × depth 4 | **inner top, second or skip, price 100 (rule 2 pick; †)** | **21.5 ± 1.1 (656)** | **91.0 ± 1.0 (1050)** | **466 ± 48** | 38.1 ± 0.6 | **94.3 ± 2.6 (1043)** | **948 ± 239** | **21.3 ± 1.1 (612)** | **91.5 ± 1.2 (1047)** | **533 ± 51** |
+| 50 trees × depth 4 | inner top, second or skip, model's 9.21 | 25.5 ± 1.5 (737) | 112.8 ± 1.6 (1847) | 449 ± 51 | — | 119.2 ± 4.4 (1836) | 752 ± 203 | 25.3 ± 1.5 (721) | 113.9 ± 1.8 (1843) | 488 ± 52 |
+| 50 trees × depth 4 | inner top, second or skip, price 16 (rule 1 pick) | 22.8 ± 1.2 (708) | 99.8 ± 1.4 (1723) | 459 ± 51 | — | 102.4 ± 3.1 (1654) | 767 ± 219 | 22.7 ± 1.2 (684) | 100.3 ± 1.5 (1714) | 506 ± 54 |
 | 20 trees × depth 3 | regression-fitted, top choice | 29.5 ± 2.1 (861) | 108.7 ± 1.7 (3459) | 753 ± 57 | — | 112.9 ± 3.5 (3175) | 1093 ± 191 | 29.2 ± 2.0 (838) | 109.6 ± 1.5 (3384) | 798 ± 57 |
 | 20 trees × depth 3 | ladder-bit tables, top choice | 25.9 ± 1.6 (1014) | 98.3 ± 1.2 (3278) | 943 ± 75 | 40.4 | 101.5 ± 3.2 (2875) | 1686 ± 245 | 25.7 ± 1.6 (987) | 98.8 ± 1.3 (3187) | 1031 ± 77 |
-| 20 trees × depth 3 | ladder-bit tables, inner 2 × 2 | 24.0 ± 1.4 (1010) | 94.5 ± 1.1 (2076) | 880 ± 82 | — | 95.7 ± 2.3 (1839) | 1398 ± 232 | 23.9 ± 1.3 (970) | 94.7 ± 1.1 (2043) | 945 ± 78 |
-| 20 trees × depth 3 | **inner 3 × 3, price 100 (rule 2 pick; †)** | 22.7 ± 1.2 (736) | 94.3 ± 1.2 (1912) | 561 ± 63 | 39.3 ± 0.6 | 96.6 ± 2.5 (1754) | 1005 ± 244 | 22.4 ± 1.2 (712) | 94.6 ± 1.2 (1876) | 631 ± 57 |
-| 20 trees × depth 3 | inner 3 × 3, model's 9.21 | 25.5 ± 1.6 (750) | 120.1 ± 2.3 (2732) | 473 ± 61 | — | 127.8 ± 4.4 (2565) | 744 ± 183 | 25.3 ± 1.7 (731) | 121.4 ± 2.3 (2729) | 518 ± 60 |
-| 20 trees × depth 3 | inner 3 × 3, price 16 (rule 1 pick) | 23.9 ± 1.3 (728) | 105.1 ± 1.7 (2600) | 484 ± 63 | — | 107.7 ± 3.7 (2448) | 773 ± 208 | 23.8 ± 1.3 (711) | 105.7 ± 1.7 (2612) | 542 ± 62 |
+| 20 trees × depth 3 | ladder-bit tables, inner top or second | 24.0 ± 1.4 (1010) | 94.5 ± 1.1 (2076) | 880 ± 82 | — | 95.7 ± 2.3 (1839) | 1398 ± 232 | 23.9 ± 1.3 (970) | 94.7 ± 1.1 (2043) | 945 ± 78 |
+| 20 trees × depth 3 | **inner top, second or skip, price 100 (rule 2 pick; †)** | 22.7 ± 1.2 (736) | 94.3 ± 1.2 (1912) | 561 ± 63 | 39.3 ± 0.6 | 96.6 ± 2.5 (1754) | 1005 ± 244 | 22.4 ± 1.2 (712) | 94.6 ± 1.2 (1876) | 631 ± 57 |
+| 20 trees × depth 3 | inner top, second or skip, model's 9.21 | 25.5 ± 1.6 (750) | 120.1 ± 2.3 (2732) | 473 ± 61 | — | 127.8 ± 4.4 (2565) | 744 ± 183 | 25.3 ± 1.7 (731) | 121.4 ± 2.3 (2729) | 518 ± 60 |
+| 20 trees × depth 3 | inner top, second or skip, price 16 (rule 1 pick) | 23.9 ± 1.3 (728) | 105.1 ± 1.7 (2600) | 484 ± 63 | — | 107.7 ± 3.7 (2448) | 773 ± 208 | 23.8 ± 1.3 (711) | 105.7 ± 1.7 (2612) | 542 ± 62 |
 
 Leave-out behaviour on the test samples, 50 trees × depth 4 (20 trees × depth 3 in brackets): wrong IL1 offers left out at price 100:
 TTbar 34.4 % (47.3 %), H→ττ 33.1 % (45.1 %); own IL1 top choices dropped: TTbar 1.0 % (1.3 %), H→ττ 1.2 % (1.5 %).
@@ -2679,9 +2727,9 @@ Same TTbar test tracks; "previous chain" = forests trained on TTbar only, coeffi
 | ranker | variant | previous chain: b/c d0 / prompt z0 / displaced d0 | mixed training | change: b/c d0 | prompt z0 | displaced d0 |
 |---|---|---|---|---|---|---|
 | 20 trees × depth 3 | top choice | 25.1 / 98.8 / 967 | 25.9 / 98.3 / 943 | +0.8 (± 0.7) | −0.4 (± 0.4) | −24 (± 45) |
-| 20 trees × depth 3 | inner 3 × 3, price 100 | 22.9 / 94.2 / 548 | 22.7 / 94.3 / 561 | −0.3 (± 0.5) | +0.1 (± 0.3) | +13 (± 27) |
+| 20 trees × depth 3 | inner top, second or skip, price 100 | 22.9 / 94.2 / 548 | 22.7 / 94.3 / 561 | −0.3 (± 0.5) | +0.1 (± 0.3) | +13 (± 27) |
 | 50 trees × depth 4 | top choice | 22.8 / 92.6 / 742 | 22.6 / 92.2 / 744 | −0.3 (± 0.4) | −0.4 (± 0.4) | +2 (± 37) |
-| 50 trees × depth 4 | inner 3 × 3, price 100 | 21.4 / 91.0 / 473 | 21.5 / 91.0 / 466 | +0.1 (± 0.4) | 0.0 (± 0.3) | −7 (± 22) |
+| 50 trees × depth 4 | inner top, second or skip, price 100 | 21.4 / 91.0 / 473 | 21.5 / 91.0 / 466 | +0.1 (± 0.4) | 0.0 (± 0.3) | −7 (± 22) |
 
 - **No. Mixing changes no TTbar number by more than about one paired error** (declared test: twice). IL1 top-1 on
   TTbar: 0.946 with mixed forests, 0.947 with TTbar-only ones.
@@ -2697,93 +2745,150 @@ Same TTbar test tracks; "previous chain" = forests trained on TTbar only, coeffi
 - **H→ττ 7 and 8 remain untouched** and are the only clean files left; TTbar 9 and 10 and now H→ττ 5 have been
   looked at.
 
-## Outer × inner combinatorics, and what the inner 3 × 3 catches (2026-11-25, 07:13-08:14 CST)
+## Outer × inner combinatorics, and what the inner "top, second or skip" option catches (2026-11-25, 07:13-08:14 CST; the "top or skip" option and the plain names added 09:20-10:00 CST)
 
-The physicist's question (2026-11-25): "What is the 3x3 catching that the 2x2 and displaced 2x2 is missing? Also, how
-much loss are we taking from using the top-best in the outer layer pairs, for both prompt and displaced? Please study
-these by considering more of the combinatorics, including (3x3, 2x2, top-only) x (3x3, 2x2, top-only) also in the
-outer-2 layers. Please fill in the entire matrix of options for those and the same set on inner-2 layers."
+The physicist's questions (2026-11-25):
+- "What is the 3x3 catching that the 2x2 and displaced 2x2 is missing? Also, how much loss are we taking from using the
+  top-best in the outer layer pairs, for both prompt and displaced? Please study these by considering more of the
+  combinatorics, including (3x3, 2x2, top-only) x (3x3, 2x2, top-only) also in the outer-2 layers. Please fill in the
+  entire matrix of options for those and the same set on inner-2 layers, so we can have a good picture."
+- (09:20) "The 2x2 is 2nd best inclusive, right? So what we did not study is just top candidate vs skip in each layer
+  (a different 2x2 matrix... these 2x2 and 3x3 handles were not good names, yet again)".
 
-- **Plan:** written before any number of this study (`COMBINATORICS_PLAN.md` in this folder; frozen copy
-  `logs/COMBINATORICS_PLAN_as_declared_2026-11-25_0716.md` on WDMac).
+**Names.** Each option is named by what each of the two surfaces of a pair may take, with its number of combinations:
+
+| option | combinations |
+|---|---|
+| "top" | 1 |
+| "top or second" | 4 |
+| "top or skip" | 4 |
+| "top, second or skip" | 9 |
+| "top or second, plus the displaced ranker's top" | 5 |
+| "top or second, plus the displaced ranker's top or second" | 8 |
+| "true own clusters" | the ceiling |
+
+- The naming key at the top of this file maps the old handles.
+- A pairing is "outer option × inner option".
+- **Today's pairing:** outer "top" × inner "top, second or skip" (9), the reported chain at price 100.
+
+**Setup.**
+- **Plan:** written before any number (`COMBINATORICS_PLAN.md`), with an addendum for the "top or skip" option and the
+  names written before any of its numbers. Frozen copies: `logs/COMBINATORICS_PLAN_as_declared_2026-11-25_0716.md`
+  and `logs/COMBINATORICS_PLAN_with_addendum_2026-11-25_0922.md` on WDMac.
 - **Configuration:** scenario AAAA, input tracks `_OT`, output tracks `_BRGBL`. Prompt rankers 50 trees × depth 3;
   displaced inner ranker 20 trees × depth 3 (seed 1). Nothing retrained.
 - **Files:** test TTbar 9, 10 + H→ττ 5; validation TTbar 8 + H→ττ 4 for the secondary price only. TTbar 4, 6 and
   H→ττ 7, 8 never read.
 - **Code and outputs:** `combi.py` (next to `dranker.py`), `lane_run.sh`, `run_combi.sh`; numbers in
-  `eval/cmb_AAAA_OT_BRGBL_*` and `logs/cmb_AAAA_OT_BRGBL_*` on WDMac. All results [M] unless marked.
+  `eval/cmb_AAAA_OT_BRGBL_*` and `logs/cmb_AAAA_OT_BRGBL_*` on WDMac. The first version of the matrix, without "top or
+  skip", is kept as `..._cells_{val,test}_v1.json`, `..._report_v1.md`.
+- All results [M] unless marked.
 
 ### A correction to the two previous sections (found in this study)
 
 - **What happened:** `partb.load2` chooses its files through a module setting (`partb.SUF`) that only
   `pricecond.choice` set to the broken-line chain ("_g"); `dranker.py` never set it. So **the displaced ranker of the
-  two 2026-11-24 studies was trained, and drew its candidates, on the regression-fitted step-1 chain's candidate
-  tables** (`cand2_<ranker>_*`, `step1_<ranker>_*`), not on the reported broken-line chain's (`..._g_*`). Its window
-  centre, step-1 class and step-1 inputs came from the other step-1 fit. The prompt side of both studies (chains 1, 2,
-  the prompt 2 × 2) used the right files.
+  two 2026-11-24 studies was trained on, and drew its candidates from, the regression-fitted step-1 chain's candidate
+  tables** (`cand2_<ranker>_*`, `step1_<ranker>_*`), not the reported broken-line chain's (`..._g_*`). Its window
+  centre, step-1 class and step-1 inputs came from the other step-1 fit. The prompt side of both studies used the
+  right files.
 - **Fixed** in `dranker.py` and `combi.py` (`partb.SUF = SUF` at import).
 - **Its effect, measured** on the same tracks (combined test; prompt 50 trees × depth 3, displaced 20 trees × depth 3;
-  the same forests, now applied to the broken-line chain's candidates). Core b/c-daughter d0 / prompt z0 (95 %) /
-  displaced d0, µm:
+  the same forests, now on the broken-line chain's candidates). Core b/c-daughter d0 / prompt z0 (95 %) / displaced
+  d0, µm:
 
-  | chain | as reported | displaced candidates on the broken-line chain's candidates |
+  | inner option (outer top) | as reported | displaced candidates from the broken-line chain |
   |---|---|---|
-  | A (2 × 2 + displaced top, t_d 0.3, P_d 100) | 22.3 / 92.0 (1155) / 560 | 22.4 / 92.0 (1163) / 557 |
-  | B (2 × 2 + displaced 2 × 2) | 22.2 / 92.1 (1142) / 558 | 22.4 / 92.1 (1160) / 557 |
-  | 4 (top + displaced top, t_d 0.3, P_d 30) | 23.6 / 94.9 (1568) / 543 | 23.7 / 95.0 (1649) / 537 |
+  | top or second, plus the displaced ranker's top (5; t_d 0.3, P_d 100) | 22.3 / 92.0 (1155) / 560 | 22.4 / 92.0 (1163) / 557 |
+  | top or second, plus the displaced ranker's top or second (8) | 22.2 / 92.1 (1142) / 558 | 22.4 / 92.1 (1160) / 557 |
+  | top, plus the displaced ranker's top (2; t_d 0.3, P_d 30) | 23.6 / 94.9 (1568) / 543 | 23.7 / 95.0 (1649) / 537 |
 
-  The changes are inside the errors except chain 4's 95 % width (+81 µm). **The earlier verdicts stand**: chain A
-  equivalent to the 3 × 3; chain 4 not a replacement (its 95 % width ratio becomes 1.38 instead of 1.31).
+  The changes are within the errors except the third option's 95 % width (+81 µm). **The earlier verdicts stand.**
 - **Not redone:**
-  - the forests themselves (they learned from the regression chain's candidates; retraining them on the broken-line
-    chain's is a choice below);
-  - chain 3 (its pick used t_d 0.2, not computed here);
-  - the other pairings of those studies.
+  - retraining the forests on the broken-line chain's candidates (a choice below);
+  - inner "top, second or skip, plus the displaced ranker's top" (10), whose pick used t_d 0.2;
+  - the other ranker pairings.
 
 ### Answer first
 
-1. **What the inner 3 × 3 catches that the 2 × 2 forms miss: only its empty options, and mostly on far-displaced
-   tracks.**
-   - Against the prompt 2 × 2, the 3 × 3 differs only by leaving a surface empty, which it does for 21.6 % of the
-     displaced (not b/c) tracks (27.9 % beyond 5 cm, 2.9 % at 1-5 mm). On 85 % of the surfaces it leaves empty there,
-     the track has no own cluster at all. That is its −281 µm of displaced d0.
-   - The same option also fires on 3.9 % of prompt tracks. On 46 % of those surfaces the own cluster was the
-     top-ranked one, and only 10 % had no own cluster. Those prompt tracks make the 3 × 3's prompt z0 95 % width larger:
-     the tracks it makes worse add +683 µm, the ones it makes better take −324, net +42 µm.
-   - Against chains A and B, the 3 × 3 catches nothing robust:
-     - test: b/c-daughter d0 −0.5 µm, prompt z0 core +0.0-0.1 µm;
-     - displaced not b/c: A and B are 41-48 µm better;
-     - validation: the b/c sign reverses (+0.3-0.4 µm), and the 3 × 3's 95 % width there is narrower.
-2. **The loss from the outer top choice** (inner 3 × 3 column, combined test):
-   - **against the TRUTH-ONLY outer ceiling:** prompt z0 +3.3 ± 0.4 µm, 95 % width +509 ± 71 µm, prompt d0 +1.0 ± 0.1,
-     b/c-daughter d0 +1.6 ± 0.5, displaced d0 +191 ± 34 µm (displaced not b/c +496 ± 71). Today 3.9 % of the kept
-     outer clusters are not the track's own; that is where the loss is.
-   - **against the best buildable outer row (outer 3 × 3):** prompt z0 only +0.8 ± 0.4, 95 % +94 ± 66, prompt d0
-     +0.3 ± 0.1, b/c +0.9 ± 0.6, displaced d0 −20 ± 25 (the top choice is better).
-   - **Outer 2 × 2 is worse than top-only** (prompt z0 +0.5, 95 % width +175 ± 81, displaced +34 ± 22).
-   - So outer combinatorics recovers about a quarter of the prompt loss and none of the displaced loss.
-3. **The matrix against the declared rule:** three cells pass the rule (better beyond 2 paired errors on one column, not
-   worse beyond 2 on any), all with the outer 3 × 3 row:
-   - **outer 3 × 3 × inner 3 × 3:** prompt z0 −0.8 ± 0.4, prompt d0 −0.3 ± 0.1 µm (also b/c −0.9 ± 0.6, 95 %
-     −94 ± 66, displaced +20 ± 25);
-   - **outer 3 × 3 × A and × B:** prompt d0 −0.3 ± 0.1.
+1. **Skipping on the outer pair is what the matrix lacked, and it is a large gain.** Outer "top or skip" (4) × inner
+   "top, second or skip" (9) beats today's pairing beyond 2 paired errors on all five columns (combined test):
 
-   They sit at the 2-error edge among 70 tests (14 cells × 5 columns).
-4. **Costs decide it [E]:** outer 3 × 3 × inner 3 × 3 needs 81 fits, about 21,000 DSPs and 2.4M LUTs per unit, and 9
-   read copies of the cluster store. That is more DSPs than a whole VP1802 (14,352) and the whole device's 70 % LUT
-   guide (2.35M). Outer 3 × 3 × A needs 45 fits, about 13,700 DSPs and 3.1M LUTs.
-5. **Recommendation: keep today's cell (outer top-only × inner 3 × 3 at price 100).** No buildable cell beats it
-   beyond the errors. The big remaining loss is the outer choice itself (3.3 µm of prompt z0 and 191 µm of displaced
-   d0 to the TRUTH-ONLY ceiling), and combinatorics does not recover it.
+   | column | change against today, µm | today → this pairing, µm |
+   |---|---|---|
+   | prompt z0 core | −2.5 ± 0.3 | 92.1 → 89.7 |
+   | prompt z0 95 % width | −370 ± 57 | 1,194 → 825 |
+   | b/c-daughter d0 | −1.1 ± 0.5 | |
+   | prompt d0 | −0.7 ± 0.1 | |
+   | displaced d0 | −55 ± 20 | 554 → 499 |
 
-### Part 1. What the inner 3 × 3 catches (outer top-only; test, combined; diagnosis, no choice made)
+   - The gain holds in each sample and on validation: prompt z0 −2.4 ± 0.3 µm (TTbar), −2.5 ± 0.6 (H→ττ), −2.3 ± 0.35
+     (validation).
+   - It recovers most of the loss to perfect outer clusters: the true-own-cluster outer ceiling, with the same inner
+     option, is at 88.8 µm prompt z0.
+   - Outer "top or skip" × inner "top or second, plus the displaced ranker's top" (5) is nearly as good (prompt z0
+     −2.2, 95 % −363, displaced −52).
+2. **The cost is the step-2 hardware, 4 times over [E].** Each outer combination is its own step-1 fit, projection,
+   fetch and step-2 ranking. For outer "top or skip" × inner "top, second or skip" that is about 9,360 DSPs and 1.06M
+   LUTs per unit, against 2,340 and 266k for today on the same basis, plus 4 read copies of the cluster store. That is
+   1 unit per VP1802 instead of 3, and none on a VU13P.
+   - **Not studied, and the obvious next step:** a cheaper form that skips an outer cluster in the final fit only,
+     keeping today's inner candidates (no extra forests, fetch or store copies; only more final fits).
+3. **Why skipping helps on the outer pair while the second does not:**
+   - outer "top or second" makes everything worse (95 % width +175 µm with the inner "top, second or skip");
+   - outer "top, second or skip" sits in between (prompt z0 −0.8 ± 0.4);
+   - outer "top or skip" can only remove a cluster, so a wrong outer top choice is dropped when the fit is better
+     without it. A second-choice outer cluster instead moves the step-1 track, the inner candidates are rebuilt
+     around it, and a wrong but self-consistent outer and inner set can win on χ².
+   This is a mechanism reading; it is consistent with the own-cluster fractions but was not checked track by track.
+4. **Inner "top or skip" (4) instead of inner "top, second or skip" (9), with outer "top":**
+   - it keeps 97 % of the larger option's displaced d0 gain over inner "top" (563 against 554 µm) and 98 % of its
+     95 % width gain (1,205 against 1,194);
+   - it keeps only 42 % of the prompt z0 core gain (93.6 against 92.1 µm: +1.5 ± 0.4 against today), 41 % of the
+     b/c-daughter d0 gain and 22 % of the prompt d0 gain;
+   - the DSP saving is small, about 240 per unit (2,100 against 2,340 [E]), because both use the same four surface
+     patterns.
+   The second-best cluster is what carries the prompt core; skipping is what carries the displaced d0 and the tails.
+5. **What inner "top, second or skip" catches that inner "top or second" misses** (Part 1): only its skip choices.
+   - On 21.6 % of displaced, non-b/c tracks it skips (27.9 % beyond 5 cm); 85 % of those surfaces hold no own cluster.
+     That is its −281 µm of displaced d0.
+   - It also skips on 3.9 % of prompt tracks, and there 46 % of the skipped clusters were the own cluster ranked
+     first. That is why its prompt z0 95 % width is larger than the "top or second" options' (net +42 µm).
+   - Against the two displaced-ranker options it catches nothing robust: b/c d0 −0.5 µm on test, the sign reversed on
+     validation.
+6. **The loss from the outer top choice** (inner "top, second or skip"; combined test):
+   - **against the true-own-cluster ceiling:** prompt z0 +3.3 ± 0.4 µm, 95 % +509 µm, prompt d0 +1.0, b/c d0 +1.6,
+     displaced d0 +191 ± 34 µm;
+   - **against outer "top or skip":** +2.5 ± 0.3, +370, +0.7, +1.1, +55 ± 20. Outer "top or skip" recovers 76 % of the
+     prompt z0 core loss, 73 % of the 95 % width loss and 29 % of the displaced d0 loss;
+   - **against outer "top or second":** −0.5 (outer top is better);
+   - **against outer "top, second or skip":** +0.8.
+7. **The declared rule and the recommendation.**
+   - Seven pairings pass the rule, among 115 tests:
+     - the four outer "top or skip" pairings with inner "top or skip", "top, second or skip" and the two
+       displaced-ranker options;
+     - the three outer "top, second or skip" pairings already found (prompt d0 or prompt z0 at the 2-error edge).
+   - The outer "top or skip" passes are far beyond the edge (up to 8 paired errors).
+   - Costs compared after that, the measured form needs 4 times the step-2 hardware.
+   - **Recommendation:**
+     - keep today's pairing as the buildable baseline;
+     - make the outer skip the next study, in its cheap form (outer skip in the final fit only, today's inner
+       candidates). It needs its own pre-declaration and new fits (about 15 minutes of jobs).
+     - If most of the 2.5 µm survives in that form, it would replace today's pairing.
 
-Chain 2 (inner 3 × 3, price 100) against the prompt 2 × 2, chain A and chain B (t_d 0.3, P_d 100), the displaced side
-on the broken-line chain's candidates (see the correction above). Truth for evaluation only.
+### Part 1. What inner "top, second or skip" catches (outer "top"; test, combined; diagnosis, no choice made)
 
-**Tracks on which the kept combination differs from the 3 × 3's** (test; validation in brackets):
+Today's pairing (inner "top, second or skip" (9), price 100) against three other inner options, all with outer "top":
+- inner "top or second" (4);
+- inner "top or second, plus the displaced ranker's top" (5);
+- inner "top or second, plus the displaced ranker's top or second" (8).
 
-| class | tracks | against the prompt 2 × 2 | against chain A | against chain B |
+The two displaced-ranker options are at t_d 0.3, P_d 100, with the displaced side on the broken-line chain's candidates
+(see the correction above). Truth is used for evaluation only.
+
+**Tracks on which the kept combination differs from today's** (test; validation in brackets):
+
+| class | tracks | against inner "top or second" | against inner "top or second, plus the displaced ranker's top" | against inner "top or second, plus the displaced ranker's top or second" |
 |---|---|---|---|---|
 | prompt | 40,936 | 1,609 (3.9 %) [3.9 %] | 2,800 (6.8 %) [6.9 %] | 3,148 (7.7 %) [7.6 %] |
 | b/c daughters | 1,454 | 94 (6.5 %) [5.6 %] | 104 (7.2 %) [8.2 %] | 114 (7.8 %) [9.0 %] |
@@ -2793,18 +2898,22 @@ on the broken-line chain's candidates (see the correction above). Truth for eval
 | — 2-5 cm | 699 | 124 (17.7 %) | 85 (12.2 %) | 80 (11.4 %) |
 | — beyond 5 cm | 2,213 | 618 (27.9 %) | 329 (14.9 %) | 331 (15.0 %) |
 
-**What the 3 × 3 kept on those tracks:**
-- Against the prompt 2 × 2 it always kept a combination with an empty surface (it contains the 2 × 2; it differs only
-  there):
-  - prompt tracks: best / empty 357, second / empty 160, empty / best 650, empty / second 61, empty / empty 381;
-  - displaced not b/c: 117, 75, 412, 48, 121.
-- Against chain A, on prompt tracks the 3 × 3 kept the top for 1,413 tracks (chain A's displaced top won there),
-  a second for 292 and an empty surface for 1,095.
-- Against chain A, on displaced (not b/c) tracks it kept an empty surface for 410 of 462.
+**What today's option kept on those tracks:**
+- Against inner "top or second" it always kept a combination that skips a surface (it contains every "top or second"
+  combination and differs only by skipping). Counted by what it kept on the two surfaces (top / skip, second / skip,
+  skip / top, skip / second, skip / skip):
+  - prompt tracks: 357, 160, 650, 61, 381;
+  - displaced, non-b/c tracks: 117, 75, 412, 48, 121.
+- Against inner "top or second, plus the displaced ranker's top", on prompt tracks it kept:
+  - the top for 1,413 (the displaced ranker's top won there in the other option);
+  - a second for 292;
+  - a skip for 1,095.
+- Against the same option, on displaced (non-b/c) tracks it kept a skip for 410 of 462.
 
-**Truth on the surfaces the 3 × 3 left empty** (against the prompt 2 × 2; own-cluster rank by the prompt ranker's score):
+**Truth on the surfaces today's option skipped** (against inner "top or second"; own-cluster rank by the prompt
+ranker's score):
 
-| class (surfaces left empty) | own 1st | own 2nd | own 3rd or lower | own in the window, not in a slot | own outside the window | no own cluster |
+| class (surfaces skipped) | own 1st | own 2nd | own 3rd or lower | own in the window, not in a slot | own outside the window | no own cluster |
 |---|---|---|---|---|---|---|
 | prompt (1,990) | 909 (46 %) | 220 (11 %) | 196 (10 %) | 209 (11 %) | 260 (13 %) | 196 (10 %) |
 | b/c daughters (118) | 42 | 14 | 16 | 9 | 11 | 26 |
@@ -2813,514 +2922,684 @@ on the broken-line chain's candidates (see the correction above). Truth for eval
 Where it used a second (prompt, 221 surfaces): own 1st 101, own 2nd 40, own 3rd or lower 19, in the window not in a
 slot 31, outside the window 28, no own cluster 2.
 
-**Fixes and breaks** (differing tracks whose residual the 3 × 3 makes smaller or larger; prompt z0 for prompt tracks,
-d0 otherwise). Each group's contribution = the other chain's width recomputed with that group's estimates swapped to
-the 3 × 3's. µm:
+**Fixes and breaks.** Among the differing tracks, "fixes" are those whose residual today's option makes smaller and
+"breaks" those it makes larger (prompt z0 for prompt tracks, d0 otherwise). Each group's contribution is the other
+option's width recomputed with that group's estimates swapped to today's. µm:
 
-| against | column | differing (fixes / breaks) | 3 × 3 minus the other: core | from fixes / breaks | 95 % width | from fixes / breaks |
+| inner option compared (outer "top") | column | differing (fixes / breaks) | today minus the other: core | from fixes / breaks | 95 % width | from fixes / breaks |
 |---|---|---|---|---|---|---|
-| prompt 2 × 2 | prompt z0 | 1,609 (761 / 848) | +0.22 | −1.54 / +1.84 | +42 | −324 / +683 |
-| prompt 2 × 2 | b/c d0 | 94 (54 / 40) | −0.78 | −1.18 / +0.73 | | |
-| prompt 2 × 2 | displaced d0 | 858 (552 / 306) | −281 | −344 / +81 | | |
-| prompt 2 × 2 | displaced not b/c d0 | 773 (501 / 272) | −329 | −482 / +147 | | |
-| chain A | prompt z0 | 2,800 (1,409 / 1,391) | +0.12 | −1.49 / +1.58 | +31 | −212 / +335 |
-| chain A | b/c d0 | 104 (54 / 50) | −0.55 | −1.01 / +0.45 | | |
-| chain A | displaced d0 | 551 (267 / 284) | −2.6 | −52 / +69 | | |
-| chain A | displaced not b/c d0 | 462 (218 / 244) | +48 | −76 / +141 | | |
-| chain B | prompt z0 | 3,148 (1,595 / 1,553) | +0.02 | −1.59 / +1.56 | +34 | −219 / +355 |
-| chain B | b/c d0 | 114 (56 / 58) | −0.52 | −1.03 / +0.38 | | |
-| chain B | displaced not b/c d0 | 465 (213 / 252) | +41 | −83 / +143 | | |
+| top or second | prompt z0 | 1,609 (761 / 848) | +0.22 | −1.54 / +1.84 | +42 | −324 / +683 |
+| top or second | b/c d0 | 94 (54 / 40) | −0.78 | −1.18 / +0.73 | | |
+| top or second | displaced d0 | 858 (552 / 306) | −281 | −344 / +81 | | |
+| top or second | displaced not b/c d0 | 773 (501 / 272) | −329 | −482 / +147 | | |
+| top or second, plus the displaced ranker's top | prompt z0 | 2,800 (1,409 / 1,391) | +0.12 | −1.49 / +1.58 | +31 | −212 / +335 |
+| top or second, plus the displaced ranker's top | b/c d0 | 104 (54 / 50) | −0.55 | −1.01 / +0.45 | | |
+| top or second, plus the displaced ranker's top | displaced d0 | 551 (267 / 284) | −2.6 | −52 / +69 | | |
+| top or second, plus the displaced ranker's top | displaced not b/c d0 | 462 (218 / 244) | +48 | −76 / +141 | | |
+| top or second, plus the displaced ranker's top or second | prompt z0 | 3,148 (1,595 / 1,553) | +0.02 | −1.59 / +1.56 | +34 | −219 / +355 |
+| top or second, plus the displaced ranker's top or second | b/c d0 | 114 (56 / 58) | −0.52 | −1.03 / +0.38 | | |
+| top or second, plus the displaced ranker's top or second | displaced not b/c d0 | 465 (213 / 252) | +41 | −83 / +143 | | |
 
-**Why the 3 × 3's prompt z0 95 % width is larger** (1,194 against 1,153 / 1,163 / 1,160 µm, test):
-- The 95 % width comes from its empty choices on prompt tracks. Split by what the 3 × 3 kept, its excess over chain A
-  is +48 µm from tracks where it left a surface empty (1,095), −4 µm where it kept the top and −6 µm where it kept a
-  second. Against chain B: +49 / −3 / −5.
-- **Mechanism:** a fit without its innermost inner cluster has a much wider z0 error. The empty option is taken on the
-  χ² alone, so it also drops correct clusters (46 % of its prompt drops were the own cluster ranked first).
-- Chains A and B leave a surface empty only through the displaced candidate. Its decision comes from a ranker that
-  scores own clusters high, so it drops fewer correct clusters on prompt tracks.
-- **Caution:** on validation the 3 × 3's 95 % width is the narrower one (−83 µm against A). The test difference
-  (+31 ± 38 µm) is within its error.
+**Why today's prompt z0 95 % width is larger than the other three options'** (1,194 against 1,153, 1,163 and
+1,160 µm, test):
+- **The cause:** its skip choices on prompt tracks. Against inner "top or second, plus the displaced ranker's top",
+  split by what today's option kept, the excess is +48 µm from the tracks where it skipped (1,095), −4 µm where it kept
+  the top and −6 µm where it kept a second. Against the last option: +49 / −3 / −5.
+- **The mechanism:**
+  - a fit without its innermost inner cluster has a much wider z0 error;
+  - today's skip is taken on the χ² alone, so it also drops correct clusters (46 % of its prompt skips were the own
+    cluster ranked first);
+  - the displaced-ranker options skip only through the displaced candidate, whose ranker scores own clusters high.
+- **Caution:** on validation today's 95 % width is the narrower one (−83 µm). The test difference (+31 ± 38 µm) is
+  within its error.
 
 ### Part 2. What was built
 
-- **Rows, the outer choice:**
-  - on the two innermost used outer surfaces of the step-1 top choice (score ≥ 0.1; order IL3, IL4, ID3, ID4), the
-    step-1 ranker's best, its second (whatever its score) or empty: top-only, 2 × 2 (4 combinations), 3 × 3 (9);
-  - TRUTH-ONLY: the own cluster in the step-1 outer slots on every outer surface, else empty;
-  - tracks with one used outer surface get the options on that surface only; tracks with none get only top-only.
+- **Rows, the outer option.** The pair is the two innermost outer surfaces where the step-1 top choice is above 0.1
+  (order IL3, IL4, ID3, ID4). On each, the step-1 ranker's top or second (whatever its score), or a skip:
+  - "top";
+  - "top or second" (4);
+  - "top or skip" (4);
+  - "top, second or skip" (9);
+  - "true own clusters": the own cluster in the step-1 outer slots on every outer surface, else empty.
+  Tracks with one surface in the pair get the options on that surface only; tracks with none get only "top".
 - **For each outer combination:**
   - step 1 refitted (the broken-line step-1 table);
   - inner candidates rebuilt from the nano clusters exactly as `partb.cands` does (the same narrowed-window table by
     step-1 class, centred on the new step-1 track; slots 8 / 4 / 8 / 4);
   - scored with the prompt step-2 ranker and the displaced ranker as trained;
-  - 14 inner fits: the 9 of the inner 3 × 3 (which hold the 2 × 2 and the top choice), the TRUTH-ONLY inner (own
-    cluster among the slots), the displaced top and 3 more displaced 2 × 2 combinations (t_d 0.3).
-- **Pick per cell:** over all its outer × inner combinations (81 for 3 × 3 × 3 × 3), lowest χ² + 100 × (outer + inner
-  surfaces left empty by choice). Each side is counted against its own top choice; TRUTH-ONLY sides carry no price.
+  - 14 inner fits: the 9 of inner "top, second or skip" (which hold the "top", "top or second" and "top or skip"
+    combinations), the true own clusters (own cluster among the slots), the displaced ranker's top and its 3 other
+    "top or second" combinations (t_d 0.3).
+- **"Top or skip" is a re-selection.** Outer combinations 00, 02, 20, 22 and inner fits p00, p02, p20, p22 of the
+  stored files; no new fit.
+- **Pick per pairing:** over all its outer × inner combinations (81 for outer and inner "top, second or skip"), the
+  lowest χ² + 100 × (surfaces skipped by choice).
+  - A skip by choice is a surface where that side's top choice (score ≥ 0.1) has a cluster and the combination leaves
+    it empty.
+  - A surface already empty because its top score is below 0.1 is not counted; that threshold stays inside every
+    option.
+  - True-own-cluster sides carry no price.
 - **Checks [M]:**
-  - the rebuilt candidates equal the stored broken-line candidates for the top-only step 1 on every validation and test
+  - the rebuilt candidates equal the stored broken-line candidates for the "top" step 1 on every validation and test
     file (slot lists, window counts and crossings 100 % identical);
-  - the refitted top-only step 1 equals the stored one (largest difference 0.0);
-  - the nine inner combinations equal the stored ones (test: every track; validation: all but 1 of 27,269);
-  - today's cell therefore equals the reported chain (combined test 21.9 / 92.1 (1194) / 554 µm).
-- **Run time [M]:** 20 variant jobs (10 outer combinations × 2 sets) of 47-132 s each, peaks 0.85-1.30 GB; the two
-  cell jobs 45-56 s. About 40 minutes of jobs from 07:32 to 08:10, against the declared 1.5-2 hours.
+  - the refitted "top" step 1 equals the stored one (largest difference 0.0);
+  - the nine combinations of inner top, second or skip equal the stored ones (test: every track; validation: all but 1 of 27,269);
+  - today's pairing therefore equals the reported chain (combined test 21.9 / 92.1 (1194) / 554 µm).
+- **Run time [M]:**
+  - 20 combination jobs (10 outer combinations × 2 sets), 47-132 s each, peaks 0.85-1.30 GB;
+  - pairing evaluation 45-85 s per set;
+  - about 40 minutes of jobs for the first version, and 3 minutes for the "top or skip" re-selection.
 
 ### The matrix, combined test [M]
 
-**prompt z0 core, combined test: value, and change against today's cell (outer top-only × inner 3 × 3) ± paired error, µm**
+**prompt z0 core, combined test: value, and change against today's pairing (outer top × inner top, second or skip) ± paired error, µm**
 
-| outer \ inner | top | 2 × 2 | 3 × 3 | TRUTH | A | B |
-|---|---|---|---|---|---|---|
-| top | 94.7 (+2.5 ± 0.4) | 91.9 (-0.2 ± 0.2) | 92.1 | 89.5 (-2.6 ± 0.4) | 92.0 (-0.1 ± 0.2) | 92.1 (-0.0 ± 0.2) |
-| 2 × 2 | 95.1 (+3.0 ± 0.5) | 92.4 (+0.3 ± 0.3) | 92.7 (+0.5 ± 0.3) | 90.8 (-1.3 ± 0.5) | 92.6 (+0.5 ± 0.3) | 92.7 (+0.6 ± 0.3) |
-| 3 × 3 | 94.2 (+2.1 ± 0.5) | 91.6 (-0.6 ± 0.4) | 91.3 (-0.8 ± 0.4) | 90.4 (-1.7 ± 0.5) | 91.7 (-0.5 ± 0.4) | 91.7 (-0.4 ± 0.4) |
-| TRUTH | 91.5 (-0.6 ± 0.5) | 88.7 (-3.5 ± 0.4) | 88.8 (-3.3 ± 0.4) | 86.7 (-5.5 ± 0.5) | 88.7 (-3.4 ± 0.4) | 88.9 (-3.3 ± 0.4) |
+| outer option \ inner option | top (1) | top or second (4) | top or skip (4) | top, second or skip (9) | true own clusters | top or second, plus the displaced ranker's top (5) | top or second, plus the displaced ranker's top or second (8) |
+|---|---|---|---|---|---|---|---|
+| top (1) | 94.7 (+2.5 ± 0.4) | 91.9 (-0.2 ± 0.2) | 93.6 (+1.5 ± 0.4) | **92.1** (today) | 89.5 (-2.6 ± 0.4) | 92.0 (-0.1 ± 0.2) | 92.1 (-0.0 ± 0.2) |
+| top or second (4) | 95.1 (+3.0 ± 0.5) | 92.4 (+0.3 ± 0.3) | 94.3 (+2.2 ± 0.5) | 92.7 (+0.5 ± 0.3) | 90.8 (-1.3 ± 0.5) | 92.6 (+0.5 ± 0.3) | 92.7 (+0.6 ± 0.3) |
+| top or skip (4) | 92.5 (+0.3 ± 0.5) | 89.9 (-2.3 ± 0.3) | 91.4 (-0.7 ± 0.4) | 89.7 (-2.5 ± 0.3) | 87.7 (-4.5 ± 0.4) | 90.0 (-2.2 ± 0.3) | 90.1 (-2.0 ± 0.3) |
+| top, second or skip (9) | 94.2 (+2.1 ± 0.5) | 91.6 (-0.6 ± 0.4) | 93.1 (+0.9 ± 0.5) | 91.3 (-0.8 ± 0.4) | 90.4 (-1.7 ± 0.5) | 91.7 (-0.5 ± 0.4) | 91.7 (-0.4 ± 0.4) |
+| true own clusters | 91.5 (-0.6 ± 0.5) | 88.7 (-3.5 ± 0.4) | 90.5 (-1.6 ± 0.4) | 88.8 (-3.3 ± 0.4) | 86.7 (-5.5 ± 0.5) | 88.7 (-3.4 ± 0.4) | 88.9 (-3.3 ± 0.4) |
 
-**prompt z0 95 % width, combined test: value, and change against today's cell (outer top-only × inner 3 × 3) ± paired error, µm**
+**prompt z0 95 % width, combined test: value, and change against today's pairing (outer top × inner top, second or skip) ± paired error, µm**
 
-| outer \ inner | top | 2 × 2 | 3 × 3 | TRUTH | A | B |
-|---|---|---|---|---|---|---|
-| top | 1675 (+480 ± 83) | 1153 (-42 ± 46) | 1194 | 736 (-458 ± 68) | 1163 (-31 ± 38) | 1160 (-34 ± 37) |
-| 2 × 2 | 1961 (+767 ± 135) | 1409 (+215 ± 94) | 1369 (+175 ± 81) | 945 (-249 ± 66) | 1389 (+195 ± 92) | 1382 (+188 ± 92) |
-| 3 × 3 | 1769 (+574 ± 138) | 1251 (+57 ± 82) | 1100 (-94 ± 66) | 919 (-275 ± 67) | 1142 (-52 ± 73) | 1122 (-72 ± 71) |
-| TRUTH | 882 (-313 ± 69) | 697 (-497 ± 73) | 685 (-509 ± 71) | 572 (-622 ± 76) | 680 (-514 ± 73) | 680 (-514 ± 73) |
+| outer option \ inner option | top (1) | top or second (4) | top or skip (4) | top, second or skip (9) | true own clusters | top or second, plus the displaced ranker's top (5) | top or second, plus the displaced ranker's top or second (8) |
+|---|---|---|---|---|---|---|---|
+| top (1) | 1675 (+480 ± 83) | 1153 (-42 ± 46) | 1205 (+11 ± 28) | **1194** (today) | 736 (-458 ± 68) | 1163 (-31 ± 38) | 1160 (-34 ± 37) |
+| top or second (4) | 1961 (+767 ± 135) | 1409 (+215 ± 94) | 1407 (+213 ± 80) | 1369 (+175 ± 81) | 945 (-249 ± 66) | 1389 (+195 ± 92) | 1382 (+188 ± 92) |
+| top or skip (4) | 1137 (-57 ± 65) | 862 (-332 ± 60) | 840 (-354 ± 58) | 825 (-370 ± 57) | 646 (-548 ± 71) | 831 (-363 ± 62) | 827 (-367 ± 61) |
+| top, second or skip (9) | 1769 (+574 ± 138) | 1251 (+57 ± 82) | 1158 (-36 ± 71) | 1100 (-94 ± 66) | 919 (-275 ± 67) | 1142 (-52 ± 73) | 1122 (-72 ± 71) |
+| true own clusters | 882 (-313 ± 69) | 697 (-497 ± 73) | 707 (-487 ± 70) | 685 (-509 ± 71) | 572 (-622 ± 76) | 680 (-514 ± 73) | 680 (-514 ± 73) |
 
-**b/c-daughter d0 core, combined test: value, and change against today's cell (outer top-only × inner 3 × 3) ± paired error, µm**
+**b/c-daughter d0 core, combined test: value, and change against today's pairing (outer top × inner top, second or skip) ± paired error, µm**
 
-| outer \ inner | top | 2 × 2 | 3 × 3 | TRUTH | A | B |
-|---|---|---|---|---|---|---|
-| top | 23.6 (+1.8 ± 0.7) | 22.6 (+0.8 ± 0.5) | 21.9 | 20.8 (-1.0 ± 0.5) | 22.4 (+0.6 ± 0.5) | 22.4 (+0.5 ± 0.5) |
-| 2 × 2 | 23.5 (+1.6 ± 0.9) | 22.3 (+0.5 ± 0.6) | 21.4 (-0.5 ± 0.5) | 20.5 (-1.3 ± 0.6) | 21.9 (+0.0 ± 0.5) | 21.8 (-0.1 ± 0.5) |
-| 3 × 3 | 23.0 (+1.1 ± 0.8) | 21.8 (-0.0 ± 0.6) | 21.0 (-0.9 ± 0.6) | 20.0 (-1.8 ± 0.6) | 21.5 (-0.3 ± 0.6) | 21.3 (-0.5 ± 0.6) |
-| TRUTH | 21.7 (-0.1 ± 0.6) | 21.0 (-0.9 ± 0.6) | 20.2 (-1.6 ± 0.5) | 19.5 (-2.3 ± 0.7) | 20.8 (-1.0 ± 0.6) | 20.7 (-1.1 ± 0.6) |
+| outer option \ inner option | top (1) | top or second (4) | top or skip (4) | top, second or skip (9) | true own clusters | top or second, plus the displaced ranker's top (5) | top or second, plus the displaced ranker's top or second (8) |
+|---|---|---|---|---|---|---|---|
+| top (1) | 23.6 (+1.8 ± 0.7) | 22.6 (+0.8 ± 0.5) | 22.9 (+1.0 ± 0.4) | **21.9** (today) | 20.8 (-1.0 ± 0.5) | 22.4 (+0.6 ± 0.5) | 22.4 (+0.5 ± 0.5) |
+| top or second (4) | 23.5 (+1.6 ± 0.9) | 22.3 (+0.5 ± 0.6) | 22.4 (+0.5 ± 0.6) | 21.4 (-0.5 ± 0.5) | 20.5 (-1.3 ± 0.6) | 21.9 (+0.0 ± 0.5) | 21.8 (-0.1 ± 0.5) |
+| top or skip (4) | 22.5 (+0.7 ± 0.6) | 21.1 (-0.7 ± 0.5) | 21.4 (-0.4 ± 0.5) | 20.8 (-1.1 ± 0.5) | 19.8 (-2.0 ± 0.6) | 21.2 (-0.7 ± 0.5) | 21.1 (-0.8 ± 0.5) |
+| top, second or skip (9) | 23.0 (+1.1 ± 0.8) | 21.8 (-0.0 ± 0.6) | 21.9 (+0.1 ± 0.7) | 21.0 (-0.9 ± 0.6) | 20.0 (-1.8 ± 0.6) | 21.5 (-0.3 ± 0.6) | 21.3 (-0.5 ± 0.6) |
+| true own clusters | 21.7 (-0.1 ± 0.6) | 21.0 (-0.9 ± 0.6) | 21.0 (-0.9 ± 0.6) | 20.2 (-1.6 ± 0.5) | 19.5 (-2.3 ± 0.7) | 20.8 (-1.0 ± 0.6) | 20.7 (-1.1 ± 0.6) |
 
-**displaced d0 core, combined test: value, and change against today's cell (outer top-only × inner 3 × 3) ± paired error, µm**
+**prompt d0 core, combined test: value, and change against today's pairing (outer top × inner top, second or skip) ± paired error, µm**
 
-| outer \ inner | top | 2 × 2 | 3 × 3 | TRUTH | A | B |
-|---|---|---|---|---|---|---|
-| top | 866 (+312 ± 39) | 836 (+281 ± 33) | 554 | 343 (-212 ± 33) | 557 (+3 ± 18) | 557 (+3 ± 18) |
-| 2 × 2 | 894 (+340 ± 50) | 860 (+305 ± 43) | 589 (+34 ± 22) | 354 (-201 ± 32) | 601 (+47 ± 26) | 594 (+40 ± 26) |
-| 3 × 3 | 826 (+271 ± 49) | 783 (+229 ± 38) | 575 (+20 ± 25) | 329 (-226 ± 34) | 587 (+32 ± 28) | 588 (+34 ± 28) |
-| TRUTH | 626 (+72 ± 39) | 553 (-1 ± 35) | 363 (-191 ± 34) | 241 (-314 ± 42) | 352 (-202 ± 35) | 352 (-202 ± 35) |
+| outer option \ inner option | top (1) | top or second (4) | top or skip (4) | top, second or skip (9) | true own clusters | top or second, plus the displaced ranker's top (5) | top or second, plus the displaced ranker's top or second (8) |
+|---|---|---|---|---|---|---|---|
+| top (1) | 39.0 (+0.8 ± 0.1) | 38.1 (-0.1 ± 0.1) | 38.9 (+0.7 ± 0.1) | **38.2** (today) | 37.5 (-0.7 ± 0.1) | 38.1 (-0.1 ± 0.1) | 38.2 (-0.0 ± 0.1) |
+| top or second (4) | 39.2 (+1.0 ± 0.1) | 38.3 (+0.1 ± 0.1) | 38.9 (+0.8 ± 0.1) | 38.3 (+0.1 ± 0.1) | 38.1 (-0.1 ± 0.1) | 38.3 (+0.1 ± 0.1) | 38.3 (+0.1 ± 0.1) |
+| top or skip (4) | 38.4 (+0.2 ± 0.1) | 37.5 (-0.7 ± 0.1) | 38.1 (-0.0 ± 0.1) | 37.5 (-0.7 ± 0.1) | 37.0 (-1.2 ± 0.1) | 37.4 (-0.8 ± 0.1) | 37.5 (-0.7 ± 0.1) |
+| top, second or skip (9) | 38.8 (+0.6 ± 0.1) | 37.9 (-0.3 ± 0.1) | 38.5 (+0.3 ± 0.1) | 37.9 (-0.3 ± 0.1) | 37.9 (-0.3 ± 0.1) | 37.9 (-0.3 ± 0.1) | 37.9 (-0.3 ± 0.1) |
+| true own clusters | 38.1 (-0.1 ± 0.1) | 37.2 (-1.0 ± 0.1) | 37.7 (-0.5 ± 0.1) | 37.2 (-1.0 ± 0.1) | 36.7 (-1.5 ± 0.1) | 37.1 (-1.1 ± 0.1) | 37.1 (-1.1 ± 0.1) |
 
-**prompt d0 core, combined test: value, and change against today's cell (outer top-only × inner 3 × 3) ± paired error, µm**
+**displaced d0 core, combined test: value, and change against today's pairing (outer top × inner top, second or skip) ± paired error, µm**
 
-| outer \ inner | top | 2 × 2 | 3 × 3 | TRUTH | A | B |
-|---|---|---|---|---|---|---|
-| top | 39.0 (+0.8 ± 0.1) | 38.1 (-0.1 ± 0.1) | 38.2 | 37.5 (-0.7 ± 0.1) | 38.1 (-0.1 ± 0.1) | 38.2 (-0.0 ± 0.1) |
-| 2 × 2 | 39.2 (+1.0 ± 0.1) | 38.3 (+0.1 ± 0.1) | 38.3 (+0.1 ± 0.1) | 38.1 (-0.1 ± 0.1) | 38.3 (+0.1 ± 0.1) | 38.3 (+0.1 ± 0.1) |
-| 3 × 3 | 38.8 (+0.6 ± 0.1) | 37.9 (-0.3 ± 0.1) | 37.9 (-0.3 ± 0.1) | 37.9 (-0.3 ± 0.1) | 37.9 (-0.3 ± 0.1) | 37.9 (-0.3 ± 0.1) |
-| TRUTH | 38.1 (-0.1 ± 0.1) | 37.2 (-1.0 ± 0.1) | 37.2 (-1.0 ± 0.1) | 36.7 (-1.5 ± 0.1) | 37.1 (-1.1 ± 0.1) | 37.1 (-1.1 ± 0.1) |
+| outer option \ inner option | top (1) | top or second (4) | top or skip (4) | top, second or skip (9) | true own clusters | top or second, plus the displaced ranker's top (5) | top or second, plus the displaced ranker's top or second (8) |
+|---|---|---|---|---|---|---|---|
+| top (1) | 866 (+312 ± 39) | 836 (+281 ± 33) | 563 (+9 ± 17) | **554** (today) | 343 (-212 ± 33) | 557 (+3 ± 18) | 557 (+3 ± 18) |
+| top or second (4) | 894 (+340 ± 50) | 860 (+305 ± 43) | 590 (+36 ± 27) | 589 (+34 ± 22) | 354 (-201 ± 32) | 601 (+47 ± 26) | 594 (+40 ± 26) |
+| top or skip (4) | 755 (+200 ± 38) | 712 (+158 ± 33) | 503 (-51 ± 25) | 499 (-55 ± 20) | 306 (-248 ± 35) | 502 (-52 ± 25) | 505 (-49 ± 25) |
+| top, second or skip (9) | 826 (+271 ± 49) | 783 (+229 ± 38) | 560 (+6 ± 30) | 575 (+20 ± 25) | 329 (-226 ± 34) | 587 (+32 ± 28) | 588 (+34 ± 28) |
+| true own clusters | 626 (+72 ± 39) | 553 (-1 ± 35) | 371 (-184 ± 36) | 363 (-191 ± 34) | 241 (-314 ± 42) | 352 (-202 ± 35) | 352 (-202 ± 35) |
 
-**displaced, not b/c, d0 core, combined test: value, and change against today's cell (outer top-only × inner 3 × 3) ± paired error, µm**
+**displaced, not b/c, d0 core, combined test: value, and change against today's pairing (outer top × inner top, second or skip) ± paired error, µm**
 
-| outer \ inner | top | 2 × 2 | 3 × 3 | TRUTH | A | B |
-|---|---|---|---|---|---|---|
-| top | 1899 (+528 ± 69) | 1701 (+329 ± 55) | 1372 | 939 (-433 ± 64) | 1324 (-48 ± 37) | 1331 (-41 ± 39) |
-| 2 × 2 | 1955 (+584 ± 74) | 1822 (+450 ± 63) | 1452 (+80 ± 46) | 988 (-384 ± 67) | 1412 (+41 ± 54) | 1420 (+48 ± 55) |
-| 3 × 3 | 1783 (+412 ± 71) | 1636 (+265 ± 59) | 1389 (+17 ± 52) | 953 (-419 ± 71) | 1351 (-20 ± 56) | 1358 (-14 ± 57) |
-| TRUTH | 1394 (+23 ± 83) | 1217 (-155 ± 74) | 876 (-496 ± 71) | 534 (-838 ± 78) | 856 (-516 ± 75) | 858 (-513 ± 76) |
+| outer option \ inner option | top (1) | top or second (4) | top or skip (4) | top, second or skip (9) | true own clusters | top or second, plus the displaced ranker's top (5) | top or second, plus the displaced ranker's top or second (8) |
+|---|---|---|---|---|---|---|---|
+| top (1) | 1899 (+528 ± 69) | 1701 (+329 ± 55) | 1363 (-9 ± 36) | **1372** (today) | 939 (-433 ± 64) | 1324 (-48 ± 37) | 1331 (-41 ± 39) |
+| top or second (4) | 1955 (+584 ± 74) | 1822 (+450 ± 63) | 1456 (+85 ± 57) | 1452 (+80 ± 46) | 988 (-384 ± 67) | 1412 (+41 ± 54) | 1420 (+48 ± 55) |
+| top or skip (4) | 1681 (+310 ± 64) | 1523 (+151 ± 52) | 1258 (-113 ± 55) | 1230 (-141 ± 43) | 850 (-521 ± 67) | 1207 (-164 ± 51) | 1218 (-154 ± 51) |
+| top, second or skip (9) | 1783 (+412 ± 71) | 1636 (+265 ± 59) | 1398 (+27 ± 65) | 1389 (+17 ± 52) | 953 (-419 ± 71) | 1351 (-20 ± 56) | 1358 (-14 ± 57) |
+| true own clusters | 1394 (+23 ± 83) | 1217 (-155 ± 74) | 938 (-434 ± 71) | 876 (-496 ± 71) | 534 (-838 ± 78) | 856 (-516 ± 75) | 858 (-513 ± 76) |
 
-### All cells per sample [M]
+### Inner "top or skip" against inner "top, second or skip", outer "top" [M]
 
-**All cells, TTbar test** (core ± error, µm; 1/R in 1e-5 /cm, φ0 in mrad, tan λ in 1e-3; prompt tracks for 1/R, φ0, tan λ)
+**Outer top × inner top or skip, against today's pairing and against inner top** (combined test; µm; the share kept = (inner top − inner top or skip) / (inner top − inner top, second or skip))
 
-| cell (outer \| inner) | b/c d0 | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced not b/c d0 | 1/R | φ0 | tan λ | own kept outer / inner | kept not own outer / inner | χ² tail |
+| column | inner top | inner top or skip | inner top, second or skip (today) | top or skip minus today | share of today's gain over inner top kept |
+|---|---|---|---|---|---|
+| prompt z0 core | 94.7 | 93.6 | 92.1 | +1.5 ± 0.4 | 42 % |
+| prompt z0 95 % | 1675 | 1205 | 1194 | +11 ± 28 | 98 % |
+| prompt d0 core | 39.0 | 38.9 | 38.2 | +0.7 ± 0.1 | 22 % |
+| b/c d0 core | 23.6 | 22.9 | 21.9 | +1.0 ± 0.4 | 41 % |
+| displaced d0 core | 866 | 563 | 554 | +9 ± 17 | 97 % |
+| displaced not b/c d0 core | 1899 | 1363 | 1372 | -9 ± 36 | 102 % |
+
+### All pairings per sample [M]
+
+**All pairings, TTbar test** (core ± error, µm; 1/R in 1e-5 /cm, φ0 in mrad, tan λ in 1e-3; prompt tracks for 1/R, φ0, tan λ)
+
+| outer option \| inner option | b/c d0 | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced not b/c d0 | 1/R | φ0 | tan λ | own kept outer / inner | kept not own outer / inner | χ² tail |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | seedlessRefit | 19.8 ± 0.7 | 89.4 ± 1.1 (1502) | 365 ± 49 | 36.3 ± 0.2 | 1127 ± 86 | 8.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
-| top-only \| top-only | 23.9 ± 1.4 | 94.1 ± 1.1 (1667) | 800 ± 72 | 39.0 ± 0.3 | 2029 ± 137 | 7.2 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.947 | 0.039 / 0.045 | 21.8 % |
-| top-only \| 2 x 2 | 22.8 ± 1.2 | 91.6 ± 1.1 (1169) | 780 ± 73 | 38.0 ± 0.3 | 1847 ± 132 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.949 | 0.039 / 0.042 | 20.0 % |
-| top-only \| 3 x 3 | 21.9 ± 1.1 | 91.6 ± 1.1 (1217) | 499 ± 54 | 38.1 ± 0.3 | 1490 ± 127 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.964 / 0.940 | 0.039 / 0.026 | 17.4 % |
-| top-only \| TRUTH-ONLY | 20.9 ± 0.9 | 89.1 ± 1.0 (732) | 311 ± 30 | 37.4 ± 0.3 | 1075 ± 130 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.964 / 0.965 | 0.039 / 0.000 | 18.7 % |
-| top-only \| A: 2 x 2 + displaced top | 22.5 ± 1.3 | 91.6 ± 1.0 (1193) | 514 ± 54 | 38.0 ± 0.3 | 1411 ± 124 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.964 / 0.941 | 0.039 / 0.024 | 17.6 % |
-| top-only \| B: 2 x 2 + displaced 2 x 2 | 22.5 ± 1.3 | 91.8 ± 1.0 (1203) | 513 ± 54 | 38.1 ± 0.3 | 1414 ± 124 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.940 | 0.039 / 0.024 | 17.4 % |
-| 2 x 2 \| top-only | 23.6 ± 1.4 | 94.6 ± 1.1 (1950) | 837 ± 80 | 39.1 ± 0.3 | 2084 ± 148 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.0 | 0.962 / 0.940 | 0.041 / 0.040 | 20.0 % |
-| 2 x 2 \| 2 x 2 | 22.4 ± 1.2 | 92.1 ± 1.1 (1444) | 800 ± 80 | 38.2 ± 0.3 | 1915 ± 131 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.942 | 0.041 / 0.038 | 18.4 % |
-| 2 x 2 \| 3 x 3 | 21.5 ± 1.0 | 92.3 ± 1.1 (1403) | 534 ± 57 | 38.3 ± 0.3 | 1556 ± 128 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.935 | 0.041 / 0.026 | 16.2 % |
-| 2 x 2 \| TRUTH-ONLY | 20.6 ± 0.9 | 90.2 ± 1.0 (956) | 327 ± 32 | 37.9 ± 0.3 | 1129 ± 123 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.961 / 0.950 | 0.042 / 0.000 | 17.0 % |
-| 2 x 2 \| A: 2 x 2 + displaced top | 21.9 ± 1.0 | 92.3 ± 1.0 (1435) | 545 ± 59 | 38.2 ± 0.3 | 1521 ± 131 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.935 | 0.041 / 0.024 | 16.3 % |
-| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | 21.8 ± 1.0 | 92.4 ± 1.0 (1424) | 541 ± 59 | 38.3 ± 0.3 | 1526 ± 133 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.935 | 0.041 / 0.024 | 16.1 % |
-| 3 x 3 \| top-only | 23.2 ± 1.4 | 93.6 ± 1.1 (1774) | 759 ± 75 | 38.8 ± 0.3 | 1863 ± 116 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.949 / 0.939 | 0.033 / 0.037 | 18.3 % |
-| 3 x 3 \| 2 x 2 | 21.9 ± 1.1 | 91.2 ± 1.1 (1291) | 702 ± 69 | 37.9 ± 0.3 | 1763 ± 118 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.951 / 0.941 | 0.033 / 0.035 | 16.7 % |
-| 3 x 3 \| 3 x 3 | 21.1 ± 1.0 | 90.9 ± 1.1 (1131) | 503 ± 48 | 37.8 ± 0.3 | 1486 ± 124 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.955 / 0.938 | 0.033 / 0.026 | 14.9 % |
-| 3 x 3 \| TRUTH-ONLY | 20.2 ± 0.8 | 89.6 ± 1.0 (920) | 299 ± 32 | 37.8 ± 0.3 | 1053 ± 112 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.953 / 0.949 | 0.036 / 0.000 | 15.8 % |
-| 3 x 3 \| A: 2 x 2 + displaced top | 21.7 ± 1.0 | 91.2 ± 1.0 (1172) | 525 ± 50 | 37.8 ± 0.3 | 1443 ± 125 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.953 / 0.937 | 0.033 / 0.025 | 15.0 % |
-| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | 21.5 ± 1.0 | 91.4 ± 1.0 (1148) | 527 ± 50 | 37.9 ± 0.3 | 1447 ± 124 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.954 / 0.937 | 0.033 / 0.025 | 14.8 % |
-| TRUTH-ONLY \| top-only | 21.9 ± 1.2 | 91.0 ± 1.0 (881) | 550 ± 54 | 38.0 ± 0.3 | 1508 ± 130 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.981 / 0.961 | 0.000 / 0.042 | 20.0 % |
-| TRUTH-ONLY \| 2 x 2 | 21.0 ± 1.0 | 88.2 ± 1.0 (698) | 524 ± 41 | 37.2 ± 0.3 | 1310 ± 115 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.981 / 0.963 | 0.000 / 0.039 | 18.1 % |
-| TRUTH-ONLY \| 3 x 3 | 20.4 ± 0.9 | 88.1 ± 1.0 (677) | 330 ± 33 | 37.2 ± 0.3 | 972 ± 96 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.981 / 0.956 | 0.000 / 0.027 | 15.6 % |
-| TRUTH-ONLY \| TRUTH-ONLY | 19.6 ± 0.7 | 86.2 ± 0.9 (572) | 217 ± 20 | 36.6 ± 0.3 | 581 ± 67 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.981 / 0.975 | 0.000 / 0.000 | 16.5 % |
-| TRUTH-ONLY \| A: 2 x 2 + displaced top | 20.9 ± 1.0 | 88.1 ± 1.0 (679) | 328 ± 30 | 37.1 ± 0.3 | 924 ± 86 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.981 / 0.957 | 0.000 / 0.025 | 15.7 % |
-| TRUTH-ONLY \| B: 2 x 2 + displaced 2 x 2 | 20.7 ± 1.0 | 88.4 ± 1.0 (681) | 327 ± 30 | 37.1 ± 0.3 | 928 ± 87 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.981 / 0.957 | 0.000 / 0.025 | 15.6 % |
+| top \| top | 23.9 ± 1.4 | 94.1 ± 1.1 (1667) | 800 ± 72 | 39.0 ± 0.3 | 2029 ± 137 | 7.2 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.947 | 0.039 / 0.045 | 21.8 % |
+| top \| top or second | 22.8 ± 1.2 | 91.6 ± 1.1 (1169) | 780 ± 73 | 38.0 ± 0.3 | 1847 ± 132 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.949 | 0.039 / 0.042 | 20.0 % |
+| top \| top or skip | 23.1 ± 1.2 | 93.1 ± 1.0 (1216) | 497 ± 52 | 38.7 ± 0.3 | 1494 ± 138 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.935 | 0.039 / 0.024 | 18.3 % |
+| top \| top, second or skip | 21.9 ± 1.1 | 91.6 ± 1.1 (1217) | 499 ± 54 | 38.1 ± 0.3 | 1490 ± 127 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.964 / 0.940 | 0.039 / 0.026 | 17.4 % |
+| top \| true own clusters | 20.9 ± 0.9 | 89.1 ± 1.0 (732) | 311 ± 30 | 37.4 ± 0.3 | 1075 ± 130 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.964 / 0.965 | 0.039 / 0.000 | 18.7 % |
+| top \| top or second, plus the displaced ranker's top | 22.5 ± 1.3 | 91.6 ± 1.0 (1193) | 514 ± 54 | 38.0 ± 0.3 | 1411 ± 124 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.964 / 0.941 | 0.039 / 0.024 | 17.6 % |
+| top \| top or second, plus the displaced ranker's top or second | 22.5 ± 1.3 | 91.8 ± 1.0 (1203) | 513 ± 54 | 38.1 ± 0.3 | 1414 ± 124 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.940 | 0.039 / 0.024 | 17.4 % |
+| top or second \| top | 23.6 ± 1.4 | 94.6 ± 1.1 (1950) | 837 ± 80 | 39.1 ± 0.3 | 2084 ± 148 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.0 | 0.962 / 0.940 | 0.041 / 0.040 | 20.0 % |
+| top or second \| top or second | 22.4 ± 1.2 | 92.1 ± 1.1 (1444) | 800 ± 80 | 38.2 ± 0.3 | 1915 ± 131 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.942 | 0.041 / 0.038 | 18.4 % |
+| top or second \| top or skip | 22.5 ± 1.1 | 93.8 ± 1.1 (1415) | 532 ± 57 | 38.8 ± 0.3 | 1565 ± 145 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.931 | 0.041 / 0.024 | 17.0 % |
+| top or second \| top, second or skip | 21.5 ± 1.0 | 92.3 ± 1.1 (1403) | 534 ± 57 | 38.3 ± 0.3 | 1556 ± 128 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.935 | 0.041 / 0.026 | 16.2 % |
+| top or second \| true own clusters | 20.6 ± 0.9 | 90.2 ± 1.0 (956) | 327 ± 32 | 37.9 ± 0.3 | 1129 ± 123 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.961 / 0.950 | 0.042 / 0.000 | 17.0 % |
+| top or second \| top or second, plus the displaced ranker's top | 21.9 ± 1.0 | 92.3 ± 1.0 (1435) | 545 ± 59 | 38.2 ± 0.3 | 1521 ± 131 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.935 | 0.041 / 0.024 | 16.3 % |
+| top or second \| top or second, plus the displaced ranker's top or second | 21.8 ± 1.0 | 92.4 ± 1.0 (1424) | 541 ± 59 | 38.3 ± 0.3 | 1526 ± 133 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.935 | 0.041 / 0.024 | 16.1 % |
+| top or skip \| top | 22.6 ± 1.3 | 91.9 ± 1.0 (1144) | 682 ± 72 | 38.4 ± 0.3 | 1760 ± 119 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.947 / 0.950 | 0.023 / 0.039 | 19.3 % |
+| top or skip \| top or second | 21.2 ± 1.1 | 89.4 ± 1.0 (863) | 620 ± 70 | 37.5 ± 0.3 | 1613 ± 115 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.949 / 0.952 | 0.023 / 0.037 | 17.4 % |
+| top or skip \| top or skip | 21.6 ± 1.1 | 90.7 ± 1.0 (838) | 453 ± 44 | 38.0 ± 0.3 | 1348 ± 128 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.954 / 0.943 | 0.025 / 0.026 | 16.3 % |
+| top or skip \| top, second or skip | 20.9 ± 0.9 | 89.2 ± 1.0 (823) | 448 ± 45 | 37.5 ± 0.3 | 1318 ± 120 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.954 / 0.947 | 0.025 / 0.027 | 15.3 % |
+| top or skip \| true own clusters | 19.9 ± 0.8 | 87.2 ± 0.9 (649) | 274 ± 30 | 37.0 ± 0.3 | 942 ± 114 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.953 / 0.967 | 0.025 / 0.000 | 16.4 % |
+| top or skip \| top or second, plus the displaced ranker's top | 21.2 ± 1.0 | 89.5 ± 1.0 (833) | 448 ± 46 | 37.5 ± 0.3 | 1276 ± 120 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.952 / 0.947 | 0.024 / 0.025 | 15.4 % |
+| top or skip \| top or second, plus the displaced ranker's top or second | 21.2 ± 1.0 | 89.7 ± 1.0 (830) | 451 ± 45 | 37.5 ± 0.3 | 1285 ± 119 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.953 / 0.947 | 0.025 / 0.025 | 15.3 % |
+| top, second or skip \| top | 23.2 ± 1.4 | 93.6 ± 1.1 (1774) | 759 ± 75 | 38.8 ± 0.3 | 1863 ± 116 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.949 / 0.939 | 0.033 / 0.037 | 18.3 % |
+| top, second or skip \| top or second | 21.9 ± 1.1 | 91.2 ± 1.1 (1291) | 702 ± 69 | 37.9 ± 0.3 | 1763 ± 118 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.951 / 0.941 | 0.033 / 0.035 | 16.7 % |
+| top, second or skip \| top or skip | 22.0 ± 1.1 | 92.5 ± 1.1 (1155) | 502 ± 47 | 38.4 ± 0.3 | 1494 ± 133 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.955 / 0.934 | 0.033 / 0.025 | 15.8 % |
+| top, second or skip \| top, second or skip | 21.1 ± 1.0 | 90.9 ± 1.1 (1131) | 503 ± 48 | 37.8 ± 0.3 | 1486 ± 124 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.955 / 0.938 | 0.033 / 0.026 | 14.9 % |
+| top, second or skip \| true own clusters | 20.2 ± 0.8 | 89.6 ± 1.0 (920) | 299 ± 32 | 37.8 ± 0.3 | 1053 ± 112 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.953 / 0.949 | 0.036 / 0.000 | 15.8 % |
+| top, second or skip \| top or second, plus the displaced ranker's top | 21.7 ± 1.0 | 91.2 ± 1.0 (1172) | 525 ± 50 | 37.8 ± 0.3 | 1443 ± 125 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.953 / 0.937 | 0.033 / 0.025 | 15.0 % |
+| top, second or skip \| top or second, plus the displaced ranker's top or second | 21.5 ± 1.0 | 91.4 ± 1.0 (1148) | 527 ± 50 | 37.9 ± 0.3 | 1447 ± 124 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.954 / 0.937 | 0.033 / 0.025 | 14.8 % |
+| true own clusters \| top | 21.9 ± 1.2 | 91.0 ± 1.0 (881) | 550 ± 54 | 38.0 ± 0.3 | 1508 ± 130 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.981 / 0.961 | 0.000 / 0.042 | 20.0 % |
+| true own clusters \| top or second | 21.0 ± 1.0 | 88.2 ± 1.0 (698) | 524 ± 41 | 37.2 ± 0.3 | 1310 ± 115 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.981 / 0.963 | 0.000 / 0.039 | 18.1 % |
+| true own clusters \| top or skip | 21.0 ± 1.0 | 89.7 ± 1.0 (697) | 338 ± 33 | 37.6 ± 0.3 | 1023 ± 95 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.981 / 0.952 | 0.000 / 0.026 | 16.5 % |
+| true own clusters \| top, second or skip | 20.4 ± 0.9 | 88.1 ± 1.0 (677) | 330 ± 33 | 37.2 ± 0.3 | 972 ± 96 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.981 / 0.956 | 0.000 / 0.027 | 15.6 % |
+| true own clusters \| true own clusters | 19.6 ± 0.7 | 86.2 ± 0.9 (572) | 217 ± 20 | 36.6 ± 0.3 | 581 ± 67 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.981 / 0.975 | 0.000 / 0.000 | 16.5 % |
+| true own clusters \| top or second, plus the displaced ranker's top | 20.9 ± 1.0 | 88.1 ± 1.0 (679) | 328 ± 30 | 37.1 ± 0.3 | 924 ± 86 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.981 / 0.957 | 0.000 / 0.025 | 15.7 % |
+| true own clusters \| top or second, plus the displaced ranker's top or second | 20.7 ± 1.0 | 88.4 ± 1.0 (681) | 327 ± 30 | 37.1 ± 0.3 | 928 ± 87 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.981 / 0.957 | 0.000 / 0.025 | 15.6 % |
 | today, stored candidates | 21.9 ± 1.1 | 91.6 ± 1.1 (1217) | 499 ± 54 | 38.1 ± 0.3 | 1490 ± 127 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
-| A as reported earlier | 22.4 ± 1.3 | 91.6 ± 1.0 (1177) | 518 ± 51 | 37.9 ± 0.3 | 1418 ± 128 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
-| B as reported earlier | 22.5 ± 1.3 | 91.6 ± 1.0 (1160) | 516 ± 51 | 38.0 ± 0.3 | 1417 ± 127 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
-| chain 4 (t_d 0.3, P_d 30) as reported earlier | 23.7 ± 1.4 | 94.1 ± 1.0 (1572) | 494 ± 52 | 39.0 ± 0.3 | 1345 ± 128 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
-| chain 4 (t_d 0.3, P_d 30), displaced on the broken-line candidates | 23.8 ± 1.4 | 94.3 ± 1.0 (1632) | 486 ± 55 | 39.1 ± 0.3 | 1349 ± 126 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
-| top-only \| A: 2 x 2 + displaced top \| price 200 (secondary) | 22.5 ± 1.2 | 91.5 ± 1.0 (1126) | 541 ± 60 | 37.9 ± 0.3 | 1465 ± 128 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
-| top-only \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | 22.5 ± 1.2 | 91.7 ± 1.0 (1119) | 540 ± 60 | 38.0 ± 0.3 | 1468 ± 129 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
-| 2 x 2 \| A: 2 x 2 + displaced top \| price 200 (secondary) | 22.1 ± 1.0 | 91.9 ± 1.0 (1367) | 586 ± 66 | 38.2 ± 0.3 | 1598 ± 137 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
-| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | 22.1 ± 1.1 | 92.1 ± 1.0 (1356) | 579 ± 66 | 38.2 ± 0.3 | 1600 ± 138 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
-| 3 x 3 \| 2 x 2 \| price 200 (secondary) | 22.0 ± 1.1 | 91.3 ± 1.1 (1256) | 737 ± 71 | 38.0 ± 0.3 | 1782 ± 121 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| inner top or second, plus the displaced ranker's top: as reported earlier | 22.4 ± 1.3 | 91.6 ± 1.0 (1177) | 518 ± 51 | 37.9 ± 0.3 | 1418 ± 128 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
+| inner top or second, plus the displaced ranker's top or second: as reported earlier | 22.5 ± 1.3 | 91.6 ± 1.0 (1160) | 516 ± 51 | 38.0 ± 0.3 | 1417 ± 127 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
+| inner top, plus the displaced ranker's top (t_d 0.3, P_d 30): as reported earlier | 23.7 ± 1.4 | 94.1 ± 1.0 (1572) | 494 ± 52 | 39.0 ± 0.3 | 1345 ± 128 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| inner top, plus the displaced ranker's top (t_d 0.3, P_d 30): displaced on the broken-line candidates | 23.8 ± 1.4 | 94.3 ± 1.0 (1632) | 486 ± 55 | 39.1 ± 0.3 | 1349 ± 126 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| top \| top or second, plus the displaced ranker's top \| price 200 (secondary) | 22.5 ± 1.2 | 91.5 ± 1.0 (1126) | 541 ± 60 | 37.9 ± 0.3 | 1465 ± 128 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| top \| top or second, plus the displaced ranker's top or second \| price 200 (secondary) | 22.5 ± 1.2 | 91.7 ± 1.0 (1119) | 540 ± 60 | 38.0 ± 0.3 | 1468 ± 129 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| top or second \| top or second, plus the displaced ranker's top \| price 200 (secondary) | 22.1 ± 1.0 | 91.9 ± 1.0 (1367) | 586 ± 66 | 38.2 ± 0.3 | 1598 ± 137 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| top or second \| top or second, plus the displaced ranker's top or second \| price 200 (secondary) | 22.1 ± 1.1 | 92.1 ± 1.0 (1356) | 579 ± 66 | 38.2 ± 0.3 | 1600 ± 138 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| top or skip \| true own clusters \| price 50 (secondary) | 19.7 ± 0.8 | 87.2 ± 0.9 (653) | 265 ± 29 | 36.9 ± 0.3 | 930 ± 116 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 |  | |  |
+| top or skip \| top or second, plus the displaced ranker's top \| price 50 (secondary) | 21.2 ± 1.0 | 89.7 ± 1.0 (878) | 435 ± 45 | 37.5 ± 0.3 | 1251 ± 112 | 6.7 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
+| top or skip \| top or second, plus the displaced ranker's top or second \| price 50 (secondary) | 21.1 ± 1.0 | 90.0 ± 1.0 (881) | 434 ± 44 | 37.6 ± 0.3 | 1252 ± 113 | 6.7 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
+| top, second or skip \| top or second \| price 200 (secondary) | 22.0 ± 1.1 | 91.3 ± 1.1 (1256) | 737 ± 71 | 38.0 ± 0.3 | 1782 ± 121 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
 
-**Changes against today's cell, TTbar test, paired errors** (b/c d0 / prompt z0 core / prompt z0 95 % / displaced d0 / prompt d0 / 1/R / φ0 / tan λ)
+**Changes against today's pairing, TTbar test, paired errors** (b/c d0 / prompt z0 core / prompt z0 95 % / displaced d0 / prompt d0 / 1/R / φ0 / tan λ)
 
-| cell | change |
+| outer option \| inner option | change |
 |---|---|
-| top-only \| top-only | +2.0 ± 0.7 / +2.5 ± 0.5 / +450 ± 80 / +301 ± 39 / +0.9 ± 0.1 / +0.3 ± 0.0 / +0.04 ± 0.00 / +0.10 ± 0.01 |
-| top-only \| 2 x 2 | +0.9 ± 0.5 / -0.0 ± 0.3 / -48 ± 53 / +282 ± 39 / -0.1 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / +0.02 ± 0.01 |
-| top-only \| TRUTH-ONLY | -1.0 ± 0.5 / -2.5 ± 0.4 / -485 ± 78 / -188 ± 34 / -0.6 ± 0.1 / +0.1 ± 0.0 / -0.01 ± 0.00 / -0.05 ± 0.01 |
-| top-only \| A: 2 x 2 + displaced top | +0.6 ± 0.6 / -0.0 ± 0.2 / -24 ± 46 / +15 ± 16 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.01 ± 0.01 |
-| top-only \| B: 2 x 2 + displaced 2 x 2 | +0.6 ± 0.6 / +0.2 ± 0.3 / -14 ± 46 / +14 ± 16 / +0.0 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.01 ± 0.01 |
-| 2 x 2 \| top-only | +1.7 ± 0.9 / +3.0 ± 0.5 / +732 ± 159 / +339 ± 48 / +1.1 ± 0.2 / +0.3 ± 0.0 / +0.04 ± 0.00 / +0.11 ± 0.01 |
-| 2 x 2 \| 2 x 2 | +0.5 ± 0.6 / +0.5 ± 0.4 / +227 ± 114 / +301 ± 46 / +0.2 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / +0.04 ± 0.01 |
-| 2 x 2 \| 3 x 3 | -0.4 ± 0.5 / +0.7 ± 0.3 / +186 ± 93 / +35 ± 22 / +0.2 ± 0.1 / +0.0 ± 0.0 / +0.01 ± 0.00 / +0.03 ± 0.01 |
-| 2 x 2 \| TRUTH-ONLY | -1.3 ± 0.6 / -1.4 ± 0.5 / -261 ± 71 / -172 ± 35 / -0.2 ± 0.2 / +0.1 ± 0.0 / +0.00 ± 0.00 / -0.02 ± 0.02 |
-| 2 x 2 \| A: 2 x 2 + displaced top | +0.1 ± 0.5 / +0.7 ± 0.4 / +218 ± 105 / +46 ± 26 / +0.2 ± 0.1 / +0.0 ± 0.0 / +0.01 ± 0.00 / +0.04 ± 0.01 |
-| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | -0.1 ± 0.5 / +0.8 ± 0.4 / +207 ± 106 / +42 ± 26 / +0.2 ± 0.1 / +0.0 ± 0.0 / +0.00 ± 0.00 / +0.04 ± 0.01 |
-| 3 x 3 \| top-only | +1.3 ± 0.9 / +2.0 ± 0.5 / +556 ± 151 / +260 ± 47 / +0.7 ± 0.2 / +0.2 ± 0.0 / +0.02 ± 0.00 / +0.08 ± 0.01 |
-| 3 x 3 \| 2 x 2 | +0.0 ± 0.6 / -0.4 ± 0.4 / +74 ± 95 / +204 ± 41 / -0.2 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / +0.01 ± 0.01 |
-| 3 x 3 \| 3 x 3 | -0.7 ± 0.5 / -0.7 ± 0.4 / -86 ± 73 / +5 ± 27 / -0.2 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / -0.01 ± 0.01 |
-| 3 x 3 \| TRUTH-ONLY | -1.7 ± 0.6 / -2.0 ± 0.5 / -297 ± 71 / -199 ± 36 / -0.3 ± 0.2 / +0.1 ± 0.0 / -0.00 ± 0.00 / -0.04 ± 0.02 |
-| 3 x 3 \| A: 2 x 2 + displaced top | -0.2 ± 0.5 / -0.4 ± 0.4 / -45 ± 80 / +27 ± 30 / -0.2 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / +0.00 ± 0.01 |
-| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | -0.3 ± 0.5 / -0.2 ± 0.4 / -69 ± 77 / +28 ± 30 / -0.2 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / +0.00 ± 0.01 |
-| TRUTH-ONLY \| top-only | -0.0 ± 0.6 / -0.6 ± 0.5 / -336 ± 75 / +51 ± 38 / -0.1 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / -0.01 ± 0.01 |
-| TRUTH-ONLY \| 2 x 2 | -0.9 ± 0.5 / -3.4 ± 0.5 / -519 ± 85 / +25 ± 34 / -0.9 ± 0.1 / +0.1 ± 0.0 / -0.02 ± 0.00 / -0.09 ± 0.01 |
-| TRUTH-ONLY \| 3 x 3 | -1.4 ± 0.5 / -3.5 ± 0.4 / -541 ± 86 / -169 ± 34 / -0.9 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.11 ± 0.01 |
-| TRUTH-ONLY \| TRUTH-ONLY | -2.3 ± 0.7 / -5.4 ± 0.5 / -645 ± 88 / -282 ± 41 / -1.5 ± 0.2 / +0.0 ± 0.0 / -0.04 ± 0.01 / -0.15 ± 0.02 |
-| TRUTH-ONLY \| A: 2 x 2 + displaced top | -1.0 ± 0.6 / -3.5 ± 0.5 / -538 ± 85 / -170 ± 36 / -1.0 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.10 ± 0.01 |
-| TRUTH-ONLY \| B: 2 x 2 + displaced 2 x 2 | -1.1 ± 0.6 / -3.2 ± 0.5 / -536 ± 84 / -172 ± 36 / -1.0 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.09 ± 0.01 |
+| top \| top | +2.0 ± 0.7 / +2.5 ± 0.5 / +450 ± 80 / +301 ± 39 / +0.9 ± 0.1 / +0.3 ± 0.0 / +0.04 ± 0.00 / +0.10 ± 0.01 |
+| top \| top or second | +0.9 ± 0.5 / -0.0 ± 0.3 / -48 ± 53 / +282 ± 39 / -0.1 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / +0.02 ± 0.01 |
+| top \| top or skip | +1.2 ± 0.4 / +1.5 ± 0.3 / -2 ± 30 / -2 ± 16 / +0.6 ± 0.1 / +0.0 ± 0.0 / +0.02 ± 0.00 / +0.04 ± 0.01 |
+| top \| true own clusters | -1.0 ± 0.5 / -2.5 ± 0.4 / -485 ± 78 / -188 ± 34 / -0.6 ± 0.1 / +0.1 ± 0.0 / -0.01 ± 0.00 / -0.05 ± 0.01 |
+| top \| top or second, plus the displaced ranker's top | +0.6 ± 0.6 / -0.0 ± 0.2 / -24 ± 46 / +15 ± 16 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.01 ± 0.01 |
+| top \| top or second, plus the displaced ranker's top or second | +0.6 ± 0.6 / +0.2 ± 0.3 / -14 ± 46 / +14 ± 16 / +0.0 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.01 ± 0.01 |
+| top or second \| top | +1.7 ± 0.9 / +3.0 ± 0.5 / +732 ± 159 / +339 ± 48 / +1.1 ± 0.2 / +0.3 ± 0.0 / +0.04 ± 0.00 / +0.11 ± 0.01 |
+| top or second \| top or second | +0.5 ± 0.6 / +0.5 ± 0.4 / +227 ± 114 / +301 ± 46 / +0.2 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / +0.04 ± 0.01 |
+| top or second \| top or skip | +0.6 ± 0.6 / +2.2 ± 0.4 / +198 ± 88 / +33 ± 25 / +0.7 ± 0.1 / +0.1 ± 0.0 / +0.02 ± 0.00 / +0.06 ± 0.01 |
+| top or second \| top, second or skip | -0.4 ± 0.5 / +0.7 ± 0.3 / +186 ± 93 / +35 ± 22 / +0.2 ± 0.1 / +0.0 ± 0.0 / +0.01 ± 0.00 / +0.03 ± 0.01 |
+| top or second \| true own clusters | -1.3 ± 0.6 / -1.4 ± 0.5 / -261 ± 71 / -172 ± 35 / -0.2 ± 0.2 / +0.1 ± 0.0 / +0.00 ± 0.00 / -0.02 ± 0.02 |
+| top or second \| top or second, plus the displaced ranker's top | +0.1 ± 0.5 / +0.7 ± 0.4 / +218 ± 105 / +46 ± 26 / +0.2 ± 0.1 / +0.0 ± 0.0 / +0.01 ± 0.00 / +0.04 ± 0.01 |
+| top or second \| top or second, plus the displaced ranker's top or second | -0.1 ± 0.5 / +0.8 ± 0.4 / +207 ± 106 / +42 ± 26 / +0.2 ± 0.1 / +0.0 ± 0.0 / +0.00 ± 0.00 / +0.04 ± 0.01 |
+| top or skip \| top | +0.8 ± 0.7 / +0.3 ± 0.5 / -73 ± 66 / +183 ± 39 / +0.3 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / +0.02 ± 0.01 |
+| top or skip \| top or second | -0.7 ± 0.5 / -2.2 ± 0.4 / -354 ± 69 / +121 ± 35 / -0.5 ± 0.1 / +0.1 ± 0.0 / -0.02 ± 0.00 / -0.05 ± 0.01 |
+| top or skip \| top or skip | -0.3 ± 0.5 / -0.8 ± 0.4 / -379 ± 65 / -46 ± 25 / -0.0 ± 0.1 / -0.0 ± 0.0 / -0.00 ± 0.00 / -0.03 ± 0.01 |
+| top or skip \| top, second or skip | -1.0 ± 0.4 / -2.4 ± 0.3 / -394 ± 67 / -51 ± 22 / -0.6 ± 0.1 / -0.1 ± 0.0 / -0.02 ± 0.00 / -0.07 ± 0.01 |
+| top or skip \| true own clusters | -2.0 ± 0.6 / -4.4 ± 0.5 / -569 ± 83 / -224 ± 35 / -1.1 ± 0.2 / +0.0 ± 0.0 / -0.03 ± 0.00 / -0.12 ± 0.01 |
+| top or skip \| top or second, plus the displaced ranker's top | -0.6 ± 0.5 / -2.1 ± 0.4 / -384 ± 70 / -51 ± 23 / -0.6 ± 0.1 / -0.1 ± 0.0 / -0.02 ± 0.00 / -0.06 ± 0.01 |
+| top or skip \| top or second, plus the displaced ranker's top or second | -0.7 ± 0.5 / -1.9 ± 0.3 / -387 ± 69 / -48 ± 23 / -0.6 ± 0.1 / -0.1 ± 0.0 / -0.02 ± 0.00 / -0.05 ± 0.01 |
+| top, second or skip \| top | +1.3 ± 0.9 / +2.0 ± 0.5 / +556 ± 151 / +260 ± 47 / +0.7 ± 0.2 / +0.2 ± 0.0 / +0.02 ± 0.00 / +0.08 ± 0.01 |
+| top, second or skip \| top or second | +0.0 ± 0.6 / -0.4 ± 0.4 / +74 ± 95 / +204 ± 41 / -0.2 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / +0.01 ± 0.01 |
+| top, second or skip \| top or skip | +0.2 ± 0.6 / +0.9 ± 0.5 / -62 ± 74 / +3 ± 31 / +0.4 ± 0.1 / +0.0 ± 0.0 / +0.01 ± 0.00 / +0.03 ± 0.01 |
+| top, second or skip \| top, second or skip | -0.7 ± 0.5 / -0.7 ± 0.4 / -86 ± 73 / +5 ± 27 / -0.2 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / -0.01 ± 0.01 |
+| top, second or skip \| true own clusters | -1.7 ± 0.6 / -2.0 ± 0.5 / -297 ± 71 / -199 ± 36 / -0.3 ± 0.2 / +0.1 ± 0.0 / -0.00 ± 0.00 / -0.04 ± 0.02 |
+| top, second or skip \| top or second, plus the displaced ranker's top | -0.2 ± 0.5 / -0.4 ± 0.4 / -45 ± 80 / +27 ± 30 / -0.2 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / +0.00 ± 0.01 |
+| top, second or skip \| top or second, plus the displaced ranker's top or second | -0.3 ± 0.5 / -0.2 ± 0.4 / -69 ± 77 / +28 ± 30 / -0.2 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / +0.00 ± 0.01 |
+| true own clusters \| top | -0.0 ± 0.6 / -0.6 ± 0.5 / -336 ± 75 / +51 ± 38 / -0.1 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / -0.01 ± 0.01 |
+| true own clusters \| top or second | -0.9 ± 0.5 / -3.4 ± 0.5 / -519 ± 85 / +25 ± 34 / -0.9 ± 0.1 / +0.1 ± 0.0 / -0.02 ± 0.00 / -0.09 ± 0.01 |
+| true own clusters \| top or skip | -0.8 ± 0.5 / -1.9 ± 0.5 / -520 ± 84 / -160 ± 36 / -0.4 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / -0.08 ± 0.01 |
+| true own clusters \| top, second or skip | -1.4 ± 0.5 / -3.5 ± 0.4 / -541 ± 86 / -169 ± 34 / -0.9 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.11 ± 0.01 |
+| true own clusters \| true own clusters | -2.3 ± 0.7 / -5.4 ± 0.5 / -645 ± 88 / -282 ± 41 / -1.5 ± 0.2 / +0.0 ± 0.0 / -0.04 ± 0.01 / -0.15 ± 0.02 |
+| true own clusters \| top or second, plus the displaced ranker's top | -1.0 ± 0.6 / -3.5 ± 0.5 / -538 ± 85 / -170 ± 36 / -1.0 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.10 ± 0.01 |
+| true own clusters \| top or second, plus the displaced ranker's top or second | -1.1 ± 0.6 / -3.2 ± 0.5 / -536 ± 84 / -172 ± 36 / -1.0 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.09 ± 0.01 |
 | today, stored candidates | -0.0 ± 0.0 / +0.0 ± 0.0 / -0 ± 0 / +0 ± 0 / -0.0 ± 0.0 / +0.0 ± 0.0 / +0.00 ± 0.00 / +0.00 ± 0.00 |
-| A as reported earlier | +0.5 ± 0.6 / -0.0 ± 0.2 / -40 ± 45 / +20 ± 16 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
-| B as reported earlier | +0.6 ± 0.6 / +0.0 ± 0.3 / -57 ± 44 / +17 ± 16 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
-| chain 4 (t_d 0.3, P_d 30) as reported earlier | +1.8 ± 0.7 / +2.5 ± 0.4 / +355 ± 64 / -5 ± 24 / +0.9 ± 0.1 / +0.0 ± 0.0 / +0.02 ± 0.00 / +0.06 ± 0.01 |
-| chain 4 (t_d 0.3, P_d 30), displaced on the broken-line candidates | +1.9 ± 0.7 / +2.7 ± 0.4 / +415 ± 70 / -13 ± 23 / +1.0 ± 0.1 / +0.0 ± 0.0 / +0.02 ± 0.00 / +0.08 ± 0.01 |
-| top-only \| A: 2 x 2 + displaced top \| price 200 (secondary) | +0.6 ± 0.6 / -0.1 ± 0.3 / -91 ± 47 / +43 ± 23 / -0.1 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / +0.01 ± 0.01 |
-| top-only \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | +0.6 ± 0.6 / +0.1 ± 0.3 / -98 ± 45 / +42 ± 23 / -0.1 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / +0.01 ± 0.01 |
-| 2 x 2 \| A: 2 x 2 + displaced top \| price 200 (secondary) | +0.2 ± 0.5 / +0.3 ± 0.4 / +149 ± 111 / +87 ± 33 / +0.1 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.03 ± 0.01 |
-| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | +0.2 ± 0.5 / +0.5 ± 0.4 / +139 ± 107 / +80 ± 33 / +0.2 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.03 ± 0.01 |
-| 3 x 3 \| 2 x 2 \| price 200 (secondary) | +0.1 ± 0.6 / -0.3 ± 0.4 / +39 ± 92 / +238 ± 42 / -0.1 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.01 ± 0.01 |
+| inner top or second, plus the displaced ranker's top: as reported earlier | +0.5 ± 0.6 / -0.0 ± 0.2 / -40 ± 45 / +20 ± 16 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
+| inner top or second, plus the displaced ranker's top or second: as reported earlier | +0.6 ± 0.6 / +0.0 ± 0.3 / -57 ± 44 / +17 ± 16 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
+| inner top, plus the displaced ranker's top (t_d 0.3, P_d 30): as reported earlier | +1.8 ± 0.7 / +2.5 ± 0.4 / +355 ± 64 / -5 ± 24 / +0.9 ± 0.1 / +0.0 ± 0.0 / +0.02 ± 0.00 / +0.06 ± 0.01 |
+| inner top, plus the displaced ranker's top (t_d 0.3, P_d 30): displaced on the broken-line candidates | +1.9 ± 0.7 / +2.7 ± 0.4 / +415 ± 70 / -13 ± 23 / +1.0 ± 0.1 / +0.0 ± 0.0 / +0.02 ± 0.00 / +0.08 ± 0.01 |
+| top \| top or second, plus the displaced ranker's top \| price 200 (secondary) | +0.6 ± 0.6 / -0.1 ± 0.3 / -91 ± 47 / +43 ± 23 / -0.1 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / +0.01 ± 0.01 |
+| top \| top or second, plus the displaced ranker's top or second \| price 200 (secondary) | +0.6 ± 0.6 / +0.1 ± 0.3 / -98 ± 45 / +42 ± 23 / -0.1 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / +0.01 ± 0.01 |
+| top or second \| top or second, plus the displaced ranker's top \| price 200 (secondary) | +0.2 ± 0.5 / +0.3 ± 0.4 / +149 ± 111 / +87 ± 33 / +0.1 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.03 ± 0.01 |
+| top or second \| top or second, plus the displaced ranker's top or second \| price 200 (secondary) | +0.2 ± 0.5 / +0.5 ± 0.4 / +139 ± 107 / +80 ± 33 / +0.2 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.03 ± 0.01 |
+| top or skip \| true own clusters \| price 50 (secondary) | -2.1 ± 0.6 / -4.4 ± 0.5 / -564 ± 83 / -233 ± 36 / -1.2 ± 0.2 / -0.0 ± 0.0 / -0.03 ± 0.00 / -0.12 ± 0.01 |
+| top or skip \| top or second, plus the displaced ranker's top \| price 50 (secondary) | -0.7 ± 0.5 / -1.9 ± 0.4 / -339 ± 67 / -63 ± 27 / -0.6 ± 0.1 / -0.1 ± 0.0 / -0.02 ± 0.00 / -0.05 ± 0.01 |
+| top or skip \| top or second, plus the displaced ranker's top or second \| price 50 (secondary) | -0.8 ± 0.5 / -1.6 ± 0.4 / -336 ± 66 / -64 ± 27 / -0.5 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.05 ± 0.01 |
+| top, second or skip \| top or second \| price 200 (secondary) | +0.1 ± 0.6 / -0.3 ± 0.4 / +39 ± 92 / +238 ± 42 / -0.1 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.01 ± 0.01 |
 
-**All cells, H→ττ test** (the b/c-daughter column is empty: 25 b/c daughters, fewer than the 40 a width needs; prompt d0 has its own column) (core ± error, µm; 1/R in 1e-5 /cm, φ0 in mrad, tan λ in 1e-3; prompt tracks for 1/R, φ0, tan λ)
+**All pairings, H→ττ test** (the b/c-daughter column is empty: 25 b/c daughters, fewer than the 40 a width needs; prompt d0 has its own column) (core ± error, µm; 1/R in 1e-5 /cm, φ0 in mrad, tan λ in 1e-3; prompt tracks for 1/R, φ0, tan λ)
 
-| cell (outer \| inner) | b/c d0 | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced not b/c d0 | 1/R | φ0 | tan λ | own kept outer / inner | kept not own outer / inner | χ² tail |
+| outer option \| inner option | b/c d0 | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced not b/c d0 | 1/R | φ0 | tan λ | own kept outer / inner | kept not own outer / inner | χ² tail |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| seedlessRefit | nan ± 2.3 | 92.0 ± 2.4 (1477) | 741 ± 132 | 37.3 ± 0.6 | 772 ± 131 | 8.0 ± 0.2 | 1.2 ± 0.0 | 2.6 ± 0.1 |  | |  |
-| top-only \| top-only | — | 97.8 ± 2.7 (1747) | 1291 ± 263 | 39.4 ± 0.6 | 1449 ± 261 | 7.3 ± 0.1 | 1.3 ± 0.0 | 2.9 ± 0.1 | 0.965 / 0.950 | 0.036 / 0.043 | 21.4 % |
-| top-only \| 2 x 2 | — | 93.9 ± 2.6 (1101) | 1167 ± 252 | 38.3 ± 0.6 | 1218 ± 252 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.965 / 0.953 | 0.036 / 0.040 | 19.5 % |
-| top-only \| 3 x 3 | — | 95.1 ± 2.6 (1243) | 855 ± 225 | 38.6 ± 0.5 | 914 ± 237 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.965 / 0.941 | 0.036 / 0.026 | 16.7 % |
-| top-only \| TRUTH-ONLY | nan ± 1.9 | 92.2 ± 2.6 (750) | 570 ± 167 | 38.0 ± 0.6 | 642 ± 175 | 7.2 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.965 / 0.967 | 0.036 / 0.000 | 18.2 % |
-| top-only \| A: 2 x 2 + displaced top | — | 94.1 ± 2.6 (1101) | 834 ± 227 | 38.5 ± 0.6 | 918 ± 244 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.965 / 0.944 | 0.036 / 0.023 | 17.1 % |
-| top-only \| B: 2 x 2 + displaced 2 x 2 | — | 93.8 ± 2.5 (1063) | 882 ± 237 | 38.4 ± 0.6 | 946 ± 248 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.965 / 0.944 | 0.036 / 0.023 | 17.0 % |
-| 2 x 2 \| top-only | — | 97.7 ± 2.7 (1991) | 1362 ± 252 | 39.4 ± 0.6 | 1473 ± 256 | 7.3 ± 0.1 | 1.3 ± 0.0 | 2.9 ± 0.1 | 0.965 / 0.944 | 0.036 / 0.039 | 19.6 % |
-| 2 x 2 \| 2 x 2 | — | 94.3 ± 2.8 (1227) | 1222 ± 245 | 38.5 ± 0.6 | 1244 ± 247 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.966 / 0.947 | 0.035 / 0.036 | 17.8 % |
-| 2 x 2 \| 3 x 3 | — | 94.9 ± 2.8 (1284) | 879 ± 215 | 38.7 ± 0.6 | 999 ± 223 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.966 / 0.938 | 0.035 / 0.026 | 15.5 % |
-| 2 x 2 \| TRUTH-ONLY | nan ± 1.9 | 93.9 ± 2.6 (990) | 595 ± 187 | 38.9 ± 0.6 | 676 ± 201 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.963 / 0.951 | 0.037 / 0.000 | 16.4 % |
-| 2 x 2 \| A: 2 x 2 + displaced top | — | 94.4 ± 2.7 (1286) | 879 ± 233 | 38.7 ± 0.6 | 1000 ± 245 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.966 / 0.940 | 0.035 / 0.023 | 15.7 % |
-| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | — | 94.4 ± 2.7 (1296) | 879 ± 233 | 38.7 ± 0.6 | 1000 ± 245 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.966 / 0.940 | 0.035 / 0.023 | 15.6 % |
-| 3 x 3 \| top-only | — | 97.3 ± 2.7 (1685) | 1262 ± 234 | 39.1 ± 0.6 | 1356 ± 240 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.951 / 0.944 | 0.028 / 0.037 | 18.2 % |
-| 3 x 3 \| 2 x 2 | — | 94.1 ± 2.7 (1081) | 1180 ± 211 | 38.2 ± 0.6 | 1234 ± 214 | 7.0 ± 0.2 | 1.2 ± 0.0 | 2.8 ± 0.1 | 0.955 / 0.947 | 0.027 / 0.034 | 16.5 % |
-| 3 x 3 \| 3 x 3 | — | 93.9 ± 2.8 (1023) | 913 ± 177 | 38.2 ± 0.6 | 967 ± 183 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.961 / 0.941 | 0.028 / 0.026 | 14.5 % |
-| 3 x 3 \| TRUTH-ONLY | nan ± 1.8 | 93.5 ± 2.7 (971) | 517 ± 175 | 38.7 ± 0.6 | 569 ± 184 | 7.1 ± 0.2 | 1.3 ± 0.0 | 2.7 ± 0.1 | 0.954 / 0.950 | 0.032 / 0.000 | 15.3 % |
-| 3 x 3 \| A: 2 x 2 + displaced top | nan ± 1.9 | 93.7 ± 2.7 (1061) | 971 ± 191 | 38.3 ± 0.6 | 1005 ± 203 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.8 ± 0.1 | 0.958 / 0.942 | 0.028 / 0.024 | 14.7 % |
-| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | nan ± 1.9 | 93.6 ± 2.6 (1038) | 971 ± 191 | 38.2 ± 0.6 | 1005 ± 203 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.958 / 0.942 | 0.028 / 0.024 | 14.6 % |
-| TRUTH-ONLY \| top-only | — | 94.5 ± 2.8 (887) | 1110 ± 192 | 38.6 ± 0.6 | 1131 ± 192 | 7.3 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.984 / 0.962 | 0.000 / 0.041 | 19.9 % |
-| TRUTH-ONLY \| 2 x 2 | — | 91.1 ± 2.5 (697) | 961 ± 189 | 37.6 ± 0.6 | 1002 ± 190 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.984 / 0.965 | 0.000 / 0.038 | 18.1 % |
-| TRUTH-ONLY \| 3 x 3 | — | 91.9 ± 2.6 (718) | 647 ± 140 | 37.8 ± 0.6 | 688 ± 146 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.984 / 0.956 | 0.000 / 0.026 | 15.2 % |
-| TRUTH-ONLY \| TRUTH-ONLY | nan ± 1.8 | 89.2 ± 2.5 (574) | 320 ± 61 | 37.6 ± 0.6 | 336 ± 65 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.1 | 0.984 / 0.975 | 0.000 / 0.000 | 16.3 % |
-| TRUTH-ONLY \| A: 2 x 2 + displaced top | nan ± 1.9 | 91.2 ± 2.5 (699) | 616 ± 122 | 37.7 ± 0.6 | 658 ± 127 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.984 / 0.959 | 0.000 / 0.023 | 15.6 % |
-| TRUTH-ONLY \| B: 2 x 2 + displaced 2 x 2 | nan ± 1.9 | 90.8 ± 2.5 (678) | 615 ± 118 | 37.6 ± 0.6 | 671 ± 125 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.984 / 0.959 | 0.000 / 0.023 | 15.5 % |
+| seedlessRefit | — | 92.0 ± 2.4 (1477) | 741 ± 132 | 37.3 ± 0.6 | 772 ± 131 | 8.0 ± 0.2 | 1.2 ± 0.0 | 2.6 ± 0.1 |  | |  |
+| top \| top | — | 97.8 ± 2.7 (1747) | 1291 ± 263 | 39.4 ± 0.6 | 1449 ± 261 | 7.3 ± 0.1 | 1.3 ± 0.0 | 2.9 ± 0.1 | 0.965 / 0.950 | 0.036 / 0.043 | 21.4 % |
+| top \| top or second | — | 93.9 ± 2.6 (1101) | 1167 ± 252 | 38.3 ± 0.6 | 1218 ± 252 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.965 / 0.953 | 0.036 / 0.040 | 19.5 % |
+| top \| top or skip | — | 97.5 ± 2.7 (1264) | 932 ± 217 | 39.4 ± 0.5 | 998 ± 230 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.965 / 0.937 | 0.036 / 0.024 | 17.7 % |
+| top \| top, second or skip | — | 95.1 ± 2.6 (1243) | 855 ± 225 | 38.6 ± 0.5 | 914 ± 237 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.965 / 0.941 | 0.036 / 0.026 | 16.7 % |
+| top \| true own clusters | — | 92.2 ± 2.6 (750) | 570 ± 167 | 38.0 ± 0.6 | 642 ± 175 | 7.2 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.965 / 0.967 | 0.036 / 0.000 | 18.2 % |
+| top \| top or second, plus the displaced ranker's top | — | 94.1 ± 2.6 (1101) | 834 ± 227 | 38.5 ± 0.6 | 918 ± 244 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.965 / 0.944 | 0.036 / 0.023 | 17.1 % |
+| top \| top or second, plus the displaced ranker's top or second | — | 93.8 ± 2.5 (1063) | 882 ± 237 | 38.4 ± 0.6 | 946 ± 248 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.965 / 0.944 | 0.036 / 0.023 | 17.0 % |
+| top or second \| top | — | 97.7 ± 2.7 (1991) | 1362 ± 252 | 39.4 ± 0.6 | 1473 ± 256 | 7.3 ± 0.1 | 1.3 ± 0.0 | 2.9 ± 0.1 | 0.965 / 0.944 | 0.036 / 0.039 | 19.6 % |
+| top or second \| top or second | — | 94.3 ± 2.8 (1227) | 1222 ± 245 | 38.5 ± 0.6 | 1244 ± 247 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.966 / 0.947 | 0.035 / 0.036 | 17.8 % |
+| top or second \| top or skip | — | 97.7 ± 2.8 (1404) | 1022 ± 215 | 39.4 ± 0.6 | 1079 ± 221 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.965 / 0.934 | 0.036 / 0.024 | 16.4 % |
+| top or second \| top, second or skip | — | 94.9 ± 2.8 (1284) | 879 ± 215 | 38.7 ± 0.6 | 999 ± 223 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.966 / 0.938 | 0.035 / 0.026 | 15.5 % |
+| top or second \| true own clusters | — | 93.9 ± 2.6 (990) | 595 ± 187 | 38.9 ± 0.6 | 676 ± 201 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.963 / 0.951 | 0.037 / 0.000 | 16.4 % |
+| top or second \| top or second, plus the displaced ranker's top | — | 94.4 ± 2.7 (1286) | 879 ± 233 | 38.7 ± 0.6 | 1000 ± 245 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.966 / 0.940 | 0.035 / 0.023 | 15.7 % |
+| top or second \| top or second, plus the displaced ranker's top or second | — | 94.4 ± 2.7 (1296) | 879 ± 233 | 38.7 ± 0.6 | 1000 ± 245 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.966 / 0.940 | 0.035 / 0.023 | 15.6 % |
+| top or skip \| top | — | 96.0 ± 2.7 (1130) | 1233 ± 233 | 38.7 ± 0.6 | 1272 ± 239 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.948 / 0.953 | 0.021 / 0.038 | 19.1 % |
+| top or skip \| top or second | — | 92.7 ± 2.6 (843) | 1129 ± 212 | 37.9 ± 0.6 | 1198 ± 215 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.951 / 0.956 | 0.020 / 0.036 | 17.3 % |
+| top or skip \| top or skip | — | 95.3 ± 2.7 (888) | 824 ± 180 | 38.6 ± 0.5 | 908 ± 184 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.8 ± 0.1 | 0.957 / 0.945 | 0.023 / 0.025 | 15.8 % |
+| top or skip \| top, second or skip | — | 92.6 ± 2.7 (856) | 806 ± 179 | 37.9 ± 0.5 | 854 ± 187 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.957 / 0.948 | 0.023 / 0.027 | 14.9 % |
+| top or skip \| true own clusters | — | 90.6 ± 2.7 (633) | 516 ± 144 | 37.7 ± 0.6 | 542 ± 153 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.954 / 0.969 | 0.021 / 0.000 | 16.0 % |
+| top or skip \| top or second, plus the displaced ranker's top | — | 92.6 ± 2.6 (823) | 768 ± 184 | 37.9 ± 0.6 | 835 ± 192 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.954 / 0.951 | 0.022 / 0.025 | 15.2 % |
+| top or skip \| top or second, plus the displaced ranker's top or second | — | 92.4 ± 2.6 (819) | 768 ± 184 | 37.8 ± 0.6 | 835 ± 192 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.954 / 0.951 | 0.022 / 0.024 | 15.0 % |
+| top, second or skip \| top | — | 97.3 ± 2.7 (1685) | 1262 ± 234 | 39.1 ± 0.6 | 1356 ± 240 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.951 / 0.944 | 0.028 / 0.037 | 18.2 % |
+| top, second or skip \| top or second | — | 94.1 ± 2.7 (1081) | 1180 ± 211 | 38.2 ± 0.6 | 1234 ± 214 | 7.0 ± 0.2 | 1.2 ± 0.0 | 2.8 ± 0.1 | 0.955 / 0.947 | 0.027 / 0.034 | 16.5 % |
+| top, second or skip \| top or skip | — | 96.5 ± 2.7 (1190) | 1012 ± 195 | 39.1 ± 0.6 | 1122 ± 195 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.959 / 0.936 | 0.029 / 0.025 | 15.4 % |
+| top, second or skip \| top, second or skip | — | 93.9 ± 2.8 (1023) | 913 ± 177 | 38.2 ± 0.6 | 967 ± 183 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.961 / 0.941 | 0.028 / 0.026 | 14.5 % |
+| top, second or skip \| true own clusters | — | 93.5 ± 2.7 (971) | 517 ± 175 | 38.7 ± 0.6 | 569 ± 184 | 7.1 ± 0.2 | 1.3 ± 0.0 | 2.7 ± 0.1 | 0.954 / 0.950 | 0.032 / 0.000 | 15.3 % |
+| top, second or skip \| top or second, plus the displaced ranker's top | — | 93.7 ± 2.7 (1061) | 971 ± 191 | 38.3 ± 0.6 | 1005 ± 203 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.8 ± 0.1 | 0.958 / 0.942 | 0.028 / 0.024 | 14.7 % |
+| top, second or skip \| top or second, plus the displaced ranker's top or second | — | 93.6 ± 2.6 (1038) | 971 ± 191 | 38.2 ± 0.6 | 1005 ± 203 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.958 / 0.942 | 0.028 / 0.024 | 14.6 % |
+| true own clusters \| top | — | 94.5 ± 2.8 (887) | 1110 ± 192 | 38.6 ± 0.6 | 1131 ± 192 | 7.3 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.984 / 0.962 | 0.000 / 0.041 | 19.9 % |
+| true own clusters \| top or second | — | 91.1 ± 2.5 (697) | 961 ± 189 | 37.6 ± 0.6 | 1002 ± 190 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.984 / 0.965 | 0.000 / 0.038 | 18.1 % |
+| true own clusters \| top or skip | — | 94.5 ± 2.8 (766) | 676 ± 162 | 38.4 ± 0.5 | 721 ± 163 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.984 / 0.952 | 0.000 / 0.025 | 16.2 % |
+| true own clusters \| top, second or skip | — | 91.9 ± 2.6 (718) | 647 ± 140 | 37.8 ± 0.6 | 688 ± 146 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.984 / 0.956 | 0.000 / 0.026 | 15.2 % |
+| true own clusters \| true own clusters | — | 89.2 ± 2.5 (574) | 320 ± 61 | 37.6 ± 0.6 | 336 ± 65 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.1 | 0.984 / 0.975 | 0.000 / 0.000 | 16.3 % |
+| true own clusters \| top or second, plus the displaced ranker's top | — | 91.2 ± 2.5 (699) | 616 ± 122 | 37.7 ± 0.6 | 658 ± 127 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.984 / 0.959 | 0.000 / 0.023 | 15.6 % |
+| true own clusters \| top or second, plus the displaced ranker's top or second | — | 90.8 ± 2.5 (678) | 615 ± 118 | 37.6 ± 0.6 | 671 ± 125 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.984 / 0.959 | 0.000 / 0.023 | 15.5 % |
 | today, stored candidates | — | 95.1 ± 2.6 (1243) | 855 ± 225 | 38.6 ± 0.5 | 914 ± 237 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 |  | |  |
-| A as reported earlier | — | 94.4 ± 2.6 (1101) | 823 ± 235 | 38.4 ± 0.6 | 905 ± 251 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 |  | |  |
-| B as reported earlier | — | 93.9 ± 2.5 (1080) | 866 ± 242 | 38.4 ± 0.6 | 927 ± 255 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.8 ± 0.1 |  | |  |
-| chain 4 (t_d 0.3, P_d 30) as reported earlier | — | 99.0 ± 2.7 (1493) | 803 ± 202 | 39.6 ± 0.5 | 846 ± 218 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.9 ± 0.1 |  | |  |
-| chain 4 (t_d 0.3, P_d 30), displaced on the broken-line candidates | — | 98.8 ± 2.6 (1516) | 813 ± 206 | 39.6 ± 0.5 | 875 ± 216 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.9 ± 0.1 |  | |  |
-| top-only \| A: 2 x 2 + displaced top \| price 200 (secondary) | — | 93.8 ± 2.5 (1046) | 858 ± 220 | 38.4 ± 0.6 | 913 ± 230 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 |  | |  |
-| top-only \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | — | 93.7 ± 2.5 (1046) | 883 ± 230 | 38.2 ± 0.6 | 943 ± 237 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.8 ± 0.1 |  | |  |
-| 2 x 2 \| A: 2 x 2 + displaced top \| price 200 (secondary) | — | 93.9 ± 2.7 (1229) | 878 ± 223 | 38.6 ± 0.6 | 1011 ± 232 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 |  | |  |
-| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | — | 94.0 ± 2.7 (1232) | 878 ± 223 | 38.6 ± 0.7 | 1011 ± 232 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 |  | |  |
-| 3 x 3 \| 2 x 2 \| price 200 (secondary) | — | 93.8 ± 2.8 (1066) | 1173 ± 216 | 38.3 ± 0.6 | 1225 ± 222 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.8 ± 0.1 |  | |  |
+| inner top or second, plus the displaced ranker's top: as reported earlier | — | 94.4 ± 2.6 (1101) | 823 ± 235 | 38.4 ± 0.6 | 905 ± 251 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 |  | |  |
+| inner top or second, plus the displaced ranker's top or second: as reported earlier | — | 93.9 ± 2.5 (1080) | 866 ± 242 | 38.4 ± 0.6 | 927 ± 255 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.8 ± 0.1 |  | |  |
+| inner top, plus the displaced ranker's top (t_d 0.3, P_d 30): as reported earlier | — | 99.0 ± 2.7 (1493) | 803 ± 202 | 39.6 ± 0.5 | 846 ± 218 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.9 ± 0.1 |  | |  |
+| inner top, plus the displaced ranker's top (t_d 0.3, P_d 30): displaced on the broken-line candidates | — | 98.8 ± 2.6 (1516) | 813 ± 206 | 39.6 ± 0.5 | 875 ± 216 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.9 ± 0.1 |  | |  |
+| top \| top or second, plus the displaced ranker's top \| price 200 (secondary) | — | 93.8 ± 2.5 (1046) | 858 ± 220 | 38.4 ± 0.6 | 913 ± 230 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 |  | |  |
+| top \| top or second, plus the displaced ranker's top or second \| price 200 (secondary) | — | 93.7 ± 2.5 (1046) | 883 ± 230 | 38.2 ± 0.6 | 943 ± 237 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.8 ± 0.1 |  | |  |
+| top or second \| top or second, plus the displaced ranker's top \| price 200 (secondary) | — | 93.9 ± 2.7 (1229) | 878 ± 223 | 38.6 ± 0.6 | 1011 ± 232 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 |  | |  |
+| top or second \| top or second, plus the displaced ranker's top or second \| price 200 (secondary) | — | 94.0 ± 2.7 (1232) | 878 ± 223 | 38.6 ± 0.7 | 1011 ± 232 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 |  | |  |
+| top or skip \| true own clusters \| price 50 (secondary) | — | 90.9 ± 2.7 (653) | 510 ± 146 | 37.7 ± 0.6 | 540 ± 156 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 |  | |  |
+| top or skip \| top or second, plus the displaced ranker's top \| price 50 (secondary) | — | 92.8 ± 2.5 (834) | 740 ± 170 | 37.9 ± 0.6 | 794 ± 174 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 |  | |  |
+| top or skip \| top or second, plus the displaced ranker's top or second \| price 50 (secondary) | — | 92.6 ± 2.5 (829) | 740 ± 170 | 37.8 ± 0.6 | 794 ± 174 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 |  | |  |
+| top, second or skip \| top or second \| price 200 (secondary) | — | 93.8 ± 2.8 (1066) | 1173 ± 216 | 38.3 ± 0.6 | 1225 ± 222 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.8 ± 0.1 |  | |  |
 
-**Changes against today's cell, H→ττ test, paired errors** (b/c d0 / prompt z0 core / prompt z0 95 % / displaced d0 / prompt d0 / 1/R / φ0 / tan λ)
+**Changes against today's pairing, H→ττ test, paired errors** (b/c d0 / prompt z0 core / prompt z0 95 % / displaced d0 / prompt d0 / 1/R / φ0 / tan λ)
 
-| cell | change |
+| outer option \| inner option | change |
 |---|---|
-| top-only \| top-only | +nan ± 0.0 / +2.7 ± 1.0 / +504 ± 182 / +435 ± 138 / +0.8 ± 0.3 / +0.3 ± 0.1 / +0.03 ± 0.01 / +0.07 ± 0.03 |
-| top-only \| 2 x 2 | +nan ± 0.0 / -1.1 ± 0.6 / -142 ± 136 / +312 ± 114 / -0.3 ± 0.2 / +0.2 ± 0.1 / +0.00 ± 0.01 / -0.02 ± 0.02 |
-| top-only \| TRUTH-ONLY | +nan ± 0.6 / -2.9 ± 1.1 / -493 ± 172 / -286 ± 112 / -0.6 ± 0.3 / +0.2 ± 0.1 / -0.01 ± 0.01 / -0.09 ± 0.02 |
-| top-only \| A: 2 x 2 + displaced top | — / -0.9 ± 0.5 / -143 ± 97 / -21 ± 68 / -0.1 ± 0.2 / +0.0 ± 0.0 / +0.00 ± 0.01 / -0.02 ± 0.02 |
-| top-only \| B: 2 x 2 + displaced 2 x 2 | — / -1.3 ± 0.5 / -181 ± 93 / +27 ± 81 / -0.2 ± 0.2 / +0.0 ± 0.0 / -0.00 ± 0.01 / -0.04 ± 0.02 |
-| 2 x 2 \| top-only | +nan ± 0.0 / +2.6 ± 1.0 / +748 ± 277 / +507 ± 136 / +0.8 ± 0.3 / +0.3 ± 0.1 / +0.03 ± 0.01 / +0.07 ± 0.04 |
-| 2 x 2 \| 2 x 2 | +nan ± 0.0 / -0.7 ± 0.9 / -16 ± 190 / +367 ± 106 / -0.1 ± 0.3 / +0.1 ± 0.1 / +0.00 ± 0.01 / -0.03 ± 0.03 |
-| 2 x 2 \| 3 x 3 | +nan ± 0.0 / -0.2 ± 0.9 / +41 ± 158 / +24 ± 78 / +0.1 ± 0.2 / -0.0 ± 0.0 / +0.00 ± 0.01 / -0.02 ± 0.02 |
-| 2 x 2 \| TRUTH-ONLY | +nan ± 0.6 / -1.2 ± 1.2 / -253 ± 172 / -260 ± 104 / +0.3 ± 0.3 / +0.1 ± 0.1 / +0.01 ± 0.01 / -0.04 ± 0.03 |
-| 2 x 2 \| A: 2 x 2 + displaced top | — / -0.7 ± 0.8 / +43 ± 164 / +24 ± 78 / +0.1 ± 0.2 / +0.0 ± 0.0 / +0.00 ± 0.01 / -0.01 ± 0.03 |
-| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | — / -0.7 ± 0.9 / +52 ± 167 / +24 ± 78 / +0.1 ± 0.3 / -0.0 ± 0.1 / +0.00 ± 0.01 / -0.02 ± 0.03 |
-| 3 x 3 \| top-only | — / +2.2 ± 1.1 / +442 ± 251 / +407 ± 146 / +0.5 ± 0.3 / +0.2 ± 0.1 / +0.02 ± 0.01 / +0.03 ± 0.04 |
-| 3 x 3 \| 2 x 2 | — / -1.0 ± 0.9 / -162 ± 175 / +325 ± 108 / -0.4 ± 0.3 / +0.0 ± 0.1 / -0.01 ± 0.01 / -0.04 ± 0.03 |
-| 3 x 3 \| 3 x 3 | — / -1.2 ± 1.0 / -221 ± 145 / +58 ± 103 / -0.4 ± 0.2 / -0.1 ± 0.0 / -0.01 ± 0.01 / -0.05 ± 0.03 |
-| 3 x 3 \| TRUTH-ONLY | +nan ± 0.6 / -1.5 ± 1.2 / -272 ± 186 / -338 ± 114 / +0.1 ± 0.3 / +0.1 ± 0.1 / +0.00 ± 0.01 / -0.07 ± 0.03 |
-| 3 x 3 \| A: 2 x 2 + displaced top | +nan ± 0.3 / -1.4 ± 0.9 / -182 ± 159 / +116 ± 98 / -0.3 ± 0.3 / -0.1 ± 0.1 / -0.00 ± 0.01 / -0.04 ± 0.03 |
-| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | +nan ± 0.3 / -1.5 ± 1.0 / -205 ± 159 / +116 ± 98 / -0.4 ± 0.3 / -0.1 ± 0.1 / -0.01 ± 0.01 / -0.05 ± 0.03 |
-| TRUTH-ONLY \| top-only | — / -0.6 ± 1.2 / -356 ± 179 / +255 ± 177 / +0.0 ± 0.3 / +0.3 ± 0.1 / +0.01 ± 0.01 / -0.01 ± 0.03 |
-| TRUTH-ONLY \| 2 x 2 | — / -3.9 ± 0.8 / -546 ± 180 / +105 ± 167 / -1.0 ± 0.2 / +0.1 ± 0.1 / -0.02 ± 0.01 / -0.12 ± 0.03 |
-| TRUTH-ONLY \| 3 x 3 | — / -3.2 ± 0.8 / -525 ± 178 / -208 ± 150 / -0.8 ± 0.2 / -0.1 ± 0.0 / -0.02 ± 0.01 / -0.10 ± 0.02 |
-| TRUTH-ONLY \| TRUTH-ONLY | +nan ± 0.6 / -5.8 ± 1.3 / -669 ± 194 / -535 ± 184 / -1.0 ± 0.3 / +0.1 ± 0.0 / -0.02 ± 0.01 / -0.16 ± 0.03 |
-| TRUTH-ONLY \| A: 2 x 2 + displaced top | +nan ± 0.3 / -3.9 ± 0.9 / -544 ± 183 / -239 ± 154 / -0.9 ± 0.2 / -0.0 ± 0.0 / -0.02 ± 0.01 / -0.13 ± 0.03 |
-| TRUTH-ONLY \| B: 2 x 2 + displaced 2 x 2 | +nan ± 0.3 / -4.3 ± 0.9 / -566 ± 184 / -240 ± 153 / -1.0 ± 0.2 / -0.0 ± 0.0 / -0.02 ± 0.01 / -0.13 ± 0.03 |
-| today, stored candidates | +nan ± 0.0 / -0.0 ± 0.0 / +0 ± 0 / +0 ± 0 / +0.0 ± 0.0 / -0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.00 |
-| A as reported earlier | — / -0.7 ± 0.5 / -143 ± 100 / -32 ± 69 / -0.2 ± 0.2 / +0.0 ± 0.0 / -0.00 ± 0.00 / -0.00 ± 0.02 |
-| B as reported earlier | — / -1.1 ± 0.5 / -163 ± 94 / +11 ± 81 / -0.2 ± 0.2 / +0.0 ± 0.0 / -0.00 ± 0.01 / -0.01 ± 0.02 |
-| chain 4 (t_d 0.3, P_d 30) as reported earlier | — / +4.0 ± 1.2 / +249 ± 128 / -52 ± 95 / +1.0 ± 0.2 / +0.1 ± 0.0 / +0.01 ± 0.01 / +0.07 ± 0.03 |
-| chain 4 (t_d 0.3, P_d 30), displaced on the broken-line candidates | — / +3.8 ± 1.2 / +273 ± 129 / -42 ± 96 / +1.0 ± 0.2 / +0.1 ± 0.0 / +0.02 ± 0.01 / +0.06 ± 0.03 |
-| top-only \| A: 2 x 2 + displaced top \| price 200 (secondary) | — / -1.2 ± 0.5 / -198 ± 98 / +3 ± 60 / -0.2 ± 0.2 / +0.1 ± 0.0 / -0.00 ± 0.01 / -0.03 ± 0.02 |
-| top-only \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | — / -1.3 ± 0.6 / -198 ± 96 / +28 ± 76 / -0.4 ± 0.2 / +0.0 ± 0.0 / -0.00 ± 0.01 / -0.04 ± 0.02 |
-| 2 x 2 \| A: 2 x 2 + displaced top \| price 200 (secondary) | — / -1.1 ± 0.8 / -14 ± 151 / +23 ± 77 / -0.0 ± 0.3 / +0.0 ± 0.0 / +0.00 ± 0.01 / -0.02 ± 0.03 |
-| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | — / -1.1 ± 0.9 / -12 ± 153 / +23 ± 77 / -0.0 ± 0.3 / +0.0 ± 0.1 / +0.00 ± 0.01 / -0.03 ± 0.03 |
-| 3 x 3 \| 2 x 2 \| price 200 (secondary) | — / -1.3 ± 0.9 / -177 ± 170 / +318 ± 107 / -0.3 ± 0.3 / +0.1 ± 0.1 / -0.01 ± 0.01 / -0.04 ± 0.03 |
+| top \| top | — / +2.7 ± 1.0 / +504 ± 182 / +435 ± 138 / +0.8 ± 0.3 / +0.3 ± 0.1 / +0.03 ± 0.01 / +0.07 ± 0.03 |
+| top \| top or second | — / -1.1 ± 0.6 / -142 ± 136 / +312 ± 114 / -0.3 ± 0.2 / +0.2 ± 0.1 / +0.00 ± 0.01 / -0.02 ± 0.02 |
+| top \| top or skip | — / +2.5 ± 0.9 / +21 ± 74 / +76 ± 60 / +0.8 ± 0.3 / +0.0 ± 0.0 / +0.01 ± 0.01 / +0.03 ± 0.03 |
+| top \| true own clusters | — / -2.9 ± 1.1 / -493 ± 172 / -286 ± 112 / -0.6 ± 0.3 / +0.2 ± 0.1 / -0.01 ± 0.01 / -0.09 ± 0.02 |
+| top \| top or second, plus the displaced ranker's top | — / -0.9 ± 0.5 / -143 ± 97 / -21 ± 68 / -0.1 ± 0.2 / +0.0 ± 0.0 / +0.00 ± 0.01 / -0.02 ± 0.02 |
+| top \| top or second, plus the displaced ranker's top or second | — / -1.3 ± 0.5 / -181 ± 93 / +27 ± 81 / -0.2 ± 0.2 / +0.0 ± 0.0 / -0.00 ± 0.01 / -0.04 ± 0.02 |
+| top or second \| top | — / +2.6 ± 1.0 / +748 ± 277 / +507 ± 136 / +0.8 ± 0.3 / +0.3 ± 0.1 / +0.03 ± 0.01 / +0.07 ± 0.04 |
+| top or second \| top or second | — / -0.7 ± 0.9 / -16 ± 190 / +367 ± 106 / -0.1 ± 0.3 / +0.1 ± 0.1 / +0.00 ± 0.01 / -0.03 ± 0.03 |
+| top or second \| top or skip | — / +2.6 ± 0.9 / +161 ± 193 / +167 ± 91 / +0.8 ± 0.3 / +0.1 ± 0.1 / +0.02 ± 0.01 / +0.02 ± 0.03 |
+| top or second \| top, second or skip | — / -0.2 ± 0.9 / +41 ± 158 / +24 ± 78 / +0.1 ± 0.2 / -0.0 ± 0.0 / +0.00 ± 0.01 / -0.02 ± 0.02 |
+| top or second \| true own clusters | — / -1.2 ± 1.2 / -253 ± 172 / -260 ± 104 / +0.3 ± 0.3 / +0.1 ± 0.1 / +0.01 ± 0.01 / -0.04 ± 0.03 |
+| top or second \| top or second, plus the displaced ranker's top | — / -0.7 ± 0.8 / +43 ± 164 / +24 ± 78 / +0.1 ± 0.2 / +0.0 ± 0.0 / +0.00 ± 0.01 / -0.01 ± 0.03 |
+| top or second \| top or second, plus the displaced ranker's top or second | — / -0.7 ± 0.9 / +52 ± 167 / +24 ± 78 / +0.1 ± 0.3 / -0.0 ± 0.1 / +0.00 ± 0.01 / -0.02 ± 0.03 |
+| top or skip \| top | — / +0.9 ± 1.1 / -114 ± 135 / +378 ± 151 / +0.1 ± 0.3 / +0.2 ± 0.1 / +0.01 ± 0.01 / +0.01 ± 0.04 |
+| top or skip \| top or second | — / -2.4 ± 0.7 / -400 ± 136 / +274 ± 117 / -0.7 ± 0.2 / +0.1 ± 0.0 / -0.01 ± 0.01 / -0.06 ± 0.02 |
+| top or skip \| top or skip | — / +0.2 ± 0.9 / -355 ± 139 / -31 ± 105 / -0.0 ± 0.3 / -0.0 ± 0.0 / -0.00 ± 0.01 / -0.03 ± 0.03 |
+| top or skip \| top, second or skip | — / -2.5 ± 0.6 / -387 ± 129 / -49 ± 89 / -0.7 ± 0.2 / -0.1 ± 0.0 / -0.01 ± 0.01 / -0.08 ± 0.02 |
+| top or skip \| true own clusters | — / -4.5 ± 1.3 / -610 ± 184 / -339 ± 127 / -0.9 ± 0.3 / +0.0 ± 0.1 / -0.02 ± 0.01 / -0.14 ± 0.03 |
+| top or skip \| top or second, plus the displaced ranker's top | — / -2.5 ± 0.7 / -421 ± 140 / -87 ± 87 / -0.7 ± 0.2 / -0.1 ± 0.0 / -0.01 ± 0.01 / -0.09 ± 0.02 |
+| top or skip \| top or second, plus the displaced ranker's top or second | — / -2.7 ± 0.7 / -424 ± 143 / -87 ± 87 / -0.8 ± 0.2 / -0.1 ± 0.0 / -0.02 ± 0.01 / -0.10 ± 0.02 |
+| top, second or skip \| top | — / +2.2 ± 1.1 / +442 ± 251 / +407 ± 146 / +0.5 ± 0.3 / +0.2 ± 0.1 / +0.02 ± 0.01 / +0.03 ± 0.04 |
+| top, second or skip \| top or second | — / -1.0 ± 0.9 / -162 ± 175 / +325 ± 108 / -0.4 ± 0.3 / +0.0 ± 0.1 / -0.01 ± 0.01 / -0.04 ± 0.03 |
+| top, second or skip \| top or skip | — / +1.4 ± 1.0 / -54 ± 160 / +157 ± 113 / +0.5 ± 0.3 / -0.0 ± 0.1 / +0.00 ± 0.01 / -0.01 ± 0.03 |
+| top, second or skip \| top, second or skip | — / -1.2 ± 1.0 / -221 ± 145 / +58 ± 103 / -0.4 ± 0.2 / -0.1 ± 0.0 / -0.01 ± 0.01 / -0.05 ± 0.03 |
+| top, second or skip \| true own clusters | — / -1.5 ± 1.2 / -272 ± 186 / -338 ± 114 / +0.1 ± 0.3 / +0.1 ± 0.1 / +0.00 ± 0.01 / -0.07 ± 0.03 |
+| top, second or skip \| top or second, plus the displaced ranker's top | — / -1.4 ± 0.9 / -182 ± 159 / +116 ± 98 / -0.3 ± 0.3 / -0.1 ± 0.1 / -0.00 ± 0.01 / -0.04 ± 0.03 |
+| top, second or skip \| top or second, plus the displaced ranker's top or second | — / -1.5 ± 1.0 / -205 ± 159 / +116 ± 98 / -0.4 ± 0.3 / -0.1 ± 0.1 / -0.01 ± 0.01 / -0.05 ± 0.03 |
+| true own clusters \| top | — / -0.6 ± 1.2 / -356 ± 179 / +255 ± 177 / +0.0 ± 0.3 / +0.3 ± 0.1 / +0.01 ± 0.01 / -0.01 ± 0.03 |
+| true own clusters \| top or second | — / -3.9 ± 0.8 / -546 ± 180 / +105 ± 167 / -1.0 ± 0.2 / +0.1 ± 0.1 / -0.02 ± 0.01 / -0.12 ± 0.03 |
+| true own clusters \| top or skip | — / -0.5 ± 1.0 / -478 ± 179 / -179 ± 152 / -0.2 ± 0.2 / +0.0 ± 0.0 / -0.01 ± 0.01 / -0.06 ± 0.03 |
+| true own clusters \| top, second or skip | — / -3.2 ± 0.8 / -525 ± 178 / -208 ± 150 / -0.8 ± 0.2 / -0.1 ± 0.0 / -0.02 ± 0.01 / -0.10 ± 0.02 |
+| true own clusters \| true own clusters | — / -5.8 ± 1.3 / -669 ± 194 / -535 ± 184 / -1.0 ± 0.3 / +0.1 ± 0.0 / -0.02 ± 0.01 / -0.16 ± 0.03 |
+| true own clusters \| top or second, plus the displaced ranker's top | — / -3.9 ± 0.9 / -544 ± 183 / -239 ± 154 / -0.9 ± 0.2 / -0.0 ± 0.0 / -0.02 ± 0.01 / -0.13 ± 0.03 |
+| true own clusters \| top or second, plus the displaced ranker's top or second | — / -4.3 ± 0.9 / -566 ± 184 / -240 ± 153 / -1.0 ± 0.2 / -0.0 ± 0.0 / -0.02 ± 0.01 / -0.13 ± 0.03 |
+| today, stored candidates | — / -0.0 ± 0.0 / +0 ± 0 / +0 ± 0 / +0.0 ± 0.0 / -0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.00 |
+| inner top or second, plus the displaced ranker's top: as reported earlier | — / -0.7 ± 0.5 / -143 ± 100 / -32 ± 69 / -0.2 ± 0.2 / +0.0 ± 0.0 / -0.00 ± 0.00 / -0.00 ± 0.02 |
+| inner top or second, plus the displaced ranker's top or second: as reported earlier | — / -1.1 ± 0.5 / -163 ± 94 / +11 ± 81 / -0.2 ± 0.2 / +0.0 ± 0.0 / -0.00 ± 0.01 / -0.01 ± 0.02 |
+| inner top, plus the displaced ranker's top (t_d 0.3, P_d 30): as reported earlier | — / +4.0 ± 1.2 / +249 ± 128 / -52 ± 95 / +1.0 ± 0.2 / +0.1 ± 0.0 / +0.01 ± 0.01 / +0.07 ± 0.03 |
+| inner top, plus the displaced ranker's top (t_d 0.3, P_d 30): displaced on the broken-line candidates | — / +3.8 ± 1.2 / +273 ± 129 / -42 ± 96 / +1.0 ± 0.2 / +0.1 ± 0.0 / +0.02 ± 0.01 / +0.06 ± 0.03 |
+| top \| top or second, plus the displaced ranker's top \| price 200 (secondary) | — / -1.2 ± 0.5 / -198 ± 98 / +3 ± 60 / -0.2 ± 0.2 / +0.1 ± 0.0 / -0.00 ± 0.01 / -0.03 ± 0.02 |
+| top \| top or second, plus the displaced ranker's top or second \| price 200 (secondary) | — / -1.3 ± 0.6 / -198 ± 96 / +28 ± 76 / -0.4 ± 0.2 / +0.0 ± 0.0 / -0.00 ± 0.01 / -0.04 ± 0.02 |
+| top or second \| top or second, plus the displaced ranker's top \| price 200 (secondary) | — / -1.1 ± 0.8 / -14 ± 151 / +23 ± 77 / -0.0 ± 0.3 / +0.0 ± 0.0 / +0.00 ± 0.01 / -0.02 ± 0.03 |
+| top or second \| top or second, plus the displaced ranker's top or second \| price 200 (secondary) | — / -1.1 ± 0.9 / -12 ± 153 / +23 ± 77 / -0.0 ± 0.3 / +0.0 ± 0.1 / +0.00 ± 0.01 / -0.03 ± 0.03 |
+| top or skip \| true own clusters \| price 50 (secondary) | — / -4.2 ± 1.3 / -590 ± 184 / -345 ± 127 / -0.9 ± 0.3 / -0.0 ± 0.1 / -0.03 ± 0.01 / -0.14 ± 0.03 |
+| top or skip \| top or second, plus the displaced ranker's top \| price 50 (secondary) | — / -2.3 ± 0.8 / -409 ± 140 / -115 ± 101 / -0.7 ± 0.2 / -0.1 ± 0.0 / -0.02 ± 0.01 / -0.10 ± 0.03 |
+| top or skip \| top or second, plus the displaced ranker's top or second \| price 50 (secondary) | — / -2.4 ± 0.8 / -414 ± 145 / -115 ± 101 / -0.8 ± 0.2 / -0.1 ± 0.0 / -0.02 ± 0.01 / -0.11 ± 0.03 |
+| top, second or skip \| top or second \| price 200 (secondary) | — / -1.3 ± 0.9 / -177 ± 170 / +318 ± 107 / -0.3 ± 0.3 / +0.1 ± 0.1 / -0.01 ± 0.01 / -0.04 ± 0.03 |
 
-**All cells, combined test** (core ± error, µm; 1/R in 1e-5 /cm, φ0 in mrad, tan λ in 1e-3; prompt tracks for 1/R, φ0, tan λ)
+**All pairings, combined test** (core ± error, µm; 1/R in 1e-5 /cm, φ0 in mrad, tan λ in 1e-3; prompt tracks for 1/R, φ0, tan λ)
 
-| cell (outer \| inner) | b/c d0 | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced not b/c d0 | 1/R | φ0 | tan λ | own kept outer / inner | kept not own outer / inner | χ² tail |
+| outer option \| inner option | b/c d0 | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced not b/c d0 | 1/R | φ0 | tan λ | own kept outer / inner | kept not own outer / inner | χ² tail |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | seedlessRefit | 19.8 ± 0.8 | 89.8 ± 1.1 (1492) | 418 ± 54 | 36.4 ± 0.2 | 1040 ± 72 | 8.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
-| top-only \| top-only | 23.6 ± 1.3 | 94.7 ± 1.2 (1675) | 866 ± 72 | 39.0 ± 0.3 | 1899 ± 125 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.0 | 0.964 / 0.947 | 0.039 / 0.044 | 21.7 % |
-| top-only \| 2 x 2 | 22.6 ± 1.2 | 91.9 ± 1.2 (1153) | 836 ± 68 | 38.1 ± 0.3 | 1701 ± 115 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.950 | 0.039 / 0.042 | 19.9 % |
-| top-only \| 3 x 3 | 21.9 ± 1.0 | 92.1 ± 1.2 (1194) | 554 ± 54 | 38.2 ± 0.3 | 1372 ± 106 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.940 | 0.039 / 0.026 | 17.3 % |
-| top-only \| TRUTH-ONLY | 20.8 ± 0.8 | 89.5 ± 1.1 (736) | 343 ± 31 | 37.5 ± 0.3 | 939 ± 104 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.964 / 0.965 | 0.039 / 0.000 | 18.6 % |
-| top-only \| A: 2 x 2 + displaced top | 22.4 ± 1.1 | 92.0 ± 1.1 (1163) | 557 ± 51 | 38.1 ± 0.3 | 1324 ± 108 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.941 | 0.039 / 0.024 | 17.5 % |
-| top-only \| B: 2 x 2 + displaced 2 x 2 | 22.4 ± 1.1 | 92.1 ± 1.1 (1160) | 557 ± 51 | 38.2 ± 0.3 | 1331 ± 111 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.941 | 0.039 / 0.024 | 17.3 % |
-| 2 x 2 \| top-only | 23.5 ± 1.3 | 95.1 ± 1.2 (1961) | 894 ± 83 | 39.2 ± 0.3 | 1955 ± 122 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.0 | 0.962 / 0.940 | 0.040 / 0.039 | 19.9 % |
-| 2 x 2 \| 2 x 2 | 22.3 ± 1.1 | 92.4 ± 1.1 (1409) | 860 ± 75 | 38.3 ± 0.3 | 1822 ± 112 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.963 / 0.943 | 0.040 / 0.038 | 18.3 % |
-| 2 x 2 \| 3 x 3 | 21.4 ± 0.9 | 92.7 ± 1.2 (1369) | 589 ± 59 | 38.3 ± 0.3 | 1452 ± 106 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.963 / 0.935 | 0.040 / 0.026 | 16.1 % |
-| 2 x 2 \| TRUTH-ONLY | 20.5 ± 0.8 | 90.8 ± 1.1 (945) | 354 ± 34 | 38.1 ± 0.3 | 988 ± 105 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.961 / 0.951 | 0.041 / 0.000 | 16.9 % |
-| 2 x 2 \| A: 2 x 2 + displaced top | 21.9 ± 0.9 | 92.6 ± 1.1 (1389) | 601 ± 60 | 38.3 ± 0.3 | 1412 ± 109 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.936 | 0.040 / 0.024 | 16.2 % |
-| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | 21.8 ± 0.9 | 92.7 ± 1.1 (1382) | 594 ± 60 | 38.3 ± 0.3 | 1420 ± 110 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.963 / 0.936 | 0.040 / 0.024 | 16.0 % |
-| 3 x 3 \| top-only | 23.0 ± 1.2 | 94.2 ± 1.2 (1769) | 826 ± 80 | 38.8 ± 0.3 | 1783 ± 104 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.949 / 0.940 | 0.032 / 0.037 | 18.3 % |
-| 3 x 3 \| 2 x 2 | 21.8 ± 1.0 | 91.6 ± 1.2 (1251) | 783 ± 71 | 37.9 ± 0.3 | 1636 ± 107 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.951 / 0.942 | 0.032 / 0.035 | 16.7 % |
-| 3 x 3 \| 3 x 3 | 21.0 ± 0.9 | 91.3 ± 1.2 (1100) | 575 ± 54 | 37.9 ± 0.3 | 1389 ± 100 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.956 / 0.938 | 0.032 / 0.026 | 14.9 % |
-| 3 x 3 \| TRUTH-ONLY | 20.0 ± 0.8 | 90.4 ± 1.1 (919) | 329 ± 31 | 37.9 ± 0.3 | 953 ± 96 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.953 / 0.949 | 0.035 / 0.000 | 15.7 % |
-| 3 x 3 \| A: 2 x 2 + displaced top | 21.5 ± 0.9 | 91.7 ± 1.1 (1142) | 587 ± 54 | 37.9 ± 0.3 | 1351 ± 103 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.954 / 0.938 | 0.032 / 0.025 | 14.9 % |
-| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | 21.3 ± 0.9 | 91.7 ± 1.1 (1122) | 588 ± 55 | 37.9 ± 0.3 | 1358 ± 103 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.954 / 0.938 | 0.032 / 0.025 | 14.8 % |
-| TRUTH-ONLY \| top-only | 21.7 ± 1.1 | 91.5 ± 1.1 (882) | 626 ± 60 | 38.1 ± 0.3 | 1394 ± 106 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.982 / 0.961 | 0.000 / 0.042 | 20.0 % |
-| TRUTH-ONLY \| 2 x 2 | 21.0 ± 0.9 | 88.7 ± 1.1 (697) | 553 ± 49 | 37.2 ± 0.3 | 1217 ± 93 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.982 / 0.964 | 0.000 / 0.039 | 18.1 % |
-| TRUTH-ONLY \| 3 x 3 | 20.2 ± 0.8 | 88.8 ± 1.1 (685) | 363 ± 33 | 37.2 ± 0.3 | 876 ± 76 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.982 / 0.956 | 0.000 / 0.027 | 15.5 % |
-| TRUTH-ONLY \| TRUTH-ONLY | 19.5 ± 0.6 | 86.7 ± 1.0 (572) | 241 ± 18 | 36.7 ± 0.3 | 534 ± 48 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.982 / 0.975 | 0.000 / 0.000 | 16.5 % |
-| TRUTH-ONLY \| A: 2 x 2 + displaced top | 20.8 ± 0.9 | 88.7 ± 1.1 (680) | 352 ± 31 | 37.1 ± 0.3 | 856 ± 67 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.982 / 0.957 | 0.000 / 0.025 | 15.7 % |
-| TRUTH-ONLY \| B: 2 x 2 + displaced 2 x 2 | 20.7 ± 0.8 | 88.9 ± 1.1 (680) | 352 ± 31 | 37.1 ± 0.3 | 858 ± 68 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.982 / 0.957 | 0.000 / 0.024 | 15.6 % |
+| top \| top | 23.6 ± 1.3 | 94.7 ± 1.2 (1675) | 866 ± 72 | 39.0 ± 0.3 | 1899 ± 125 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.0 | 0.964 / 0.947 | 0.039 / 0.044 | 21.7 % |
+| top \| top or second | 22.6 ± 1.2 | 91.9 ± 1.2 (1153) | 836 ± 68 | 38.1 ± 0.3 | 1701 ± 115 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.950 | 0.039 / 0.042 | 19.9 % |
+| top \| top or skip | 22.9 ± 1.1 | 93.6 ± 1.1 (1205) | 563 ± 56 | 38.9 ± 0.3 | 1363 ± 112 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.936 | 0.039 / 0.024 | 18.2 % |
+| top \| top, second or skip | 21.9 ± 1.0 | 92.1 ± 1.2 (1194) | 554 ± 54 | 38.2 ± 0.3 | 1372 ± 106 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.940 | 0.039 / 0.026 | 17.3 % |
+| top \| true own clusters | 20.8 ± 0.8 | 89.5 ± 1.1 (736) | 343 ± 31 | 37.5 ± 0.3 | 939 ± 104 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.964 / 0.965 | 0.039 / 0.000 | 18.6 % |
+| top \| top or second, plus the displaced ranker's top | 22.4 ± 1.1 | 92.0 ± 1.1 (1163) | 557 ± 51 | 38.1 ± 0.3 | 1324 ± 108 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.941 | 0.039 / 0.024 | 17.5 % |
+| top \| top or second, plus the displaced ranker's top or second | 22.4 ± 1.1 | 92.1 ± 1.1 (1160) | 557 ± 51 | 38.2 ± 0.3 | 1331 ± 111 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.941 | 0.039 / 0.024 | 17.3 % |
+| top or second \| top | 23.5 ± 1.3 | 95.1 ± 1.2 (1961) | 894 ± 83 | 39.2 ± 0.3 | 1955 ± 122 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.0 | 0.962 / 0.940 | 0.040 / 0.039 | 19.9 % |
+| top or second \| top or second | 22.3 ± 1.1 | 92.4 ± 1.1 (1409) | 860 ± 75 | 38.3 ± 0.3 | 1822 ± 112 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.963 / 0.943 | 0.040 / 0.038 | 18.3 % |
+| top or second \| top or skip | 22.4 ± 1.1 | 94.3 ± 1.2 (1407) | 590 ± 63 | 38.9 ± 0.3 | 1456 ± 116 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.931 | 0.040 / 0.024 | 16.9 % |
+| top or second \| top, second or skip | 21.4 ± 0.9 | 92.7 ± 1.2 (1369) | 589 ± 59 | 38.3 ± 0.3 | 1452 ± 106 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.963 / 0.935 | 0.040 / 0.026 | 16.1 % |
+| top or second \| true own clusters | 20.5 ± 0.8 | 90.8 ± 1.1 (945) | 354 ± 34 | 38.1 ± 0.3 | 988 ± 105 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.961 / 0.951 | 0.041 / 0.000 | 16.9 % |
+| top or second \| top or second, plus the displaced ranker's top | 21.9 ± 0.9 | 92.6 ± 1.1 (1389) | 601 ± 60 | 38.3 ± 0.3 | 1412 ± 109 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.936 | 0.040 / 0.024 | 16.2 % |
+| top or second \| top or second, plus the displaced ranker's top or second | 21.8 ± 0.9 | 92.7 ± 1.1 (1382) | 594 ± 60 | 38.3 ± 0.3 | 1420 ± 110 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.963 / 0.936 | 0.040 / 0.024 | 16.0 % |
+| top or skip \| top | 22.5 ± 1.1 | 92.5 ± 1.1 (1137) | 755 ± 69 | 38.4 ± 0.3 | 1681 ± 102 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.947 / 0.950 | 0.023 / 0.039 | 19.2 % |
+| top or skip \| top or second | 21.1 ± 1.0 | 89.9 ± 1.1 (862) | 712 ± 68 | 37.5 ± 0.3 | 1523 ± 102 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.949 / 0.953 | 0.023 / 0.037 | 17.4 % |
+| top or skip \| top or skip | 21.4 ± 1.0 | 91.4 ± 1.1 (840) | 503 ± 47 | 38.1 ± 0.3 | 1258 ± 98 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.954 / 0.943 | 0.025 / 0.026 | 16.2 % |
+| top or skip \| top, second or skip | 20.8 ± 0.8 | 89.7 ± 1.1 (825) | 499 ± 45 | 37.5 ± 0.3 | 1230 ± 95 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.955 / 0.947 | 0.025 / 0.027 | 15.3 % |
+| top or skip \| true own clusters | 19.8 ± 0.7 | 87.7 ± 1.0 (646) | 306 ± 29 | 37.0 ± 0.3 | 850 ± 92 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.953 / 0.967 | 0.024 / 0.000 | 16.4 % |
+| top or skip \| top or second, plus the displaced ranker's top | 21.2 ± 0.9 | 90.0 ± 1.1 (831) | 502 ± 44 | 37.4 ± 0.3 | 1207 ± 98 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.953 / 0.948 | 0.024 / 0.025 | 15.4 % |
+| top or skip \| top or second, plus the displaced ranker's top or second | 21.1 ± 0.9 | 90.1 ± 1.1 (827) | 505 ± 45 | 37.5 ± 0.3 | 1218 ± 98 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.953 / 0.948 | 0.024 / 0.025 | 15.2 % |
+| top, second or skip \| top | 23.0 ± 1.2 | 94.2 ± 1.2 (1769) | 826 ± 80 | 38.8 ± 0.3 | 1783 ± 104 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.949 / 0.940 | 0.032 / 0.037 | 18.3 % |
+| top, second or skip \| top or second | 21.8 ± 1.0 | 91.6 ± 1.2 (1251) | 783 ± 71 | 37.9 ± 0.3 | 1636 ± 107 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.951 / 0.942 | 0.032 / 0.035 | 16.7 % |
+| top, second or skip \| top or skip | 21.9 ± 1.1 | 93.1 ± 1.1 (1158) | 560 ± 57 | 38.5 ± 0.3 | 1398 ± 109 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.956 / 0.934 | 0.033 / 0.025 | 15.7 % |
+| top, second or skip \| top, second or skip | 21.0 ± 0.9 | 91.3 ± 1.2 (1100) | 575 ± 54 | 37.9 ± 0.3 | 1389 ± 100 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.956 / 0.938 | 0.032 / 0.026 | 14.9 % |
+| top, second or skip \| true own clusters | 20.0 ± 0.8 | 90.4 ± 1.1 (919) | 329 ± 31 | 37.9 ± 0.3 | 953 ± 96 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.953 / 0.949 | 0.035 / 0.000 | 15.7 % |
+| top, second or skip \| top or second, plus the displaced ranker's top | 21.5 ± 0.9 | 91.7 ± 1.1 (1142) | 587 ± 54 | 37.9 ± 0.3 | 1351 ± 103 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.954 / 0.938 | 0.032 / 0.025 | 14.9 % |
+| top, second or skip \| top or second, plus the displaced ranker's top or second | 21.3 ± 0.9 | 91.7 ± 1.1 (1122) | 588 ± 55 | 37.9 ± 0.3 | 1358 ± 103 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.954 / 0.938 | 0.032 / 0.025 | 14.8 % |
+| true own clusters \| top | 21.7 ± 1.1 | 91.5 ± 1.1 (882) | 626 ± 60 | 38.1 ± 0.3 | 1394 ± 106 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.982 / 0.961 | 0.000 / 0.042 | 20.0 % |
+| true own clusters \| top or second | 21.0 ± 0.9 | 88.7 ± 1.1 (697) | 553 ± 49 | 37.2 ± 0.3 | 1217 ± 93 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.982 / 0.964 | 0.000 / 0.039 | 18.1 % |
+| true own clusters \| top or skip | 21.0 ± 0.9 | 90.5 ± 1.1 (707) | 371 ± 35 | 37.7 ± 0.3 | 938 ± 81 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.982 / 0.952 | 0.000 / 0.026 | 16.4 % |
+| true own clusters \| top, second or skip | 20.2 ± 0.8 | 88.8 ± 1.1 (685) | 363 ± 33 | 37.2 ± 0.3 | 876 ± 76 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.982 / 0.956 | 0.000 / 0.027 | 15.5 % |
+| true own clusters \| true own clusters | 19.5 ± 0.6 | 86.7 ± 1.0 (572) | 241 ± 18 | 36.7 ± 0.3 | 534 ± 48 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.982 / 0.975 | 0.000 / 0.000 | 16.5 % |
+| true own clusters \| top or second, plus the displaced ranker's top | 20.8 ± 0.9 | 88.7 ± 1.1 (680) | 352 ± 31 | 37.1 ± 0.3 | 856 ± 67 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.982 / 0.957 | 0.000 / 0.025 | 15.7 % |
+| true own clusters \| top or second, plus the displaced ranker's top or second | 20.7 ± 0.8 | 88.9 ± 1.1 (680) | 352 ± 31 | 37.1 ± 0.3 | 858 ± 68 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.982 / 0.957 | 0.000 / 0.024 | 15.6 % |
 | today, stored candidates | 21.9 ± 1.0 | 92.1 ± 1.2 (1194) | 554 ± 54 | 38.2 ± 0.3 | 1372 ± 106 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
-| A as reported earlier | 22.3 ± 1.2 | 92.0 ± 1.1 (1155) | 560 ± 52 | 38.1 ± 0.3 | 1317 ± 113 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
-| B as reported earlier | 22.2 ± 1.2 | 92.1 ± 1.1 (1142) | 558 ± 51 | 38.1 ± 0.3 | 1324 ± 114 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
-| chain 4 (t_d 0.3, P_d 30) as reported earlier | 23.6 ± 1.2 | 94.9 ± 1.2 (1568) | 543 ± 49 | 39.1 ± 0.3 | 1259 ± 103 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
-| chain 4 (t_d 0.3, P_d 30), displaced on the broken-line candidates | 23.7 ± 1.2 | 95.0 ± 1.2 (1649) | 537 ± 51 | 39.2 ± 0.3 | 1268 ± 103 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
-| top-only \| A: 2 x 2 + displaced top \| price 200 (secondary) | 22.4 ± 1.2 | 91.8 ± 1.1 (1112) | 588 ± 58 | 38.1 ± 0.3 | 1357 ± 113 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
-| top-only \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | 22.4 ± 1.2 | 92.0 ± 1.1 (1105) | 588 ± 59 | 38.1 ± 0.3 | 1358 ± 115 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
-| 2 x 2 \| A: 2 x 2 + displaced top \| price 200 (secondary) | 22.0 ± 0.9 | 92.3 ± 1.1 (1309) | 656 ± 68 | 38.2 ± 0.3 | 1482 ± 115 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
-| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | 22.0 ± 0.9 | 92.4 ± 1.1 (1296) | 655 ± 68 | 38.3 ± 0.3 | 1486 ± 116 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
-| 3 x 3 \| 2 x 2 \| price 200 (secondary) | 21.9 ± 1.0 | 91.6 ± 1.2 (1225) | 791 ± 70 | 38.0 ± 0.3 | 1643 ± 108 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| inner top or second, plus the displaced ranker's top: as reported earlier | 22.3 ± 1.2 | 92.0 ± 1.1 (1155) | 560 ± 52 | 38.1 ± 0.3 | 1317 ± 113 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| inner top or second, plus the displaced ranker's top or second: as reported earlier | 22.2 ± 1.2 | 92.1 ± 1.1 (1142) | 558 ± 51 | 38.1 ± 0.3 | 1324 ± 114 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| inner top, plus the displaced ranker's top (t_d 0.3, P_d 30): as reported earlier | 23.6 ± 1.2 | 94.9 ± 1.2 (1568) | 543 ± 49 | 39.1 ± 0.3 | 1259 ± 103 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| inner top, plus the displaced ranker's top (t_d 0.3, P_d 30): displaced on the broken-line candidates | 23.7 ± 1.2 | 95.0 ± 1.2 (1649) | 537 ± 51 | 39.2 ± 0.3 | 1268 ± 103 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| top \| top or second, plus the displaced ranker's top \| price 200 (secondary) | 22.4 ± 1.2 | 91.8 ± 1.1 (1112) | 588 ± 58 | 38.1 ± 0.3 | 1357 ± 113 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| top \| top or second, plus the displaced ranker's top or second \| price 200 (secondary) | 22.4 ± 1.2 | 92.0 ± 1.1 (1105) | 588 ± 59 | 38.1 ± 0.3 | 1358 ± 115 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| top or second \| top or second, plus the displaced ranker's top \| price 200 (secondary) | 22.0 ± 0.9 | 92.3 ± 1.1 (1309) | 656 ± 68 | 38.2 ± 0.3 | 1482 ± 115 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| top or second \| top or second, plus the displaced ranker's top or second \| price 200 (secondary) | 22.0 ± 0.9 | 92.4 ± 1.1 (1296) | 655 ± 68 | 38.3 ± 0.3 | 1486 ± 116 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| top or skip \| true own clusters \| price 50 (secondary) | 19.6 ± 0.7 | 87.6 ± 1.0 (653) | 297 ± 28 | 37.0 ± 0.3 | 833 ± 92 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 |  | |  |
+| top or skip \| top or second, plus the displaced ranker's top \| price 50 (secondary) | 21.1 ± 0.9 | 90.2 ± 1.1 (861) | 477 ± 42 | 37.5 ± 0.3 | 1148 ± 89 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
+| top or skip \| top or second, plus the displaced ranker's top or second \| price 50 (secondary) | 21.1 ± 0.9 | 90.4 ± 1.1 (866) | 472 ± 42 | 37.5 ± 0.3 | 1151 ± 91 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
+| top, second or skip \| top or second \| price 200 (secondary) | 21.9 ± 1.0 | 91.6 ± 1.2 (1225) | 791 ± 70 | 38.0 ± 0.3 | 1643 ± 108 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
 
-**Changes against today's cell, combined test, paired errors** (b/c d0 / prompt z0 core / prompt z0 95 % / displaced d0 / prompt d0 / 1/R / φ0 / tan λ)
+**Changes against today's pairing, combined test, paired errors** (b/c d0 / prompt z0 core / prompt z0 95 % / displaced d0 / prompt d0 / 1/R / φ0 / tan λ)
 
-| cell | change |
+| outer option \| inner option | change |
 |---|---|
-| top-only \| top-only | +1.8 ± 0.7 / +2.5 ± 0.4 / +480 ± 83 / +312 ± 39 / +0.8 ± 0.1 / +0.3 ± 0.0 / +0.04 ± 0.00 / +0.09 ± 0.01 |
-| top-only \| 2 x 2 | +0.8 ± 0.5 / -0.2 ± 0.2 / -42 ± 46 / +281 ± 33 / -0.1 ± 0.1 / +0.2 ± 0.0 / +0.00 ± 0.00 / +0.01 ± 0.01 |
-| top-only \| TRUTH-ONLY | -1.0 ± 0.5 / -2.6 ± 0.4 / -458 ± 68 / -212 ± 33 / -0.7 ± 0.1 / +0.1 ± 0.0 / -0.01 ± 0.00 / -0.06 ± 0.01 |
-| top-only \| A: 2 x 2 + displaced top | +0.6 ± 0.5 / -0.1 ± 0.2 / -31 ± 38 / +3 ± 18 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
-| top-only \| B: 2 x 2 + displaced 2 x 2 | +0.5 ± 0.5 / -0.0 ± 0.2 / -34 ± 37 / +3 ± 18 / -0.0 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
-| 2 x 2 \| top-only | +1.6 ± 0.9 / +3.0 ± 0.5 / +767 ± 135 / +340 ± 50 / +1.0 ± 0.1 / +0.3 ± 0.0 / +0.04 ± 0.00 / +0.10 ± 0.01 |
-| 2 x 2 \| 2 x 2 | +0.5 ± 0.6 / +0.3 ± 0.3 / +215 ± 94 / +305 ± 43 / +0.1 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / +0.03 ± 0.01 |
-| 2 x 2 \| 3 x 3 | -0.5 ± 0.5 / +0.5 ± 0.3 / +175 ± 81 / +34 ± 22 / +0.1 ± 0.1 / +0.0 ± 0.0 / +0.00 ± 0.00 / +0.02 ± 0.01 |
-| 2 x 2 \| TRUTH-ONLY | -1.3 ± 0.6 / -1.3 ± 0.5 / -249 ± 66 / -201 ± 32 / -0.1 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / -0.02 ± 0.01 |
-| 2 x 2 \| A: 2 x 2 + displaced top | +0.0 ± 0.5 / +0.5 ± 0.3 / +195 ± 92 / +47 ± 26 / +0.1 ± 0.1 / +0.0 ± 0.0 / +0.00 ± 0.00 / +0.02 ± 0.01 |
-| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | -0.1 ± 0.5 / +0.6 ± 0.3 / +188 ± 92 / +40 ± 26 / +0.1 ± 0.1 / +0.0 ± 0.0 / +0.00 ± 0.00 / +0.03 ± 0.01 |
-| 3 x 3 \| top-only | +1.1 ± 0.8 / +2.1 ± 0.5 / +574 ± 138 / +271 ± 49 / +0.6 ± 0.1 / +0.2 ± 0.0 / +0.02 ± 0.00 / +0.06 ± 0.01 |
-| 3 x 3 \| 2 x 2 | -0.0 ± 0.6 / -0.6 ± 0.4 / +57 ± 82 / +229 ± 38 / -0.3 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / -0.00 ± 0.01 |
-| 3 x 3 \| 3 x 3 | -0.9 ± 0.6 / -0.8 ± 0.4 / -94 ± 66 / +20 ± 25 / -0.3 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / -0.02 ± 0.01 |
-| 3 x 3 \| TRUTH-ONLY | -1.8 ± 0.6 / -1.7 ± 0.5 / -275 ± 67 / -226 ± 34 / -0.3 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / -0.04 ± 0.01 |
-| 3 x 3 \| A: 2 x 2 + displaced top | -0.3 ± 0.6 / -0.5 ± 0.4 / -52 ± 73 / +32 ± 28 / -0.3 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / -0.01 ± 0.01 |
-| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | -0.5 ± 0.6 / -0.4 ± 0.4 / -72 ± 71 / +34 ± 28 / -0.3 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / -0.01 ± 0.01 |
-| TRUTH-ONLY \| top-only | -0.1 ± 0.6 / -0.6 ± 0.5 / -313 ± 69 / +72 ± 39 / -0.1 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / -0.01 ± 0.01 |
-| TRUTH-ONLY \| 2 x 2 | -0.9 ± 0.6 / -3.5 ± 0.4 / -497 ± 73 / -1 ± 35 / -1.0 ± 0.1 / +0.1 ± 0.0 / -0.02 ± 0.00 / -0.10 ± 0.01 |
-| TRUTH-ONLY \| 3 x 3 | -1.6 ± 0.5 / -3.3 ± 0.4 / -509 ± 71 / -191 ± 34 / -1.0 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.11 ± 0.01 |
-| TRUTH-ONLY \| TRUTH-ONLY | -2.3 ± 0.7 / -5.5 ± 0.5 / -622 ± 76 / -314 ± 42 / -1.5 ± 0.1 / +0.0 ± 0.0 / -0.03 ± 0.00 / -0.15 ± 0.01 |
-| TRUTH-ONLY \| A: 2 x 2 + displaced top | -1.0 ± 0.6 / -3.4 ± 0.4 / -514 ± 73 / -202 ± 35 / -1.1 ± 0.1 / -0.0 ± 0.0 / -0.03 ± 0.00 / -0.11 ± 0.01 |
-| TRUTH-ONLY \| B: 2 x 2 + displaced 2 x 2 | -1.1 ± 0.6 / -3.3 ± 0.4 / -514 ± 73 / -202 ± 35 / -1.1 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.10 ± 0.01 |
+| top \| top | +1.8 ± 0.7 / +2.5 ± 0.4 / +480 ± 83 / +312 ± 39 / +0.8 ± 0.1 / +0.3 ± 0.0 / +0.04 ± 0.00 / +0.09 ± 0.01 |
+| top \| top or second | +0.8 ± 0.5 / -0.2 ± 0.2 / -42 ± 46 / +281 ± 33 / -0.1 ± 0.1 / +0.2 ± 0.0 / +0.00 ± 0.00 / +0.01 ± 0.01 |
+| top \| top or skip | +1.0 ± 0.4 / +1.5 ± 0.4 / +11 ± 28 / +9 ± 17 / +0.7 ± 0.1 / +0.0 ± 0.0 / +0.02 ± 0.00 / +0.04 ± 0.01 |
+| top \| true own clusters | -1.0 ± 0.5 / -2.6 ± 0.4 / -458 ± 68 / -212 ± 33 / -0.7 ± 0.1 / +0.1 ± 0.0 / -0.01 ± 0.00 / -0.06 ± 0.01 |
+| top \| top or second, plus the displaced ranker's top | +0.6 ± 0.5 / -0.1 ± 0.2 / -31 ± 38 / +3 ± 18 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
+| top \| top or second, plus the displaced ranker's top or second | +0.5 ± 0.5 / -0.0 ± 0.2 / -34 ± 37 / +3 ± 18 / -0.0 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
+| top or second \| top | +1.6 ± 0.9 / +3.0 ± 0.5 / +767 ± 135 / +340 ± 50 / +1.0 ± 0.1 / +0.3 ± 0.0 / +0.04 ± 0.00 / +0.10 ± 0.01 |
+| top or second \| top or second | +0.5 ± 0.6 / +0.3 ± 0.3 / +215 ± 94 / +305 ± 43 / +0.1 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / +0.03 ± 0.01 |
+| top or second \| top or skip | +0.5 ± 0.6 / +2.2 ± 0.5 / +213 ± 80 / +36 ± 27 / +0.8 ± 0.1 / +0.1 ± 0.0 / +0.02 ± 0.00 / +0.05 ± 0.01 |
+| top or second \| top, second or skip | -0.5 ± 0.5 / +0.5 ± 0.3 / +175 ± 81 / +34 ± 22 / +0.1 ± 0.1 / +0.0 ± 0.0 / +0.00 ± 0.00 / +0.02 ± 0.01 |
+| top or second \| true own clusters | -1.3 ± 0.6 / -1.3 ± 0.5 / -249 ± 66 / -201 ± 32 / -0.1 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / -0.02 ± 0.01 |
+| top or second \| top or second, plus the displaced ranker's top | +0.0 ± 0.5 / +0.5 ± 0.3 / +195 ± 92 / +47 ± 26 / +0.1 ± 0.1 / +0.0 ± 0.0 / +0.00 ± 0.00 / +0.02 ± 0.01 |
+| top or second \| top or second, plus the displaced ranker's top or second | -0.1 ± 0.5 / +0.6 ± 0.3 / +188 ± 92 / +40 ± 26 / +0.1 ± 0.1 / +0.0 ± 0.0 / +0.00 ± 0.00 / +0.03 ± 0.01 |
+| top or skip \| top | +0.7 ± 0.6 / +0.3 ± 0.5 / -57 ± 65 / +200 ± 38 / +0.2 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / +0.02 ± 0.01 |
+| top or skip \| top or second | -0.7 ± 0.5 / -2.3 ± 0.3 / -332 ± 60 / +158 ± 33 / -0.7 ± 0.1 / +0.1 ± 0.0 / -0.01 ± 0.00 / -0.06 ± 0.01 |
+| top or skip \| top or skip | -0.4 ± 0.5 / -0.7 ± 0.4 / -354 ± 58 / -51 ± 25 / -0.0 ± 0.1 / -0.0 ± 0.0 / -0.00 ± 0.00 / -0.03 ± 0.01 |
+| top or skip \| top, second or skip | -1.1 ± 0.5 / -2.5 ± 0.3 / -370 ± 57 / -55 ± 20 / -0.7 ± 0.1 / -0.1 ± 0.0 / -0.02 ± 0.00 / -0.08 ± 0.01 |
+| top or skip \| true own clusters | -2.0 ± 0.6 / -4.5 ± 0.4 / -548 ± 71 / -248 ± 35 / -1.2 ± 0.1 / +0.0 ± 0.0 / -0.03 ± 0.00 / -0.12 ± 0.01 |
+| top or skip \| top or second, plus the displaced ranker's top | -0.7 ± 0.5 / -2.2 ± 0.3 / -363 ± 62 / -52 ± 25 / -0.8 ± 0.1 / -0.1 ± 0.0 / -0.02 ± 0.00 / -0.07 ± 0.01 |
+| top or skip \| top or second, plus the displaced ranker's top or second | -0.8 ± 0.5 / -2.0 ± 0.3 / -367 ± 61 / -49 ± 25 / -0.7 ± 0.1 / -0.1 ± 0.0 / -0.02 ± 0.00 / -0.07 ± 0.01 |
+| top, second or skip \| top | +1.1 ± 0.8 / +2.1 ± 0.5 / +574 ± 138 / +271 ± 49 / +0.6 ± 0.1 / +0.2 ± 0.0 / +0.02 ± 0.00 / +0.06 ± 0.01 |
+| top, second or skip \| top or second | -0.0 ± 0.6 / -0.6 ± 0.4 / +57 ± 82 / +229 ± 38 / -0.3 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / -0.00 ± 0.01 |
+| top, second or skip \| top or skip | +0.1 ± 0.7 / +0.9 ± 0.5 / -36 ± 71 / +6 ± 30 / +0.3 ± 0.1 / +0.0 ± 0.0 / +0.01 ± 0.00 / +0.02 ± 0.01 |
+| top, second or skip \| top, second or skip | -0.9 ± 0.6 / -0.8 ± 0.4 / -94 ± 66 / +20 ± 25 / -0.3 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / -0.02 ± 0.01 |
+| top, second or skip \| true own clusters | -1.8 ± 0.6 / -1.7 ± 0.5 / -275 ± 67 / -226 ± 34 / -0.3 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / -0.04 ± 0.01 |
+| top, second or skip \| top or second, plus the displaced ranker's top | -0.3 ± 0.6 / -0.5 ± 0.4 / -52 ± 73 / +32 ± 28 / -0.3 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / -0.01 ± 0.01 |
+| top, second or skip \| top or second, plus the displaced ranker's top or second | -0.5 ± 0.6 / -0.4 ± 0.4 / -72 ± 71 / +34 ± 28 / -0.3 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / -0.01 ± 0.01 |
+| true own clusters \| top | -0.1 ± 0.6 / -0.6 ± 0.5 / -313 ± 69 / +72 ± 39 / -0.1 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / -0.01 ± 0.01 |
+| true own clusters \| top or second | -0.9 ± 0.6 / -3.5 ± 0.4 / -497 ± 73 / -1 ± 35 / -1.0 ± 0.1 / +0.1 ± 0.0 / -0.02 ± 0.00 / -0.10 ± 0.01 |
+| true own clusters \| top or skip | -0.9 ± 0.6 / -1.6 ± 0.4 / -487 ± 70 / -184 ± 36 / -0.5 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / -0.07 ± 0.01 |
+| true own clusters \| top, second or skip | -1.6 ± 0.5 / -3.3 ± 0.4 / -509 ± 71 / -191 ± 34 / -1.0 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.11 ± 0.01 |
+| true own clusters \| true own clusters | -2.3 ± 0.7 / -5.5 ± 0.5 / -622 ± 76 / -314 ± 42 / -1.5 ± 0.1 / +0.0 ± 0.0 / -0.03 ± 0.00 / -0.15 ± 0.01 |
+| true own clusters \| top or second, plus the displaced ranker's top | -1.0 ± 0.6 / -3.4 ± 0.4 / -514 ± 73 / -202 ± 35 / -1.1 ± 0.1 / -0.0 ± 0.0 / -0.03 ± 0.00 / -0.11 ± 0.01 |
+| true own clusters \| top or second, plus the displaced ranker's top or second | -1.1 ± 0.6 / -3.3 ± 0.4 / -514 ± 73 / -202 ± 35 / -1.1 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.10 ± 0.01 |
 | today, stored candidates | -0.0 ± 0.0 / +0.0 ± 0.0 / +0 ± 0 / +0 ± 0 / +0.0 ± 0.0 / +0.0 ± 0.0 / +0.00 ± 0.00 / -0.00 ± 0.00 |
-| A as reported earlier | +0.5 ± 0.5 / -0.1 ± 0.2 / -39 ± 40 / +5 ± 19 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / -0.00 ± 0.01 |
-| B as reported earlier | +0.4 ± 0.5 / -0.1 ± 0.2 / -52 ± 37 / +4 ± 19 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
-| chain 4 (t_d 0.3, P_d 30) as reported earlier | +1.8 ± 0.7 / +2.7 ± 0.4 / +374 ± 60 / -12 ± 23 / +0.9 ± 0.1 / +0.0 ± 0.0 / +0.02 ± 0.00 / +0.06 ± 0.01 |
-| chain 4 (t_d 0.3, P_d 30), displaced on the broken-line candidates | +1.8 ± 0.6 / +2.9 ± 0.4 / +455 ± 65 / -17 ± 24 / +1.0 ± 0.1 / +0.1 ± 0.0 / +0.02 ± 0.00 / +0.06 ± 0.01 |
-| top-only \| A: 2 x 2 + displaced top \| price 200 (secondary) | +0.6 ± 0.5 / -0.3 ± 0.2 / -82 ± 41 / +33 ± 24 / -0.1 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / -0.00 ± 0.01 |
-| top-only \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | +0.5 ± 0.5 / -0.2 ± 0.2 / -89 ± 40 / +34 ± 24 / -0.1 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
-| 2 x 2 \| A: 2 x 2 + displaced top \| price 200 (secondary) | +0.2 ± 0.6 / +0.2 ± 0.3 / +114 ± 93 / +102 ± 31 / +0.0 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.02 ± 0.01 |
-| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | +0.1 ± 0.6 / +0.2 ± 0.4 / +101 ± 93 / +100 ± 31 / +0.1 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.02 ± 0.01 |
-| 3 x 3 \| 2 x 2 \| price 200 (secondary) | +0.1 ± 0.6 / -0.5 ± 0.4 / +31 ± 80 / +237 ± 39 / -0.2 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.00 ± 0.01 |
+| inner top or second, plus the displaced ranker's top: as reported earlier | +0.5 ± 0.5 / -0.1 ± 0.2 / -39 ± 40 / +5 ± 19 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / -0.00 ± 0.01 |
+| inner top or second, plus the displaced ranker's top or second: as reported earlier | +0.4 ± 0.5 / -0.1 ± 0.2 / -52 ± 37 / +4 ± 19 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
+| inner top, plus the displaced ranker's top (t_d 0.3, P_d 30): as reported earlier | +1.8 ± 0.7 / +2.7 ± 0.4 / +374 ± 60 / -12 ± 23 / +0.9 ± 0.1 / +0.0 ± 0.0 / +0.02 ± 0.00 / +0.06 ± 0.01 |
+| inner top, plus the displaced ranker's top (t_d 0.3, P_d 30): displaced on the broken-line candidates | +1.8 ± 0.6 / +2.9 ± 0.4 / +455 ± 65 / -17 ± 24 / +1.0 ± 0.1 / +0.1 ± 0.0 / +0.02 ± 0.00 / +0.06 ± 0.01 |
+| top \| top or second, plus the displaced ranker's top \| price 200 (secondary) | +0.6 ± 0.5 / -0.3 ± 0.2 / -82 ± 41 / +33 ± 24 / -0.1 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / -0.00 ± 0.01 |
+| top \| top or second, plus the displaced ranker's top or second \| price 200 (secondary) | +0.5 ± 0.5 / -0.2 ± 0.2 / -89 ± 40 / +34 ± 24 / -0.1 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
+| top or second \| top or second, plus the displaced ranker's top \| price 200 (secondary) | +0.2 ± 0.6 / +0.2 ± 0.3 / +114 ± 93 / +102 ± 31 / +0.0 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.02 ± 0.01 |
+| top or second \| top or second, plus the displaced ranker's top or second \| price 200 (secondary) | +0.1 ± 0.6 / +0.2 ± 0.4 / +101 ± 93 / +100 ± 31 / +0.1 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.02 ± 0.01 |
+| top or skip \| true own clusters \| price 50 (secondary) | -2.2 ± 0.6 / -4.5 ± 0.5 / -541 ± 71 / -257 ± 35 / -1.2 ± 0.1 / -0.0 ± 0.0 / -0.03 ± 0.00 / -0.12 ± 0.01 |
+| top or skip \| top or second, plus the displaced ranker's top \| price 50 (secondary) | -0.7 ± 0.5 / -2.0 ± 0.3 / -333 ± 62 / -78 ± 28 / -0.7 ± 0.1 / -0.1 ± 0.0 / -0.02 ± 0.00 / -0.06 ± 0.01 |
+| top or skip \| top or second, plus the displaced ranker's top or second \| price 50 (secondary) | -0.8 ± 0.6 / -1.8 ± 0.3 / -328 ± 61 / -82 ± 28 / -0.7 ± 0.1 / -0.1 ± 0.0 / -0.02 ± 0.00 / -0.06 ± 0.01 |
+| top, second or skip \| top or second \| price 200 (secondary) | +0.1 ± 0.6 / -0.5 ± 0.4 / +31 ± 80 / +237 ± 39 / -0.2 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.00 ± 0.01 |
 
 ### The loss from the outer top choice [M]
 
-**The loss from the outer top choice, combined test** (outer top-only minus the other row, same inner column; ± paired error; positive = the top choice is worse), µm
+**The loss from the outer top choice, combined test** (outer top minus the other outer option, same inner option; ± paired error; positive = outer top is worse), µm
 
-| inner column | against | prompt z0 core | prompt z0 95 % | prompt d0 | b/c d0 | displaced d0 | displaced not b/c d0 |
+| inner option | outer option compared | prompt z0 core | prompt z0 95 % | prompt d0 | b/c d0 | displaced d0 | displaced not b/c d0 |
 |---|---|---|---|---|---|---|---|
-| top | outer TRUTH | +3.2 ± 0.4 | +793 ± 96 | +1.0 ± 0.1 | +1.9 ± 0.6 | +240 ± 41 | +505 ± 76 |
-| top | outer 2 × 2 | -0.4 ± 0.3 | -287 ± 97 | -0.1 ± 0.1 | +0.1 ± 0.7 | -28 ± 33 | -56 ± 51 |
-| top | outer 3 × 3 | +0.5 ± 0.4 | -94 ± 109 | +0.3 ± 0.1 | +0.6 ± 0.8 | +40 ± 36 | +116 ± 64 |
-| 2 × 2 | outer TRUTH | +3.3 ± 0.3 | +455 ± 55 | +0.9 ± 0.1 | +1.7 ± 0.6 | +283 ± 39 | +484 ± 73 |
-| 2 × 2 | outer 2 × 2 | -0.5 ± 0.3 | -256 ± 79 | -0.2 ± 0.1 | +0.3 ± 0.6 | -24 ± 30 | -121 ± 50 |
-| 2 × 2 | outer 3 × 3 | +0.3 ± 0.3 | -99 ± 69 | +0.2 ± 0.1 | +0.8 ± 0.6 | +52 ± 36 | +64 ± 58 |
-| 3 × 3 | outer TRUTH | +3.3 ± 0.4 | +509 ± 71 | +1.0 ± 0.1 | +1.6 ± 0.5 | +191 ± 34 | +496 ± 71 |
-| 3 × 3 | outer 2 × 2 | -0.5 ± 0.3 | -175 ± 81 | -0.1 ± 0.1 | +0.5 ± 0.5 | -34 ± 22 | -80 ± 46 |
-| 3 × 3 | outer 3 × 3 | +0.8 ± 0.4 | +94 ± 66 | +0.3 ± 0.1 | +0.9 ± 0.6 | -20 ± 25 | -17 ± 52 |
-| TRUTH | outer TRUTH | +2.9 ± 0.3 | +164 ± 16 | +0.8 ± 0.1 | +1.3 ± 0.4 | +102 ± 19 | +405 ± 72 |
-| TRUTH | outer 2 × 2 | -1.3 ± 0.3 | -209 ± 40 | -0.5 ± 0.1 | +0.3 ± 0.4 | -11 ± 12 | -49 ± 33 |
-| TRUTH | outer 3 × 3 | -0.9 ± 0.3 | -183 ± 37 | -0.4 ± 0.1 | +0.8 ± 0.4 | +14 ± 14 | -14 ± 41 |
-| A | outer TRUTH | +3.3 ± 0.3 | +483 ± 61 | +1.0 ± 0.1 | +1.6 ± 0.6 | +205 ± 33 | +468 ± 73 |
-| A | outer 2 × 2 | -0.6 ± 0.3 | -226 ± 83 | -0.2 ± 0.1 | +0.5 ± 0.6 | -44 ± 24 | -89 ± 45 |
-| A | outer 3 × 3 | +0.4 ± 0.3 | +21 ± 62 | +0.2 ± 0.1 | +0.9 ± 0.7 | -30 ± 27 | -27 ± 52 |
-| B | outer TRUTH | +3.3 ± 0.3 | +480 ± 64 | +1.0 ± 0.1 | +1.7 ± 0.6 | +205 ± 32 | +473 ± 76 |
-| B | outer 2 × 2 | -0.6 ± 0.3 | -222 ± 84 | -0.2 ± 0.1 | +0.6 ± 0.6 | -37 ± 23 | -89 ± 47 |
-| B | outer 3 × 3 | +0.4 ± 0.4 | +38 ± 61 | +0.3 ± 0.1 | +1.0 ± 0.7 | -31 ± 27 | -27 ± 53 |
+| top (1) | true own clusters | +3.2 ± 0.4 | +793 ± 96 | +1.0 ± 0.1 | +1.9 ± 0.6 | +240 ± 41 | +505 ± 76 |
+| top (1) | top or second (4) | -0.4 ± 0.3 | -287 ± 97 | -0.1 ± 0.1 | +0.1 ± 0.7 | -28 ± 33 | -56 ± 51 |
+| top (1) | top or skip (4) | +2.2 ± 0.3 | +538 ± 70 | +0.6 ± 0.1 | +1.1 ± 0.5 | +112 ± 30 | +218 ± 56 |
+| top (1) | top, second or skip (9) | +0.5 ± 0.4 | -94 ± 109 | +0.3 ± 0.1 | +0.6 ± 0.8 | +40 ± 36 | +116 ± 64 |
+| top or second (4) | true own clusters | +3.3 ± 0.3 | +455 ± 55 | +0.9 ± 0.1 | +1.7 ± 0.6 | +283 ± 39 | +484 ± 73 |
+| top or second (4) | top or second (4) | -0.5 ± 0.3 | -256 ± 79 | -0.2 ± 0.1 | +0.3 ± 0.6 | -24 ± 30 | -121 ± 50 |
+| top or second (4) | top or skip (4) | +2.0 ± 0.3 | +291 ± 40 | +0.5 ± 0.1 | +1.5 ± 0.5 | +124 ± 30 | +178 ± 55 |
+| top or second (4) | top, second or skip (9) | +0.3 ± 0.3 | -99 ± 69 | +0.2 ± 0.1 | +0.8 ± 0.6 | +52 ± 36 | +64 ± 58 |
+| top or skip (4) | true own clusters | +3.1 ± 0.4 | +498 ± 69 | +1.1 ± 0.1 | +1.9 ± 0.6 | +192 ± 34 | +425 ± 72 |
+| top or skip (4) | top or second (4) | -0.7 ± 0.3 | -202 ± 77 | -0.1 ± 0.1 | +0.5 ± 0.5 | -27 ± 21 | -93 ± 46 |
+| top or skip (4) | top or skip (4) | +2.2 ± 0.3 | +365 ± 56 | +0.7 ± 0.1 | +1.5 ± 0.4 | +60 ± 22 | +105 ± 48 |
+| top or skip (4) | top, second or skip (9) | +0.6 ± 0.4 | +47 ± 67 | +0.3 ± 0.1 | +0.9 ± 0.6 | +3 ± 26 | -35 ± 58 |
+| top, second or skip (9) | true own clusters | +3.3 ± 0.4 | +509 ± 71 | +1.0 ± 0.1 | +1.6 ± 0.5 | +191 ± 34 | +496 ± 71 |
+| top, second or skip (9) | top or second (4) | -0.5 ± 0.3 | -175 ± 81 | -0.1 ± 0.1 | +0.5 ± 0.5 | -34 ± 22 | -80 ± 46 |
+| top, second or skip (9) | top or skip (4) | +2.5 ± 0.3 | +370 ± 57 | +0.7 ± 0.1 | +1.1 ± 0.5 | +55 ± 20 | +141 ± 43 |
+| top, second or skip (9) | top, second or skip (9) | +0.8 ± 0.4 | +94 ± 66 | +0.3 ± 0.1 | +0.9 ± 0.6 | -20 ± 25 | -17 ± 52 |
+| true own clusters | true own clusters | +2.9 ± 0.3 | +164 ± 16 | +0.8 ± 0.1 | +1.3 ± 0.4 | +102 ± 19 | +405 ± 72 |
+| true own clusters | top or second (4) | -1.3 ± 0.3 | -209 ± 40 | -0.5 ± 0.1 | +0.3 ± 0.4 | -11 ± 12 | -49 ± 33 |
+| true own clusters | top or skip (4) | +1.8 ± 0.2 | +90 ± 12 | +0.5 ± 0.1 | +1.0 ± 0.3 | +37 ± 11 | +88 ± 35 |
+| true own clusters | top, second or skip (9) | -0.9 ± 0.3 | -183 ± 37 | -0.4 ± 0.1 | +0.8 ± 0.4 | +14 ± 14 | -14 ± 41 |
+| top or second, plus the displaced ranker's top (5) | true own clusters | +3.3 ± 0.3 | +483 ± 61 | +1.0 ± 0.1 | +1.6 ± 0.6 | +205 ± 33 | +468 ± 73 |
+| top or second, plus the displaced ranker's top (5) | top or second (4) | -0.6 ± 0.3 | -226 ± 83 | -0.2 ± 0.1 | +0.5 ± 0.6 | -44 ± 24 | -89 ± 45 |
+| top or second, plus the displaced ranker's top (5) | top or skip (4) | +2.0 ± 0.2 | +333 ± 48 | +0.7 ± 0.1 | +1.2 ± 0.5 | +54 ± 22 | +117 ± 44 |
+| top or second, plus the displaced ranker's top (5) | top, second or skip (9) | +0.4 ± 0.3 | +21 ± 62 | +0.2 ± 0.1 | +0.9 ± 0.7 | -30 ± 27 | -27 ± 52 |
+| top or second, plus the displaced ranker's top or second (8) | true own clusters | +3.3 ± 0.3 | +480 ± 64 | +1.0 ± 0.1 | +1.7 ± 0.6 | +205 ± 32 | +473 ± 76 |
+| top or second, plus the displaced ranker's top or second (8) | top or second (4) | -0.6 ± 0.3 | -222 ± 84 | -0.2 ± 0.1 | +0.6 ± 0.6 | -37 ± 23 | -89 ± 47 |
+| top or second, plus the displaced ranker's top or second (8) | top or skip (4) | +2.0 ± 0.3 | +333 ± 51 | +0.7 ± 0.1 | +1.3 ± 0.5 | +53 ± 22 | +113 ± 45 |
+| top or second, plus the displaced ranker's top or second (8) | top, second or skip (9) | +0.4 ± 0.4 | +38 ± 61 | +0.3 ± 0.1 | +1.0 ± 0.7 | -31 ± 27 | -27 ± 53 |
 
 ### Against the declared rule [M]
 
-**The declared rule** (combined test): better than today's on one of b/c d0, prompt z0 core, prompt z0 95 %, displaced d0, prompt d0 by more than 2 paired errors, and not worse by more than 2 on any of them (ceiling rows and columns excluded)
+**The declared rule** (combined test): better than today's pairing on one of b/c d0, prompt z0 core, prompt z0 95 %, displaced d0, prompt d0 by more than 2 paired errors, and not worse by more than 2 on any of them (true-own-cluster ceilings excluded)
 
-| cell | better beyond 2 errors | worse beyond 2 errors | changes the recommendation |
+| outer option \| inner option | better beyond 2 errors | worse beyond 2 errors | changes the recommendation |
 |---|---|---|---|
-| top-only \| top-only | — | b/c d0 core, prompt z0 core, prompt z0 w95, displaced d0 core, prompt d0 core | no |
-| top-only \| 2 x 2 | — | displaced d0 core | no |
-| top-only \| A: 2 x 2 + displaced top | — | — | no |
-| top-only \| B: 2 x 2 + displaced 2 x 2 | — | — | no |
-| 2 x 2 \| top-only | — | prompt z0 core, prompt z0 w95, displaced d0 core, prompt d0 core | no |
-| 2 x 2 \| 2 x 2 | — | prompt z0 w95, displaced d0 core | no |
-| 2 x 2 \| 3 x 3 | — | prompt z0 w95 | no |
-| 2 x 2 \| A: 2 x 2 + displaced top | — | prompt z0 w95 | no |
-| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | — | prompt z0 w95 | no |
-| 3 x 3 \| top-only | — | prompt z0 core, prompt z0 w95, displaced d0 core, prompt d0 core | no |
-| 3 x 3 \| 2 x 2 | prompt d0 core | displaced d0 core | no |
-| 3 x 3 \| 3 x 3 | prompt z0 core, prompt d0 core | — | **yes** |
-| 3 x 3 \| A: 2 x 2 + displaced top | prompt d0 core | — | **yes** |
-| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | prompt d0 core | — | **yes** |
+| top \| top | — | b/c d0 core, prompt z0 core, prompt z0 95 %, displaced d0 core, prompt d0 core | no |
+| top \| top or second | — | displaced d0 core | no |
+| top \| top or skip | — | b/c d0 core, prompt z0 core, prompt d0 core | no |
+| top \| top or second, plus the displaced ranker's top | — | — | no |
+| top \| top or second, plus the displaced ranker's top or second | — | — | no |
+| top or second \| top | — | prompt z0 core, prompt z0 95 %, displaced d0 core, prompt d0 core | no |
+| top or second \| top or second | — | prompt z0 95 %, displaced d0 core | no |
+| top or second \| top or skip | — | prompt z0 core, prompt z0 95 %, prompt d0 core | no |
+| top or second \| top, second or skip | — | prompt z0 95 % | no |
+| top or second \| top or second, plus the displaced ranker's top | — | prompt z0 95 % | no |
+| top or second \| top or second, plus the displaced ranker's top or second | — | prompt z0 95 % | no |
+| top or skip \| top | — | displaced d0 core | no |
+| top or skip \| top or second | prompt z0 core, prompt z0 95 %, prompt d0 core | displaced d0 core | no |
+| top or skip \| top or skip | prompt z0 95 %, displaced d0 core | — | **yes** |
+| top or skip \| top, second or skip | b/c d0 core, prompt z0 core, prompt z0 95 %, displaced d0 core, prompt d0 core | — | **yes** |
+| top or skip \| top or second, plus the displaced ranker's top | prompt z0 core, prompt z0 95 %, displaced d0 core, prompt d0 core | — | **yes** |
+| top or skip \| top or second, plus the displaced ranker's top or second | prompt z0 core, prompt z0 95 %, prompt d0 core | — | **yes** |
+| top, second or skip \| top | — | prompt z0 core, prompt z0 95 %, displaced d0 core, prompt d0 core | no |
+| top, second or skip \| top or second | prompt d0 core | displaced d0 core | no |
+| top, second or skip \| top or skip | — | prompt d0 core | no |
+| top, second or skip \| top, second or skip | prompt z0 core, prompt d0 core | — | **yes** |
+| top, second or skip \| top or second, plus the displaced ranker's top | prompt d0 core | — | **yes** |
+| top, second or skip \| top or second, plus the displaced ranker's top or second | prompt d0 core | — | **yes** |
 
-### Secondary: one price per cell, tuned on validation [M]
+(23 pairings × 5 columns = 115 tests.)
 
-**Secondary (declared): one price per cell tuned on validation** (grid 30 / 50 / 100 / 200; admissible within +0.1 µm and 1.05 × of the cell at 100)
+### Secondary: one price per pairing, tuned on validation [M]
 
-| cell | picked price (admissible) | test: change against the same cell at 100: b/c d0 / prompt z0 / 95 % / displaced d0 |
+**Secondary (declared): one price per pairing tuned on validation** (grid 30 / 50 / 100 / 200; admissible within +0.1 µm and 1.05 × of the same pairing at 100)
+
+| outer option \| inner option | picked price (admissible) | test: change against the same pairing at 100: b/c d0 / prompt z0 / 95 % / displaced d0 |
 |---|---|---|
-| top-only \| 3 x 3 | 100 (100, 200) | (the primary) |
-| top-only \| A: 2 x 2 + displaced top | 200 (100, 200) | +0.0 / -0.2 / -51 / +31 |
-| top-only \| B: 2 x 2 + displaced 2 x 2 | 200 (100, 200) | +0.0 / -0.2 / -55 / +30 |
-| 2 x 2 \| 3 x 3 | 100 (100, 200) | (the primary) |
-| 2 x 2 \| A: 2 x 2 + displaced top | 200 (100, 200) | +0.1 / -0.3 / -81 / +55 |
-| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | 200 (100, 200) | +0.2 / -0.3 / -87 / +60 |
-| 3 x 3 \| top-only | 100 (100) | (the primary) |
-| 3 x 3 \| 2 x 2 | 200 (100, 200) | +0.1 / +0.0 / -26 / +8 |
-| 3 x 3 \| 3 x 3 | 100 (100, 200) | (the primary) |
-| 3 x 3 \| TRUTH-ONLY | 100 (100) | (the primary) |
-| 3 x 3 \| A: 2 x 2 + displaced top | 100 (100, 200) | (the primary) |
-| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | 100 (100, 200) | (the primary) |
-| TRUTH-ONLY \| 3 x 3 | 100 (100, 200) | (the primary) |
-| TRUTH-ONLY \| A: 2 x 2 + displaced top | 100 (100, 200) | (the primary) |
-| TRUTH-ONLY \| B: 2 x 2 + displaced 2 x 2 | 100 (100, 200) | (the primary) |
+| top \| top or skip | 100 (100, 200) | (the primary) |
+| top \| top, second or skip | 100 (100, 200) | (the primary) |
+| top \| top or second, plus the displaced ranker's top | 200 (100, 200) | +0.0 / -0.2 / -51 / +31 |
+| top \| top or second, plus the displaced ranker's top or second | 200 (100, 200) | +0.0 / -0.2 / -55 / +30 |
+| top or second \| top or skip | 100 (100, 200) | (the primary) |
+| top or second \| top, second or skip | 100 (100, 200) | (the primary) |
+| top or second \| top or second, plus the displaced ranker's top | 200 (100, 200) | +0.1 / -0.3 / -81 / +55 |
+| top or second \| top or second, plus the displaced ranker's top or second | 200 (100, 200) | +0.2 / -0.3 / -87 / +60 |
+| top or skip \| top | 100 (100, 30, 50) | (the primary) |
+| top or skip \| top or second | 100 (100, 50) | (the primary) |
+| top or skip \| top or skip | 100 (100) | (the primary) |
+| top or skip \| top, second or skip | 100 (100) | (the primary) |
+| top or skip \| true own clusters | 50 (100, 30, 50) | -0.2 / -0.0 / +7 / -9 |
+| top or skip \| top or second, plus the displaced ranker's top | 50 (100, 50) | -0.1 / +0.2 / +30 / -26 |
+| top or skip \| top or second, plus the displaced ranker's top or second | 50 (100, 50) | -0.0 / +0.2 / +39 / -33 |
+| top, second or skip \| top | 100 (100) | (the primary) |
+| top, second or skip \| top or second | 200 (100, 200) | +0.1 / +0.0 / -26 / +8 |
+| top, second or skip \| top or skip | 100 (100) | (the primary) |
+| top, second or skip \| top, second or skip | 100 (100, 200) | (the primary) |
+| top, second or skip \| true own clusters | 100 (100) | (the primary) |
+| top, second or skip \| top or second, plus the displaced ranker's top | 100 (100, 200) | (the primary) |
+| top, second or skip \| top or second, plus the displaced ranker's top or second | 100 (100, 200) | (the primary) |
+| true own clusters \| top or skip | 100 (100, 200) | (the primary) |
+| true own clusters \| top, second or skip | 100 (100, 200) | (the primary) |
+| true own clusters \| top or second, plus the displaced ranker's top | 100 (100, 200) | (the primary) |
+| true own clusters \| top or second, plus the displaced ranker's top or second | 100 (100, 200) | (the primary) |
 
-### Cost per cell [E]
+### Cost per pairing [E]
 
 **Cost per unit (2 pipelines) [E]** (largest pattern k = 8; every outer combination its own step-1 fit, projection, fetch, step-2 forests and inner fits)
 
-| cell (outer \| inner) | fits per track | DSPs (step-1 + projection + final fits and χ²) | LUTs (fetch + forests + fit logic) | final-choice levels | cluster-store read copies |
+| outer option \| inner option | fits per track | DSPs (step-1 + projection + final fits and χ²) | LUTs (fetch + forests + fit logic) | final-choice levels | cluster-store read copies |
 |---|---|---|---|---|---|
-| top-only \| top-only | 1 | 280 | 261k | 0 | 1 |
-| top-only \| 2 x 2 | 4 | 816 | 264k | 2 | 1 |
-| top-only \| 3 x 3 | 9 | 2,340 | 266k | 4 | 1 |
-| top-only \| A: 2 x 2 + displaced top | 5 | 1,520 | 340k | 3 | 1 |
-| top-only \| B: 2 x 2 + displaced 2 x 2 | 8 | 1,512 | 340k | 3 | 1 |
-| 2 x 2 \| top-only | 4 | 3,296 | 1,044k | 2 | 4 |
-| 2 x 2 \| 2 x 2 | 16 | 3,264 | 1,056k | 4 | 4 |
-| 2 x 2 \| 3 x 3 | 36 | 9,360 | 1,064k | 6 | 4 |
-| 2 x 2 \| A: 2 x 2 + displaced top | 20 | 6,080 | 1,360k | 5 | 4 |
-| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | 32 | 6,048 | 1,360k | 5 | 4 |
-| 3 x 3 \| top-only | 9 | 7,416 | 2,349k | 4 | 9 |
-| 3 x 3 \| 2 x 2 | 36 | 7,344 | 2,376k | 6 | 9 |
-| 3 x 3 \| 3 x 3 | 81 | 21,060 | 2,394k | 7 | 9 |
-| 3 x 3 \| A: 2 x 2 + displaced top | 45 | 13,680 | 3,060k | 6 | 9 |
-| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | 72 | 13,608 | 3,060k | 7 | 9 |
+| top \| top | 1 | 280 | 261k | 0 | 1 |
+| top \| top or second | 4 | 816 | 264k | 2 | 1 |
+| top \| top or skip | 4 | 2,100 | 264k | 2 | 1 |
+| top \| top, second or skip | 9 | 2,340 | 266k | 4 | 1 |
+| top \| top or second, plus the displaced ranker's top | 5 | 1,520 | 340k | 3 | 1 |
+| top \| top or second, plus the displaced ranker's top or second | 8 | 1,512 | 340k | 3 | 1 |
+| top or second \| top | 4 | 3,296 | 1,044k | 2 | 4 |
+| top or second \| top or second | 16 | 3,264 | 1,056k | 4 | 4 |
+| top or second \| top or skip | 16 | 8,400 | 1,056k | 4 | 4 |
+| top or second \| top, second or skip | 36 | 9,360 | 1,064k | 6 | 4 |
+| top or second \| top or second, plus the displaced ranker's top | 20 | 6,080 | 1,360k | 5 | 4 |
+| top or second \| top or second, plus the displaced ranker's top or second | 32 | 6,048 | 1,360k | 5 | 4 |
+| top or skip \| top | 4 | 3,296 | 1,044k | 2 | 4 |
+| top or skip \| top or second | 16 | 3,264 | 1,056k | 4 | 4 |
+| top or skip \| top or skip | 16 | 8,400 | 1,056k | 4 | 4 |
+| top or skip \| top, second or skip | 36 | 9,360 | 1,064k | 6 | 4 |
+| top or skip \| top or second, plus the displaced ranker's top | 20 | 6,080 | 1,360k | 5 | 4 |
+| top or skip \| top or second, plus the displaced ranker's top or second | 32 | 6,048 | 1,360k | 5 | 4 |
+| top, second or skip \| top | 9 | 7,416 | 2,349k | 4 | 9 |
+| top, second or skip \| top or second | 36 | 7,344 | 2,376k | 6 | 9 |
+| top, second or skip \| top or skip | 36 | 18,900 | 2,376k | 6 | 9 |
+| top, second or skip \| top, second or skip | 81 | 21,060 | 2,394k | 7 | 9 |
+| top, second or skip \| top or second, plus the displaced ranker's top | 45 | 13,680 | 3,060k | 6 | 9 |
+| top, second or skip \| top or second, plus the displaced ranker's top or second | 72 | 13,608 | 3,060k | 7 | 9 |
 
-- The DSPs count every outer combination's step-1 fit (20 per pipeline), projection update (40) and its own inner fits and χ² (the inner 3 × 3's 1,110 per pipeline; 2 × 2 348; A 700; B 696; a lone fit 80), nothing shared across outer combinations (different step-1 tracks, different candidates). The LUTs count the fetch (60k per unit) and the step-2 forests (196k; +72k displaced) per outer combination, plus fit logic. Today's cell: 2,340 DSPs here because the step-1 fit and projection are included (the final tables' 2,220 is the final stage alone).
+- **How the DSPs are counted:** every outer combination's step-1 fit (20 per pipeline), projection update (40) and its
+  own inner fits and χ². Per pipeline the inner fits and χ² cost:
+  - inner "top, second or skip": 1,110;
+  - inner "top or skip": about 990 (the same four surface patterns; with four fully separate patterns, n² + n each,
+    it would be 1,128);
+  - inner "top or second": 348;
+  - the two displaced-ranker options: 700 and 696;
+  - a lone fit: 80.
+  Nothing is shared across outer combinations (different step-1 tracks, different candidates).
+- **How the LUTs are counted:** the fetch (60k per unit) and the step-2 forests (196k; +72k displaced) per outer
+  combination, plus fit logic.
+- **Today's pairing shows 2,340 DSPs here** because the step-1 fit and projection are included; the final tables'
+  2,220 is the final stage alone.
 
 ### Units per board [E, against the final tables]
 
-- **Outer 2 × 2 rows:** the step-2 forests, the fetch and the cluster-store read copies grow 4 ×. The recommended unit
-  goes from 745-887k LUTs and 3,361-3,733 DSPs to about 1.5-1.7M LUTs and 10-11k DSPs (outer 2 × 2 × inner 3 × 3):
+- **Outer "top or skip" or "top or second" (4 outer combinations):** the step-2 forests, the fetch and the cluster-store
+  read copies grow 4 ×. With inner "top, second or skip", the recommended unit goes from 745-887k LUTs and 3,361-3,733
+  DSPs to about 1.5-1.7M LUTs and 10-11k DSPs:
   - VP1802: 1 unit per board instead of 3;
   - VU13P: none (its 70 % LUT guide is 1.21M).
-- **Outer 3 × 3 rows:** 9 ×. About 2.9-3.0M LUTs and 22k DSPs per unit: neither device holds one unit.
-- **Inner-only cells** (outer top-only row): as in the previous sections; A and B save about 820 DSPs and add 72k LUTs
-  against the 3 × 3, and units per board do not change.
-- **Not counted:** the 4 or 9 read copies of the cluster store (UltraRAM) and the timing of 9 parallel step-2
-  instances. The final choice over 81 candidates needs 7 comparison levels instead of 4: about +5 clocks at 360 MHz.
+- **Outer "top, second or skip" (9 outer combinations):** 9 ×. About 2.9-3.0M LUTs and 22k DSPs per unit; neither device
+  holds one unit.
+- **Inner-only changes** (outer "top"):
+  - inner "top or skip" saves about 240 DSPs and 2k LUTs per unit against today, and about 3 clocks (a 2-level final
+    choice instead of 4, and no second-best selection). Units per board unchanged;
+  - the two displaced-ranker options save about 820 DSPs and add 72k LUTs. Units per board unchanged.
+- **Not counted:** the store's read copies (UltraRAM) and the timing of 4 or 9 parallel step-2 instances. A final
+  choice over 36 combinations needs 6 comparison levels, over 81 needs 7, against today's 4.
 
 ### Choices for the physicist (each with the alternative)
 
-1. **Keep today's cell** (recommended), or take an outer 3 × 3 cell for its −0.8 ± 0.4 µm prompt z0 and −0.3 ± 0.1 µm
-   prompt d0. That cell needs about 9 × the step-2 hardware (no unit fits on either device) and sits at the 2-error edge
-   among 70 tests.
-2. **The remaining loss is the outer choice itself.** 3.3 µm of prompt z0 and 191 µm of displaced d0 separate today
-   from perfect outer clusters, and 3.9 % of the kept outer clusters are wrong. Options that attack it directly (not
-   studied here):
-   - a better step-1 ranker (it is 50 trees × depth 3 on 8 / 4 / 8 / 4 slots);
-   - outer slot counts;
-   - an outer leave-out decided by a ranker, as the displaced ranker does inside.
-3. **Why outer 2 × 2 hurts:**
-   - its second-choice outer cluster is rarely the own one when the top is wrong, yet it moves the step-1 track, and the
-     inner candidates are rebuilt around it;
-   - a wrong but self-consistent outer + inner combination can win on χ² (95 % width +175 µm);
-   - outer 3 × 3 is better because it can drop the outer cluster instead.
-
-   This is a mechanism reading, not measured track by track.
-4. **The displaced forests were trained on the regression chain's candidates** (the correction above). Retraining them
-   on the broken-line chain's candidates (as the 2026-11-24 plans declared) would take about 1 minute of training plus
-   the re-tuning and test of those two studies (about 30 minutes). The measured effect of the slip on chains A and B is
-   inside the errors. Your decision.
-5. **The secondary price** (one per cell, tuned on validation): it took 200 for A and B. That gives −51 to −55 µm of
-   95 % width and −0.2 µm prompt z0 for +30 µm of displaced d0. Otherwise it kept 100.
-6. **The TRUTH-ONLY ceilings** use the own cluster only where it is among the candidates (outer slots; inner slots of
-   that outer combination). They are selection ceilings, not detector ceilings; the earlier per-track fit with all own
-   clusters (193 µm displaced d0) is a different reference.
+1. **Outer "top or skip": pursue it.** It is the largest measured gain since the broken-line fit (prompt z0 −2.5 µm,
+   95 % width −370 µm, displaced d0 −55 µm), but in the measured form it needs 4 × the step-2 hardware.
+   - **Next study:** outer skip in the final fit only, keeping today's inner candidates. It costs more final fits
+     (about 4 × the inner fit DSPs, or less with inner "top or second") and no extra forests, fetch or store copies.
+     It needs a pre-declaration and new fits, about 15 minutes of jobs.
+   - **Alternative:** accept 1 unit per VP1802 for the measured form.
+2. **Keep today's pairing until then** (the buildable baseline), or switch the inner option to "top or skip". The
+   switch keeps the displaced d0 and the tails for about 240 fewer DSPs, but costs +1.5 ± 0.4 µm of prompt z0 core and
+   +1.0 ± 0.4 µm of b/c-daughter d0. Not recommended.
+3. **Outer "top, second or skip" pairings** pass the rule at the 2-error edge (prompt z0 −0.8 ± 0.4, prompt d0
+   −0.3 ± 0.1) for 9 × the step-2 hardware. Outer "top or skip" dominates them.
+4. **Retrain the displaced forests on the broken-line chain's candidates** (the correction above), about 30 minutes of
+   jobs with the re-tuning and the test of those two studies. The measured effect of the slip is within the errors.
+5. **The secondary price** (one per pairing, tuned on validation):
+   - it took 200 for the two displaced-ranker options with outer "top" (−51 to −55 µm of 95 % width, −0.2 µm prompt z0,
+     +30 µm displaced d0);
+   - it took 50 for those options with outer "top or skip" (−26 to −33 µm displaced d0, +0.2 µm prompt z0);
+   - it kept 100 elsewhere.
+6. **The true-own-cluster ceilings** use the own cluster only where it is among the candidates (outer slots; inner slots
+   of that outer combination). They are selection ceilings, not detector ceilings.
 
 ### Deviations from the plan
 
 - **Minor, documented:**
   - **The candidate rebuild.** The plan said the candidates would be rebuilt from the stored superset tables (OT-only
-    window). That missed about 2 % of the candidates (clusters inside the narrowed window but outside the OT-only
-    window), so it was replaced, before any matrix number, by the exact `partb.cands` logic reading the nano files
-    (5-8 s for all files). The plan lists rebuild details as minor.
+    window). That missed about 2 % of the candidates, so it was replaced, before any matrix number, by the exact
+    `partb.cands` logic reading the nano files.
   - **The superseded Part 1 outputs.** Part 1 was first computed with truth categories from the regression chain's
-    candidates (the slip above) and chains A and B with their earlier displaced candidates. It was redone on the
-    variant fits; the first outputs are kept, renamed `..._superseded_regression-chain-truth.json`.
+    candidates (the slip above). It was redone; the first outputs are kept, renamed
+    `..._superseded_regression-chain-truth.json`.
   - **The plan's time span** was first written as 07:13-07:30 and corrected to 07:13-07:16 before any job ran; the
     frozen copy was refreshed.
-  - **Sample for the declared rule:** the plan named no sample; it was applied to the combined test sample (TTbar
-    alone gives the same flags at slightly smaller margins).
-  - **A missing "displaced" entry** in the per-class kept-combination shares (a filter dropped it); the own-cluster
-    fractions cover all classes.
-- **Material: none.** No ranker or table was retrained; no test number entered a choice; the options, empty count,
+  - **The addendum's first copy** lost one file pattern (a shell substitution); it was restored before any number of
+    the new option, and its frozen copy refreshed.
+  - **The rule's sample:** the plan named none; the rule was applied to the combined test sample. TTbar alone gives
+    the same flags for outer "top or skip".
+  - **The "top or skip" option** was added on the physicist's follow-up, by an addendum written before its numbers.
+- **Material: none.** No ranker or table was retrained; no test number entered a choice; the options, skip count,
   price and rule are as declared.
 
 ### Resources [M]
 
-- 27 guarded `combi.py` jobs on the shared lane (`lane_run.sh` waits for the sweep agent's lock), none killed: the
-  tables, 2 + 2 checks, 20 variants, 2 + 2 Part 1 runs, 2 cell jobs and the report, plus 2 debugging scripts.
-  Peaks below 1.31 GB; 3 threads.
-- Internal disk free 22.5 GB throughout. WDMac outputs: `eval/cmb_AAAA_OT_BRGBL_*` (20 variant files, tables pickle,
-  checks, Part 1, cells, report).
+- 31 guarded `combi.py` jobs on the shared lane (`lane_run.sh` waits for the sweep agent's lock), none killed. Peaks
+  below 1.31 GB; 3 threads.
+- Internal disk free 22.2-22.6 GB; WDMac free 11 GB at the end (99 % full; the floor is 5 GB). WDMac outputs:
+  `eval/cmb_AAAA_OT_BRGBL_*` (20 combination files, tables pickle, checks, Part 1, pairings, report).
 
 ### Files
 
-- Plan: `doc-archive/br-gbl/COMBINATORICS_PLAN.md`; frozen copy `logs/COMBINATORICS_PLAN_as_declared_2026-11-25_0716.md`.
+- Plan: `doc-archive/br-gbl/COMBINATORICS_PLAN.md`, with its addendum. Frozen copies:
+  `logs/COMBINATORICS_PLAN_as_declared_2026-11-25_0716.md` and `logs/COMBINATORICS_PLAN_with_addendum_2026-11-25_0922.md`.
 - Code (`scratch_local/direct_regression_bdt/`): `combi.py` (`diag`, `tables`, `recheck`, `variant`, `cells`,
   `report`), `lane_run.sh`, `run_combi.sh`; `dranker.py` and `combi.py` carry the `partb.SUF` fix.
 - WDMac `eval/`:
@@ -3328,29 +3607,29 @@ the 3 × 3's. µm:
   - `..._tables.pkl`;
   - `..._recheck_{val,test}.json`;
   - `..._diag_{val,test}.json`;
-  - `..._cells_{val,test}.json`;
+  - `..._cells_{val,test}.json` (with "top or skip"; `_v1` without);
   - `..._secondary_picks.json`;
   - `..._report.md`.
 - WDMac `logs/`: `cmb_AAAA_OT_BRGBL_*`.
 
-## The inner 2 × 2 with the displaced ranker (2026-11-24, 23:15-23:46 CST)
+## Inner top or second with the displaced ranker (2026-11-24, 23:15-23:46 CST)
 
 > **Correction (2026-11-25):** the displaced ranker in this section was trained on, and drew its candidates from, the
 > regression-fitted step-1 chain's candidate tables, not the broken-line chain's (a file-selection slip in `dranker.py`).
 > On the broken-line chain's candidates the same forests give, for 50 trees × depth 3 with the 20 trees × depth 3 displaced
-> ranker (combined test): chain A 22.4 / 92.0 (1163) / 557 µm, chain B 22.4 / 92.1 (1160) / 557, chain 4 23.7 / 95.0 (1649) / 537.
-> The verdicts stand. See "Outer × inner combinatorics, and what the inner 3 × 3 catches".
+> ranker (combined test): inner top or second, plus the displaced ranker's top 22.4 / 92.0 (1163) / 557 µm, inner top or second, plus the displaced ranker's top or second 22.4 / 92.1 (1160) / 557, inner top, plus the displaced ranker's top 23.7 / 95.0 (1649) / 537.
+> The verdicts stand. See "Outer × inner combinatorics, and what the inner "top, second or skip" option catches".
 
 The physicist's follow-up of 2026-11-24: "Inner 2x2 with displaced top, and inner 2x2 with displaced 2x2 can both be
-studied" (this lifts, for this study, the ruling that kept the 2 × 2 out). Two chains beside the references:
-- **A. inner 2 × 2 + displaced top:** the prompt ranker's best or second on each of the two innermost used inner
+studied" (this lifts, for this study, the ruling that kept inner top or second out). Two inner options beside the references:
+- **Inner top or second, plus the displaced ranker's top (5):** the prompt ranker's best or second on each of the two innermost used inner
   surfaces (4 fits, no empty option), plus the displaced ranker's top choice, which leaves a surface empty below its
   own threshold t_d (5 fits);
-- **B. inner 2 × 2 + displaced 2 × 2:** the prompt 2 × 2 plus the displaced ranker's best or second on its two
+- **Inner top or second, plus the displaced ranker's top or second (8):** the inner top or second plus the displaced ranker's best or second on its two
   innermost kept surfaces (8 fits).
 
-The idea came from the previous section's validation-only diagnostic (the inner 2 × 2 plus the displaced top at
-chain 4's picks). The plan was written before any validation number of these chains (`DISPLACED_2X2_PLAN.md` in this
+The idea came from the previous section's validation-only diagnostic (the inner top or second plus the displaced top at
+the picks of inner top, plus the displaced ranker's top). The plan was written before any validation number of these chains (`DISPLACED_2X2_PLAN.md` in this
 folder; frozen copy `logs/DISPLACED_2X2_PLAN_as_declared_2026-11-24_2317.md` on WDMac). The test files are the
 study's usual ones (TTbar 9, 10 + H→ττ 5); each chain's training and tuning used other files only. Nothing was
 retrained: the prompt rankers and the deployed displaced rankers of the previous section (seed 1) are used as they
@@ -3359,61 +3638,61 @@ WDMac. Code: `dranker.py` (`cand22`, `tune22`, `test22`, `report22`), `run_dr22.
 
 ### Answer first
 
-- **The pre-declared success criterion (protected columns and a displaced gain against the 3 × 3) is not met on any of
-  the 8 lines.** The tighter validation bound (prompt z0 and b/c-daughter d0 within +0.1 µm of the 3 × 3, 95 % width
+- **The pre-declared success criterion (protected columns and a displaced gain against inner top, second or skip) is not met on any of
+  the 8 lines.** The tighter validation bound (prompt z0 and b/c-daughter d0 within +0.1 µm of inner top, second or skip, 95 % width
   within 1.05 ×) admitted almost only points at the common price 100 (two points at P_d 50, on the 50 trees × depth 4 side, lost on the declared tie rule), and
-  at that price the displaced gain is gone: combined displaced d0 −7 to +24 µm against the 3 × 3.
-- **On the declared second reading, "equivalent at fewer DSPs", chain A holds on all 4 lines** (and chain B on the 2
+  at that price the displaced gain is gone: combined displaced d0 −7 to +24 µm against inner top, second or skip.
+- **On the declared second reading, "equivalent at fewer DSPs", inner top or second, plus the displaced ranker's top holds on all 4 lines** (and inner top or second, plus the displaced ranker's top or second on the 2
   lines of the 50 trees × depth 4 prompt side). Recommended prompt side (50 trees × depth 3), 20 trees × depth 3
-  displaced ranker, against the 3 × 3, combined test:
+  displaced ranker, against inner top, second or skip, combined test:
   - prompt z0 −0.1 ± 0.2 µm, 95 % width 0.97 × (TTbar);
   - b/c-daughter d0 +0.5 ± 0.6 µm (TTbar);
   - displaced d0 +5 ± 19 µm;
   - prompt d0 −0.1 µm.
-  That is **the 3 × 3's resolution with 5 fits instead of 9 and about 1,400 instead of 2,220 DSPs per unit**.
-- **What chain A is:** the prompt 2 × 2 carries the 3 × 3's prompt gain (prompt z0 equal, 95 % width 0.94-0.96 ×,
-  but displaced d0 +235 to +282 µm); the one displaced candidate at price 100 restores the 3 × 3's displaced d0 on
-  its own. The displaced ranker decides which surface to leave empty, so its single candidate replaces the 3 × 3's
+  That is **inner top, second or skip's resolution with 5 fits instead of 9 and about 1,400 instead of 2,220 DSPs per unit**.
+- **What inner top or second, plus the displaced ranker's top is:** the inner top or second carries inner top, second or skip's prompt gain (prompt z0 equal, 95 % width 0.94-0.96 ×,
+  but displaced d0 +235 to +282 µm); the one displaced candidate at price 100 restores inner top, second or skip's displaced d0 on
+  its own. The displaced ranker decides which surface to leave empty, so its single candidate replaces inner top, second or skip's
   five candidates that have an empty surface.
-- **Chain B adds nothing over chain A:** the displaced "second" combinations win for 1.4-2.7 % of tracks. On the
-  50 trees × depth 3 prompt side B misses the 0.5 µm b/c-daughter bound (+0.55 ± 0.61 and +0.61 ± 0.61 µm, within
+- **Inner top or second, plus the displaced ranker's top or second adds nothing over inner top or second, plus the displaced ranker's top:** the displaced "second" combinations win for 1.4-2.7 % of tracks. On the
+  50 trees × depth 3 prompt side the 8-combination option misses the 0.5 µm b/c-daughter bound (+0.55 ± 0.61 and +0.61 ± 0.61 µm, within
   errors).
-- **Cost [E]:** chain A about 1,400 DSPs per unit (B about 1,390), 3 clocks shorter than the 3 × 3. It adds the
+- **Cost [E]:** inner top or second, plus the displaced ranker's top about 1,400 DSPs per unit (the 8-combination option about 1,390), 3 clocks shorter than inner top, second or skip. It adds the
   displaced forests: 72k LUTs (20 trees × depth 3) or 161k (50 trees × depth 3). **Units per board do not change on
-  either device:** the recommended selection is LUT-bound, and chain A spends the binding resource (LUTs: VP1802
+  either device:** the recommended selection is LUT-bound, and inner top or second, plus the displaced ranker's top spends the binding resource (LUTs: VP1802
   48-61 % → 52-65 %) to save the free one (DSPs 47-53 % → 36-42 %). On the VU13P best-resolution unit (50 trees ×
   depth 4 prompt side) the displaced forest pushes the LUTs over the 70 % guide.
-- **Recommendation: keep the inner 3 × 3 at price 100 in the recommended selection.** Record chain A (20 trees ×
+- **Recommendation: keep the inner top, second or skip at price 100 in the recommended selection.** Record inner top or second, plus the displaced ranker's top (20 trees ×
   depth 3 displaced ranker, t_d 0.3, the common price 100) as a measured equivalent for a design in which DSPs bind
-  and LUTs do not. Chain B is not worth its top-2 logic.
+  and LUTs do not. Inner top or second, plus the displaced ranker's top or second is not worth its top-2 logic.
 
 ### What was built
 
-- **Prompt 2 × 2:** `fu3.all_options` with options best and second on the two innermost used inner surfaces of the
+- **Prompt inner top or second:** `fu3.all_options` with options best and second on the two innermost used inner surfaces of the
   top choice (4 combinations, no empty option; where no second exists the "second" combination repeats the best).
-- **Displaced top (A):** as in the previous section (best per inner surface if its displaced score ≥ t_d, else empty).
-- **Displaced 2 × 2 (B), the empty rule as declared:** on the two innermost inner surfaces whose displaced best is
+- **The displaced ranker's top (in inner top or second, plus the displaced ranker's top):** as in the previous section (best per inner surface if its displaced score ≥ t_d, else empty).
+- **The displaced ranker's top or second (in inner top or second, plus the displaced ranker's top or second), the empty rule as declared:** on the two innermost inner surfaces whose displaced best is
   kept, the displaced best or second (the second whatever its score); a surface whose best is below t_d is empty in
   all four. The four share one surface pattern (the hardware reason for the rule). The second is placed on 59-62 % of
   tracks on the innermost varied surface and on 43-47 % on the next (validation, 20 trees × depth 3).
-- **Fit counts:** A = 5 (4 + 1), B = 8 (4 + 4); 3 × 3 = 9; chain 3 = 10; chain 4 = 2; top choice = 1.
+- **Fit counts:** inner top or second, plus the displaced ranker's top = 5 (4 + 1); inner top or second, plus the displaced ranker's top or second = 8 (4 + 4); inner top, second or skip = 9; inner top, second or skip, plus the displaced ranker's top = 10; inner top, plus the displaced ranker's top = 2; inner top = 1.
 - **Choice:** lowest χ² + price × (surfaces left empty), surfaces left empty counted against the prompt top choice;
   the prompt combinations at 100, the displaced ones at their own P_d; ties to the earlier candidate.
 - **Consistency checks [M]:**
   - the displaced (best, best) combination equals the previous section's displaced top at every t_d (largest
     difference 0.0);
-  - chains 1-4 on the test files equal the previous section's numbers (difference 0.0);
+  - the four inner options on the test files equal the previous section's numbers (difference 0.0);
   - alignment by (file, event index, track index) asserted.
 
 ### Validation (TTbar 8 + H→ττ 4): the picks [M]
 
 Declared grid t_d ∈ {0.2, 0.3, 0.5} × P_d ∈ {16, 30, 50, 100}, 12 points per chain. Admissible: prompt z0 core and
-b/c-daughter d0 core each at most +0.1 µm above the 3 × 3, prompt z0 95 % width at most 1.05 ×. Pick: the smallest
+b/c-daughter d0 core each at most +0.1 µm above inner top, second or skip, prompt z0 95 % width at most 1.05 ×. Pick: the smallest
 displaced d0, with every admissible point within 15 µm of it counted as tied and ties going to the larger P_d, then
-the larger t_d. Combined validation set, change against the 3 × 3 (prompt z0 / b/c d0 / displaced d0; 95 % width
+the larger t_d. Combined validation set, change against inner top, second or skip (prompt z0 / b/c d0 / displaced d0; 95 % width
 ratio):
 
-| prompt side | displaced ranker | chain A: pick (admissible points) | its change | chain B: pick (admissible points) | its change |
+| prompt side | displaced ranker | inner top or second, plus the displaced ranker's top: pick (admissible points) | its change | inner top or second, plus the displaced ranker's top or second: pick (admissible points) | its change |
 |---|---|---|---|---|---|
 | 50 trees × depth 3 | 20 trees × depth 3 | t_d 0.3, P_d 100 (2) | +0.00 / −0.21 / +4 ± 29; 1.02 × | t_d 0.3, P_d 100 (2) | +0.05 / −0.32 / +3 ± 28; 1.00 × |
 | 50 trees × depth 3 | 50 trees × depth 3 | t_d 0.5, P_d 100 (2) | −0.03 / −0.01 / −13 ± 29; 1.04 × | t_d 0.2, P_d 100 (1) | +0.00 / +0.00 / +7 ± 27; 0.96 × |
@@ -3422,7 +3701,7 @@ ratio):
 
 - **Every pick is at the common price 100.** The own-price points that buy displaced d0 on validation cost more prompt
   z0 and 95 % width than the tighter bound allows. For example, 50 trees × depth 3 with the 20 trees × depth 3
-  displaced ranker, chain A:
+  displaced ranker, inner top or second, plus the displaced ranker's top:
   - at t_d 0.3 / P_d 50: +0.33 µm prompt z0, 1.12 × width, −30 ± 29 µm displaced d0;
   - at t_d 0.5 / P_d 50: +0.58 µm, 1.24 ×, −41 ± 30 µm.
   The bound did what lesson 8 asked: no pick sits at a validation cost that the test could turn into a failure.
@@ -3432,128 +3711,129 @@ ratio):
 
 Core width ± error (prompt z0: 95 % width in brackets), µm; for H→ττ the first column is prompt d0. Rates as in the
 previous section. **Wins:** share of tracks kept on a candidate other than the top choice (prompt / b/c daughters /
-displaced, %): "second" = a prompt combination with a second-best cluster and no empty surface; "empty" = a 3 × 3
+displaced, %): "second" = a prompt combination with a second-best cluster and no empty surface; "empty" = an inner top, second or skip
 combination with an empty surface; "d-top" = the displaced top; "d-second" = a displaced combination with a second.
 
-**Prompt side 50 trees × depth 3 (the recommended selection).** Picks: 20 trees × depth 3 displaced ranker, A and B at
-t_d 0.3, P_d 100; 50 trees × depth 3, A at t_d 0.5, B at t_d 0.2, both P_d 100. Chains 3 and 4 at the previous
-section's picks.
+**Prompt side 50 trees × depth 3 (the recommended selection).** Picks: 20 trees × depth 3 displaced ranker, both displaced-ranker options at
+t_d 0.3, P_d 100; 50 trees × depth 3, the 5-combination option at t_d 0.5 and the 8-combination option at t_d 0.2, both
+P_d 100. Inner top, second or skip, plus the displaced ranker's top, and inner top, plus the displaced ranker's top, at the
+previous section's picks.
 
-| sample | chain | b/c-daughter d0 (H→ττ: prompt d0) | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced, not b/c, d0 | own IL1 kept | wrong IL1 left out | own IL1 dropped | own IL1 replaced | χ² tail | wins other than the top choice: prompt / b/c / displaced, % |
+| sample | inner option (outer top) | b/c-daughter d0 (H→ττ: prompt d0) | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced, not b/c, d0 | own IL1 kept | wrong IL1 left out | own IL1 dropped | own IL1 replaced | χ² tail | wins other than the top choice: prompt / b/c / displaced, % |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| TTbar | 1. top choice | 23.9 ± 1.4 | 94.1 ± 1.1 (1667) | 800 ± 72 | 39.0 ± 0.3 | 2029 ± 137 | 0.937 | 0.0 % | 0.0 % | 0.0 % | 21.8 % |  |
-| TTbar | 2. inner 3 × 3 | 21.9 ± 1.1 | 91.6 ± 1.1 (1217) | 499 ± 54 | 38.1 ± 0.3 | 1490 ± 127 | 0.932 | 36.1 % | 1.0 % | 0.4 % | 17.4 % | second 11.5 / 9.0 / 11.3; empty 3.9 / 6.6 / 17.9 |
-| TTbar | prompt 2 × 2 alone | 22.8 ± 1.2 | 91.6 ± 1.1 (1169) | 780 ± 73 | 38.0 ± 0.3 | 1847 ± 132 | 0.942 | 0.0 % | 0.0 % | 0.5 % | 20.0 % | second 13.0 / 11.1 / 18.5 |
-| TTbar | 3. 3 × 3 + displaced top (20 trees × depth 3) | 22.0 ± 1.0 | 92.1 ± 1.0 (1269) | 470 ± 49 | 38.1 ± 0.3 | 1374 ± 131 | 0.929 | 48.1 % | 1.4 % | 0.4 % | 16.6 % | second 10.4 / 8.2 / 10.1; empty 1.5 / 3.7 / 4.4; d-top 7.7 / 6.6 / 17.5 |
-| TTbar | 4. top + displaced top (20 trees × depth 3) | 23.7 ± 1.4 | 94.1 ± 1.0 (1572) | 494 ± 52 | 39.0 ± 0.3 | 1345 ± 128 | 0.920 | 53.9 % | 2.0 % | 0.0 % | 17.1 % | d-top 12.9 / 12.3 / 25.9 |
-| TTbar | **A. 2 × 2 + displaced top (20 trees × depth 3)** | 22.4 ± 1.3 | 91.6 ± 1.0 (1177) | 518 ± 51 | 37.9 ± 0.3 | 1418 ± 128 | 0.934 | 39.0 % | 0.9 % | 0.3 % | 17.5 % | second 10.7 / 8.8 / 11.4; d-top 7.6 / 7.2 / 17.1 |
-| TTbar | B. 2 × 2 + displaced 2 × 2 (20 trees × depth 3) | 22.5 ± 1.3 | 91.6 ± 1.0 (1160) | 516 ± 51 | 38.0 ± 0.3 | 1417 ± 127 | 0.933 | 39.7 % | 0.9 % | 0.4 % | 17.3 % | second 10.2 / 8.5 / 11.0; d-top 6.8 / 6.5 / 15.5; d-second 1.8 / 1.7 / 2.6 |
-| TTbar | 3. 3 × 3 + displaced top (50 trees × depth 3) | 22.0 ± 1.1 | 92.0 ± 1.0 (1261) | 465 ± 48 | 38.1 ± 0.3 | 1337 ± 132 | 0.929 | 48.8 % | 1.4 % | 0.3 % | 16.5 % | second 10.4 / 8.1 / 10.0; empty 1.5 / 3.2 / 3.7; d-top 7.2 / 6.7 / 18.2 |
-| TTbar | 4. top + displaced top (50 trees × depth 3) | 23.7 ± 1.4 | 94.9 ± 1.1 (1583) | 477 ± 54 | 39.2 ± 0.3 | 1334 ± 129 | 0.917 | 60.1 % | 2.3 % | 0.0 % | 16.5 % | d-top 13.1 / 12.5 / 28.5 |
-| TTbar | **A. 2 × 2 + displaced top (50 trees × depth 3)** | 22.0 ± 1.2 | 91.7 ± 1.1 (1209) | 504 ± 51 | 38.0 ± 0.3 | 1446 ± 130 | 0.933 | 42.1 % | 1.1 % | 0.3 % | 17.2 % | second 10.8 / 8.7 / 11.4; d-top 7.1 / 7.6 / 17.8 |
-| TTbar | B. 2 × 2 + displaced 2 × 2 (50 trees × depth 3) | 22.4 ± 1.3 | 91.3 ± 1.0 (1091) | 527 ± 54 | 37.9 ± 0.3 | 1462 ± 130 | 0.935 | 37.6 % | 0.7 % | 0.4 % | 17.6 % | second 10.3 / 8.6 / 11.3; d-top 6.1 / 5.9 / 14.8; d-second 2.0 / 1.6 / 2.7 |
-| H→ττ | 1. top choice | 39.4 ± 0.6 | 97.8 ± 2.7 (1747) | 1291 ± 263 | 39.4 ± 0.6 | 1449 ± 261 | 0.940 | 0.0 % | 0.0 % | 0.0 % | 21.4 % |  |
-| H→ττ | 2. inner 3 × 3 | 38.6 ± 0.5 | 95.1 ± 2.6 (1243) | 855 ± 225 | 38.6 ± 0.5 | 914 ± 237 | 0.931 | 35.4 % | 1.3 % | 0.6 % | 16.7 % | second 11.4 / 8.0 / 12.2; empty 4.3 / 0.0 / 18.3 |
-| H→ττ | prompt 2 × 2 alone | 38.3 ± 0.6 | 93.9 ± 2.6 (1101) | 1167 ± 252 | 38.3 ± 0.6 | 1218 ± 252 | 0.944 | 0.0 % | 0.0 % | 0.5 % | 19.5 % | second 12.8 / 8.0 / 20.7 |
-| H→ττ | 3. 3 × 3 + displaced top (20 trees × depth 3) | 38.5 ± 0.6 | 94.8 ± 2.7 (1241) | 802 ± 222 | 38.5 ± 0.6 | 841 ± 237 | 0.930 | 43.5 % | 1.5 % | 0.5 % | 15.8 % | second 10.6 / 4.0 / 10.7; empty 1.8 / 0.0 / 3.1; d-top 7.6 / 8.0 / 18.6 |
-| H→ττ | 4. top + displaced top (20 trees × depth 3) | 39.6 ± 0.5 | 99.0 ± 2.7 (1493) | 803 ± 202 | 39.6 ± 0.5 | 846 ± 218 | 0.921 | 49.8 % | 2.1 % | 0.0 % | 16.9 % | d-top 13.0 / 8.0 / 25.7 |
-| H→ττ | **A. 2 × 2 + displaced top (20 trees × depth 3)** | 38.4 ± 0.6 | 94.4 ± 2.6 (1101) | 823 ± 235 | 38.4 ± 0.6 | 905 ± 251 | 0.937 | 36.8 % | 0.8 % | 0.4 % | 17.0 % | second 10.8 / 4.0 / 13.1; d-top 7.7 / 8.0 / 16.4 |
-| H→ττ | B. 2 × 2 + displaced 2 × 2 (20 trees × depth 3) | 38.4 ± 0.6 | 93.9 ± 2.5 (1080) | 866 ± 242 | 38.4 ± 0.6 | 927 ± 255 | 0.936 | 37.3 % | 0.8 % | 0.5 % | 16.9 % | second 10.3 / 4.0 / 12.8; d-top 6.8 / 8.0 / 15.1; d-second 1.9 / 0.0 / 1.9 |
-| H→ττ | 3. 3 × 3 + displaced top (50 trees × depth 3) | 38.4 ± 0.6 | 94.5 ± 2.7 (1180) | 755 ± 199 | 38.4 ± 0.6 | 819 ± 216 | 0.930 | 42.6 % | 1.4 % | 0.5 % | 15.8 % | second 10.6 / 8.0 / 10.7; empty 1.8 / 0.0 / 3.1; d-top 7.0 / 0.0 / 18.9 |
-| H→ττ | 4. top + displaced top (50 trees × depth 3) | 39.7 ± 0.6 | 98.6 ± 2.7 (1428) | 813 ± 199 | 39.7 ± 0.6 | 867 ± 209 | 0.920 | 51.7 % | 2.3 % | 0.0 % | 16.5 % | d-top 13.2 / 4.0 / 28.1 |
-| H→ττ | **A. 2 × 2 + displaced top (50 trees × depth 3)** | 38.3 ± 0.6 | 94.0 ± 2.6 (1112) | 834 ± 217 | 38.3 ± 0.6 | 914 ± 239 | 0.935 | 38.8 % | 1.0 % | 0.4 % | 16.7 % | second 10.9 / 8.0 / 12.6; d-top 7.1 / 0.0 / 16.7 |
-| H→ττ | B. 2 × 2 + displaced 2 × 2 (50 trees × depth 3) | 38.2 ± 0.6 | 93.5 ± 2.6 (1038) | 881 ± 237 | 38.2 ± 0.6 | 967 ± 249 | 0.938 | 34.4 % | 0.6 % | 0.5 % | 17.2 % | second 10.5 / 8.0 / 12.8; d-top 6.2 / 0.0 / 14.3; d-second 1.7 / 0.0 / 2.4 |
-| combined | 1. top choice | 23.6 ± 1.3 | 94.7 ± 1.2 (1675) | 866 ± 72 | 39.0 ± 0.3 | 1899 ± 125 | 0.938 | 0.0 % | 0.0 % | 0.0 % | 21.7 % |  |
-| combined | 2. inner 3 × 3 | 21.9 ± 1.0 | 92.1 ± 1.2 (1194) | 554 ± 54 | 38.2 ± 0.3 | 1372 ± 106 | 0.932 | 35.9 % | 1.1 % | 0.5 % | 17.3 % | second 11.5 / 8.9 / 11.4; empty 3.9 / 6.5 / 17.9 |
-| combined | prompt 2 × 2 alone | 22.6 ± 1.2 | 91.9 ± 1.2 (1153) | 836 ± 68 | 38.1 ± 0.3 | 1701 ± 115 | 0.942 | 0.0 % | 0.0 % | 0.5 % | 19.9 % | second 13.0 / 11.1 / 18.8 |
-| combined | 3. 3 × 3 + displaced top (20 trees × depth 3) | 22.0 ± 1.0 | 92.5 ± 1.1 (1249) | 517 ± 48 | 38.2 ± 0.3 | 1272 ± 109 | 0.929 | 47.3 % | 1.4 % | 0.4 % | 16.4 % | second 10.4 / 8.1 / 10.2; empty 1.6 / 3.6 / 4.2; d-top 7.6 / 6.7 / 17.7 |
-| combined | 4. top + displaced top (20 trees × depth 3) | 23.6 ± 1.2 | 94.9 ± 1.2 (1568) | 543 ± 49 | 39.1 ± 0.3 | 1259 ± 103 | 0.920 | 53.2 % | 2.0 % | 0.0 % | 17.1 % | d-top 12.9 / 12.2 / 25.9 |
-| combined | **A. 2 × 2 + displaced top (20 trees × depth 3)** | 22.3 ± 1.2 | 92.0 ± 1.1 (1155) | 560 ± 52 | 38.1 ± 0.3 | 1317 ± 113 | 0.935 | 38.6 % | 0.9 % | 0.3 % | 17.4 % | second 10.8 / 8.7 / 11.7; d-top 7.6 / 7.2 / 17.0 |
-| combined | B. 2 × 2 + displaced 2 × 2 (20 trees × depth 3) | 22.2 ± 1.2 | 92.1 ± 1.1 (1142) | 558 ± 51 | 38.1 ± 0.3 | 1324 ± 114 | 0.934 | 39.3 % | 0.9 % | 0.4 % | 17.2 % | second 10.2 / 8.5 / 11.3; d-top 6.8 / 6.5 / 15.4; d-second 1.8 / 1.7 / 2.5 |
-| combined | 3. 3 × 3 + displaced top (50 trees × depth 3) | 21.9 ± 1.1 | 92.4 ± 1.1 (1225) | 514 ± 48 | 38.2 ± 0.3 | 1239 ± 110 | 0.929 | 47.7 % | 1.4 % | 0.4 % | 16.4 % | second 10.5 / 8.1 / 10.1; empty 1.5 / 3.2 / 3.6; d-top 7.1 / 6.6 / 18.3 |
-| combined | 4. top + displaced top (50 trees × depth 3) | 23.7 ± 1.2 | 95.5 ± 1.2 (1561) | 529 ± 52 | 39.2 ± 0.3 | 1258 ± 105 | 0.917 | 58.6 % | 2.3 % | 0.0 % | 16.5 % | d-top 13.1 / 12.4 / 28.5 |
-| combined | **A. 2 × 2 + displaced top (50 trees × depth 3)** | 21.9 ± 1.1 | 92.1 ± 1.1 (1162) | 552 ± 50 | 38.1 ± 0.3 | 1346 ± 114 | 0.933 | 41.5 % | 1.1 % | 0.3 % | 17.1 % | second 10.8 / 8.7 / 11.6; d-top 7.1 / 7.5 / 17.6 |
-| combined | B. 2 × 2 + displaced 2 × 2 (50 trees × depth 3) | 22.3 ± 1.2 | 91.7 ± 1.1 (1071) | 579 ± 56 | 38.0 ± 0.3 | 1362 ± 113 | 0.936 | 37.0 % | 0.7 % | 0.4 % | 17.5 % | second 10.3 / 8.6 / 11.5; d-top 6.1 / 5.8 / 14.7; d-second 2.0 / 1.6 / 2.6 |
+| TTbar | inner top | 23.9 ± 1.4 | 94.1 ± 1.1 (1667) | 800 ± 72 | 39.0 ± 0.3 | 2029 ± 137 | 0.937 | 0.0 % | 0.0 % | 0.0 % | 21.8 % |  |
+| TTbar | inner top, second or skip | 21.9 ± 1.1 | 91.6 ± 1.1 (1217) | 499 ± 54 | 38.1 ± 0.3 | 1490 ± 127 | 0.932 | 36.1 % | 1.0 % | 0.4 % | 17.4 % | second 11.5 / 9.0 / 11.3; empty 3.9 / 6.6 / 17.9 |
+| TTbar | inner top or second alone | 22.8 ± 1.2 | 91.6 ± 1.1 (1169) | 780 ± 73 | 38.0 ± 0.3 | 1847 ± 132 | 0.942 | 0.0 % | 0.0 % | 0.5 % | 20.0 % | second 13.0 / 11.1 / 18.5 |
+| TTbar | inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | 22.0 ± 1.0 | 92.1 ± 1.0 (1269) | 470 ± 49 | 38.1 ± 0.3 | 1374 ± 131 | 0.929 | 48.1 % | 1.4 % | 0.4 % | 16.6 % | second 10.4 / 8.2 / 10.1; empty 1.5 / 3.7 / 4.4; d-top 7.7 / 6.6 / 17.5 |
+| TTbar | inner top, plus the displaced ranker's top (20 trees × depth 3) | 23.7 ± 1.4 | 94.1 ± 1.0 (1572) | 494 ± 52 | 39.0 ± 0.3 | 1345 ± 128 | 0.920 | 53.9 % | 2.0 % | 0.0 % | 17.1 % | d-top 12.9 / 12.3 / 25.9 |
+| TTbar | **inner top or second, plus the displaced ranker's top (20 trees × depth 3)** | 22.4 ± 1.3 | 91.6 ± 1.0 (1177) | 518 ± 51 | 37.9 ± 0.3 | 1418 ± 128 | 0.934 | 39.0 % | 0.9 % | 0.3 % | 17.5 % | second 10.7 / 8.8 / 11.4; d-top 7.6 / 7.2 / 17.1 |
+| TTbar | inner top or second, plus the displaced ranker's top or second (20 trees × depth 3) | 22.5 ± 1.3 | 91.6 ± 1.0 (1160) | 516 ± 51 | 38.0 ± 0.3 | 1417 ± 127 | 0.933 | 39.7 % | 0.9 % | 0.4 % | 17.3 % | second 10.2 / 8.5 / 11.0; d-top 6.8 / 6.5 / 15.5; d-second 1.8 / 1.7 / 2.6 |
+| TTbar | inner top, second or skip, plus the displaced ranker's top (50 trees × depth 3) | 22.0 ± 1.1 | 92.0 ± 1.0 (1261) | 465 ± 48 | 38.1 ± 0.3 | 1337 ± 132 | 0.929 | 48.8 % | 1.4 % | 0.3 % | 16.5 % | second 10.4 / 8.1 / 10.0; empty 1.5 / 3.2 / 3.7; d-top 7.2 / 6.7 / 18.2 |
+| TTbar | inner top, plus the displaced ranker's top (50 trees × depth 3) | 23.7 ± 1.4 | 94.9 ± 1.1 (1583) | 477 ± 54 | 39.2 ± 0.3 | 1334 ± 129 | 0.917 | 60.1 % | 2.3 % | 0.0 % | 16.5 % | d-top 13.1 / 12.5 / 28.5 |
+| TTbar | **inner top or second, plus the displaced ranker's top (50 trees × depth 3)** | 22.0 ± 1.2 | 91.7 ± 1.1 (1209) | 504 ± 51 | 38.0 ± 0.3 | 1446 ± 130 | 0.933 | 42.1 % | 1.1 % | 0.3 % | 17.2 % | second 10.8 / 8.7 / 11.4; d-top 7.1 / 7.6 / 17.8 |
+| TTbar | inner top or second, plus the displaced ranker's top or second (50 trees × depth 3) | 22.4 ± 1.3 | 91.3 ± 1.0 (1091) | 527 ± 54 | 37.9 ± 0.3 | 1462 ± 130 | 0.935 | 37.6 % | 0.7 % | 0.4 % | 17.6 % | second 10.3 / 8.6 / 11.3; d-top 6.1 / 5.9 / 14.8; d-second 2.0 / 1.6 / 2.7 |
+| H→ττ | inner top | 39.4 ± 0.6 | 97.8 ± 2.7 (1747) | 1291 ± 263 | 39.4 ± 0.6 | 1449 ± 261 | 0.940 | 0.0 % | 0.0 % | 0.0 % | 21.4 % |  |
+| H→ττ | inner top, second or skip | 38.6 ± 0.5 | 95.1 ± 2.6 (1243) | 855 ± 225 | 38.6 ± 0.5 | 914 ± 237 | 0.931 | 35.4 % | 1.3 % | 0.6 % | 16.7 % | second 11.4 / 8.0 / 12.2; empty 4.3 / 0.0 / 18.3 |
+| H→ττ | inner top or second alone | 38.3 ± 0.6 | 93.9 ± 2.6 (1101) | 1167 ± 252 | 38.3 ± 0.6 | 1218 ± 252 | 0.944 | 0.0 % | 0.0 % | 0.5 % | 19.5 % | second 12.8 / 8.0 / 20.7 |
+| H→ττ | inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | 38.5 ± 0.6 | 94.8 ± 2.7 (1241) | 802 ± 222 | 38.5 ± 0.6 | 841 ± 237 | 0.930 | 43.5 % | 1.5 % | 0.5 % | 15.8 % | second 10.6 / 4.0 / 10.7; empty 1.8 / 0.0 / 3.1; d-top 7.6 / 8.0 / 18.6 |
+| H→ττ | inner top, plus the displaced ranker's top (20 trees × depth 3) | 39.6 ± 0.5 | 99.0 ± 2.7 (1493) | 803 ± 202 | 39.6 ± 0.5 | 846 ± 218 | 0.921 | 49.8 % | 2.1 % | 0.0 % | 16.9 % | d-top 13.0 / 8.0 / 25.7 |
+| H→ττ | **inner top or second, plus the displaced ranker's top (20 trees × depth 3)** | 38.4 ± 0.6 | 94.4 ± 2.6 (1101) | 823 ± 235 | 38.4 ± 0.6 | 905 ± 251 | 0.937 | 36.8 % | 0.8 % | 0.4 % | 17.0 % | second 10.8 / 4.0 / 13.1; d-top 7.7 / 8.0 / 16.4 |
+| H→ττ | inner top or second, plus the displaced ranker's top or second (20 trees × depth 3) | 38.4 ± 0.6 | 93.9 ± 2.5 (1080) | 866 ± 242 | 38.4 ± 0.6 | 927 ± 255 | 0.936 | 37.3 % | 0.8 % | 0.5 % | 16.9 % | second 10.3 / 4.0 / 12.8; d-top 6.8 / 8.0 / 15.1; d-second 1.9 / 0.0 / 1.9 |
+| H→ττ | inner top, second or skip, plus the displaced ranker's top (50 trees × depth 3) | 38.4 ± 0.6 | 94.5 ± 2.7 (1180) | 755 ± 199 | 38.4 ± 0.6 | 819 ± 216 | 0.930 | 42.6 % | 1.4 % | 0.5 % | 15.8 % | second 10.6 / 8.0 / 10.7; empty 1.8 / 0.0 / 3.1; d-top 7.0 / 0.0 / 18.9 |
+| H→ττ | inner top, plus the displaced ranker's top (50 trees × depth 3) | 39.7 ± 0.6 | 98.6 ± 2.7 (1428) | 813 ± 199 | 39.7 ± 0.6 | 867 ± 209 | 0.920 | 51.7 % | 2.3 % | 0.0 % | 16.5 % | d-top 13.2 / 4.0 / 28.1 |
+| H→ττ | **inner top or second, plus the displaced ranker's top (50 trees × depth 3)** | 38.3 ± 0.6 | 94.0 ± 2.6 (1112) | 834 ± 217 | 38.3 ± 0.6 | 914 ± 239 | 0.935 | 38.8 % | 1.0 % | 0.4 % | 16.7 % | second 10.9 / 8.0 / 12.6; d-top 7.1 / 0.0 / 16.7 |
+| H→ττ | inner top or second, plus the displaced ranker's top or second (50 trees × depth 3) | 38.2 ± 0.6 | 93.5 ± 2.6 (1038) | 881 ± 237 | 38.2 ± 0.6 | 967 ± 249 | 0.938 | 34.4 % | 0.6 % | 0.5 % | 17.2 % | second 10.5 / 8.0 / 12.8; d-top 6.2 / 0.0 / 14.3; d-second 1.7 / 0.0 / 2.4 |
+| combined | inner top | 23.6 ± 1.3 | 94.7 ± 1.2 (1675) | 866 ± 72 | 39.0 ± 0.3 | 1899 ± 125 | 0.938 | 0.0 % | 0.0 % | 0.0 % | 21.7 % |  |
+| combined | inner top, second or skip | 21.9 ± 1.0 | 92.1 ± 1.2 (1194) | 554 ± 54 | 38.2 ± 0.3 | 1372 ± 106 | 0.932 | 35.9 % | 1.1 % | 0.5 % | 17.3 % | second 11.5 / 8.9 / 11.4; empty 3.9 / 6.5 / 17.9 |
+| combined | inner top or second alone | 22.6 ± 1.2 | 91.9 ± 1.2 (1153) | 836 ± 68 | 38.1 ± 0.3 | 1701 ± 115 | 0.942 | 0.0 % | 0.0 % | 0.5 % | 19.9 % | second 13.0 / 11.1 / 18.8 |
+| combined | inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | 22.0 ± 1.0 | 92.5 ± 1.1 (1249) | 517 ± 48 | 38.2 ± 0.3 | 1272 ± 109 | 0.929 | 47.3 % | 1.4 % | 0.4 % | 16.4 % | second 10.4 / 8.1 / 10.2; empty 1.6 / 3.6 / 4.2; d-top 7.6 / 6.7 / 17.7 |
+| combined | inner top, plus the displaced ranker's top (20 trees × depth 3) | 23.6 ± 1.2 | 94.9 ± 1.2 (1568) | 543 ± 49 | 39.1 ± 0.3 | 1259 ± 103 | 0.920 | 53.2 % | 2.0 % | 0.0 % | 17.1 % | d-top 12.9 / 12.2 / 25.9 |
+| combined | **inner top or second, plus the displaced ranker's top (20 trees × depth 3)** | 22.3 ± 1.2 | 92.0 ± 1.1 (1155) | 560 ± 52 | 38.1 ± 0.3 | 1317 ± 113 | 0.935 | 38.6 % | 0.9 % | 0.3 % | 17.4 % | second 10.8 / 8.7 / 11.7; d-top 7.6 / 7.2 / 17.0 |
+| combined | inner top or second, plus the displaced ranker's top or second (20 trees × depth 3) | 22.2 ± 1.2 | 92.1 ± 1.1 (1142) | 558 ± 51 | 38.1 ± 0.3 | 1324 ± 114 | 0.934 | 39.3 % | 0.9 % | 0.4 % | 17.2 % | second 10.2 / 8.5 / 11.3; d-top 6.8 / 6.5 / 15.4; d-second 1.8 / 1.7 / 2.5 |
+| combined | inner top, second or skip, plus the displaced ranker's top (50 trees × depth 3) | 21.9 ± 1.1 | 92.4 ± 1.1 (1225) | 514 ± 48 | 38.2 ± 0.3 | 1239 ± 110 | 0.929 | 47.7 % | 1.4 % | 0.4 % | 16.4 % | second 10.5 / 8.1 / 10.1; empty 1.5 / 3.2 / 3.6; d-top 7.1 / 6.6 / 18.3 |
+| combined | inner top, plus the displaced ranker's top (50 trees × depth 3) | 23.7 ± 1.2 | 95.5 ± 1.2 (1561) | 529 ± 52 | 39.2 ± 0.3 | 1258 ± 105 | 0.917 | 58.6 % | 2.3 % | 0.0 % | 16.5 % | d-top 13.1 / 12.4 / 28.5 |
+| combined | **inner top or second, plus the displaced ranker's top (50 trees × depth 3)** | 21.9 ± 1.1 | 92.1 ± 1.1 (1162) | 552 ± 50 | 38.1 ± 0.3 | 1346 ± 114 | 0.933 | 41.5 % | 1.1 % | 0.3 % | 17.1 % | second 10.8 / 8.7 / 11.6; d-top 7.1 / 7.5 / 17.6 |
+| combined | inner top or second, plus the displaced ranker's top or second (50 trees × depth 3) | 22.3 ± 1.2 | 91.7 ± 1.1 (1071) | 579 ± 56 | 38.0 ± 0.3 | 1362 ± 113 | 0.936 | 37.0 % | 0.7 % | 0.4 % | 17.5 % | second 10.3 / 8.6 / 11.5; d-top 6.1 / 5.8 / 14.7; d-second 2.0 / 1.6 / 2.6 |
 
 (seedlessRefit as in the previous sections: TTbar 19.8 / 89.4 (1502) / 365 µm.)
 
-Changes against the 3 × 3 on the same tracks, with the paired error (prompt side 50 trees × depth 3), µm:
+Changes against inner top, second or skip on the same tracks, with the paired error (prompt side 50 trees × depth 3), µm:
 b/c-daughter d0 (H→ττ: prompt d0) / prompt z0 / displaced d0 / prompt d0 / displaced not b/c d0; last column the
-TTbar prompt z0 95 % width over the 3 × 3's:
+TTbar prompt z0 95 % width over inner top, second or skip's:
 
-| chain | TTbar | H→ττ | combined | 95 % width ratio |
+| inner option (outer top) | TTbar | H→ττ | combined | 95 % width ratio |
 |---|---|---|---|---|
-| 1. top choice | +2.0 ± 0.7 / +2.5 ± 0.5 / +301 ± 39 / +0.9 ± 0.1 / +539 ± 78 | +0.8 ± 0.3 / +2.7 ± 1.0 / +435 ± 138 / +0.8 ± 0.3 / +535 ± 136 | +1.8 ± 0.7 / +2.5 ± 0.4 / +312 ± 39 / +0.8 ± 0.1 / +528 ± 69 | 1.37 |
-| prompt 2 × 2 alone | +0.9 ± 0.5 / −0.0 ± 0.3 / +282 ± 39 / −0.1 ± 0.1 / +357 ± 72 | −0.3 ± 0.2 / −1.1 ± 0.6 / +312 ± 114 / −0.3 ± 0.2 / +304 ± 111 | +0.8 ± 0.5 / −0.2 ± 0.2 / +281 ± 33 / −0.1 ± 0.1 / +329 ± 55 | 0.96 |
-| 3. 3 × 3 + displaced top (20 trees × depth 3) | +0.1 ± 0.2 / +0.5 ± 0.2 / −29 ± 19 / +0.1 ± 0.0 / −116 ± 43 | −0.1 ± 0.1 / −0.3 ± 0.5 / −53 ± 50 / −0.1 ± 0.1 / −74 ± 59 | +0.1 ± 0.2 / +0.3 ± 0.2 / −37 ± 17 / +0.0 ± 0.0 / −99 ± 35 | 1.04 |
-| 4. top + displaced top (20 trees × depth 3) | +1.8 ± 0.7 / +2.5 ± 0.4 / −5 ± 24 / +0.9 ± 0.1 / −145 ± 56 | +1.0 ± 0.2 / +4.0 ± 1.2 / −52 ± 95 / +1.0 ± 0.2 / −68 ± 106 | +1.8 ± 0.7 / +2.7 ± 0.4 / −12 ± 23 / +0.9 ± 0.1 / −113 ± 45 | 1.29 |
-| **A. 2 × 2 + displaced top (20 trees × depth 3)** | +0.5 ± 0.6 / −0.0 ± 0.2 / +20 ± 16 / −0.1 ± 0.1 / −73 ± 41 | −0.2 ± 0.2 / −0.7 ± 0.5 / −32 ± 69 / −0.2 ± 0.2 / −9 ± 84 | +0.5 ± 0.5 / −0.1 ± 0.2 / +5 ± 19 / −0.1 ± 0.1 / −55 ± 37 | 0.97 |
-| B. 2 × 2 + displaced 2 × 2 (20 trees × depth 3) | +0.6 ± 0.6 / +0.0 ± 0.3 / +17 ± 16 / −0.1 ± 0.1 / −73 ± 42 | −0.2 ± 0.2 / −1.1 ± 0.5 / +11 ± 81 / −0.2 ± 0.2 / +13 ± 93 | +0.4 ± 0.5 / −0.1 ± 0.2 / +4 ± 19 / −0.1 ± 0.1 / −48 ± 39 | 0.95 |
-| 3. 3 × 3 + displaced top (50 trees × depth 3) | +0.1 ± 0.2 / +0.4 ± 0.2 / −34 ± 20 / +0.1 ± 0.1 / −153 ± 40 | −0.2 ± 0.1 / −0.5 ± 0.5 / −100 ± 74 / −0.2 ± 0.1 / −95 ± 81 | +0.1 ± 0.2 / +0.3 ± 0.2 / −40 ± 19 / +0.0 ± 0.0 / −133 ± 36 | 1.04 |
-| 4. top + displaced top (50 trees × depth 3) | +1.9 ± 0.7 / +3.3 ± 0.4 / −22 ± 26 / +1.1 ± 0.1 / −156 ± 56 | +1.1 ± 0.3 / +3.6 ± 1.1 / −43 ± 94 / +1.1 ± 0.3 / −47 ± 106 | +1.8 ± 0.7 / +3.4 ± 0.4 / −26 ± 25 / +1.0 ± 0.1 / −113 ± 44 | 1.30 |
-| **A. 2 × 2 + displaced top (50 trees × depth 3)** | +0.2 ± 0.6 / +0.1 ± 0.2 / +5 ± 16 / −0.1 ± 0.1 / −44 ± 42 | −0.3 ± 0.2 / −1.0 ± 0.5 / −21 ± 77 / −0.3 ± 0.2 / −1 ± 85 | +0.0 ± 0.5 / −0.1 ± 0.2 / −3 ± 17 / −0.1 ± 0.1 / −25 ± 38 | 0.99 |
-| B. 2 × 2 + displaced 2 × 2 (50 trees × depth 3) | +0.5 ± 0.6 / −0.3 ± 0.2 / +28 ± 16 / −0.2 ± 0.1 / −29 ± 41 | −0.4 ± 0.2 / −1.6 ± 0.6 / +26 ± 80 / −0.4 ± 0.2 / +53 ± 84 | +0.4 ± 0.5 / −0.5 ± 0.2 / +24 ± 19 / −0.2 ± 0.1 / −10 ± 38 | 0.90 |
+| inner top | +2.0 ± 0.7 / +2.5 ± 0.5 / +301 ± 39 / +0.9 ± 0.1 / +539 ± 78 | +0.8 ± 0.3 / +2.7 ± 1.0 / +435 ± 138 / +0.8 ± 0.3 / +535 ± 136 | +1.8 ± 0.7 / +2.5 ± 0.4 / +312 ± 39 / +0.8 ± 0.1 / +528 ± 69 | 1.37 |
+| inner top or second alone | +0.9 ± 0.5 / −0.0 ± 0.3 / +282 ± 39 / −0.1 ± 0.1 / +357 ± 72 | −0.3 ± 0.2 / −1.1 ± 0.6 / +312 ± 114 / −0.3 ± 0.2 / +304 ± 111 | +0.8 ± 0.5 / −0.2 ± 0.2 / +281 ± 33 / −0.1 ± 0.1 / +329 ± 55 | 0.96 |
+| inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | +0.1 ± 0.2 / +0.5 ± 0.2 / −29 ± 19 / +0.1 ± 0.0 / −116 ± 43 | −0.1 ± 0.1 / −0.3 ± 0.5 / −53 ± 50 / −0.1 ± 0.1 / −74 ± 59 | +0.1 ± 0.2 / +0.3 ± 0.2 / −37 ± 17 / +0.0 ± 0.0 / −99 ± 35 | 1.04 |
+| inner top, plus the displaced ranker's top (20 trees × depth 3) | +1.8 ± 0.7 / +2.5 ± 0.4 / −5 ± 24 / +0.9 ± 0.1 / −145 ± 56 | +1.0 ± 0.2 / +4.0 ± 1.2 / −52 ± 95 / +1.0 ± 0.2 / −68 ± 106 | +1.8 ± 0.7 / +2.7 ± 0.4 / −12 ± 23 / +0.9 ± 0.1 / −113 ± 45 | 1.29 |
+| **inner top or second, plus the displaced ranker's top (20 trees × depth 3)** | +0.5 ± 0.6 / −0.0 ± 0.2 / +20 ± 16 / −0.1 ± 0.1 / −73 ± 41 | −0.2 ± 0.2 / −0.7 ± 0.5 / −32 ± 69 / −0.2 ± 0.2 / −9 ± 84 | +0.5 ± 0.5 / −0.1 ± 0.2 / +5 ± 19 / −0.1 ± 0.1 / −55 ± 37 | 0.97 |
+| inner top or second, plus the displaced ranker's top or second (20 trees × depth 3) | +0.6 ± 0.6 / +0.0 ± 0.3 / +17 ± 16 / −0.1 ± 0.1 / −73 ± 42 | −0.2 ± 0.2 / −1.1 ± 0.5 / +11 ± 81 / −0.2 ± 0.2 / +13 ± 93 | +0.4 ± 0.5 / −0.1 ± 0.2 / +4 ± 19 / −0.1 ± 0.1 / −48 ± 39 | 0.95 |
+| inner top, second or skip, plus the displaced ranker's top (50 trees × depth 3) | +0.1 ± 0.2 / +0.4 ± 0.2 / −34 ± 20 / +0.1 ± 0.1 / −153 ± 40 | −0.2 ± 0.1 / −0.5 ± 0.5 / −100 ± 74 / −0.2 ± 0.1 / −95 ± 81 | +0.1 ± 0.2 / +0.3 ± 0.2 / −40 ± 19 / +0.0 ± 0.0 / −133 ± 36 | 1.04 |
+| inner top, plus the displaced ranker's top (50 trees × depth 3) | +1.9 ± 0.7 / +3.3 ± 0.4 / −22 ± 26 / +1.1 ± 0.1 / −156 ± 56 | +1.1 ± 0.3 / +3.6 ± 1.1 / −43 ± 94 / +1.1 ± 0.3 / −47 ± 106 | +1.8 ± 0.7 / +3.4 ± 0.4 / −26 ± 25 / +1.0 ± 0.1 / −113 ± 44 | 1.30 |
+| **inner top or second, plus the displaced ranker's top (50 trees × depth 3)** | +0.2 ± 0.6 / +0.1 ± 0.2 / +5 ± 16 / −0.1 ± 0.1 / −44 ± 42 | −0.3 ± 0.2 / −1.0 ± 0.5 / −21 ± 77 / −0.3 ± 0.2 / −1 ± 85 | +0.0 ± 0.5 / −0.1 ± 0.2 / −3 ± 17 / −0.1 ± 0.1 / −25 ± 38 | 0.99 |
+| inner top or second, plus the displaced ranker's top or second (50 trees × depth 3) | +0.5 ± 0.6 / −0.3 ± 0.2 / +28 ± 16 / −0.2 ± 0.1 / −29 ± 41 | −0.4 ± 0.2 / −1.6 ± 0.6 / +26 ± 80 / −0.4 ± 0.2 / +53 ± 84 | +0.4 ± 0.5 / −0.5 ± 0.2 / +24 ± 19 / −0.2 ± 0.1 / −10 ± 38 | 0.90 |
 
-**Prompt side 50 trees × depth 4 (best resolution).** Picks: 20 trees × depth 3 displaced ranker, A and B at t_d 0.3;
-50 trees × depth 4, A and B at t_d 0.5; all P_d 100.
+**Prompt side 50 trees × depth 4 (best resolution).** Picks: 20 trees × depth 3 displaced ranker, both displaced-ranker options at t_d 0.3;
+50 trees × depth 4, both displaced-ranker options at t_d 0.5; all P_d 100.
 
-| sample | chain | b/c-daughter d0 (H→ττ: prompt d0) | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced, not b/c, d0 | own IL1 kept | wrong IL1 left out | own IL1 dropped | own IL1 replaced | χ² tail | wins other than the top choice: prompt / b/c / displaced, % |
+| sample | inner option (outer top) | b/c-daughter d0 (H→ττ: prompt d0) | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced, not b/c, d0 | own IL1 kept | wrong IL1 left out | own IL1 dropped | own IL1 replaced | χ² tail | wins other than the top choice: prompt / b/c / displaced, % |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| TTbar | 1. top choice | 22.8 ± 1.3 | 92.8 ± 1.1 (1335) | 756 ± 77 | 38.5 ± 0.3 | 1874 ± 136 | 0.941 | 0.0 % | 0.0 % | 0.0 % | 21.0 % |  |
-| TTbar | 2. inner 3 × 3 | 21.5 ± 1.0 | 91.0 ± 1.0 (1041) | 468 ± 49 | 37.8 ± 0.3 | 1367 ± 120 | 0.935 | 34.3 % | 1.0 % | 0.4 % | 17.3 % | second 11.1 / 8.7 / 10.5; empty 3.3 / 5.9 / 14.8 |
-| TTbar | prompt 2 × 2 alone | 22.1 ± 1.2 | 90.8 ± 1.0 (982) | 708 ± 75 | 37.7 ± 0.3 | 1734 ± 126 | 0.944 | 0.0 % | 0.0 % | 0.5 % | 19.4 % | second 12.4 / 10.4 / 16.3 |
-| TTbar | 3. 3 × 3 + displaced top (20 trees × depth 3) | 21.4 ± 1.0 | 91.5 ± 1.0 (1127) | 472 ± 50 | 37.9 ± 0.3 | 1319 ± 122 | 0.931 | 45.5 % | 1.5 % | 0.3 % | 16.2 % | second 10.0 / 7.7 / 9.0; empty 1.1 / 3.1 / 3.1; d-top 7.4 / 7.0 / 16.1 |
-| TTbar | 4. top + displaced top (20 trees × depth 3) | 22.8 ± 1.3 | 93.8 ± 1.2 (1368) | 477 ± 56 | 38.5 ± 0.3 | 1395 ± 130 | 0.925 | 47.9 % | 1.8 % | 0.0 % | 16.9 % | d-top 11.4 / 11.0 / 21.0 |
-| TTbar | **A. 2 × 2 + displaced top (20 trees × depth 3)** | 21.7 ± 1.1 | 91.1 ± 1.0 (1001) | 484 ± 51 | 37.7 ± 0.3 | 1378 ± 119 | 0.937 | 34.6 % | 0.8 % | 0.3 % | 17.2 % | second 10.3 / 8.0 / 10.3; d-top 7.2 / 7.0 / 14.1 |
-| TTbar | B. 2 × 2 + displaced 2 × 2 (20 trees × depth 3) | 21.9 ± 1.2 | 91.1 ± 1.0 (990) | 481 ± 52 | 37.8 ± 0.3 | 1378 ± 119 | 0.936 | 35.1 % | 0.8 % | 0.4 % | 17.1 % | second 9.7 / 7.8 / 10.0; d-top 6.3 / 5.9 / 12.6; d-second 1.9 / 2.0 / 2.5 |
-| TTbar | 3. 3 × 3 + displaced top (50 trees × depth 4) | 21.5 ± 1.0 | 91.5 ± 1.0 (1109) | 451 ± 47 | 37.9 ± 0.3 | 1306 ± 125 | 0.931 | 46.4 % | 1.4 % | 0.3 % | 16.2 % | second 10.1 / 7.7 / 9.3; empty 1.1 / 2.8 / 2.7; d-top 7.2 / 7.3 / 16.1 |
-| TTbar | 4. top + displaced top (50 trees × depth 4) | 22.7 ± 1.3 | 93.4 ± 1.1 (1261) | 475 ± 50 | 38.4 ± 0.3 | 1356 ± 132 | 0.926 | 50.9 % | 1.7 % | 0.0 % | 17.1 % | d-top 12.2 / 11.8 / 21.8 |
-| TTbar | **A. 2 × 2 + displaced top (50 trees × depth 4)** | 21.6 ± 1.1 | 91.2 ± 1.0 (1028) | 477 ± 49 | 37.7 ± 0.3 | 1360 ± 119 | 0.936 | 37.1 % | 1.0 % | 0.3 % | 17.0 % | second 10.5 / 8.3 / 10.6; d-top 6.9 / 7.6 / 14.4 |
-| TTbar | B. 2 × 2 + displaced 2 × 2 (50 trees × depth 4) | 21.7 ± 1.1 | 91.1 ± 1.0 (1031) | 473 ± 49 | 37.7 ± 0.3 | 1360 ± 120 | 0.935 | 37.3 % | 1.0 % | 0.4 % | 16.8 % | second 9.9 / 7.8 / 10.1; d-top 6.1 / 7.0 / 13.0; d-second 1.8 / 1.4 / 2.3 |
-| H→ττ | 1. top choice | 38.6 ± 0.6 | 94.8 ± 2.5 (1126) | 1151 ± 234 | 38.6 ± 0.6 | 1226 ± 237 | 0.945 | 0.0 % | 0.0 % | 0.0 % | 20.2 % |  |
-| H→ττ | 2. inner 3 × 3 | 38.3 ± 0.6 | 93.7 ± 2.5 (1019) | 800 ± 236 | 38.3 ± 0.6 | 865 ± 250 | 0.935 | 33.5 % | 1.2 % | 0.4 % | 16.4 % | second 10.8 / 8.0 / 10.3; empty 3.6 / 0.0 / 17.6 |
-| H→ττ | prompt 2 × 2 alone | 38.1 ± 0.6 | 93.2 ± 2.5 (875) | 1149 ± 238 | 38.1 ± 0.6 | 1198 ± 238 | 0.946 | 0.0 % | 0.0 % | 0.4 % | 18.8 % | second 12.2 / 8.0 / 17.1 |
-| H→ττ | 3. 3 × 3 + displaced top (20 trees × depth 3) | 38.4 ± 0.6 | 94.7 ± 2.5 (1026) | 748 ± 234 | 38.4 ± 0.6 | 768 ± 252 | 0.932 | 44.5 % | 1.6 % | 0.3 % | 15.5 % | second 9.8 / 8.0 / 9.6; empty 1.3 / 0.0 / 1.7; d-top 7.6 / 8.0 / 18.8 |
-| H→ττ | 4. top + displaced top (20 trees × depth 3) | 39.0 ± 0.6 | 96.3 ± 2.7 (1282) | 755 ± 236 | 39.0 ± 0.6 | 800 ± 255 | 0.926 | 46.7 % | 2.0 % | 0.0 % | 16.2 % | d-top 11.6 / 16.0 / 23.1 |
-| H→ττ | **A. 2 × 2 + displaced top (20 trees × depth 3)** | 38.1 ± 0.6 | 94.2 ± 2.6 (976) | 792 ± 236 | 38.1 ± 0.6 | 825 ± 256 | 0.940 | 37.4 % | 0.8 % | 0.3 % | 16.5 % | second 10.1 / 8.0 / 10.6; d-top 7.4 / 8.0 / 16.9 |
-| H→ττ | B. 2 × 2 + displaced 2 × 2 (20 trees × depth 3) | 38.1 ± 0.6 | 94.0 ± 2.6 (965) | 792 ± 224 | 38.1 ± 0.6 | 825 ± 242 | 0.939 | 37.4 % | 0.8 % | 0.4 % | 16.5 % | second 9.5 / 8.0 / 10.3; d-top 6.5 / 8.0 / 14.9; d-second 2.0 / 0.0 / 2.6 |
-| H→ττ | 3. 3 × 3 + displaced top (50 trees × depth 4) | 38.4 ± 0.6 | 94.3 ± 2.7 (1053) | 755 ± 226 | 38.4 ± 0.6 | 778 ± 241 | 0.932 | 45.1 % | 1.7 % | 0.3 % | 15.4 % | second 9.8 / 8.0 / 9.3; empty 1.3 / 0.0 / 1.8; d-top 7.6 / 4.0 / 18.9 |
-| H→ττ | 4. top + displaced top (50 trees × depth 4) | 39.0 ± 0.6 | 96.4 ± 2.6 (1202) | 763 ± 236 | 39.0 ± 0.6 | 817 ± 243 | 0.928 | 49.5 % | 1.8 % | 0.0 % | 16.4 % | d-top 12.2 / 8.0 / 24.4 |
-| H→ττ | **A. 2 × 2 + displaced top (50 trees × depth 4)** | 38.1 ± 0.6 | 93.7 ± 2.6 (991) | 776 ± 227 | 38.1 ± 0.6 | 815 ± 244 | 0.937 | 39.6 % | 1.1 % | 0.3 % | 16.1 % | second 10.2 / 8.0 / 10.3; d-top 7.5 / 8.0 / 17.5 |
-| H→ττ | B. 2 × 2 + displaced 2 × 2 (50 trees × depth 4) | 38.0 ± 0.6 | 93.9 ± 2.6 (999) | 798 ± 231 | 38.0 ± 0.6 | 843 ± 250 | 0.936 | 39.6 % | 1.1 % | 0.4 % | 16.0 % | second 9.7 / 8.0 / 10.0; d-top 6.6 / 8.0 / 16.2; d-second 1.9 / 0.0 / 1.9 |
-| combined | 1. top choice | 22.7 ± 1.2 | 93.2 ± 1.2 (1310) | 803 ± 72 | 38.5 ± 0.3 | 1733 ± 129 | 0.942 | 0.0 % | 0.0 % | 0.0 % | 20.8 % |  |
-| combined | 2. inner 3 × 3 | 21.4 ± 1.0 | 91.3 ± 1.2 (1037) | 523 ± 51 | 37.8 ± 0.3 | 1265 ± 100 | 0.935 | 34.1 % | 1.0 % | 0.4 % | 17.1 % | second 11.0 / 8.7 / 10.4; empty 3.4 / 5.8 / 15.2 |
-| combined | prompt 2 × 2 alone | 22.0 ± 1.1 | 91.3 ± 1.2 (969) | 758 ± 70 | 37.7 ± 0.3 | 1599 ± 113 | 0.944 | 0.0 % | 0.0 % | 0.5 % | 19.3 % | second 12.4 / 10.4 / 16.4 |
-| combined | 3. 3 × 3 + displaced top (20 trees × depth 3) | 21.3 ± 1.0 | 92.2 ± 1.1 (1110) | 511 ± 48 | 38.0 ± 0.3 | 1218 ± 101 | 0.931 | 45.4 % | 1.5 % | 0.3 % | 16.1 % | second 10.0 / 7.7 / 9.1; empty 1.1 / 3.0 / 2.9; d-top 7.5 / 7.0 / 16.5 |
-| combined | 4. top + displaced top (20 trees × depth 3) | 22.7 ± 1.2 | 94.2 ± 1.2 (1340) | 519 ± 53 | 38.6 ± 0.3 | 1295 ± 108 | 0.925 | 47.7 % | 1.8 % | 0.0 % | 16.8 % | d-top 11.4 / 11.1 / 21.3 |
-| combined | **A. 2 × 2 + displaced top (20 trees × depth 3)** | 21.7 ± 1.1 | 91.6 ± 1.1 (996) | 534 ± 52 | 37.8 ± 0.3 | 1269 ± 100 | 0.938 | 35.1 % | 0.8 % | 0.3 % | 17.1 % | second 10.3 / 8.0 / 10.4; d-top 7.2 / 7.0 / 14.6 |
-| combined | B. 2 × 2 + displaced 2 × 2 (20 trees × depth 3) | 21.8 ± 1.1 | 91.6 ± 1.1 (990) | 529 ± 52 | 37.8 ± 0.3 | 1269 ± 100 | 0.937 | 35.5 % | 0.8 % | 0.4 % | 17.0 % | second 9.7 / 7.8 / 10.0; d-top 6.4 / 5.9 / 12.9; d-second 1.9 / 1.9 / 2.5 |
-| combined | 3. 3 × 3 + displaced top (50 trees × depth 4) | 21.4 ± 1.0 | 91.9 ± 1.1 (1097) | 495 ± 47 | 37.9 ± 0.3 | 1208 ± 102 | 0.931 | 46.1 % | 1.5 % | 0.3 % | 16.1 % | second 10.1 / 7.7 / 9.3; empty 1.1 / 2.8 / 2.6; d-top 7.3 / 7.3 / 16.5 |
-| combined | 4. top + displaced top (50 trees × depth 4) | 22.6 ± 1.2 | 93.9 ± 1.2 (1256) | 515 ± 50 | 38.5 ± 0.3 | 1275 ± 107 | 0.927 | 50.7 % | 1.7 % | 0.0 % | 17.0 % | d-top 12.2 / 11.8 / 22.2 |
-| combined | **A. 2 × 2 + displaced top (50 trees × depth 4)** | 21.5 ± 1.0 | 91.7 ± 1.1 (1010) | 517 ± 48 | 37.8 ± 0.3 | 1255 ± 101 | 0.936 | 37.5 % | 1.0 % | 0.3 % | 16.8 % | second 10.4 / 8.3 / 10.5; d-top 7.0 / 7.6 / 14.9 |
-| combined | B. 2 × 2 + displaced 2 × 2 (50 trees × depth 4) | 21.6 ± 1.0 | 91.6 ± 1.1 (1016) | 516 ± 50 | 37.7 ± 0.3 | 1266 ± 103 | 0.935 | 37.7 % | 1.0 % | 0.4 % | 16.7 % | second 9.8 / 7.8 / 10.1; d-top 6.2 / 7.0 / 13.5; d-second 1.8 / 1.4 / 2.2 |
+| TTbar | inner top | 22.8 ± 1.3 | 92.8 ± 1.1 (1335) | 756 ± 77 | 38.5 ± 0.3 | 1874 ± 136 | 0.941 | 0.0 % | 0.0 % | 0.0 % | 21.0 % |  |
+| TTbar | inner top, second or skip | 21.5 ± 1.0 | 91.0 ± 1.0 (1041) | 468 ± 49 | 37.8 ± 0.3 | 1367 ± 120 | 0.935 | 34.3 % | 1.0 % | 0.4 % | 17.3 % | second 11.1 / 8.7 / 10.5; empty 3.3 / 5.9 / 14.8 |
+| TTbar | inner top or second alone | 22.1 ± 1.2 | 90.8 ± 1.0 (982) | 708 ± 75 | 37.7 ± 0.3 | 1734 ± 126 | 0.944 | 0.0 % | 0.0 % | 0.5 % | 19.4 % | second 12.4 / 10.4 / 16.3 |
+| TTbar | inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | 21.4 ± 1.0 | 91.5 ± 1.0 (1127) | 472 ± 50 | 37.9 ± 0.3 | 1319 ± 122 | 0.931 | 45.5 % | 1.5 % | 0.3 % | 16.2 % | second 10.0 / 7.7 / 9.0; empty 1.1 / 3.1 / 3.1; d-top 7.4 / 7.0 / 16.1 |
+| TTbar | inner top, plus the displaced ranker's top (20 trees × depth 3) | 22.8 ± 1.3 | 93.8 ± 1.2 (1368) | 477 ± 56 | 38.5 ± 0.3 | 1395 ± 130 | 0.925 | 47.9 % | 1.8 % | 0.0 % | 16.9 % | d-top 11.4 / 11.0 / 21.0 |
+| TTbar | **inner top or second, plus the displaced ranker's top (20 trees × depth 3)** | 21.7 ± 1.1 | 91.1 ± 1.0 (1001) | 484 ± 51 | 37.7 ± 0.3 | 1378 ± 119 | 0.937 | 34.6 % | 0.8 % | 0.3 % | 17.2 % | second 10.3 / 8.0 / 10.3; d-top 7.2 / 7.0 / 14.1 |
+| TTbar | inner top or second, plus the displaced ranker's top or second (20 trees × depth 3) | 21.9 ± 1.2 | 91.1 ± 1.0 (990) | 481 ± 52 | 37.8 ± 0.3 | 1378 ± 119 | 0.936 | 35.1 % | 0.8 % | 0.4 % | 17.1 % | second 9.7 / 7.8 / 10.0; d-top 6.3 / 5.9 / 12.6; d-second 1.9 / 2.0 / 2.5 |
+| TTbar | inner top, second or skip, plus the displaced ranker's top (50 trees × depth 4) | 21.5 ± 1.0 | 91.5 ± 1.0 (1109) | 451 ± 47 | 37.9 ± 0.3 | 1306 ± 125 | 0.931 | 46.4 % | 1.4 % | 0.3 % | 16.2 % | second 10.1 / 7.7 / 9.3; empty 1.1 / 2.8 / 2.7; d-top 7.2 / 7.3 / 16.1 |
+| TTbar | inner top, plus the displaced ranker's top (50 trees × depth 4) | 22.7 ± 1.3 | 93.4 ± 1.1 (1261) | 475 ± 50 | 38.4 ± 0.3 | 1356 ± 132 | 0.926 | 50.9 % | 1.7 % | 0.0 % | 17.1 % | d-top 12.2 / 11.8 / 21.8 |
+| TTbar | **inner top or second, plus the displaced ranker's top (50 trees × depth 4)** | 21.6 ± 1.1 | 91.2 ± 1.0 (1028) | 477 ± 49 | 37.7 ± 0.3 | 1360 ± 119 | 0.936 | 37.1 % | 1.0 % | 0.3 % | 17.0 % | second 10.5 / 8.3 / 10.6; d-top 6.9 / 7.6 / 14.4 |
+| TTbar | inner top or second, plus the displaced ranker's top or second (50 trees × depth 4) | 21.7 ± 1.1 | 91.1 ± 1.0 (1031) | 473 ± 49 | 37.7 ± 0.3 | 1360 ± 120 | 0.935 | 37.3 % | 1.0 % | 0.4 % | 16.8 % | second 9.9 / 7.8 / 10.1; d-top 6.1 / 7.0 / 13.0; d-second 1.8 / 1.4 / 2.3 |
+| H→ττ | inner top | 38.6 ± 0.6 | 94.8 ± 2.5 (1126) | 1151 ± 234 | 38.6 ± 0.6 | 1226 ± 237 | 0.945 | 0.0 % | 0.0 % | 0.0 % | 20.2 % |  |
+| H→ττ | inner top, second or skip | 38.3 ± 0.6 | 93.7 ± 2.5 (1019) | 800 ± 236 | 38.3 ± 0.6 | 865 ± 250 | 0.935 | 33.5 % | 1.2 % | 0.4 % | 16.4 % | second 10.8 / 8.0 / 10.3; empty 3.6 / 0.0 / 17.6 |
+| H→ττ | inner top or second alone | 38.1 ± 0.6 | 93.2 ± 2.5 (875) | 1149 ± 238 | 38.1 ± 0.6 | 1198 ± 238 | 0.946 | 0.0 % | 0.0 % | 0.4 % | 18.8 % | second 12.2 / 8.0 / 17.1 |
+| H→ττ | inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | 38.4 ± 0.6 | 94.7 ± 2.5 (1026) | 748 ± 234 | 38.4 ± 0.6 | 768 ± 252 | 0.932 | 44.5 % | 1.6 % | 0.3 % | 15.5 % | second 9.8 / 8.0 / 9.6; empty 1.3 / 0.0 / 1.7; d-top 7.6 / 8.0 / 18.8 |
+| H→ττ | inner top, plus the displaced ranker's top (20 trees × depth 3) | 39.0 ± 0.6 | 96.3 ± 2.7 (1282) | 755 ± 236 | 39.0 ± 0.6 | 800 ± 255 | 0.926 | 46.7 % | 2.0 % | 0.0 % | 16.2 % | d-top 11.6 / 16.0 / 23.1 |
+| H→ττ | **inner top or second, plus the displaced ranker's top (20 trees × depth 3)** | 38.1 ± 0.6 | 94.2 ± 2.6 (976) | 792 ± 236 | 38.1 ± 0.6 | 825 ± 256 | 0.940 | 37.4 % | 0.8 % | 0.3 % | 16.5 % | second 10.1 / 8.0 / 10.6; d-top 7.4 / 8.0 / 16.9 |
+| H→ττ | inner top or second, plus the displaced ranker's top or second (20 trees × depth 3) | 38.1 ± 0.6 | 94.0 ± 2.6 (965) | 792 ± 224 | 38.1 ± 0.6 | 825 ± 242 | 0.939 | 37.4 % | 0.8 % | 0.4 % | 16.5 % | second 9.5 / 8.0 / 10.3; d-top 6.5 / 8.0 / 14.9; d-second 2.0 / 0.0 / 2.6 |
+| H→ττ | inner top, second or skip, plus the displaced ranker's top (50 trees × depth 4) | 38.4 ± 0.6 | 94.3 ± 2.7 (1053) | 755 ± 226 | 38.4 ± 0.6 | 778 ± 241 | 0.932 | 45.1 % | 1.7 % | 0.3 % | 15.4 % | second 9.8 / 8.0 / 9.3; empty 1.3 / 0.0 / 1.8; d-top 7.6 / 4.0 / 18.9 |
+| H→ττ | inner top, plus the displaced ranker's top (50 trees × depth 4) | 39.0 ± 0.6 | 96.4 ± 2.6 (1202) | 763 ± 236 | 39.0 ± 0.6 | 817 ± 243 | 0.928 | 49.5 % | 1.8 % | 0.0 % | 16.4 % | d-top 12.2 / 8.0 / 24.4 |
+| H→ττ | **inner top or second, plus the displaced ranker's top (50 trees × depth 4)** | 38.1 ± 0.6 | 93.7 ± 2.6 (991) | 776 ± 227 | 38.1 ± 0.6 | 815 ± 244 | 0.937 | 39.6 % | 1.1 % | 0.3 % | 16.1 % | second 10.2 / 8.0 / 10.3; d-top 7.5 / 8.0 / 17.5 |
+| H→ττ | inner top or second, plus the displaced ranker's top or second (50 trees × depth 4) | 38.0 ± 0.6 | 93.9 ± 2.6 (999) | 798 ± 231 | 38.0 ± 0.6 | 843 ± 250 | 0.936 | 39.6 % | 1.1 % | 0.4 % | 16.0 % | second 9.7 / 8.0 / 10.0; d-top 6.6 / 8.0 / 16.2; d-second 1.9 / 0.0 / 1.9 |
+| combined | inner top | 22.7 ± 1.2 | 93.2 ± 1.2 (1310) | 803 ± 72 | 38.5 ± 0.3 | 1733 ± 129 | 0.942 | 0.0 % | 0.0 % | 0.0 % | 20.8 % |  |
+| combined | inner top, second or skip | 21.4 ± 1.0 | 91.3 ± 1.2 (1037) | 523 ± 51 | 37.8 ± 0.3 | 1265 ± 100 | 0.935 | 34.1 % | 1.0 % | 0.4 % | 17.1 % | second 11.0 / 8.7 / 10.4; empty 3.4 / 5.8 / 15.2 |
+| combined | inner top or second alone | 22.0 ± 1.1 | 91.3 ± 1.2 (969) | 758 ± 70 | 37.7 ± 0.3 | 1599 ± 113 | 0.944 | 0.0 % | 0.0 % | 0.5 % | 19.3 % | second 12.4 / 10.4 / 16.4 |
+| combined | inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | 21.3 ± 1.0 | 92.2 ± 1.1 (1110) | 511 ± 48 | 38.0 ± 0.3 | 1218 ± 101 | 0.931 | 45.4 % | 1.5 % | 0.3 % | 16.1 % | second 10.0 / 7.7 / 9.1; empty 1.1 / 3.0 / 2.9; d-top 7.5 / 7.0 / 16.5 |
+| combined | inner top, plus the displaced ranker's top (20 trees × depth 3) | 22.7 ± 1.2 | 94.2 ± 1.2 (1340) | 519 ± 53 | 38.6 ± 0.3 | 1295 ± 108 | 0.925 | 47.7 % | 1.8 % | 0.0 % | 16.8 % | d-top 11.4 / 11.1 / 21.3 |
+| combined | **inner top or second, plus the displaced ranker's top (20 trees × depth 3)** | 21.7 ± 1.1 | 91.6 ± 1.1 (996) | 534 ± 52 | 37.8 ± 0.3 | 1269 ± 100 | 0.938 | 35.1 % | 0.8 % | 0.3 % | 17.1 % | second 10.3 / 8.0 / 10.4; d-top 7.2 / 7.0 / 14.6 |
+| combined | inner top or second, plus the displaced ranker's top or second (20 trees × depth 3) | 21.8 ± 1.1 | 91.6 ± 1.1 (990) | 529 ± 52 | 37.8 ± 0.3 | 1269 ± 100 | 0.937 | 35.5 % | 0.8 % | 0.4 % | 17.0 % | second 9.7 / 7.8 / 10.0; d-top 6.4 / 5.9 / 12.9; d-second 1.9 / 1.9 / 2.5 |
+| combined | inner top, second or skip, plus the displaced ranker's top (50 trees × depth 4) | 21.4 ± 1.0 | 91.9 ± 1.1 (1097) | 495 ± 47 | 37.9 ± 0.3 | 1208 ± 102 | 0.931 | 46.1 % | 1.5 % | 0.3 % | 16.1 % | second 10.1 / 7.7 / 9.3; empty 1.1 / 2.8 / 2.6; d-top 7.3 / 7.3 / 16.5 |
+| combined | inner top, plus the displaced ranker's top (50 trees × depth 4) | 22.6 ± 1.2 | 93.9 ± 1.2 (1256) | 515 ± 50 | 38.5 ± 0.3 | 1275 ± 107 | 0.927 | 50.7 % | 1.7 % | 0.0 % | 17.0 % | d-top 12.2 / 11.8 / 22.2 |
+| combined | **inner top or second, plus the displaced ranker's top (50 trees × depth 4)** | 21.5 ± 1.0 | 91.7 ± 1.1 (1010) | 517 ± 48 | 37.8 ± 0.3 | 1255 ± 101 | 0.936 | 37.5 % | 1.0 % | 0.3 % | 16.8 % | second 10.4 / 8.3 / 10.5; d-top 7.0 / 7.6 / 14.9 |
+| combined | inner top or second, plus the displaced ranker's top or second (50 trees × depth 4) | 21.6 ± 1.0 | 91.6 ± 1.1 (1016) | 516 ± 50 | 37.7 ± 0.3 | 1266 ± 103 | 0.935 | 37.7 % | 1.0 % | 0.4 % | 16.7 % | second 9.8 / 7.8 / 10.1; d-top 6.2 / 7.0 / 13.5; d-second 1.8 / 1.4 / 2.2 |
 
-Changes against the 3 × 3 (prompt side 50 trees × depth 4), the same columns:
+Changes against inner top, second or skip (prompt side 50 trees × depth 4), the same columns:
 
-| chain | TTbar | H→ττ | combined | 95 % width ratio |
+| inner option (outer top) | TTbar | H→ττ | combined | 95 % width ratio |
 |---|---|---|---|---|
-| 1. top choice | +1.3 ± 0.7 / +1.8 ± 0.4 / +288 ± 43 / +0.7 ± 0.1 / +507 ± 77 | +0.3 ± 0.3 / +1.1 ± 1.1 / +350 ± 126 / +0.3 ± 0.3 / +362 ± 122 | +1.3 ± 0.7 / +1.8 ± 0.4 / +280 ± 41 / +0.6 ± 0.1 / +468 ± 71 | 1.28 |
-| prompt 2 × 2 alone | +0.7 ± 0.6 / −0.1 ± 0.3 / +240 ± 43 / −0.1 ± 0.1 / +367 ± 65 | −0.3 ± 0.2 / −0.5 ± 0.5 / +349 ± 130 / −0.3 ± 0.2 / +334 ± 128 | +0.6 ± 0.5 / −0.0 ± 0.2 / +235 ± 39 / −0.1 ± 0.1 / +333 ± 58 | 0.94 |
-| 3. 3 × 3 + displaced top (20 trees × depth 3) | −0.0 ± 0.3 / +0.5 ± 0.2 / +4 ± 16 / +0.1 ± 0.1 / −47 ± 35 | +0.1 ± 0.1 / +1.0 ± 0.6 / −52 ± 73 / +0.1 ± 0.1 / −96 ± 78 | −0.0 ± 0.3 / +0.8 ± 0.2 / −12 ± 16 / +0.1 ± 0.1 / −48 ± 32 | 1.08 |
-| 4. top + displaced top (20 trees × depth 3) | +1.4 ± 0.7 / +2.8 ± 0.4 / +8 ± 22 / +0.8 ± 0.1 / +29 ± 48 | +0.7 ± 0.3 / +2.6 ± 1.1 / −45 ± 78 / +0.7 ± 0.3 / −65 ± 78 | +1.3 ± 0.6 / +2.8 ± 0.4 / −3 ± 22 / +0.8 ± 0.1 / +29 ± 41 | 1.31 |
-| **A. 2 × 2 + displaced top (20 trees × depth 3)** | +0.3 ± 0.5 / +0.1 ± 0.2 / +16 ± 16 / −0.1 ± 0.1 / +11 ± 39 | −0.2 ± 0.2 / +0.5 ± 0.5 / −9 ± 70 / −0.2 ± 0.2 / −39 ± 68 | +0.3 ± 0.4 / +0.3 ± 0.2 / +11 ± 17 / −0.1 ± 0.1 / +3 ± 32 | 0.96 |
-| B. 2 × 2 + displaced 2 × 2 (20 trees × depth 3) | +0.4 ± 0.6 / +0.1 ± 0.2 / +12 ± 17 / −0.0 ± 0.1 / +11 ± 39 | −0.2 ± 0.2 / +0.3 ± 0.6 / −9 ± 70 / −0.2 ± 0.2 / −39 ± 66 | +0.5 ± 0.5 / +0.2 ± 0.2 / +6 ± 16 / −0.1 ± 0.1 / +3 ± 33 | 0.95 |
-| 3. 3 × 3 + displaced top (50 trees × depth 4) | +0.1 ± 0.2 / +0.5 ± 0.2 / −17 ± 16 / +0.1 ± 0.1 / −61 ± 35 | +0.0 ± 0.1 / +0.6 ± 0.5 / −45 ± 63 / +0.0 ± 0.1 / −86 ± 66 | +0.0 ± 0.2 / +0.6 ± 0.2 / −28 ± 16 / +0.1 ± 0.1 / −58 ± 31 | 1.07 |
-| 4. top + displaced top (50 trees × depth 4) | +1.2 ± 0.7 / +2.4 ± 0.4 / +6 ± 20 / +0.6 ± 0.1 / −10 ± 51 | +0.7 ± 0.2 / +2.7 ± 1.1 / −37 ± 75 / +0.7 ± 0.2 / −47 ± 84 | +1.2 ± 0.6 / +2.5 ± 0.4 / −8 ± 19 / +0.6 ± 0.1 / +10 ± 40 | 1.21 |
-| **A. 2 × 2 + displaced top (50 trees × depth 4)** | +0.1 ± 0.5 / +0.2 ± 0.2 / +9 ± 15 / −0.1 ± 0.1 / −6 ± 35 | −0.2 ± 0.2 / −0.0 ± 0.5 / −24 ± 68 / −0.2 ± 0.2 / −49 ± 61 | +0.2 ± 0.4 / +0.4 ± 0.2 / −6 ± 16 / −0.1 ± 0.1 / −11 ± 32 | 0.99 |
-| B. 2 × 2 + displaced 2 × 2 (50 trees × depth 4) | +0.3 ± 0.5 / +0.2 ± 0.2 / +4 ± 15 / −0.1 ± 0.1 / −6 ± 35 | −0.3 ± 0.2 / +0.2 ± 0.6 / −3 ± 77 / −0.3 ± 0.2 / −21 ± 74 | +0.2 ± 0.4 / +0.2 ± 0.2 / −7 ± 16 / −0.1 ± 0.1 / +1 ± 32 | 0.99 |
+| inner top | +1.3 ± 0.7 / +1.8 ± 0.4 / +288 ± 43 / +0.7 ± 0.1 / +507 ± 77 | +0.3 ± 0.3 / +1.1 ± 1.1 / +350 ± 126 / +0.3 ± 0.3 / +362 ± 122 | +1.3 ± 0.7 / +1.8 ± 0.4 / +280 ± 41 / +0.6 ± 0.1 / +468 ± 71 | 1.28 |
+| inner top or second alone | +0.7 ± 0.6 / −0.1 ± 0.3 / +240 ± 43 / −0.1 ± 0.1 / +367 ± 65 | −0.3 ± 0.2 / −0.5 ± 0.5 / +349 ± 130 / −0.3 ± 0.2 / +334 ± 128 | +0.6 ± 0.5 / −0.0 ± 0.2 / +235 ± 39 / −0.1 ± 0.1 / +333 ± 58 | 0.94 |
+| inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | −0.0 ± 0.3 / +0.5 ± 0.2 / +4 ± 16 / +0.1 ± 0.1 / −47 ± 35 | +0.1 ± 0.1 / +1.0 ± 0.6 / −52 ± 73 / +0.1 ± 0.1 / −96 ± 78 | −0.0 ± 0.3 / +0.8 ± 0.2 / −12 ± 16 / +0.1 ± 0.1 / −48 ± 32 | 1.08 |
+| inner top, plus the displaced ranker's top (20 trees × depth 3) | +1.4 ± 0.7 / +2.8 ± 0.4 / +8 ± 22 / +0.8 ± 0.1 / +29 ± 48 | +0.7 ± 0.3 / +2.6 ± 1.1 / −45 ± 78 / +0.7 ± 0.3 / −65 ± 78 | +1.3 ± 0.6 / +2.8 ± 0.4 / −3 ± 22 / +0.8 ± 0.1 / +29 ± 41 | 1.31 |
+| **inner top or second, plus the displaced ranker's top (20 trees × depth 3)** | +0.3 ± 0.5 / +0.1 ± 0.2 / +16 ± 16 / −0.1 ± 0.1 / +11 ± 39 | −0.2 ± 0.2 / +0.5 ± 0.5 / −9 ± 70 / −0.2 ± 0.2 / −39 ± 68 | +0.3 ± 0.4 / +0.3 ± 0.2 / +11 ± 17 / −0.1 ± 0.1 / +3 ± 32 | 0.96 |
+| inner top or second, plus the displaced ranker's top or second (20 trees × depth 3) | +0.4 ± 0.6 / +0.1 ± 0.2 / +12 ± 17 / −0.0 ± 0.1 / +11 ± 39 | −0.2 ± 0.2 / +0.3 ± 0.6 / −9 ± 70 / −0.2 ± 0.2 / −39 ± 66 | +0.5 ± 0.5 / +0.2 ± 0.2 / +6 ± 16 / −0.1 ± 0.1 / +3 ± 33 | 0.95 |
+| inner top, second or skip, plus the displaced ranker's top (50 trees × depth 4) | +0.1 ± 0.2 / +0.5 ± 0.2 / −17 ± 16 / +0.1 ± 0.1 / −61 ± 35 | +0.0 ± 0.1 / +0.6 ± 0.5 / −45 ± 63 / +0.0 ± 0.1 / −86 ± 66 | +0.0 ± 0.2 / +0.6 ± 0.2 / −28 ± 16 / +0.1 ± 0.1 / −58 ± 31 | 1.07 |
+| inner top, plus the displaced ranker's top (50 trees × depth 4) | +1.2 ± 0.7 / +2.4 ± 0.4 / +6 ± 20 / +0.6 ± 0.1 / −10 ± 51 | +0.7 ± 0.2 / +2.7 ± 1.1 / −37 ± 75 / +0.7 ± 0.2 / −47 ± 84 | +1.2 ± 0.6 / +2.5 ± 0.4 / −8 ± 19 / +0.6 ± 0.1 / +10 ± 40 | 1.21 |
+| **inner top or second, plus the displaced ranker's top (50 trees × depth 4)** | +0.1 ± 0.5 / +0.2 ± 0.2 / +9 ± 15 / −0.1 ± 0.1 / −6 ± 35 | −0.2 ± 0.2 / −0.0 ± 0.5 / −24 ± 68 / −0.2 ± 0.2 / −49 ± 61 | +0.2 ± 0.4 / +0.4 ± 0.2 / −6 ± 16 / −0.1 ± 0.1 / −11 ± 32 | 0.99 |
+| inner top or second, plus the displaced ranker's top or second (50 trees × depth 4) | +0.3 ± 0.5 / +0.2 ± 0.2 / +4 ± 15 / −0.1 ± 0.1 / −6 ± 35 | −0.3 ± 0.2 / +0.2 ± 0.6 / −3 ± 77 / −0.3 ± 0.2 / −21 ± 74 | +0.2 ± 0.4 / +0.2 ± 0.2 / −7 ± 16 / −0.1 ± 0.1 / +1 ± 32 | 0.99 |
 
 Full tables and verdicts: `logs/dr22_AAAA_OT_BRGBL_<ranker>_<size>_test.log`, `..._report.log`;
 `eval/dr22_AAAA_OT_BRGBL_<ranker>_g_<size>_{test,verdict}.json`.
 
 ### Verdicts against the pre-declared criterion
 
-Criterion against the 3 × 3:
+Criterion against inner top, second or skip:
 1. TTbar b/c-daughter d0 at most +2 paired errors and +0.5 µm above it;
 2. TTbar prompt z0 the same;
 3. H→ττ prompt z0 at most +2 paired errors;
@@ -3561,49 +3841,49 @@ Criterion against the 3 × 3:
 5. combined displaced d0 better by more than 2 paired errors.
 Second reading (declared): 1-4, and the combined displaced d0 not worse by more than 2 paired errors.
 
-| prompt side | displaced ranker | chain | protected columns (TTbar b/c d0 / TTbar prompt z0 / H→ττ prompt z0 / 95 % width) | displaced d0 (combined) | **criterion** | second reading |
+| prompt side | displaced ranker | inner option (outer top) | protected columns (TTbar b/c d0 / TTbar prompt z0 / H→ττ prompt z0 / 95 % width) | displaced d0 (combined) | **criterion** | second reading |
 |---|---|---|---|---|---|---|
-| 50 trees × depth 3 | 20 trees × depth 3 | A | hold: +0.48 ± 0.60 / −0.04 ± 0.24 / −0.68 ± 0.52 / 0.97 × | +5 ± 19 | **not met** (no gain) | **equivalent** |
-| 50 trees × depth 3 | 20 trees × depth 3 | B | b/c +0.61 ± 0.61 over 0.5 µm; prompt z0 +0.04 ± 0.26; H→ττ −1.15 ± 0.50; 0.95 × | +4 ± 19 | not met | not equivalent (b/c point bound) |
-| 50 trees × depth 3 | 50 trees × depth 3 | A | hold: +0.16 ± 0.55 / +0.12 ± 0.22 / −1.05 ± 0.49 / 0.99 × | −3 ± 17 | **not met** (no gain) | **equivalent** |
-| 50 trees × depth 3 | 50 trees × depth 3 | B | b/c +0.55 ± 0.61 over 0.5 µm; prompt z0 −0.31 ± 0.25; H→ττ −1.61 ± 0.57; 0.90 × | +24 ± 19 | not met | not equivalent (b/c point bound) |
-| 50 trees × depth 4 | 20 trees × depth 3 | A | hold: +0.26 ± 0.55 / +0.14 ± 0.24 / +0.48 ± 0.52 / 0.96 × | +11 ± 17 | not met | equivalent |
-| 50 trees × depth 4 | 20 trees × depth 3 | B | hold: +0.40 ± 0.58 / +0.11 ± 0.24 / +0.29 ± 0.58 / 0.95 × | +6 ± 16 | not met | equivalent |
-| 50 trees × depth 4 | 50 trees × depth 4 | A | hold: +0.15 ± 0.52 / +0.25 ± 0.21 / −0.05 ± 0.54 / 0.99 × | −6 ± 16 | not met | equivalent |
-| 50 trees × depth 4 | 50 trees × depth 4 | B | hold: +0.26 ± 0.52 / +0.18 ± 0.21 / +0.22 ± 0.56 / 0.99 × | −7 ± 16 | not met | equivalent |
+| 50 trees × depth 3 | 20 trees × depth 3 | inner top or second, plus the displaced ranker's top | hold: +0.48 ± 0.60 / −0.04 ± 0.24 / −0.68 ± 0.52 / 0.97 × | +5 ± 19 | **not met** (no gain) | **equivalent** |
+| 50 trees × depth 3 | 20 trees × depth 3 | inner top or second, plus the displaced ranker's top or second | b/c +0.61 ± 0.61 over 0.5 µm; prompt z0 +0.04 ± 0.26; H→ττ −1.15 ± 0.50; 0.95 × | +4 ± 19 | not met | not equivalent (b/c point bound) |
+| 50 trees × depth 3 | 50 trees × depth 3 | inner top or second, plus the displaced ranker's top | hold: +0.16 ± 0.55 / +0.12 ± 0.22 / −1.05 ± 0.49 / 0.99 × | −3 ± 17 | **not met** (no gain) | **equivalent** |
+| 50 trees × depth 3 | 50 trees × depth 3 | inner top or second, plus the displaced ranker's top or second | b/c +0.55 ± 0.61 over 0.5 µm; prompt z0 −0.31 ± 0.25; H→ττ −1.61 ± 0.57; 0.90 × | +24 ± 19 | not met | not equivalent (b/c point bound) |
+| 50 trees × depth 4 | 20 trees × depth 3 | inner top or second, plus the displaced ranker's top | hold: +0.26 ± 0.55 / +0.14 ± 0.24 / +0.48 ± 0.52 / 0.96 × | +11 ± 17 | not met | equivalent |
+| 50 trees × depth 4 | 20 trees × depth 3 | inner top or second, plus the displaced ranker's top or second | hold: +0.40 ± 0.58 / +0.11 ± 0.24 / +0.29 ± 0.58 / 0.95 × | +6 ± 16 | not met | equivalent |
+| 50 trees × depth 4 | 50 trees × depth 4 | inner top or second, plus the displaced ranker's top | hold: +0.15 ± 0.52 / +0.25 ± 0.21 / −0.05 ± 0.54 / 0.99 × | −6 ± 16 | not met | equivalent |
+| 50 trees × depth 4 | 50 trees × depth 4 | inner top or second, plus the displaced ranker's top or second | hold: +0.26 ± 0.52 / +0.18 ± 0.21 / +0.22 ± 0.56 / 0.99 × | −7 ± 16 | not met | equivalent |
 
 **Overall, as declared: the success criterion is not met on any line** (the displaced gain is missing everywhere).
-On the second reading, chain A is equivalent to the 3 × 3 on all 4 lines and chain B on the 2 lines of the 50 trees ×
+On the second reading, inner top or second, plus the displaced ranker's top is equivalent to inner top, second or skip on all 4 lines and inner top or second, plus the displaced ranker's top or second on the 2 lines of the 50 trees ×
 depth 4 prompt side; B's two misses are point values over the 0.5 µm b/c bound with ±0.6 µm errors.
 
 ### Cost per unit (2 pipelines) [E]
 
 Basis as declared: at the largest pattern (k = 8, n_o = 12 outer coordinates), a fit with its own pattern 10 k and its χ²
-n² + n (352 per pipeline together); a 2 × 2 sharing one pattern 10 (k + 2) + n_o² + 5 n_o + 44 = 348 per pipeline (the
+n² + n (352 per pipeline together); an inner top or second sharing one pattern 10 (k + 2) + n_o² + 5 n_o + 44 = 348 per pipeline (the
 final tables' 696 per unit); 12 LUTs per trained split node; one coefficient read with fit and χ² coefficients = 108
 UltraRAM per pair of pipelines; 360 MHz clocks = 240 MHz counts × 1.5.
 
-| chain | fits | DSPs per unit (fits + χ²) | against the 3 × 3 | displaced-forest LUTs | other LUTs (fit, choice, displaced top-1 / top-2) | coefficient UltraRAM | final fit and choice, clocks at 360 MHz |
+| inner option (outer top) | fits | DSPs per unit (fits + χ²) | against inner top, second or skip | displaced-forest LUTs | other LUTs (fit, choice, displaced top-1 / top-2) | coefficient UltraRAM | final fit and choice, clocks at 360 MHz |
 |---|---|---|---|---|---|---|---|
-| 1. top choice | 1 | 160 | −2,060 | — | 5k | 40 | 15-18 |
-| 2. inner 3 × 3 | 9 | 2,220 | — | — | 10k | 110 (as carried) | 33-41 |
-| prompt 2 × 2 alone | 4 | 696 | −1,524 | — | 8k | 110 (as carried) | 30-38 |
-| 3. 3 × 3 + displaced top | 10 | 2,924 | +704 | 72k / 161k / 255k | about 12k + 4-6k | about 218 | 33-41 |
-| 4. top + displaced top | 2 | 1,408 | −812 | the same | about 8k + 4-6k | about 216 | 27-33 |
-| **A. 2 × 2 + displaced top** | **5** | **1,400** (2 × (348 + 352)) | **−820** | the same | about 10k + 4-6k | about 216 | **30-38** (argmin over 5: 3 levels) |
-| B. 2 × 2 + displaced 2 × 2 | 8 | 1,392 (2 × (348 + 348)) | −828 | the same | about 12k + 6-8k (top-2 per surface) | about 216 | 30-38 (argmin over 8: 3 levels) |
+| inner top | 1 | 160 | −2,060 | — | 5k | 40 | 15-18 |
+| inner top, second or skip | 9 | 2,220 | — | — | 10k | 110 (as carried) | 33-41 |
+| inner top or second alone | 4 | 696 | −1,524 | — | 8k | 110 (as carried) | 30-38 |
+| inner top, second or skip, plus the displaced ranker's top | 10 | 2,924 | +704 | 72k / 161k / 255k | about 12k + 4-6k | about 218 | 33-41 |
+| inner top, plus the displaced ranker's top | 2 | 1,408 | −812 | the same | about 8k + 4-6k | about 216 | 27-33 |
+| **inner top or second, plus the displaced ranker's top** | **5** | **1,400** (2 × (348 + 352)) | **−820** | the same | about 10k + 4-6k | about 216 | **30-38** (argmin over 5: 3 levels) |
+| inner top or second, plus the displaced ranker's top or second | 8 | 1,392 (2 × (348 + 348)) | −828 | the same | about 12k + 6-8k (top-2 per surface) | about 216 | 30-38 (argmin over 8: 3 levels) |
 
 The displaced-forest LUTs are 72k for 20 trees × depth 3, 161k for 50 trees × depth 3 and 255k for 50 trees × depth 4
 (node counts of the deployed forests). Ranking round 2 is unchanged in every pairing (20-23 clocks beside 50 trees ×
 depth 3, 21-24 beside 50 trees × depth 4).
 
 - **Fit count is not the DSP count.** The χ² of each separate surface pattern dominates. B's 8 fits cost what A's 5 do,
-  because the displaced 2 × 2 shares one pattern by the declared empty rule (four separate patterns would be
-  4 × 352 = 1,408 per pipeline: about 3,510 per unit). The 3 × 3's 9 fits span four patterns.
+  because the displaced ranker's top or second shares one pattern by the declared empty rule (four separate patterns would be
+  4 × 352 = 1,408 per pipeline: about 3,510 per unit). Inner top, second or skip's 9 fits span four patterns.
 - **Units per board** [E, against the final tables; "binds" = the first resource over its limit: LUTs at 70 %, the rest
   at 100 %]:
 
-  | device, selection | 3 × 3 today: LUTs / DSPs | chain A with 20 trees × depth 3 | chain A with the size-matched displaced forest | units per board |
+  | device, selection | inner top, second or skip today: LUTs / DSPs | inner top or second, plus the displaced ranker's top with 20 trees × depth 3 | inner top or second, plus the displaced ranker's top with the size-matched displaced forest | units per board |
   |---|---|---|---|---|
   | VP1802, recommended (3 units on 4 pipelines) | 48-61 % / 47-53 % | 52-65 % / 36-42 % | 50 trees × depth 3: 58-71 % / 36-42 % | 3, unchanged (with 50 trees × depth 3 the upper estimate touches the 70 % guide) |
   | VU13P, recommended (1 unit) | 43-51 % / 32-34 % | 47-55 % / 25-27 % | 52-60 % / 25-27 % | 1, unchanged |
@@ -3612,36 +3892,36 @@ depth 3, 21-24 beside 50 trees × depth 4).
 
   The swap spends LUTs, the resource that binds, to save DSPs, which do not. It would pay only in a design where DSPs
   bind (for example a larger network on DSPs).
-- **UltraRAM:** two coefficient reads with χ² coefficients (prompt pattern, displaced pattern), about 216; the 3 × 3's
+- **UltraRAM:** two coefficient reads with χ² coefficients (prompt pattern, displaced pattern), about 216; inner top, second or skip's
   carried 110 may be low (previous section). UltraRAM never binds.
-- **Latency:** A and B are 3 clocks (8 ns) shorter than the 3 × 3; the displaced forests run beside the prompt ones.
+- **Latency:** The two displaced-ranker options are 3 clocks (8 ns) shorter than inner top, second or skip; the displaced forests run beside the prompt ones.
 
 ### Recommendation
 
-**Keep the inner 3 × 3 at price 100 in the recommended selection.** Chain A (inner 2 × 2 + the displaced top choice at
-the common price 100) is the 3 × 3's equal within errors on every column at 5 fits and about 820 fewer DSPs per unit.
+**Keep the inner top, second or skip at price 100 in the recommended selection.** Inner top or second, plus the displaced ranker's top (inner top or second + the displaced top choice at
+the common price 100) is inner top, second or skip's equal within errors on every column at 5 fits and about 820 fewer DSPs per unit.
 But it costs 72k LUTs, and LUTs, not DSPs, decide the units per board on both devices. Record it as the measured
 alternative for a DSP-bound design; prefer the 20 trees × depth 3 displaced ranker (the larger one buys nothing
-measurable here). Chain B is not worth its extra logic.
+measurable here). Inner top or second, plus the displaced ranker's top or second is not worth its extra logic.
 
 ### Choices for the physicist (each with the alternative)
 
-1. **The 3 × 3 or chain A.** The resolution is the same within errors. Chain A saves 820 DSPs, 4 fits and 3 clocks and
-   costs 72k LUTs plus a second set of 24 forests to train and maintain. Choose A only if DSPs become the binding
+1. **Inner top, second or skip (9), or inner top or second, plus the displaced ranker's top (5).** The resolution is the same within errors. Inner top or second, plus the displaced ranker's top saves 820 DSPs, 4 fits and 3 clocks and
+   costs 72k LUTs plus a second set of 24 forests to train and maintain. Choose inner top or second, plus the displaced ranker's top only if DSPs become the binding
    resource.
 2. **The validation bound decided the price.** The bound declared from lesson 8 (+0.1 µm, 1.05 ×) admitted only the
-   common price 100, so chain A gives no displaced gain. A looser bound (+0.5 µm, as in the earlier studies) would pick
+   common price 100, so inner top or second, plus the displaced ranker's top gives no displaced gain. A looser bound (+0.5 µm, as in the earlier studies) would pick
    an own price of 30-50 and buy, on validation, about −30 to −65 µm of displaced d0 for +0.3 to +1.0 µm of prompt z0
-   and a 12-36 % wider 95 % width (50 trees × depth 3 prompt side, 20 trees × depth 3 displaced ranker). The previous section's chain 3 test numbers suggest that trade then fails the 2-error
+   and a 12-36 % wider 95 % width (50 trees × depth 3 prompt side, 20 trees × depth 3 displaced ranker). The previous section's inner top, second or skip, plus the displaced ranker's top test numbers suggest that trade then fails the 2-error
    prompt bound on test.
-3. **The empty rule of chain B** (per surface, by the displaced best) keeps one pattern and the DSPs at about 1,390. An
-   empty option per displaced combination (a displaced 3 × 3) would cost about 9 more fits and four more patterns
+3. **The empty rule of inner top or second, plus the displaced ranker's top or second** (per surface, by the displaced best) keeps one pattern and the DSPs at about 1,390. An
+   empty option per displaced combination (a displaced inner top, second or skip) would cost about 9 more fits and four more patterns
    (about +1,500 DSPs). Not tried; B's displaced "second" already wins for only 2 % of tracks.
-4. **The prompt 2 × 2 alone** (4 fits, 696 DSPs, no displaced ranker) equals the 3 × 3 in prompt z0 with a narrower
+4. **The inner top or second alone** (4 fits, 696 DSPs, no displaced ranker) equals inner top, second or skip in prompt z0 with a narrower
    95 % width (0.94-0.96 ×). It loses 235-282 µm of displaced d0 and is 0.6-0.9 µm worse in TTbar b/c-daughter d0. The
    displaced top choice is what restores the displaced d0.
 5. **Which displaced ranker:** 20 trees × depth 3 (72k LUTs) and the size-matched one (161k / 255k) are equal within
-   errors in chain A on both prompt sides.
+   errors in inner top or second, plus the displaced ranker's top on both prompt sides.
 
 ### Deviations from the plan
 
@@ -3677,50 +3957,50 @@ measurable here). Chain B is not worth its extra logic.
 > **Correction (2026-11-25):** the displaced ranker in this section was trained on, and drew its candidates from, the
 > regression-fitted step-1 chain's candidate tables, not the broken-line chain's (a file-selection slip in `dranker.py`).
 > On the broken-line chain's candidates the same forests give, for 50 trees × depth 3 with the 20 trees × depth 3 displaced
-> ranker (combined test): chain A 22.4 / 92.0 (1163) / 557 µm, chain B 22.4 / 92.1 (1160) / 557, chain 4 23.7 / 95.0 (1649) / 537.
-> The verdicts stand. See "Outer × inner combinatorics, and what the inner 3 × 3 catches".
+> ranker (combined test): inner top or second, plus the displaced ranker's top 22.4 / 92.0 (1163) / 557 µm, inner top or second, plus the displaced ranker's top or second 22.4 / 92.1 (1160) / 557, inner top, plus the displaced ranker's top 23.7 / 95.0 (1649) / 537.
+> The verdicts stand. See "Outer × inner combinatorics, and what the inner "top, second or skip" option catches".
 
 The physicist's go of 2026-11-24: train a second step-2 (inner-surface) ranker on displaced tracks, running beside the
 prompt step-2 ranker on the same fetched candidates, and give its top choice to the final choice as one more
-candidate combination. Four chains on the same tracks: (1) top choice; (2) inner 3 × 3 at price 100; (3) the 3 × 3
+candidate combination. Four inner options on the same tracks, all with outer top: (1) top choice; (2) inner top, second or skip at price 100; (3) inner top, second or skip
 plus the displaced candidate; (4) the top choice plus the displaced candidate (two fits). The physicist's hope:
-chain 4 good enough to drop the 3 × 3 back to two fits. The plan, with the classes, sizes, seeds, tuning, success
+inner top, plus the displaced ranker's top good enough to drop inner top, second or skip back to two fits. The plan, with the classes, sizes, seeds, tuning, success
 criteria and deviation classes, was written before any displaced ranker was trained and before any validation
-width of the new chains (`DISPLACED_RANKER_PLAN.md` in this folder; frozen copy
+width of the new inner options (`DISPLACED_RANKER_PLAN.md` in this folder; frozen copy
 `logs/DISPLACED_RANKER_PLAN_as_declared_2026-11-24_2222.md` on WDMac). Code: `dranker.py`, `run_dr_a.sh`,
 `run_dr_b.sh`, `run_dr_c.sh`; numbers: `eval/dr_*`, `logs/dr_*` on WDMac. All results are [M] unless marked.
 
 ### Answer first
 
-- **Dropping the 3 × 3 to two fits (chain 4 as a replacement of chain 2): not met, for any of the four lines.**
-  Chain 4 matches the 3 × 3's displaced d0 (combined test, 50 trees × depth 3 prompt side, 20 trees × depth 3
+- **Dropping inner top, second or skip to two fits (inner top, plus the displaced ranker's top as a replacement of inner top, second or skip): not met, for any of the four lines.**
+  Inner top, plus the displaced ranker's top matches inner top, second or skip's displaced d0 (combined test, 50 trees × depth 3 prompt side, 20 trees × depth 3
   displaced ranker: 543 ± 49 against 554 ± 54 µm), but it keeps the top choice's prompt behaviour:
-  - TTbar prompt z0 +2.5 ± 0.4 µm against chain 2 (allowed: +1.0 µm);
+  - TTbar prompt z0 +2.5 ± 0.4 µm against inner top, second or skip (allowed: +1.0 µm);
   - prompt z0 95 % width 1,572 against 1,217 µm (1.29 ×; allowed 1.10 ×);
   - TTbar b/c-daughter d0 +1.8 ± 0.7 µm (allowed +1.0 µm); H→ττ prompt z0 +4.0 ± 1.2 µm.
   The other three lines: TTbar prompt z0 +2.4 to +3.3 µm, b/c-daughter d0 +1.2 to +1.9 µm, H→ττ prompt z0 +2.6 to
-  +3.6 µm, 95 % width 1.21-1.31 ×; displaced d0 within errors of chain 2 everywhere (−26 to −3 µm).
-- **Why:** the 3 × 3's prompt gain comes from its "second" options, its displaced gain from its "empty" options. The
+  +3.6 µm, 95 % width 1.21-1.31 ×; displaced d0 within errors of inner top, second or skip everywhere (−26 to −3 µm).
+- **Why:** inner top, second or skip's prompt gain comes from its "second" options, its displaced gain from its "empty" options. The
   displaced candidate supplies only the empty kind: it leaves wrong inner offers out (wrong IL1 offers left out
   48-60 % against 34-36 %), but it does not offer the second-best cluster that repairs a prompt track's wrong top
-  choice. A validation-only diagnostic after the test quote (not pre-declared) confirms it: the inner 2 × 2 plus the
-  displaced candidate is within +0.3-1.2 µm of chain 2 in prompt z0 and 40-77 µm better in displaced d0.
-- **3 × 3 + 1 (chain 3 as an add-on): not met, for any line, but close for the 50 trees × depth 3 prompt side:**
+  choice. A validation-only diagnostic after the test quote (not pre-declared) confirms it: the inner top or second plus the
+  displaced candidate is within +0.3-1.2 µm of inner top, second or skip in prompt z0 and 40-77 µm better in displaced d0.
+- **inner top, second or skip, plus the displaced ranker's top (10) (inner top, second or skip, plus the displaced ranker's top as an add-on): not met, for any line, but close for the 50 trees × depth 3 prompt side:**
   displaced d0 −37 ± 17 and −40 ± 19 µm (combined; met), at TTbar prompt z0 +0.5 ± 0.2 and +0.4 ± 0.2 µm (inside the
   0.5 µm bound but above 2 paired errors) and b/c-daughter d0 +0.1 ± 0.2 µm. For the 50 trees × depth 4 prompt side
   the displaced gain is not significant (−12 ± 16, −28 ± 16 µm).
-- **Chain 4 as an upgrade of the top-choice form: met for one line of four** (50 trees × depth 3 prompt side,
+- **Inner top, plus the displaced ranker's top as an upgrade of the top-choice form: met for one line of four** (50 trees × depth 3 prompt side,
   20 trees × depth 3 displaced ranker): displaced d0 −323 ± 39 µm combined, prompt z0 +0.2 ± 0.3 µm, b/c-daughter d0
   +0.0 ± 0.4 µm. The three other lines gain as much (−284 to −338 µm) but cost +0.6-1.0 µm of TTbar prompt z0 (bound
   +0.5 µm). The price study's conditional inner threshold gave −121 ± 30 µm on the same tracks for about 50 LUTs.
-- **The DSP saving is smaller than hoped and does not change the board count [E]:** chain 4 needs about 1,410 DSPs
+- **The DSP saving is smaller than hoped and does not change the board count [E]:** inner top, plus the displaced ranker's top needs about 1,410 DSPs
   per unit at the largest pattern (two fits and **two** χ² values: the top choice needs its χ² once it has a rival),
-  against 2,220 for the 3 × 3: a saving of about 810, not 1,700. It adds 72k LUTs (20 trees × depth 3 displaced
+  against 2,220 for inner top, second or skip: a saving of about 810, not 1,700. It adds 72k LUTs (20 trees × depth 3 displaced
   forests), and LUTs, not DSPs, bind the recommended selection on both devices, so the units per board stay the same.
-- **Recommendation: keep the inner 3 × 3 at price 100.** Do not drop it to two fits; do not add the displaced
+- **Recommendation: keep the inner top, second or skip at price 100.** Do not drop it to two fits; do not add the displaced
   candidate to it on this evidence (+161k LUTs and +700 DSPs for −40 µm displaced d0 at a prompt z0 cost just over the
-  declared bound). If a cheaper fit stage is wanted, the next candidate is the inner 2 × 2 plus the displaced
-  candidate (about the same DSPs as chain 4), which needs its own pre-declared test.
+  declared bound). If a cheaper fit stage is wanted, the next candidate is the inner top or second plus the displaced
+  candidate (about the same DSPs as inner top, plus the displaced ranker's top), which needs its own pre-declared test.
 
 ### What was built
 
@@ -3754,7 +4034,7 @@ width of the new chains (`DISPLACED_RANKER_PLAN.md` in this folder; frozen copy
 **Consistency checks [M].**
 - The nine combinations, the displaced choice and the track tables are aligned by (file, event index, track index),
   asserted in the code (all from the same per-file tables; no cross-source pairing).
-- Chains 1 and 2 on the test files equal the stored reported-chain estimates (`fu5_est_rkmx_out_d4_n50c_1full.npz`):
+- Inner top and inner top, second or skip on the test files equal the stored reported-chain estimates (`fu5_est_rkmx_out_d4_n50c_1full.npz`):
   largest difference 0.0. For 50 trees × depth 3 they equal the price study's lines (TTbar 21.9 / 91.6 / 499 µm).
 - A displaced candidate identical to the top choice changes nothing (asserted).
 
@@ -3777,11 +4057,11 @@ width of the new chains (`DISPLACED_RANKER_PLAN.md` in this folder; frozen copy
 
 ### Validation (TTbar 8 + H→ττ 4): the picks [M]
 
-Rule (declared): chain 3 admissible if prompt z0 and b/c-daughter d0 are at most +0.3 µm above chain 2; chain 4 the
-same against chain 1; pick = smallest displaced d0 core; grid t_d ∈ {0.1, 0.2, 0.3, 0.5, 0.7}, P_d ∈ {0, 4, 9.21,
+Rule (declared): inner top, second or skip, plus the displaced ranker's top admissible if prompt z0 and b/c-daughter d0 are at most +0.3 µm above inner top, second or skip; inner top, plus the displaced ranker's top the
+same against inner top; pick = smallest displaced d0 core; grid t_d ∈ {0.1, 0.2, 0.3, 0.5, 0.7}, P_d ∈ {0, 4, 9.21,
 16, 30, 50, 100}. No pick lay on the edge of the t_d grid. Combined validation set, µm:
 
-| prompt side | displaced ranker | chain 3 pick (admissible / 35) | change against chain 2: prompt z0 / b/c d0 / displaced d0 | chain 4 pick (admissible / 35) | change against chain 1 | chain 4 against chain 2: prompt z0 / displaced d0 |
+| prompt side | displaced ranker | inner top, second or skip, plus the displaced ranker's top pick (admissible / 35) | change against inner top, second or skip: prompt z0 / b/c d0 / displaced d0 | inner top, plus the displaced ranker's top pick (admissible / 35) | change against inner top | inner top, plus the displaced ranker's top against inner top, second or skip: prompt z0 / displaced d0 |
 |---|---|---|---|---|---|---|
 | 50 trees × depth 3 | 20 trees × depth 3 | t_d 0.2, P_d 50 (6) | +0.2 ± 0.3 / −0.0 ± 0.4 / −35 ± 27 | t_d 0.3, P_d 30 (12) | −0.2 ± 0.4 / +0.1 ± 0.8 / −389 ± 58 | +2.4 / −14 |
 | 50 trees × depth 3 | 50 trees × depth 3 | t_d 0.2, P_d 50 (7) | +0.2 ± 0.2 / +0.0 ± 0.4 / −35 ± 27 | t_d 0.3, P_d 16 (14) | +0.1 ± 0.4 / +0.3 ± 0.9 / −425 ± 66 | +2.8 / −50 |
@@ -3789,10 +4069,10 @@ same against chain 1; pick = smallest displaced d0 core; grid t_d ∈ {0.1, 0.2,
 | 50 trees × depth 4 | 50 trees × depth 4 | t_d 0.3, P_d 50 (11) | +0.3 ± 0.2 / −0.2 ± 0.4 / −75 ± 30 | t_d 0.3, P_d 30 (15) | −0.2 ± 0.4 / +0.3 ± 0.6 / −350 ± 62 | +1.4 / −64 |
 
 - **Every pick uses an own price below 100.** At P_d = 100 (no own price) the displaced candidate seldom beats the
-  nine combinations (chain 3: displaced d0 −5 to +8 µm against chain 2), because a surface it leaves empty costs as
-  much as the 3 × 3's own empty options. For chain 4 at P_d = 100: prompt z0 −0.4 to −1.0 µm against chain 1, displaced
+  nine combinations (inner top, second or skip, plus the displaced ranker's top: displaced d0 −5 to +8 µm against inner top, second or skip), because a surface it leaves empty costs as
+  much as inner top, second or skip's own empty options. For inner top, plus the displaced ranker's top at P_d = 100: prompt z0 −0.4 to −1.0 µm against inner top, displaced
   d0 −302 to −343 µm.
-- Validation already showed chain 4's prompt cost against chain 2 (+1.4 to +2.8 µm); the replacement criterion was
+- Validation already showed the prompt cost of inner top, plus the displaced ranker's top against inner top, second or skip (+1.4 to +2.8 µm); the replacement criterion was
   declared on the test files only, so it was carried to the test as declared.
 - Full curves: `logs/dr_tune_<ranker>_<size>.log`, `eval/dr_tune_<ranker>_g_<size>.json`.
 
@@ -3806,88 +4086,88 @@ how often the displaced candidate wins, per class ("displaced" includes the b/c 
 class in brackets).
 
 **Prompt side 50 trees × depth 3 (the recommended selection).** Picks: with the 20 trees × depth 3 displaced ranker
-chain 3 t_d 0.2, P_d 50, chain 4 t_d 0.3, P_d 30; with 50 trees × depth 3, chain 3 t_d 0.2, P_d 50, chain 4 t_d 0.3,
+inner top, second or skip, plus the displaced ranker's top t_d 0.2, P_d 50, inner top, plus the displaced ranker's top t_d 0.3, P_d 30; with 50 trees × depth 3, inner top, second or skip, plus the displaced ranker's top t_d 0.2, P_d 50, inner top, plus the displaced ranker's top t_d 0.3,
 P_d 16.
 
-| sample | chain | b/c-daughter d0 (H→ττ: prompt d0) | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced, not b/c, d0 | own IL1 kept | wrong IL1 left out | own IL1 dropped | own IL1 replaced | χ² tail | displaced candidate wins: prompt / b/c / displaced (not b/c) |
+| sample | inner option (outer top) | b/c-daughter d0 (H→ττ: prompt d0) | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced, not b/c, d0 | own IL1 kept | wrong IL1 left out | own IL1 dropped | own IL1 replaced | χ² tail | displaced candidate wins: prompt / b/c / displaced (not b/c) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | TTbar | seedlessRefit | 19.8 ± 0.7 | 89.4 ± 1.1 (1502) | 365 ± 49 | 36.3 ± 0.2 | 1127 ± 86 |  | | | |  |  |
-| TTbar | 1. top choice | 23.9 ± 1.4 | 94.1 ± 1.1 (1667) | 800 ± 72 | 39.0 ± 0.3 | 2029 ± 137 | 0.937 | 0.0 % | 0.0 % | 0.0 % | 21.8 % |  |
-| TTbar | 2. inner 3 × 3 | 21.9 ± 1.1 | 91.6 ± 1.1 (1217) | 499 ± 54 | 38.1 ± 0.3 | 1490 ± 127 | 0.932 | 36.1 % | 1.0 % | 0.4 % | 17.4 % |  |
-| TTbar | 3. 3 × 3 + 1 (20 trees × depth 3) | 22.0 ± 1.0 | 92.1 ± 1.0 (1269) | 470 ± 49 | 38.1 ± 0.3 | 1374 ± 131 | 0.929 | 48.1 % | 1.4 % | 0.4 % | 16.6 % | 7.7 / 6.6 / 17.5 (21.9) % |
-| TTbar | 4. top + displaced top (20 trees × depth 3) | 23.7 ± 1.4 | 94.1 ± 1.0 (1572) | 494 ± 52 | 39.0 ± 0.3 | 1345 ± 128 | 0.920 | 53.9 % | 2.0 % | 0.0 % | 17.1 % | 12.9 / 12.3 / 25.9 (31.5) % |
-| TTbar | 3. 3 × 3 + 1 (50 trees × depth 3) | 22.0 ± 1.1 | 92.0 ± 1.0 (1261) | 465 ± 48 | 38.1 ± 0.3 | 1337 ± 132 | 0.929 | 48.8 % | 1.4 % | 0.3 % | 16.5 % | 7.2 / 6.7 / 18.2 (22.9) % |
-| TTbar | 4. top + displaced top (50 trees × depth 3) | 23.7 ± 1.4 | 94.9 ± 1.1 (1583) | 477 ± 54 | 39.2 ± 0.3 | 1334 ± 129 | 0.917 | 60.1 % | 2.3 % | 0.0 % | 16.5 % | 13.1 / 12.5 / 28.5 (35.0) % |
+| TTbar | inner top | 23.9 ± 1.4 | 94.1 ± 1.1 (1667) | 800 ± 72 | 39.0 ± 0.3 | 2029 ± 137 | 0.937 | 0.0 % | 0.0 % | 0.0 % | 21.8 % |  |
+| TTbar | inner top, second or skip | 21.9 ± 1.1 | 91.6 ± 1.1 (1217) | 499 ± 54 | 38.1 ± 0.3 | 1490 ± 127 | 0.932 | 36.1 % | 1.0 % | 0.4 % | 17.4 % |  |
+| TTbar | inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | 22.0 ± 1.0 | 92.1 ± 1.0 (1269) | 470 ± 49 | 38.1 ± 0.3 | 1374 ± 131 | 0.929 | 48.1 % | 1.4 % | 0.4 % | 16.6 % | 7.7 / 6.6 / 17.5 (21.9) % |
+| TTbar | inner top, plus the displaced ranker's top (20 trees × depth 3) | 23.7 ± 1.4 | 94.1 ± 1.0 (1572) | 494 ± 52 | 39.0 ± 0.3 | 1345 ± 128 | 0.920 | 53.9 % | 2.0 % | 0.0 % | 17.1 % | 12.9 / 12.3 / 25.9 (31.5) % |
+| TTbar | inner top, second or skip, plus the displaced ranker's top (50 trees × depth 3) | 22.0 ± 1.1 | 92.0 ± 1.0 (1261) | 465 ± 48 | 38.1 ± 0.3 | 1337 ± 132 | 0.929 | 48.8 % | 1.4 % | 0.3 % | 16.5 % | 7.2 / 6.7 / 18.2 (22.9) % |
+| TTbar | inner top, plus the displaced ranker's top (50 trees × depth 3) | 23.7 ± 1.4 | 94.9 ± 1.1 (1583) | 477 ± 54 | 39.2 ± 0.3 | 1334 ± 129 | 0.917 | 60.1 % | 2.3 % | 0.0 % | 16.5 % | 13.1 / 12.5 / 28.5 (35.0) % |
 | H→ττ | seedlessRefit | 37.3 ± 0.6 | 92.0 ± 2.4 (1477) | 741 ± 132 | 37.3 ± 0.6 | 772 ± 131 |  | | | |  |  |
-| H→ττ | 1. top choice | 39.4 ± 0.6 | 97.8 ± 2.7 (1747) | 1291 ± 263 | 39.4 ± 0.6 | 1449 ± 261 | 0.940 | 0.0 % | 0.0 % | 0.0 % | 21.4 % |  |
-| H→ττ | 2. inner 3 × 3 | 38.6 ± 0.5 | 95.1 ± 2.6 (1243) | 855 ± 225 | 38.6 ± 0.5 | 914 ± 237 | 0.931 | 35.4 % | 1.3 % | 0.6 % | 16.7 % |  |
-| H→ττ | 3. 3 × 3 + 1 (20 trees × depth 3) | 38.5 ± 0.6 | 94.8 ± 2.7 (1241) | 802 ± 222 | 38.5 ± 0.6 | 841 ± 237 | 0.930 | 43.5 % | 1.5 % | 0.5 % | 15.8 % | 7.6 / 8.0 / 18.6 (19.0) % |
-| H→ττ | 4. top + displaced top (20 trees × depth 3) | 39.6 ± 0.5 | 99.0 ± 2.7 (1493) | 803 ± 202 | 39.6 ± 0.5 | 846 ± 218 | 0.921 | 49.8 % | 2.1 % | 0.0 % | 16.9 % | 13.0 / 8.0 / 25.7 (26.2) % |
-| H→ττ | 3. 3 × 3 + 1 (50 trees × depth 3) | 38.4 ± 0.6 | 94.5 ± 2.7 (1180) | 755 ± 199 | 38.4 ± 0.6 | 819 ± 216 | 0.930 | 42.6 % | 1.4 % | 0.5 % | 15.8 % | 7.0 / 0.0 / 18.9 (19.3) % |
-| H→ττ | 4. top + displaced top (50 trees × depth 3) | 39.7 ± 0.6 | 98.6 ± 2.7 (1428) | 813 ± 199 | 39.7 ± 0.6 | 867 ± 209 | 0.920 | 51.7 % | 2.3 % | 0.0 % | 16.5 % | 13.2 / 4.0 / 28.1 (28.7) % |
+| H→ττ | inner top | 39.4 ± 0.6 | 97.8 ± 2.7 (1747) | 1291 ± 263 | 39.4 ± 0.6 | 1449 ± 261 | 0.940 | 0.0 % | 0.0 % | 0.0 % | 21.4 % |  |
+| H→ττ | inner top, second or skip | 38.6 ± 0.5 | 95.1 ± 2.6 (1243) | 855 ± 225 | 38.6 ± 0.5 | 914 ± 237 | 0.931 | 35.4 % | 1.3 % | 0.6 % | 16.7 % |  |
+| H→ττ | inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | 38.5 ± 0.6 | 94.8 ± 2.7 (1241) | 802 ± 222 | 38.5 ± 0.6 | 841 ± 237 | 0.930 | 43.5 % | 1.5 % | 0.5 % | 15.8 % | 7.6 / 8.0 / 18.6 (19.0) % |
+| H→ττ | inner top, plus the displaced ranker's top (20 trees × depth 3) | 39.6 ± 0.5 | 99.0 ± 2.7 (1493) | 803 ± 202 | 39.6 ± 0.5 | 846 ± 218 | 0.921 | 49.8 % | 2.1 % | 0.0 % | 16.9 % | 13.0 / 8.0 / 25.7 (26.2) % |
+| H→ττ | inner top, second or skip, plus the displaced ranker's top (50 trees × depth 3) | 38.4 ± 0.6 | 94.5 ± 2.7 (1180) | 755 ± 199 | 38.4 ± 0.6 | 819 ± 216 | 0.930 | 42.6 % | 1.4 % | 0.5 % | 15.8 % | 7.0 / 0.0 / 18.9 (19.3) % |
+| H→ττ | inner top, plus the displaced ranker's top (50 trees × depth 3) | 39.7 ± 0.6 | 98.6 ± 2.7 (1428) | 813 ± 199 | 39.7 ± 0.6 | 867 ± 209 | 0.920 | 51.7 % | 2.3 % | 0.0 % | 16.5 % | 13.2 / 4.0 / 28.1 (28.7) % |
 | combined | seedlessRefit | 19.8 ± 0.8 | 89.8 ± 1.1 (1492) | 418 ± 54 | 36.4 ± 0.2 | 1040 ± 72 |  | | | |  |  |
-| combined | 1. top choice | 23.6 ± 1.3 | 94.7 ± 1.2 (1675) | 866 ± 72 | 39.0 ± 0.3 | 1899 ± 125 | 0.938 | 0.0 % | 0.0 % | 0.0 % | 21.7 % |  |
-| combined | 2. inner 3 × 3 | 21.9 ± 1.0 | 92.1 ± 1.2 (1194) | 554 ± 54 | 38.2 ± 0.3 | 1372 ± 106 | 0.932 | 35.9 % | 1.1 % | 0.5 % | 17.3 % |  |
-| combined | 3. 3 × 3 + 1 (20 trees × depth 3) | 22.0 ± 1.0 | 92.5 ± 1.1 (1249) | 517 ± 48 | 38.2 ± 0.3 | 1272 ± 109 | 0.929 | 47.3 % | 1.4 % | 0.4 % | 16.4 % | 7.6 / 6.7 / 17.7 (21.3) % |
-| combined | 4. top + displaced top (20 trees × depth 3) | 23.6 ± 1.2 | 94.9 ± 1.2 (1568) | 543 ± 49 | 39.1 ± 0.3 | 1259 ± 103 | 0.920 | 53.2 % | 2.0 % | 0.0 % | 17.1 % | 12.9 / 12.2 / 25.9 (30.5) % |
-| combined | 3. 3 × 3 + 1 (50 trees × depth 3) | 21.9 ± 1.1 | 92.4 ± 1.1 (1225) | 514 ± 48 | 38.2 ± 0.3 | 1239 ± 110 | 0.929 | 47.7 % | 1.4 % | 0.4 % | 16.4 % | 7.1 / 6.6 / 18.3 (22.2) % |
-| combined | 4. top + displaced top (50 trees × depth 3) | 23.7 ± 1.2 | 95.5 ± 1.2 (1561) | 529 ± 52 | 39.2 ± 0.3 | 1258 ± 105 | 0.917 | 58.6 % | 2.3 % | 0.0 % | 16.5 % | 13.1 / 12.4 / 28.5 (33.8) % |
+| combined | inner top | 23.6 ± 1.3 | 94.7 ± 1.2 (1675) | 866 ± 72 | 39.0 ± 0.3 | 1899 ± 125 | 0.938 | 0.0 % | 0.0 % | 0.0 % | 21.7 % |  |
+| combined | inner top, second or skip | 21.9 ± 1.0 | 92.1 ± 1.2 (1194) | 554 ± 54 | 38.2 ± 0.3 | 1372 ± 106 | 0.932 | 35.9 % | 1.1 % | 0.5 % | 17.3 % |  |
+| combined | inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | 22.0 ± 1.0 | 92.5 ± 1.1 (1249) | 517 ± 48 | 38.2 ± 0.3 | 1272 ± 109 | 0.929 | 47.3 % | 1.4 % | 0.4 % | 16.4 % | 7.6 / 6.7 / 17.7 (21.3) % |
+| combined | inner top, plus the displaced ranker's top (20 trees × depth 3) | 23.6 ± 1.2 | 94.9 ± 1.2 (1568) | 543 ± 49 | 39.1 ± 0.3 | 1259 ± 103 | 0.920 | 53.2 % | 2.0 % | 0.0 % | 17.1 % | 12.9 / 12.2 / 25.9 (30.5) % |
+| combined | inner top, second or skip, plus the displaced ranker's top (50 trees × depth 3) | 21.9 ± 1.1 | 92.4 ± 1.1 (1225) | 514 ± 48 | 38.2 ± 0.3 | 1239 ± 110 | 0.929 | 47.7 % | 1.4 % | 0.4 % | 16.4 % | 7.1 / 6.6 / 18.3 (22.2) % |
+| combined | inner top, plus the displaced ranker's top (50 trees × depth 3) | 23.7 ± 1.2 | 95.5 ± 1.2 (1561) | 529 ± 52 | 39.2 ± 0.3 | 1258 ± 105 | 0.917 | 58.6 % | 2.3 % | 0.0 % | 16.5 % | 13.1 / 12.4 / 28.5 (33.8) % |
 
-Changes against chain 2 on the same tracks, with the paired error (prompt side 50 trees × depth 3), µm: b/c-daughter
+Changes against inner top, second or skip on the same tracks, with the paired error (prompt side 50 trees × depth 3), µm: b/c-daughter
 d0 (H→ττ: prompt d0) / prompt z0 / displaced d0 / prompt d0 / displaced not b/c d0:
 
-| chain | TTbar | H→ττ | combined |
+| inner option (outer top) | TTbar | H→ττ | combined |
 |---|---|---|---|
-| 1. top choice | +2.0 ± 0.7 / +2.5 ± 0.5 / +301 ± 39 / +0.9 ± 0.1 / +539 ± 78 | +0.8 ± 0.3 / +2.7 ± 1.0 / +435 ± 138 / +0.8 ± 0.3 / +535 ± 136 | +1.8 ± 0.7 / +2.5 ± 0.4 / +312 ± 39 / +0.8 ± 0.1 / +528 ± 69 |
-| 3. 3 × 3 + 1 (20 trees × depth 3) | +0.1 ± 0.2 / +0.5 ± 0.2 / −29 ± 19 / +0.1 ± 0.0 / −116 ± 43 | −0.1 ± 0.1 / −0.3 ± 0.5 / −53 ± 50 / −0.1 ± 0.1 / −74 ± 59 | +0.1 ± 0.2 / +0.3 ± 0.2 / −37 ± 17 / +0.0 ± 0.0 / −99 ± 35 |
-| 4. top + displaced top (20 trees × depth 3) | +1.8 ± 0.7 / +2.5 ± 0.4 / −5 ± 24 / +0.9 ± 0.1 / −145 ± 56 | +1.0 ± 0.2 / +4.0 ± 1.2 / −52 ± 95 / +1.0 ± 0.2 / −68 ± 106 | +1.8 ± 0.7 / +2.7 ± 0.4 / −12 ± 23 / +0.9 ± 0.1 / −113 ± 45 |
-| 3. 3 × 3 + 1 (50 trees × depth 3) | +0.1 ± 0.2 / +0.4 ± 0.2 / −34 ± 20 / +0.1 ± 0.1 / −153 ± 40 | −0.2 ± 0.1 / −0.5 ± 0.5 / −100 ± 74 / −0.2 ± 0.1 / −95 ± 81 | +0.1 ± 0.2 / +0.3 ± 0.2 / −40 ± 19 / +0.0 ± 0.0 / −133 ± 36 |
-| 4. top + displaced top (50 trees × depth 3) | +1.9 ± 0.7 / +3.3 ± 0.4 / −22 ± 26 / +1.1 ± 0.1 / −156 ± 56 | +1.1 ± 0.3 / +3.6 ± 1.1 / −43 ± 94 / +1.1 ± 0.3 / −47 ± 106 | +1.8 ± 0.7 / +3.4 ± 0.4 / −26 ± 25 / +1.0 ± 0.1 / −113 ± 44 |
+| inner top | +2.0 ± 0.7 / +2.5 ± 0.5 / +301 ± 39 / +0.9 ± 0.1 / +539 ± 78 | +0.8 ± 0.3 / +2.7 ± 1.0 / +435 ± 138 / +0.8 ± 0.3 / +535 ± 136 | +1.8 ± 0.7 / +2.5 ± 0.4 / +312 ± 39 / +0.8 ± 0.1 / +528 ± 69 |
+| inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | +0.1 ± 0.2 / +0.5 ± 0.2 / −29 ± 19 / +0.1 ± 0.0 / −116 ± 43 | −0.1 ± 0.1 / −0.3 ± 0.5 / −53 ± 50 / −0.1 ± 0.1 / −74 ± 59 | +0.1 ± 0.2 / +0.3 ± 0.2 / −37 ± 17 / +0.0 ± 0.0 / −99 ± 35 |
+| inner top, plus the displaced ranker's top (20 trees × depth 3) | +1.8 ± 0.7 / +2.5 ± 0.4 / −5 ± 24 / +0.9 ± 0.1 / −145 ± 56 | +1.0 ± 0.2 / +4.0 ± 1.2 / −52 ± 95 / +1.0 ± 0.2 / −68 ± 106 | +1.8 ± 0.7 / +2.7 ± 0.4 / −12 ± 23 / +0.9 ± 0.1 / −113 ± 45 |
+| inner top, second or skip, plus the displaced ranker's top (50 trees × depth 3) | +0.1 ± 0.2 / +0.4 ± 0.2 / −34 ± 20 / +0.1 ± 0.1 / −153 ± 40 | −0.2 ± 0.1 / −0.5 ± 0.5 / −100 ± 74 / −0.2 ± 0.1 / −95 ± 81 | +0.1 ± 0.2 / +0.3 ± 0.2 / −40 ± 19 / +0.0 ± 0.0 / −133 ± 36 |
+| inner top, plus the displaced ranker's top (50 trees × depth 3) | +1.9 ± 0.7 / +3.3 ± 0.4 / −22 ± 26 / +1.1 ± 0.1 / −156 ± 56 | +1.1 ± 0.3 / +3.6 ± 1.1 / −43 ± 94 / +1.1 ± 0.3 / −47 ± 106 | +1.8 ± 0.7 / +3.4 ± 0.4 / −26 ± 25 / +1.0 ± 0.1 / −113 ± 44 |
 
-Chain 4 against chain 1 (prompt z0 / b/c-daughter d0 (H→ττ: prompt d0) / displaced d0), µm:
+Inner top, plus the displaced ranker's top against inner top (prompt z0 / b/c-daughter d0 (H→ττ: prompt d0) / displaced d0), µm:
 
 | displaced ranker | TTbar | H→ττ | combined |
 |---|---|---|---|
 | 20 trees × depth 3 | −0.0 ± 0.4 / −0.1 ± 0.5 / −306 ± 42 | +1.3 ± 1.0 / +0.2 ± 0.2 / −488 ± 151 | +0.2 ± 0.3 / +0.0 ± 0.4 / −323 ± 39 |
 | 50 trees × depth 3 | +0.7 ± 0.3 / −0.1 ± 0.5 / −323 ± 43 | +0.9 ± 0.9 / +0.3 ± 0.2 / −478 ± 142 | +0.8 ± 0.3 / +0.1 ± 0.5 / −338 ± 39 |
 
-**Prompt side 50 trees × depth 4 (best resolution).** Picks: with the 20 trees × depth 3 displaced ranker chain 3
-t_d 0.3, P_d 50, chain 4 t_d 0.5, P_d 50; with 50 trees × depth 4, chain 3 t_d 0.3, P_d 50, chain 4 t_d 0.3, P_d 30.
+**Prompt side 50 trees × depth 4 (best resolution).** Picks: with the 20 trees × depth 3 displaced ranker inner top, second or skip, plus the displaced ranker's top
+t_d 0.3, P_d 50, inner top, plus the displaced ranker's top t_d 0.5, P_d 50; with 50 trees × depth 4, inner top, second or skip, plus the displaced ranker's top t_d 0.3, P_d 50, inner top, plus the displaced ranker's top t_d 0.3, P_d 30.
 
-| sample | chain | b/c-daughter d0 (H→ττ: prompt d0) | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced, not b/c, d0 | own IL1 kept | wrong IL1 left out | own IL1 dropped | own IL1 replaced | χ² tail | displaced candidate wins: prompt / b/c / displaced (not b/c) |
+| sample | inner option (outer top) | b/c-daughter d0 (H→ττ: prompt d0) | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced, not b/c, d0 | own IL1 kept | wrong IL1 left out | own IL1 dropped | own IL1 replaced | χ² tail | displaced candidate wins: prompt / b/c / displaced (not b/c) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| TTbar | 1. top choice | 22.8 ± 1.3 | 92.8 ± 1.1 (1335) | 756 ± 77 | 38.5 ± 0.3 | 1874 ± 136 | 0.941 | 0.0 % | 0.0 % | 0.0 % | 21.0 % |  |
-| TTbar | 2. inner 3 × 3 | 21.5 ± 1.0 | 91.0 ± 1.0 (1041) | 468 ± 49 | 37.8 ± 0.3 | 1367 ± 120 | 0.935 | 34.3 % | 1.0 % | 0.4 % | 17.3 % |  |
-| TTbar | 3. 3 × 3 + 1 (20 trees × depth 3) | 21.4 ± 1.0 | 91.5 ± 1.0 (1127) | 472 ± 50 | 37.9 ± 0.3 | 1319 ± 122 | 0.931 | 45.5 % | 1.5 % | 0.3 % | 16.2 % | 7.4 / 7.0 / 16.1 (19.7) % |
-| TTbar | 4. top + displaced top (20 trees × depth 3) | 22.8 ± 1.3 | 93.8 ± 1.2 (1368) | 477 ± 56 | 38.5 ± 0.3 | 1395 ± 130 | 0.925 | 47.9 % | 1.8 % | 0.0 % | 16.9 % | 11.4 / 11.0 / 21.0 (25.0) % |
-| TTbar | 3. 3 × 3 + 1 (50 trees × depth 4) | 21.5 ± 1.0 | 91.5 ± 1.0 (1109) | 451 ± 47 | 37.9 ± 0.3 | 1306 ± 125 | 0.931 | 46.4 % | 1.4 % | 0.3 % | 16.2 % | 7.2 / 7.3 / 16.1 (19.8) % |
-| TTbar | 4. top + displaced top (50 trees × depth 4) | 22.7 ± 1.3 | 93.4 ± 1.1 (1261) | 475 ± 50 | 38.4 ± 0.3 | 1356 ± 132 | 0.926 | 50.9 % | 1.7 % | 0.0 % | 17.1 % | 12.2 / 11.8 / 21.8 (26.0) % |
-| H→ττ | 1. top choice | 38.6 ± 0.6 | 94.8 ± 2.5 (1126) | 1151 ± 234 | 38.6 ± 0.6 | 1226 ± 237 | 0.945 | 0.0 % | 0.0 % | 0.0 % | 20.2 % |  |
-| H→ττ | 2. inner 3 × 3 | 38.3 ± 0.6 | 93.7 ± 2.5 (1019) | 800 ± 236 | 38.3 ± 0.6 | 865 ± 250 | 0.935 | 33.5 % | 1.2 % | 0.4 % | 16.4 % |  |
-| H→ττ | 3. 3 × 3 + 1 (20 trees × depth 3) | 38.4 ± 0.6 | 94.7 ± 2.5 (1026) | 748 ± 234 | 38.4 ± 0.6 | 768 ± 252 | 0.932 | 44.5 % | 1.6 % | 0.3 % | 15.5 % | 7.6 / 8.0 / 18.8 (19.0) % |
-| H→ττ | 4. top + displaced top (20 trees × depth 3) | 39.0 ± 0.6 | 96.3 ± 2.7 (1282) | 755 ± 236 | 39.0 ± 0.6 | 800 ± 255 | 0.926 | 46.7 % | 2.0 % | 0.0 % | 16.2 % | 11.6 / 16.0 / 23.1 (23.3) % |
-| H→ττ | 3. 3 × 3 + 1 (50 trees × depth 4) | 38.4 ± 0.6 | 94.3 ± 2.7 (1053) | 755 ± 226 | 38.4 ± 0.6 | 778 ± 241 | 0.932 | 45.1 % | 1.7 % | 0.3 % | 15.4 % | 7.6 / 4.0 / 18.9 (19.3) % |
-| H→ττ | 4. top + displaced top (50 trees × depth 4) | 39.0 ± 0.6 | 96.4 ± 2.6 (1202) | 763 ± 236 | 39.0 ± 0.6 | 817 ± 243 | 0.928 | 49.5 % | 1.8 % | 0.0 % | 16.4 % | 12.2 / 8.0 / 24.4 (24.8) % |
-| combined | 1. top choice | 22.7 ± 1.2 | 93.2 ± 1.2 (1310) | 803 ± 72 | 38.5 ± 0.3 | 1733 ± 129 | 0.942 | 0.0 % | 0.0 % | 0.0 % | 20.8 % |  |
-| combined | 2. inner 3 × 3 | 21.4 ± 1.0 | 91.3 ± 1.2 (1037) | 523 ± 51 | 37.8 ± 0.3 | 1265 ± 100 | 0.935 | 34.1 % | 1.0 % | 0.4 % | 17.1 % |  |
-| combined | 3. 3 × 3 + 1 (20 trees × depth 3) | 21.3 ± 1.0 | 92.2 ± 1.1 (1110) | 511 ± 48 | 38.0 ± 0.3 | 1218 ± 101 | 0.931 | 45.4 % | 1.5 % | 0.3 % | 16.1 % | 7.5 / 7.0 / 16.5 (19.5) % |
-| combined | 4. top + displaced top (20 trees × depth 3) | 22.7 ± 1.2 | 94.2 ± 1.2 (1340) | 519 ± 53 | 38.6 ± 0.3 | 1295 ± 108 | 0.925 | 47.7 % | 1.8 % | 0.0 % | 16.8 % | 11.4 / 11.1 / 21.3 (24.7) % |
-| combined | 3. 3 × 3 + 1 (50 trees × depth 4) | 21.4 ± 1.0 | 91.9 ± 1.1 (1097) | 495 ± 47 | 37.9 ± 0.3 | 1208 ± 102 | 0.931 | 46.1 % | 1.5 % | 0.3 % | 16.1 % | 7.3 / 7.3 / 16.5 (19.7) % |
-| combined | 4. top + displaced top (50 trees × depth 4) | 22.6 ± 1.2 | 93.9 ± 1.2 (1256) | 515 ± 50 | 38.5 ± 0.3 | 1275 ± 107 | 0.927 | 50.7 % | 1.7 % | 0.0 % | 17.0 % | 12.2 / 11.8 / 22.2 (25.8) % |
+| TTbar | inner top | 22.8 ± 1.3 | 92.8 ± 1.1 (1335) | 756 ± 77 | 38.5 ± 0.3 | 1874 ± 136 | 0.941 | 0.0 % | 0.0 % | 0.0 % | 21.0 % |  |
+| TTbar | inner top, second or skip | 21.5 ± 1.0 | 91.0 ± 1.0 (1041) | 468 ± 49 | 37.8 ± 0.3 | 1367 ± 120 | 0.935 | 34.3 % | 1.0 % | 0.4 % | 17.3 % |  |
+| TTbar | inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | 21.4 ± 1.0 | 91.5 ± 1.0 (1127) | 472 ± 50 | 37.9 ± 0.3 | 1319 ± 122 | 0.931 | 45.5 % | 1.5 % | 0.3 % | 16.2 % | 7.4 / 7.0 / 16.1 (19.7) % |
+| TTbar | inner top, plus the displaced ranker's top (20 trees × depth 3) | 22.8 ± 1.3 | 93.8 ± 1.2 (1368) | 477 ± 56 | 38.5 ± 0.3 | 1395 ± 130 | 0.925 | 47.9 % | 1.8 % | 0.0 % | 16.9 % | 11.4 / 11.0 / 21.0 (25.0) % |
+| TTbar | inner top, second or skip, plus the displaced ranker's top (50 trees × depth 4) | 21.5 ± 1.0 | 91.5 ± 1.0 (1109) | 451 ± 47 | 37.9 ± 0.3 | 1306 ± 125 | 0.931 | 46.4 % | 1.4 % | 0.3 % | 16.2 % | 7.2 / 7.3 / 16.1 (19.8) % |
+| TTbar | inner top, plus the displaced ranker's top (50 trees × depth 4) | 22.7 ± 1.3 | 93.4 ± 1.1 (1261) | 475 ± 50 | 38.4 ± 0.3 | 1356 ± 132 | 0.926 | 50.9 % | 1.7 % | 0.0 % | 17.1 % | 12.2 / 11.8 / 21.8 (26.0) % |
+| H→ττ | inner top | 38.6 ± 0.6 | 94.8 ± 2.5 (1126) | 1151 ± 234 | 38.6 ± 0.6 | 1226 ± 237 | 0.945 | 0.0 % | 0.0 % | 0.0 % | 20.2 % |  |
+| H→ττ | inner top, second or skip | 38.3 ± 0.6 | 93.7 ± 2.5 (1019) | 800 ± 236 | 38.3 ± 0.6 | 865 ± 250 | 0.935 | 33.5 % | 1.2 % | 0.4 % | 16.4 % |  |
+| H→ττ | inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | 38.4 ± 0.6 | 94.7 ± 2.5 (1026) | 748 ± 234 | 38.4 ± 0.6 | 768 ± 252 | 0.932 | 44.5 % | 1.6 % | 0.3 % | 15.5 % | 7.6 / 8.0 / 18.8 (19.0) % |
+| H→ττ | inner top, plus the displaced ranker's top (20 trees × depth 3) | 39.0 ± 0.6 | 96.3 ± 2.7 (1282) | 755 ± 236 | 39.0 ± 0.6 | 800 ± 255 | 0.926 | 46.7 % | 2.0 % | 0.0 % | 16.2 % | 11.6 / 16.0 / 23.1 (23.3) % |
+| H→ττ | inner top, second or skip, plus the displaced ranker's top (50 trees × depth 4) | 38.4 ± 0.6 | 94.3 ± 2.7 (1053) | 755 ± 226 | 38.4 ± 0.6 | 778 ± 241 | 0.932 | 45.1 % | 1.7 % | 0.3 % | 15.4 % | 7.6 / 4.0 / 18.9 (19.3) % |
+| H→ττ | inner top, plus the displaced ranker's top (50 trees × depth 4) | 39.0 ± 0.6 | 96.4 ± 2.6 (1202) | 763 ± 236 | 39.0 ± 0.6 | 817 ± 243 | 0.928 | 49.5 % | 1.8 % | 0.0 % | 16.4 % | 12.2 / 8.0 / 24.4 (24.8) % |
+| combined | inner top | 22.7 ± 1.2 | 93.2 ± 1.2 (1310) | 803 ± 72 | 38.5 ± 0.3 | 1733 ± 129 | 0.942 | 0.0 % | 0.0 % | 0.0 % | 20.8 % |  |
+| combined | inner top, second or skip | 21.4 ± 1.0 | 91.3 ± 1.2 (1037) | 523 ± 51 | 37.8 ± 0.3 | 1265 ± 100 | 0.935 | 34.1 % | 1.0 % | 0.4 % | 17.1 % |  |
+| combined | inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | 21.3 ± 1.0 | 92.2 ± 1.1 (1110) | 511 ± 48 | 38.0 ± 0.3 | 1218 ± 101 | 0.931 | 45.4 % | 1.5 % | 0.3 % | 16.1 % | 7.5 / 7.0 / 16.5 (19.5) % |
+| combined | inner top, plus the displaced ranker's top (20 trees × depth 3) | 22.7 ± 1.2 | 94.2 ± 1.2 (1340) | 519 ± 53 | 38.6 ± 0.3 | 1295 ± 108 | 0.925 | 47.7 % | 1.8 % | 0.0 % | 16.8 % | 11.4 / 11.1 / 21.3 (24.7) % |
+| combined | inner top, second or skip, plus the displaced ranker's top (50 trees × depth 4) | 21.4 ± 1.0 | 91.9 ± 1.1 (1097) | 495 ± 47 | 37.9 ± 0.3 | 1208 ± 102 | 0.931 | 46.1 % | 1.5 % | 0.3 % | 16.1 % | 7.3 / 7.3 / 16.5 (19.7) % |
+| combined | inner top, plus the displaced ranker's top (50 trees × depth 4) | 22.6 ± 1.2 | 93.9 ± 1.2 (1256) | 515 ± 50 | 38.5 ± 0.3 | 1275 ± 107 | 0.927 | 50.7 % | 1.7 % | 0.0 % | 17.0 % | 12.2 / 11.8 / 22.2 (25.8) % |
 
 (seedlessRefit as in the first table.)
 
-Changes against chain 2 (prompt side 50 trees × depth 4), µm, the same columns:
+Changes against inner top, second or skip (prompt side 50 trees × depth 4), µm, the same columns:
 
-| chain | TTbar | H→ττ | combined |
+| inner option (outer top) | TTbar | H→ττ | combined |
 |---|---|---|---|
-| 1. top choice | +1.3 ± 0.7 / +1.8 ± 0.4 / +288 ± 43 / +0.7 ± 0.1 / +507 ± 77 | +0.3 ± 0.3 / +1.1 ± 1.1 / +350 ± 126 / +0.3 ± 0.3 / +362 ± 122 | +1.3 ± 0.7 / +1.8 ± 0.4 / +280 ± 41 / +0.6 ± 0.1 / +468 ± 71 |
-| 3. 3 × 3 + 1 (20 trees × depth 3) | −0.0 ± 0.3 / +0.5 ± 0.2 / +4 ± 16 / +0.1 ± 0.1 / −47 ± 35 | +0.1 ± 0.1 / +1.0 ± 0.6 / −52 ± 73 / +0.1 ± 0.1 / −96 ± 78 | −0.0 ± 0.3 / +0.8 ± 0.2 / −12 ± 16 / +0.1 ± 0.1 / −48 ± 32 |
-| 4. top + displaced top (20 trees × depth 3) | +1.4 ± 0.7 / +2.8 ± 0.4 / +8 ± 22 / +0.8 ± 0.1 / +29 ± 48 | +0.7 ± 0.3 / +2.6 ± 1.1 / −45 ± 78 / +0.7 ± 0.3 / −65 ± 78 | +1.3 ± 0.6 / +2.8 ± 0.4 / −3 ± 22 / +0.8 ± 0.1 / +29 ± 41 |
-| 3. 3 × 3 + 1 (50 trees × depth 4) | +0.1 ± 0.2 / +0.5 ± 0.2 / −17 ± 16 / +0.1 ± 0.1 / −61 ± 35 | +0.0 ± 0.1 / +0.6 ± 0.5 / −45 ± 63 / +0.0 ± 0.1 / −86 ± 66 | +0.0 ± 0.2 / +0.6 ± 0.2 / −28 ± 16 / +0.1 ± 0.1 / −58 ± 31 |
-| 4. top + displaced top (50 trees × depth 4) | +1.2 ± 0.7 / +2.4 ± 0.4 / +6 ± 20 / +0.6 ± 0.1 / −10 ± 51 | +0.7 ± 0.2 / +2.7 ± 1.1 / −37 ± 75 / +0.7 ± 0.2 / −47 ± 84 | +1.2 ± 0.6 / +2.5 ± 0.4 / −8 ± 19 / +0.6 ± 0.1 / +10 ± 40 |
+| inner top | +1.3 ± 0.7 / +1.8 ± 0.4 / +288 ± 43 / +0.7 ± 0.1 / +507 ± 77 | +0.3 ± 0.3 / +1.1 ± 1.1 / +350 ± 126 / +0.3 ± 0.3 / +362 ± 122 | +1.3 ± 0.7 / +1.8 ± 0.4 / +280 ± 41 / +0.6 ± 0.1 / +468 ± 71 |
+| inner top, second or skip, plus the displaced ranker's top (20 trees × depth 3) | −0.0 ± 0.3 / +0.5 ± 0.2 / +4 ± 16 / +0.1 ± 0.1 / −47 ± 35 | +0.1 ± 0.1 / +1.0 ± 0.6 / −52 ± 73 / +0.1 ± 0.1 / −96 ± 78 | −0.0 ± 0.3 / +0.8 ± 0.2 / −12 ± 16 / +0.1 ± 0.1 / −48 ± 32 |
+| inner top, plus the displaced ranker's top (20 trees × depth 3) | +1.4 ± 0.7 / +2.8 ± 0.4 / +8 ± 22 / +0.8 ± 0.1 / +29 ± 48 | +0.7 ± 0.3 / +2.6 ± 1.1 / −45 ± 78 / +0.7 ± 0.3 / −65 ± 78 | +1.3 ± 0.6 / +2.8 ± 0.4 / −3 ± 22 / +0.8 ± 0.1 / +29 ± 41 |
+| inner top, second or skip, plus the displaced ranker's top (50 trees × depth 4) | +0.1 ± 0.2 / +0.5 ± 0.2 / −17 ± 16 / +0.1 ± 0.1 / −61 ± 35 | +0.0 ± 0.1 / +0.6 ± 0.5 / −45 ± 63 / +0.0 ± 0.1 / −86 ± 66 | +0.0 ± 0.2 / +0.6 ± 0.2 / −28 ± 16 / +0.1 ± 0.1 / −58 ± 31 |
+| inner top, plus the displaced ranker's top (50 trees × depth 4) | +1.2 ± 0.7 / +2.4 ± 0.4 / +6 ± 20 / +0.6 ± 0.1 / −10 ± 51 | +0.7 ± 0.2 / +2.7 ± 1.1 / −37 ± 75 / +0.7 ± 0.2 / −47 ± 84 | +1.2 ± 0.6 / +2.5 ± 0.4 / −8 ± 19 / +0.6 ± 0.1 / +10 ± 40 |
 
-Chain 4 against chain 1 (50 trees × depth 4 prompt side): 20 trees × depth 3 displaced ranker, combined prompt z0
+Inner top, plus the displaced ranker's top against inner top (50 trees × depth 4 prompt side): 20 trees × depth 3 displaced ranker, combined prompt z0
 +1.0 ± 0.3 / b/c d0 +0.0 ± 0.3 / displaced d0 −284 ± 38 µm (TTbar prompt z0 +1.0 ± 0.3, H→ττ +1.5 ± 0.6);
 50 trees × depth 4: +0.7 ± 0.3 / −0.1 ± 0.4 / −288 ± 40 (TTbar +0.6 ± 0.3, H→ττ +1.6 ± 0.7).
 
@@ -3895,48 +4175,48 @@ Full tables: `logs/dr_report_<ranker>_<size>.md`, `logs/dr_test_<ranker>_<size>.
 
 ### Verdicts against the pre-declared criteria
 
-(A) chain 3 against chain 2: TTbar b/c d0 and prompt z0 each ≤ +2 paired errors and ≤ +0.5 µm, H→ττ prompt z0
-≤ +2 paired errors, combined displaced d0 better by more than 2 paired errors. (B) chain 4 against chain 1: the same.
-(C) chain 4 against chain 2: TTbar b/c d0, TTbar and H→ττ prompt z0 each ≤ +1.0 µm, TTbar prompt z0 95 % width
+The add-on criterion (inner top, second or skip, plus the displaced ranker's top, against inner top, second or skip): TTbar b/c d0 and prompt z0 each ≤ +2 paired errors and ≤ +0.5 µm, H→ττ prompt z0
+≤ +2 paired errors, combined displaced d0 better by more than 2 paired errors. The upgrade criterion (inner top, plus the displaced ranker's top, against inner top): the same.
+The replacement criterion (inner top, plus the displaced ranker's top, against inner top, second or skip): TTbar b/c d0, TTbar and H→ττ prompt z0 each ≤ +1.0 µm, TTbar prompt z0 95 % width
 ≤ 1.10 ×, combined displaced d0 not worse by more than 2 paired errors.
 
-| prompt side | displaced ranker | (A) 3 × 3 + 1 as an add-on | (B) chain 4 as an upgrade of the top choice | (C) chain 4 replacing the 3 × 3 |
+| prompt side | displaced ranker | add-on: inner top, second or skip, plus the displaced ranker's top | upgrade: inner top, plus the displaced ranker's top, against inner top | replacement: inner top, plus the displaced ranker's top, against inner top, second or skip |
 |---|---|---|---|---|
 | 50 trees × depth 3 | 20 trees × depth 3 | **not met**: TTbar prompt z0 +0.50 ± 0.20 (2.5 errors; 0.5 µm bound held); displaced −37 ± 17 met | **met**: −323 ± 39 displaced; prompt z0 −0.0 ± 0.4; b/c −0.1 ± 0.5 | **not met**: b/c +1.85, prompt z0 +2.50, H→ττ +3.98 µm, 95 % width 1.29 ×; displaced −12 ± 23 held |
 | 50 trees × depth 3 | 50 trees × depth 3 | **not met**: TTbar prompt z0 +0.42 ± 0.20 (2.1 errors); displaced −40 ± 19 met | not met: TTbar prompt z0 +0.72 ± 0.33 | **not met**: b/c +1.86, prompt z0 +3.27, H→ττ +3.58, 1.30 ×; displaced −26 ± 25 held |
 | 50 trees × depth 4 | 20 trees × depth 3 | not met: prompt z0 +0.53 ± 0.21; displaced −12 ± 16 | not met: TTbar prompt z0 +0.98 ± 0.35; H→ττ +1.51 ± 0.65 | not met: b/c +1.37, prompt z0 +2.81, H→ττ +2.62, 1.31 × |
 | 50 trees × depth 4 | 50 trees × depth 4 | not met: prompt z0 +0.51 ± 0.19; displaced −28 ± 16 | not met: TTbar prompt z0 +0.59 ± 0.30; H→ττ +1.63 ± 0.72 | not met: b/c +1.20, prompt z0 +2.42, H→ττ +2.74, 1.21 × |
 
-**Overall, as declared: "drop the 3 × 3" is not supported (C not met on any line); "3 × 3 + 1" is not supported (A
-not met on any line); chain 4 as an upgrade of the top-choice form is met on one line of four** (and it is the line
+**Overall, as declared: "drop inner top, second or skip" is not supported (C not met on any line); "inner top, second or skip, plus the displaced ranker's top (10)" is not supported (A
+not met on any line); inner top, plus the displaced ranker's top as an upgrade of the top-choice form is met on one line of four** (and it is the line
 with the cheaper displaced forest). Per-line verdicts: `eval/dr_verdict_<ranker>_g_<size>.json`. With 12 verdict
-lines, the one "met" is weaker evidence than it would be alone; the other three B lines gain as much displaced d0
+lines, the one "met" is weaker evidence than it would be alone; the other three upgrade lines gain as much displaced d0
 (−284 to −338 µm) and fail only on +0.6-1.0 µm of TTbar prompt z0.
 
-### Why chain 4 cannot replace the 3 × 3 [M; validation only, a diagnostic after the test quote, not pre-declared]
+### Why inner top, plus the displaced ranker's top cannot replace inner top, second or skip [M; validation only, a diagnostic after the test quote, not pre-declared]
 
-The inner 2 × 2 (best / second on the two innermost used inner surfaces, no empty option) alone and with the
-displaced candidate at chain 4's frozen (t_d, P_d); combined validation set; no choice was made from it
-(`dranker.py extra`, `eval/dr_extra22_<ranker>_g_<size>_val.json`). Change against chain 2, µm (prompt z0 /
+The inner top or second (best / second on the two innermost used inner surfaces, no empty option) alone and with the
+displaced candidate at the frozen (t_d, P_d); combined validation set; no choice was made from it
+(`dranker.py extra`, `eval/dr_extra22_<ranker>_g_<size>_val.json`). Change against inner top, second or skip, µm (prompt z0 /
 b/c-daughter d0 / displaced d0):
 
-| prompt side | displaced ranker (t_d, P_d of chain 4) | chain 4 | inner 2 × 2 | inner 2 × 2 + displaced candidate |
+| prompt side | displaced ranker (t_d, P_d of inner top, plus the displaced ranker's top) | inner top, plus the displaced ranker's top | inner top or second | inner top or second + displaced candidate |
 |---|---|---|---|---|
 | 50 trees × depth 3 | 20 trees × depth 3 (0.3, 30) | +2.4 ± 0.5 / +0.2 ± 0.8 / −14 ± 34 | +0.0 ± 0.3 / −1.0 ± 0.7 / +257 ± 48 | +0.5 ± 0.3 / −0.2 ± 0.6 / −40 ± 31 |
 | 50 trees × depth 3 | 50 trees × depth 3 (0.3, 16) | +2.8 ± 0.5 / +0.4 ± 0.9 / −50 ± 34 | the same | +1.2 ± 0.4 / +0.1 ± 0.7 / −67 ± 34 |
 | 50 trees × depth 4 | 20 trees × depth 3 (0.5, 50) | +1.8 ± 0.5 / +0.5 ± 0.9 / −49 ± 31 | −0.4 ± 0.3 / +0.2 ± 0.6 / +234 ± 51 | +0.3 ± 0.3 / +0.2 ± 0.6 / −67 ± 31 |
 | 50 trees × depth 4 | 50 trees × depth 4 (0.3, 30) | +1.4 ± 0.5 / +0.5 ± 0.9 / −64 ± 33 | the same | +0.4 ± 0.4 / +0.1 ± 0.6 / −77 ± 34 |
 
-- **The 3 × 3's two gains come from different options.** The second-best options (the 2 × 2) carry its prompt gain:
-  the 2 × 2 equals the 3 × 3 in prompt z0 and is 234-257 µm worse in displaced d0. The empty options carry its
+- **Inner top, second or skip's two gains come from different options.** The second-best options (inner top or second) carry its prompt gain:
+  inner top or second equals inner top, second or skip in prompt z0 and is 234-257 µm worse in displaced d0. The empty options carry its
   displaced gain.
-- **The displaced candidate does the empty options' work, and more of it:** chain 4 leaves 48-60 % of wrong IL1
-  offers out (the 3 × 3: 34-36 %) and its displaced d0 equals the 3 × 3's; for the training class (displaced, not b/c)
+- **The displaced candidate does the empty options' work, and more of it:** inner top, plus the displaced ranker's top leaves 48-60 % of wrong IL1
+  offers out (inner top, second or skip: 34-36 %) and its displaced d0 equals inner top, second or skip's; for the training class (displaced, not b/c)
   it is 113 µm better (50 trees × depth 3 prompt side, combined test). It cannot repair a prompt track whose top
   choice is wrong, because its own top choice is usually the same cluster (identical to the top choice for 53-74 %
   of tracks on validation, and it ranks the own cluster first no more often than the prompt forests).
-- **The 2 × 2 plus the displaced candidate** comes within +0.3-0.5 µm of the 3 × 3 in prompt z0 at P_d 30-50
-  (+1.2 µm at P_d 16) and beats it by 40-77 µm in displaced d0, on validation, at about the same DSPs as chain 4
+- **Inner top or second plus the displaced candidate** comes within +0.3-0.5 µm of inner top, second or skip in prompt z0 at P_d 30-50
+  (+1.2 µm at P_d 16) and beats it by 40-77 µm in displaced d0, on validation, at about the same DSPs as inner top, plus the displaced ranker's top
   (cost table below). It is a candidate for a pre-declared test; it is not one here.
 
 ### Cost per unit (2 pipelines) [E]
@@ -3948,13 +4228,13 @@ a χ² n² + n per candidate at the largest pattern k = 8, n = 2k; coefficient s
 
 | chain (prompt side 50 trees × depth 3) | displaced forests: LUTs | other LUTs (fit and choice; displaced top-1 and threshold) | DSPs, fits + χ² | coefficient UltraRAM (per pair of pipelines) | final fit and choice, clocks at 360 MHz | ranking round 2, clocks |
 |---|---|---|---|---|---|---|
-| 1. top choice | — | 5k | **160** (2 × 80: one fit, no χ²) | 40 | 15-18 | 20-23 |
-| 2. inner 3 × 3 | — | 10k | **2,220** | 110 | 33-41 | 20-23 |
-| 3. 3 × 3 + 1, 20 trees × depth 3 | **72k** | about 12k + 4-6k | **2,924** (+ 2 × (80 + 272)) | about 218 (+108) | 33-41 (argmin over 10, still 4 levels) | 20-23 (the displaced 17-21 runs beside) |
-| 3. 3 × 3 + 1, 50 trees × depth 3 | **161k** | the same | 2,924 | about 218 | 33-41 | 20-23 |
-| 4. top + displaced top, 20 trees × depth 3 | **72k** | about 8k + 4-6k | **1,408** (2 × (80 + 272 + 80 + 272)) | about 216 (two reads with χ² coefficients) | 27-33 (fit 10-12, χ² 7-8, choice 1-2 at 240 MHz) | 20-23 |
-| 4. top + displaced top, 50 trees × depth 3 | **161k** | the same | 1,408 | about 216 | 27-33 | 20-23 |
-| (diagnostic) inner 2 × 2 + displaced, 20 trees × depth 3 | 72k | about 9k + 4-6k | about 1,400 (2 × (348 + 352)) | about 216 | about 30-38 | 20-23 |
+| inner top | — | 5k | **160** (2 × 80: one fit, no χ²) | 40 | 15-18 | 20-23 |
+| inner top, second or skip | — | 10k | **2,220** | 110 | 33-41 | 20-23 |
+| inner top, second or skip, plus the displaced ranker's top, 20 trees × depth 3 | **72k** | about 12k + 4-6k | **2,924** (+ 2 × (80 + 272)) | about 218 (+108) | 33-41 (argmin over 10, still 4 levels) | 20-23 (the displaced 17-21 runs beside) |
+| inner top, second or skip, plus the displaced ranker's top, 50 trees × depth 3 | **161k** | the same | 2,924 | about 218 | 33-41 | 20-23 |
+| inner top, plus the displaced ranker's top, 20 trees × depth 3 | **72k** | about 8k + 4-6k | **1,408** (2 × (80 + 272 + 80 + 272)) | about 216 (two reads with χ² coefficients) | 27-33 (fit 10-12, χ² 7-8, choice 1-2 at 240 MHz) | 20-23 |
+| inner top, plus the displaced ranker's top, 50 trees × depth 3 | **161k** | the same | 1,408 | about 216 | 27-33 | 20-23 |
+| (diagnostic) inner top or second + displaced, 20 trees × depth 3 | 72k | about 9k + 4-6k | about 1,400 (2 × (348 + 352)) | about 216 | about 30-38 | 20-23 |
 
 With the 50 trees × depth 4 prompt side: displaced forests 72k (20 trees × depth 3) or **255k** (50 trees × depth 4);
 ranking round 2 21-24 clocks either way; DSPs, UltraRAM and the final-stage clocks as above.
@@ -3963,77 +4243,77 @@ ranking round 2 21-24 clocks either way; DSPs, UltraRAM and the final-stage cloc
   20 trees × depth 3: 72,384 (beside 50 trees × depth 3) and 72,096 (beside 50 trees × depth 4); 50 trees × depth 3:
   160,896; 50 trees × depth 4: 255,264. Lower than the prompt forests of the same size (80k / 196k / 381k): the small
   training sample stops many splits.
-- **DSPs: why chain 4 saves about 810, not about 1,700.** Chain 1 needs no χ² (one candidate). As soon as there are two
+- **DSPs: why inner top, plus the displaced ranker's top saves about 810, not about 1,700.** Inner top needs no χ² (one candidate). As soon as there are two
   candidates both need their χ², and at k = 8 each is a full quadratic form of 272 multiplications that shares nothing
-  with the other when the surface patterns differ (the displaced candidate's often does). So chain 4 = 2 × (80 + 272)
+  with the other when the surface patterns differ (the displaced candidate's often does). So inner top, plus the displaced ranker's top = 2 × (80 + 272)
   per pipeline = 704, 1,408 per unit, against 2,220. If the two candidates' patterns were forced equal, the outer block
   could be shared (about −156 per pipeline, about 1,100 per unit), but then the displaced candidate could not leave a
-  surface empty, which is its whole effect. At the mean pattern (k = 3.7; not a design point) chain 4 is about 400.
+  surface empty, which is its whole effect. At the mean pattern (k = 3.7; not a design point) inner top, plus the displaced ranker's top is about 400.
 - **Units per board do not change** [E, from the final tables]: the recommended selection is bound by LUTs on both
-  devices. On the VP1802 (3 units on 4 interleaved pipelines) chain 4 instead of the 3 × 3 adds about 150k LUTs
+  devices. On the VP1802 (3 units on 4 interleaved pipelines) inner top, plus the displaced ranker's top instead of inner top, second or skip adds about 150k LUTs
   (52-66 % instead of 48-61 %) and frees about 1,620 DSPs (36-42 % instead of 47-53 %): still 3 units, and 4 units
   would need 77-95 % of the LUTs. On the VU13P (1 unit, 43-51 % LUTs) it is 47-56 %: still 1. The freed DSPs could
   serve the network unpacked; they do not buy a unit.
 - **UltraRAM:** the final tables' 40 (top choice) is 20 words of 72 bits (80 fit coefficients) × 2 deep; one read with
-  the χ² coefficients is 54 words × 2 deep = 108. The 3 × 3's 110 is carried as given; it is about one such read,
+  the χ² coefficients is 54 words × 2 deep = 108. Inner top, second or skip's 110 is carried as given; it is about one such read,
   while it makes four pattern reads per track, so it may be low by up to a factor of 4 (not re-derived here).
   UltraRAM never binds (at most 31 % before; +108 is 4.2 % of a VP1802 and 8.4 % of a VU13P).
-- **Latency:** chain 4 is 6-8 clocks (17-22 ns) shorter than the 3 × 3, chain 3 the same as the 3 × 3; the displaced
+- **Latency:** inner top, plus the displaced ranker's top is 6-8 clocks (17-22 ns) shorter than inner top, second or skip, inner top, second or skip, plus the displaced ranker's top the same as inner top, second or skip; the displaced
   forest never lengthens ranking round 2 (it is no deeper than the prompt forest beside it).
 
-### Recommendation on dropping the 3 × 3
+### Recommendation on dropping inner top, second or skip
 
-**Keep the inner 3 × 3 at price 100.** Chain 4 fails the declared replacement test on every line, by margins far
+**Keep the inner top, second or skip at price 100.** Inner top, plus the displaced ranker's top fails the declared replacement test on every line, by margins far
 outside the errors (TTbar prompt z0 +2.4 to +3.3 µm, b/c-daughter d0 +1.2 to +1.9 µm, prompt z0 95 % width 1.21-1.31
 ×), and the DSP saving (about 810 per unit) buys no unit per board while it costs 72k LUTs. Adding the displaced
-candidate to the 3 × 3 (chain 3) buys about −40 µm of displaced d0 and about −100 to −130 µm for the training class on the
+candidate to inner top, second or skip (inner top, second or skip, plus the displaced ranker's top) buys about −40 µm of displaced d0 and about −100 to −130 µm for the training class on the
 50 trees × depth 3 prompt side, but at +0.4-0.5 µm of prompt z0 (just over the declared 2-error bound), +72-161k LUTs
-and +700 DSPs: not recommended on this evidence. For a selection that keeps the top choice (the lean one), chain 4 is
+and +700 DSPs: not recommended on this evidence. For a selection that keeps the top choice (the lean one), inner top, plus the displaced ranker's top is
 the largest displaced gain measured so far at no prompt cost (one line met; the price study's conditional threshold
 gives a third of it for almost no hardware).
 
 ### Choices for the physicist (each with the alternative)
 
 1. **The replacement tolerance.** Declared: +1.0 µm in b/c-daughter d0 and prompt z0, 95 % width at most 1.10 ×.
-   Measured: +1.2 to +3.3 µm and 1.21-1.31 ×. Chain 4 is the top choice for prompt tracks and the 3 × 3 for displaced
-   ones; accepting it means accepting the top choice's prompt z0 (+1.8 to +2.6 µm against the 3 × 3) for 810 DSPs per
+   Measured: +1.2 to +3.3 µm and 1.21-1.31 ×. Inner top, plus the displaced ranker's top is the top choice for prompt tracks and inner top, second or skip for displaced
+   ones; accepting it means accepting the top choice's prompt z0 (+1.8 to +2.6 µm against inner top, second or skip) for 810 DSPs per
    unit that do not change the board count. If the board were DSP-bound (for example the network unpacked on the
    VU13P), the trade would read differently.
-2. **The inner 2 × 2 plus the displaced candidate** (validation only, not pre-declared): close to the 3 × 3 in prompt
-   z0 (+0.3-0.5 µm at P_d 30-50), better in displaced d0 (−40 to −77 µm), about 1,400 DSPs per unit (as chain 4) and
-   72k LUTs. Your ruling of 2026-11-24 kept the 2 × 2 out because it has no empty option; the displaced candidate gives
+2. **The inner top or second plus the displaced candidate** (validation only, not pre-declared): close to inner top, second or skip in prompt
+   z0 (+0.3-0.5 µm at P_d 30-50), better in displaced d0 (−40 to −77 µm), about 1,400 DSPs per unit (as inner top, plus the displaced ranker's top) and
+   72k LUTs. Your ruling of 2026-11-24 kept inner top or second out because it has no empty option; the displaced candidate gives
    it one. It needs its own pre-declared test. TTbar 9, 10 and H→ττ 5 have now been seen by two displacement studies;
    H→ττ 7 and 8 are still clean but closed by the file rules: your decision.
-3. **3 × 3 + 1 for the recommended selection:** −40 ± 19 µm displaced d0 and −133 ± 36 µm for the training class
+3. **inner top, second or skip, plus the displaced ranker's top (10) for the recommended selection:** −40 ± 19 µm displaced d0 and −133 ± 36 µm for the training class
    (50 trees × depth 3 displaced ranker) at +0.4 ± 0.2 µm prompt z0, +161k LUTs, +700 DSPs. Not met by 2.1 paired
    errors on prompt z0; the 20 trees × depth 3 ranker gives −37 ± 17 µm for 72k LUTs. Alternative: leave it.
-4. **Chain 4 for the lean selection** (top choice): not run with the lean selection's 20 trees × depth 3 prompt chain
+4. **Inner top, plus the displaced ranker's top for the lean selection** (top choice): not run with the lean selection's 20 trees × depth 3 prompt chain
    (about 10 minutes of jobs). Cost against the top choice: +72k LUTs, +1,248 DSPs, +12-15 clocks; the conditional
    inner threshold of the price study costs about 50 LUTs for about a third of the gain.
 5. **b/c daughters excluded from the displaced training** (declared). Alternatives: include them as displaced (the
    price study suggests it would cost b/c-daughter d0), or weight them (one more knob, on a validation set with 735
-   b/c daughters). Measured here: the displaced candidate wins for 12 % of b/c daughters in chain 4 and 7 % in chain 3,
-   with b/c-daughter d0 equal to the top choice's (chain 4) and to the 3 × 3's (chain 3) within ±0.1 µm.
+   b/c daughters). Measured here: the displaced candidate wins for 12 % of b/c daughters in inner top, plus the displaced ranker's top and 7 % in inner top, second or skip, plus the displaced ranker's top,
+   with b/c-daughter d0 equal to the top choice's (inner top, plus the displaced ranker's top) and to inner top, second or skip's (inner top, second or skip, plus the displaced ranker's top) within ±0.1 µm.
 6. **Own price P_d** (declared, tuned): every pick took P_d 16-50, not 100. Without an own price the displaced
-   candidate adds nothing to the 3 × 3 (−5 to +8 µm), and chain 4 keeps a smaller gain (−302 to −343 µm against
-   chain 1 on validation) with better prompt z0 (−0.4 to −1.0 µm against chain 1).
+   candidate adds nothing to inner top, second or skip (−5 to +8 µm), and inner top, plus the displaced ranker's top keeps a smaller gain (−302 to −343 µm against
+   inner top on validation) with better prompt z0 (−0.4 to −1.0 µm against inner top).
 7. **Deployed trial:** the single best of 3 by validation log-loss (seed 1 in all four configurations). An average
    of the best 3 would triple the forest LUTs; not tried.
 8. **The validation bound (+0.3 µm) was optimistic:** the picks' TTbar test prompt z0 cost came out at +0.4-0.5 µm
-   (chain 3) and up to +1.0 µm (chain 4 against chain 1, 50 trees × depth 4 prompt side), against +0.2-0.3 µm on
+   (inner top, second or skip, plus the displaced ranker's top) and up to +1.0 µm (inner top, plus the displaced ranker's top against inner top, 50 trees × depth 4 prompt side), against +0.2-0.3 µm on
    validation. A pick that is the minimum over 35 grid points inherits the validation set's noise (displaced d0
    errors ±27-66 µm). A tighter bound (for example +0.1 µm) or a smaller grid would be the lesson for a next plan.
-9. **The cost basis:** the 3 × 3's carried 110 UltraRAM may be low (see above); the DSPs are worst-case (k = 8).
+9. **The cost basis:** inner top, second or skip's carried 110 UltraRAM may be low (see above); the DSPs are worst-case (k = 8).
 
 ### Deviations from the plan
 
 - **Minor, documented:** the plan's header first gave its writing time as 22:21-22:35; it was corrected to
   22:16-22:22 before any training (the first frozen copy, with the wrong header and otherwise identical, was replaced
-  by `..._2222.md`). The 2 × 2 diagnostic after the test quote (validation only, not pre-declared, no choice made from
+  by `..._2222.md`). Inner top or second diagnostic after the test quote (validation only, not pre-declared, no choice made from
   it). The training-class d0 line was declared as an extra line. Four `extra` runs stopped on an argument error (a
   shell word-splitting slip) and were rerun.
 - **Material: none.** No test file entered a choice; the class, candidate, grids, rule and criteria are as written
-  before training; no truth and no track-MVA output as an input; the reference chains are unchanged (chains 1 and 2
+  before training; no truth and no track-MVA output as an input; the reference chains are unchanged (inner top and inner top, second or skip
   equal the stored estimates).
 
 ### Resources [M]
@@ -4063,7 +4343,7 @@ gives a third of it for almost no hardware).
 
 ## A leave-out price that depends on how displaced the track looks (2026-11-24, 21:29-22:05 CST)
 
-The physicist's go of 2026-11-24: make the leave-out price of the inner 3 × 3 (and the inner score threshold of the
+The physicist's go of 2026-11-24: make the leave-out price of the inner top, second or skip (and the inner score threshold of the
 top-choice form) depend on how displaced the track looks after the first-stage fit; prompt-looking tracks keep about
 100, displaced-looking ones get a low price. Goal: the displaced-track gain of a low price without its prompt z0
 cost. The plan, with the success criterion and the deviation classes, was written before any validation width of the
@@ -4074,7 +4354,7 @@ Code: `pricecond.py`, `pcond_diag.py`, `run_pcond_a.sh`, `run_pcond_b.sh`; numbe
 
 ### Answer first
 
-- **Inner 3 × 3, conditional price: the pre-declared criterion is not met, for either ranker.** The prompt z0 part
+- **Inner top, second or skip, conditional price: the pre-declared criterion is not met, for either ranker.** The prompt z0 part
   works (0.0-0.5 µm against price 16's 9.0 µm), but there is little displaced gain to recover in the reported chain,
   and the condition takes it out of the b/c-hadron daughters:
   - the uniform price 16 itself buys only −30 ± 18 µm (50 trees × depth 4) and −46 ± 19 µm (50 trees × depth 3) of
@@ -4089,9 +4369,9 @@ Code: `pricecond.py`, `pcond_diag.py`, `run_pcond_a.sh`, `run_pcond_b.sh`; numbe
     +0.1 ± 0.1 µm prompt z0 and no b/c-daughter cost;
   - 50 trees × depth 4 (cut 4, threshold 0.5): −123 ± 30 µm at +0.2-0.3 ± 0.1 µm prompt z0, but that is under half
     of the uniform threshold 0.5's gain (−315 ± 42 µm, at +3.7 µm prompt z0), which the criterion asks for.
-  - The top-choice form stays well behind the inner 3 × 3 at price 100 either way (combined test, 50 trees × depth 3:
+  - The top-choice form stays well behind the inner top, second or skip at price 100 either way (combined test, 50 trees × depth 3:
     displaced d0 745 against 554 µm, prompt z0 94.8 against 92.1 µm).
-- **Recommended price form: keep the uniform price 100 for the inner 3 × 3.** For a selection that keeps the top
+- **Recommended price form: keep the uniform price 100 for the inner top, second or skip.** For a selection that keeps the top
   choice, the conditional inner threshold is a cheap gain worth carrying (tested here with the 50-tree rankers only;
   the lean selection's 20 trees × depth 3 ranker was not run).
 - **Hardware cost [E]: about nothing.** 50-70 LUTs per pipeline, no DSP, no extra block RAM (one more word in each
@@ -4122,11 +4402,11 @@ broken-line step 1 of the reported chain) and σ₁ its uncertainty as a table e
 - The first-stage χ² adds little: among tracks with z < 5 it flags 8 % of displaced against 2.3 % of prompt.
 - Flagged share of displaced tracks by production radius (z ≥ 5): 10 % at 1-5 mm, 30 % at 5-20 mm, 45 % at
   2-5 cm, 50 % beyond 5 cm.
-- The b/c-daughter column was in the plan's look but its consequence was not foreseen; see "Why the inner 3 × 3 does
+- The b/c-daughter column was in the plan's look but its consequence was not foreseen; see "Why the inner top, second or skip does
   not gain" below.
 
 **The forms.**
-- **Form 1, inner 3 × 3:** kept combination = lowest χ² + price × (surfaces left empty), with price = P_lo if z ≥ c,
+- **Form 1, inner top, second or skip:** kept combination = lowest χ² + price × (surfaces left empty), with price = P_lo if z ≥ c,
   else 100. Grid c ∈ {2, 3, 4, 5, 6, 8, 10, 15}, P_lo ∈ {0, 4, 9.21, 16, 30, 50}.
 - **Form 2, top choice:** inner score threshold t_hi if z ≥ c, else 0.1 (outer surfaces keep 0.1). Grid: c as above,
   t_hi ∈ {0.2, 0.3, 0.5, 0.7, 0.9, no inner cluster}.
@@ -4154,13 +4434,13 @@ reference; pick = smallest displaced d0 core. Changes against the uniform refere
 
 | ranker | form | uniform low setting | declared pick | its change | extra line (not pre-declared) | its change |
 |---|---|---|---|---|---|---|
-| 50 trees × depth 4 | 3 × 3 price | price 16: +9.0 ± 0.8 / −0.1 ± 0.8 / −67 ± 34 | cut 10, price 4 | +0.0 ± 0.0 / −0.0 ± 0.5 / −8 ± 18 | cut 5, price 9.21 | +0.4 ± 0.2 / −0.2 ± 0.7 / −48 ± 24 |
+| 50 trees × depth 4 | inner top, second or skip price | price 16: +9.0 ± 0.8 / −0.1 ± 0.8 / −67 ± 34 | cut 10, price 4 | +0.0 ± 0.0 / −0.0 ± 0.5 / −8 ± 18 | cut 5, price 9.21 | +0.4 ± 0.2 / −0.2 ± 0.7 / −48 ± 24 |
 | 50 trees × depth 4 | top-choice threshold | 0.5: +3.4 ± 0.6 / +0.4 ± 0.8 / −352 ± 65 | cut 4, threshold 0.5 | +0.1 ± 0.1 / −0.0 ± 0.3 / −205 ± 47 | cut 2, threshold 0.5 | +0.5 ± 0.2 / +0.1 ± 0.4 / −269 ± 55 |
-| 50 trees × depth 3 | 3 × 3 price | price 16: +9.5 ± 0.9 / +0.3 ± 0.9 / −47 ± 31 | cut 8, price 4 | +0.1 ± 0.1 / −0.0 ± 0.5 / −11 ± 19 | cut 6, price 4 | +0.4 ± 0.1 / +0.3 ± 0.7 / −34 ± 20 |
+| 50 trees × depth 3 | inner top, second or skip price | price 16: +9.5 ± 0.9 / +0.3 ± 0.9 / −47 ± 31 | cut 8, price 4 | +0.1 ± 0.1 / −0.0 ± 0.5 / −11 ± 19 | cut 6, price 4 | +0.4 ± 0.1 / +0.3 ± 0.7 / −34 ± 20 |
 | 50 trees × depth 3 | top-choice threshold | 0.2: +0.4 ± 0.3 / +0.0 ± 0.6 / −240 ± 51 | cut 1.5, threshold 0.2 (after the one grid-edge extension) | +0.0 ± 0.2 / −0.1 ± 0.3 / −185 ± 43 | cut 2, threshold 0.3 | +0.5 ± 0.2 / −0.1 ± 0.4 / −274 ± 58 |
 
 - **The declared rule admits only points with a prompt cost of about zero**, because the paired error shrinks with
-  the number of tracks the condition touches (0.0-0.2 µm). For the inner 3 × 3 that leaves nearly no displaced gain
+  the number of tracks the condition touches (0.0-0.2 µm). For the inner top, second or skip that leaves nearly no displaced gain
   on validation (−8 and −11 µm).
 - **The extra line** (prompt z0 within +0.5 µm, b/c-daughter d0 within +1 paired error) was declared at 21:51,
   after the 50 trees × depth 4 validation curve and before the 50 trees × depth 3 curve and any test number
@@ -4178,7 +4458,7 @@ Core width ± error (95 % width in brackets), µm. For H→ττ the first column
 from the kept combination: own cluster kept on IL1, wrong IL1 offers left out, own IL1 top choices dropped, and the
 χ² tail share (kept combination's χ² probability below 1 %, matched tracks).
 
-**Inner 3 × 3, 50 trees × depth 4:**
+**Inner top, second or skip, 50 trees × depth 4:**
 
 | sample | line | b/c d0 (H→ττ: prompt d0) | prompt z0 | displaced d0 | prompt d0 | own IL1 kept | wrong IL1 left out | own IL1 dropped | χ² tail |
 |---|---|---|---|---|---|---|---|---|---|
@@ -4198,7 +4478,7 @@ from the kept combination: own cluster kept on IL1, wrong IL1 offers left out, o
 | combined | **conditional: cut 10, price 4 (declared)** | 22.2 ± 1.0 | 91.4 ± 1.2 (1039) | 509 ± 52 | 37.8 | 0.934 | 38.5 % | 1.2 % | 16.9 % |
 | combined | conditional: cut 5, price 9.21 (extra line) | 21.6 ± 1.1 | 91.9 ± 1.2 (1078) | 489 ± 55 | 38.0 | 0.932 | 42.0 % | 1.4 % | 16.4 % |
 
-**Inner 3 × 3, 50 trees × depth 3:**
+**Inner top, second or skip, 50 trees × depth 3:**
 
 | sample | line | b/c d0 (H→ττ: prompt d0) | prompt z0 | displaced d0 | prompt d0 | own IL1 kept | wrong IL1 left out | own IL1 dropped | χ² tail |
 |---|---|---|---|---|---|---|---|---|---|
@@ -4272,19 +4552,19 @@ than the uniform reference by more than 2 paired errors, and at least half of th
 
 | ranker | line | prompt protected | displaced gain | verdict |
 |---|---|---|---|---|
-| 50 trees × depth 4 | 3 × 3, cut 10, price 4 (declared) | no: b/c d0 +0.95 ± 0.38 | no: −14 ± 10; price 16 −30 | **not met** |
-| 50 trees × depth 3 | 3 × 3, cut 8, price 4 (declared) | no: b/c d0 +1.50 ± 0.43 | no: −13 ± 13; price 16 −46 | **not met** |
-| 50 trees × depth 4 | 3 × 3, cut 5, price 9.21 (extra line) | no: prompt z0 +0.42 ± 0.14 (above 2 errors, below 1.0 µm) | no: −34 ± 19 (1.8 errors; more than price 16's −30) | not met |
-| 50 trees × depth 3 | 3 × 3, cut 6, price 4 (extra line) | no: b/c d0 +1.68 ± 0.56 | no: −26 ± 16 | not met |
+| 50 trees × depth 4 | inner top, second or skip, cut 10, price 4 (declared) | no: b/c d0 +0.95 ± 0.38 | no: −14 ± 10; price 16 −30 | **not met** |
+| 50 trees × depth 3 | inner top, second or skip, cut 8, price 4 (declared) | no: b/c d0 +1.50 ± 0.43 | no: −13 ± 13; price 16 −46 | **not met** |
+| 50 trees × depth 4 | inner top, second or skip, cut 5, price 9.21 (extra line) | no: prompt z0 +0.42 ± 0.14 (above 2 errors, below 1.0 µm) | no: −34 ± 19 (1.8 errors; more than price 16's −30) | not met |
+| 50 trees × depth 3 | inner top, second or skip, cut 6, price 4 (extra line) | no: b/c d0 +1.68 ± 0.56 | no: −26 ± 16 | not met |
 | 50 trees × depth 4 | top choice, cut 4, threshold 0.5 (declared) | yes: +0.17 ± 0.11; b/c −0.1 | no: −123 ± 30 is significant but under half of the uniform 0.5's −315 | **not met** |
 | 50 trees × depth 3 | top choice, cut 1.5, threshold 0.2 (declared) | yes: +0.06 ± 0.12; b/c −0.0 | yes: −121 ± 30; uniform 0.2 −162 | **met** |
 | 50 trees × depth 4 | top choice, cut 2, threshold 0.5 (extra line) | no: prompt z0 +0.62 ± 0.20 | yes: −186 ± 36; uniform −315 | not met |
 | 50 trees × depth 3 | top choice, cut 2, threshold 0.3 (extra line) | yes: +0.21 ± 0.14 | yes: −161 ± 33; uniform 0.3 −252 | met |
 
-**Overall, as declared: the inner 3 × 3 form (the headline) is not met; the top-choice form is partly met (one
+**Overall, as declared: the inner top, second or skip form (the headline) is not met; the top-choice form is partly met (one
 ranker of two).** Per-line verdicts: `eval/pcond_verdict_<ranker>_g.json`.
 
-### Why the inner 3 × 3 does not gain: b/c daughters look displaced [M, diagnostic after the test quote]
+### Why the inner top, second or skip does not gain: b/c daughters look displaced [M, diagnostic after the test quote]
 
 No choice was made from this diagnostic (`pcond_diag.py`, `eval/pcond_diag_g.json`). Own IL1 top choices dropped,
 by class:
@@ -4308,7 +4588,7 @@ by class:
 - **The validation files were blind to the b/c cost** (735 b/c daughters, core moved by −0.2 to +0.2 µm), the test
   files were not (1,454 b/c daughters, +0.3 to +1.7 µm, monotonic in the share of b/c daughters losing their
   cluster). The declared admissibility on validation passed lines whose b/c cost showed up only on test.
-- **The displaced gain of a low price is small in this chain anyway:** the inner 3 × 3 at price 100 already leaves out
+- **The displaced gain of a low price is small in this chain anyway:** the inner top, second or skip at price 100 already leaves out
   34-36 % of wrong IL1 offers on the fixed ladder-bit tables. Price 16 adds −11 ± 20 µm (50 trees × depth 4) and
   −39 ± 23 µm (50 trees × depth 3) on the TTbar test, −30 and −46 µm on the combined sample. The older, pre-mixed
   chain quoted in the task gave −21 µm (473 → 452, 50 trees × depth 4) and −56 µm (548 → 492, 20 trees × depth 3).
@@ -4338,7 +4618,7 @@ several bins of z (instead of one cut) adds one comparison and one constant per 
 - `choose_general` in `pricecond.py` makes the final choice an argmin over a list of candidates. Each candidate
   carries its fit, its χ², its number of surfaces left empty, an optional cost offset and an optional
   "exists for this track" mask; the price may be a number or one value per track (the condition).
-- The nine inner combinations are the first nine entries. A second inner ranker's top choice (for example one
+- The nine combinations of inner top, second or skip are the first nine entries. A second inner ranker's top choice (for example one
   trained on displaced tracks) would be a tenth entry: its own fit, its χ² and its empty-surface count; the price,
   the condition and the nine others stay as they are. A check with a copy of a candidate appended gives the
   identical choice.
@@ -4354,7 +4634,7 @@ several bins of z (instead of one cut) adds one comparison and one constant per 
 
 ### Choices for the physicist (each with the alternative)
 
-1. **Inner 3 × 3: keep price 100 (recommended), or take a conditional price despite the b/c cost.**
+1. **Inner top, second or skip: keep price 100 (recommended), or take a conditional price despite the b/c cost.**
    - The best measured trade is the extra line for 50 trees × depth 4 (cut 5, price 9.21): all of price 16's
      displaced gain (−34 ± 19 against −30 ± 18 µm, combined test) for +0.4-0.5 µm prompt z0 instead of +9.0 µm, and
      +0.3 ± 0.4 µm b/c-daughter d0 instead of +1.4 ± 0.6.
@@ -4397,7 +4677,7 @@ several bins of z (instead of one cut) adds one comparison and one constant per 
   the diagnostic was rerun once after an unused line was removed (identical output).
   Peaks:
   - first stage 1.07-1.14 GB (31-32 s);
-  - the nine combinations 1.00-1.11 GB (112-138 s);
+  - the nine combinations of inner top, second or skip 1.00-1.11 GB (112-138 s);
   - tuning 1.08-1.10 GB (32-35 s);
   - the 50 trees × depth 3 chain 0.31-1.04 GB;
   - everything else below 0.6 GB.
@@ -4522,15 +4802,15 @@ core width ± error (95 % width), µm; change against the reported chain (regres
 |---|---|---|---|---|---|---|---|---|
 | seedlessRefit | | 19.8 ± 0.7 (673) | 89.4 ± 1.1 (1502) | 365 ± 49 | | 92.0 ± 2.4 (1477) | 741 ± 132 | |
 | regression-fitted, 8 / 4 / 8 / 4 (reported chain) | top choice | 22.6 ± 1.4 (670) | 92.2 ± 1.0 (1295) | 744 ± 76 | — | 96.1 ± 2.6 (1319) | 1494 ± 253 | — |
-| | 3 × 3, price 100 | 21.5 ± 1.1 (656) | 91.0 ± 1.0 (1050) | 466 ± 48 | — | 94.3 ± 2.6 (1043) | 948 ± 239 | — |
+| | inner top, second or skip, price 100 | 21.5 ± 1.1 (656) | 91.0 ± 1.0 (1050) | 466 ± 48 | — | 94.3 ± 2.6 (1043) | 948 ± 239 | — |
 | broken-line, 8 / 4 / 8 / 4 | top choice | 22.8 ± 1.3 (604) | 92.8 ± 1.1 (1335) | 756 ± 77 | +0.2 ± 0.4 / +0.6 ± 0.4 / +12 ± 36 | 94.8 ± 2.5 (1126) | 1151 ± 234 | −1.2 ± 0.7 / −343 ± 133 |
-| | 3 × 3, price 100 | 21.5 ± 1.0 (633) | 91.0 ± 1.0 (1041) | 468 ± 49 | 0.0 ± 0.2 / −0.1 ± 0.2 / +2 ± 15 | 93.7 ± 2.5 (1019) | 800 ± 236 | −0.6 ± 0.6 / −148 ± 83 |
+| | inner top, second or skip, price 100 | 21.5 ± 1.0 (633) | 91.0 ± 1.0 (1041) | 468 ± 49 | 0.0 ± 0.2 / −0.1 ± 0.2 / +2 ± 15 | 93.7 ± 2.5 (1019) | 800 ± 236 | −0.6 ± 0.6 / −148 ± 83 |
 | broken-line, 4 / 4 / 4 / 4 | top choice | 22.6 ± 1.4 (639) | 93.9 ± 1.1 (1471) | 709 ± 72 | +0.1 ± 0.4 / +1.7 ± 0.4 / −35 ± 35 | 96.8 ± 2.5 (1333) | 1075 ± 218 | +0.8 ± 0.8 / −418 ± 142 |
-| | 3 × 3, price 100 | 21.6 ± 1.1 (629) | 92.3 ± 1.1 (1092) | 476 ± 54 | +0.1 ± 0.3 / +1.3 ± 0.3 / +10 ± 16 | 95.5 ± 2.4 (1068) | 741 ± 226 | +1.2 ± 0.7 / −207 ± 109 |
+| | inner top, second or skip, price 100 | 21.6 ± 1.1 (629) | 92.3 ± 1.1 (1092) | 476 ± 54 | +0.1 ± 0.3 / +1.3 ± 0.3 / +10 ± 16 | 95.5 ± 2.4 (1068) | 741 ± 226 | +1.2 ± 0.7 / −207 ± 109 |
 | broken-line, 4 / 2 / 4 / 2 | top choice | 22.9 ± 1.4 (654) | 94.8 ± 1.1 (1593) | 703 ± 66 | +0.4 ± 0.4 / +2.6 ± 0.4 / −41 ± 35 | 97.6 ± 2.7 (1510) | 1142 ± 244 | +1.6 ± 0.9 / −352 ± 141 |
-| | 3 × 3, price 100 | 21.6 ± 1.1 (674) | 93.0 ± 1.1 (1163) | 484 ± 55 | +0.1 ± 0.3 / +2.0 ± 0.3 / +18 ± 19 | 95.5 ± 2.5 (1105) | 741 ± 234 | +1.2 ± 0.8 / −207 ± 107 |
+| | inner top, second or skip, price 100 | 21.6 ± 1.1 (674) | 93.0 ± 1.1 (1163) | 484 ± 55 | +0.1 ± 0.3 / +2.0 ± 0.3 / +18 ± 19 | 95.5 ± 2.5 (1105) | 741 ± 234 | +1.2 ± 0.8 / −207 ± 107 |
 
-**The same for the 20 trees × depth 3 ranker** [M], inner 3 × 3 at price 100:
+**The same for the 20 trees × depth 3 ranker** [M], inner top, second or skip at price 100:
 
 | step 1, inner slots | TTbar: b/c d0 | prompt z0 | displaced d0 | change against the first line: b/c d0 / prompt z0 / displaced d0 | H→ττ: prompt z0 | displaced d0 |
 |---|---|---|---|---|---|---|
@@ -4556,7 +4836,7 @@ has exactly four), in the step-1 and final broken-line tables; ranker 50 trees �
 | broken-line step 1 | 64 / 86 | 43 / 63 | 73 / 158 | 31 / 58 |
 | broken-line step 1 with disc z bits | 56 / 81 | 35 / 58 | 72 / 157 | 31 / 58 |
 
-| TTbar test, inner 3 × 3, price 100 | b/c d0 | prompt z0 | displaced d0 | change against the reported chain: b/c d0 / prompt z0 / displaced d0 |
+| TTbar test, inner top, second or skip, price 100 | b/c d0 | prompt z0 | displaced d0 | change against the reported chain: b/c d0 / prompt z0 / displaced d0 |
 |---|---|---|---|---|
 | regression-fitted step 1 (reported chain) | 21.5 ± 1.1 | 91.0 ± 1.0 (1050) | 466 ± 48 | — |
 | broken-line step 1 | 21.5 ± 1.0 | 91.0 ± 1.0 (1041) | 468 ± 49 | 0.0 ± 0.2 / −0.1 ± 0.2 / +2 ± 15 |
@@ -4575,10 +4855,10 @@ has exactly four), in the step-1 and final broken-line tables; ranker 50 trees �
 
 Mixed chain, the same forest size in both steps, outer slots 8 / 4 / 8 / 4 and inner 8 / 4 / 8 / 4 (48 forests per
 pipeline), regression-fitted step 1, ladder-bit final fit [M: nodes, rates, widths; E: LUTs]. High-cost: 12 LUTs per
-trained split node; low-cost: 1.5 per node plus 20 per tree. Widths: TTbar test, inner 3 × 3 at price 100; the
+trained split node; low-cost: 1.5 per node plus 20 per tree. Widths: TTbar test, inner top, second or skip at price 100; the
 change of prompt z0 against the 50 trees × depth 4 ranker carries its paired error.
 
-| ranker | LUTs per pipeline, high / low cost | share of a full tree | IL1 top-1 | b/c d0 | prompt z0 | change against 50 trees × depth 4 | displaced d0 | prompt d0 | top choice only: prompt z0 (change) | H→ττ prompt z0, 3 × 3 (change) |
+| ranker | LUTs per pipeline, high / low cost | share of a full tree | IL1 top-1 | b/c d0 | prompt z0 | change against 50 trees × depth 4 | displaced d0 | prompt d0 | top choice only: prompt z0 (change) | H→ττ prompt z0, inner top, second or skip (change) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 10 trees of depth 3 | 40k / 15k | 0.99 | 0.921 | 23.4 | 97.4 | +6.4 ± 0.6 | 670 | 39.8 | 105.7 (+13.5 ± 0.9) | 99.7 (+5.4 ± 1.1) |
 | 20 trees × depth 3 | 80k / 29k | 0.99 | 0.934 | 22.7 | 94.3 | +3.2 ± 0.4 | 561 | 38.9 | 98.3 (+6.1 ± 0.6) | 96.6 (+2.3 ± 0.9) |
@@ -4591,12 +4871,12 @@ change of prompt z0 against the 50 trees × depth 4 ranker carries its paired er
 - **The knee is at about 140-190k LUTs per pipeline** (35 trees × depth 3 to 50 trees × depth 3, or 20 trees × depth 4). Below it,
   halving the forest costs 3 µm (20 trees × depth 3) and then 6 µm (10 trees × depth 3) of prompt z0; above it, doubling
   buys under 1 µm.
-- **The smallest ranker within 1 µm of the 50 trees × depth 4 prompt numbers (inner 3 × 3, price 100) is 50 trees × depth 3:**
+- **The smallest ranker within 1 µm of the 50 trees × depth 4 prompt numbers (inner top, second or skip, price 100) is 50 trees × depth 3:**
   prompt z0 +0.7 ± 0.3 µm, prompt d0 +0.3 µm, at 193k LUTs per pipeline (386k per processor with two pipelines,
   22 % of a VU13P) against 367k (733k, 42 %). In the low-cost case 35 trees × depth 4 is the cheaper of the two (67k
   against 72k) and closer (+0.3 µm).
 - **With the top choice only, no smaller ranker is within 1 µm** (35 trees × depth 4: +1.3 ± 0.4; 50 trees × depth 3:
-  +1.9 ± 0.4): the 3 × 3 choice covers part of what a smaller forest misses.
+  +1.9 ± 0.4): inner top, second or skip covers part of what a smaller forest misses.
 - **Sparsity:** these small forests are nearly full trees (84-99 %); there is little to gain from pruning. The
   thresholds per input and their sharing were not counted for the rankers.
 - **Slots:** inner 4 / 4 / 4 / 4 instead of 8 / 4 / 8 / 4 removes 8 of the 48 forests (17 % of the LUTs) for
@@ -4759,8 +5039,8 @@ into one 112 Gb/s lane); its UltraRAM count I do not remember. It must be confir
 | rankers, both steps, 48 forests per pipeline, 2 pipelines: 20 trees × depth 3 | 159k (58k low-cost) | 0 | | | 14-16 + 13-16 | M nodes, E LUTs |
 | the same, 50 trees × depth 4 | 710k (185k low-cost) | 0 | | | same | M, E |
 | fits, top choice: step 1 (20) + projection update (40) + final one-pass fit (80 at 8 surfaces), 2 pipelines | small | 280 | 7,139 coefficient sets, under 28 Mb | | 10-12 + 5-6 + 10-12 | E |
-| fits, inner 2 × 2 (final fit and 4 χ²: 348 at 8 surfaces) | small | 816 | same | | +10-13 | E |
-| fits, inner 3 × 3 (1,110 at 8 surfaces) | small | 2,340 | same | | +12-15 | E |
+| fits, inner top or second (final fit and 4 χ²: 348 at 8 surfaces) | small | 816 | same | | +10-13 | E |
+| fits, inner top, second or skip (1,110 at 8 surfaces) | small | 2,340 | same | | +12-15 | E |
 | seven track MVAs as trees (about 6,400 comparators), 2 pipelines | 154k at 12 LUTs per comparator | 0 | | | 13-16 | E |
 | seven track MVAs as a network, 1,500 / 3,000 / 6,000 multiplications per track, 2 pipelines | not estimated | 3,000 / 6,000 / 12,000 | | | not estimated (placeholder sizes) | E |
 
@@ -4777,8 +5057,8 @@ margin. A network's latency is not estimated.
 | configuration | LUTs | DSPs | UltraRAM blocks | transceivers at 25 Gb/s (12,000 / 16,000 clusters) |
 |---|---|---|---|---|
 | ranker 20 trees × depth 3, top-choice fit, MVAs as trees | 0.37-0.53M | 0.6-2.2k | 480-770 | 45 / 58 |
-| ranker 50 trees × depth 4, 3 × 3 fits, MVAs as trees | 0.92-1.08M | 2.6-4.2k | 480-770 | 45 / 58 |
-| ranker 50 trees × depth 4, 3 × 3 fits, MVAs as a 3,000-multiplication network | 0.77-0.93M + the network's LUTs | 8.6-10.2k | 480-770 | 45 / 58 |
+| ranker 50 trees × depth 4, inner top, second or skip fits, MVAs as trees | 0.92-1.08M | 2.6-4.2k | 480-770 | 45 / 58 |
+| ranker 50 trees × depth 4, inner top, second or skip fits, MVAs as a 3,000-multiplication network | 0.77-0.93M + the network's LUTs | 8.6-10.2k | 480-770 | 45 / 58 |
 
 **How many time slices fit one device, by each resource** [E]:
 
@@ -4793,8 +5073,8 @@ margin. A network's latency is not estimated.
 | LUTs, ranker 20 trees × depth 3 with MVAs as trees (to 70 % of the device) | 2-3 | 4-6 |
 | LUTs, ranker 50 trees × depth 4 with MVAs as trees | **1** | 2 |
 | DSPs, top-choice fit, MVAs as trees | 5-20 | 6-23 |
-| DSPs, 3 × 3 fits, MVAs as trees | 2-4 | 3-5 |
-| DSPs, 3 × 3 fits, MVAs as a 3,000-multiplication network | **1** | 1 |
+| DSPs, inner top, second or skip fits, MVAs as trees | 2-4 | 3-5 |
+| DSPs, inner top, second or skip fits, MVAs as a 3,000-multiplication network | **1** | 1 |
 
 **The slices-per-board count three ways** (track pipelines only; the cluster side scales with k in every design):
 
@@ -4901,11 +5181,11 @@ the low-cost case (rough); cluster-side lanes 60-220k; fits small. Slices to 70 
 | 50 trees × depth 3 | 386k / 144k | 0.60-0.76M | 3 | 0.24-0.40M | 5-9 | 0.45-0.61M | 3-5 |
 | 50 trees × depth 4 | 733k / 188k | 0.95-1.11M | 2 | 0.29-0.45M | 5-8 | 0.79-0.95M | 2 |
 
-DSPs per slice (two pipelines, sized for the largest surface pattern): fits 280 (top choice), 816 (inner 2 × 2),
-2,340 (inner 3 × 3); cluster preprocessing 300-1,900; track MVAs as a network 3,000 / 6,000 / 12,000 for 1,500 /
+DSPs per slice (two pipelines, sized for the largest surface pattern): fits 280 (top choice), 816 (inner top or second),
+2,340 (inner top, second or skip); cluster preprocessing 300-1,900; track MVAs as a network 3,000 / 6,000 / 12,000 for 1,500 /
 3,000 / 6,000 multiplications per track. Slices by 14,352 DSPs (unverified):
 
-| track MVAs | top-choice fit | inner 2 × 2 | inner 3 × 3 |
+| track MVAs | top-choice fit | inner top or second | inner top, second or skip |
 |---|---|---|---|
 | as trees (no DSPs) | 6-24 | 5-12 | 3-5 |
 | network, 1,500 multiplications per track | 2-4 | 2-3 | 1-2 |
@@ -5004,7 +5284,7 @@ transforms can be tables; the per-module alignment is the part that needs arithm
 **Time slices per VP1802 board** [E]. Own two pipelines per slice; 96-bit track input; 120 links at the stated line
 rate for clusters and outputs (track inputs at 25 Gb/s); LUTs to 70 % of 3.36M and DSPs to 14,352 (**both totals
 unverified**); per slice: the ranker forests of both steps, the track MVAs, cluster lanes 60-220k LUTs; fits 280
-DSPs (top choice) or 2,340 (inner 3 × 3, sized for 8 surfaces); preprocessing as above. Entries are slices for
+DSPs (top choice) or 2,340 (inner top, second or skip, sized for 8 surfaces); preprocessing as above. Entries are slices for
 12,000 / 16,000 clusters; ranges come from the cluster-lane LUTs and the two preprocessing forms.
 
 | track MVAs | fit | ranker, cost case | by LUTs | by DSPs (tables / arithmetic) | 25 Gb/s | 56 Gb/s | 112 Gb/s |
@@ -5015,14 +5295,14 @@ DSPs (top choice) or 2,340 (inner 3 × 3, sized for 8 surfaces); preprocessing a
 | all trees | top choice | 50 trees × depth 3, low | 1-2 | same | 1-2 / 1-2 | 1-2 / 1-2 | 1-2 / 1-2 |
 | all trees | top choice | 50 trees × depth 4, high | 1 | same | 1 / 1 | 1 / 1 | 1 / 1 |
 | all trees | top choice | 50 trees × depth 4, low | 1-2 | same | 1-2 / 1-2 | 1-2 / 1-2 | 1-2 / 1-2 |
-| all trees | 3 × 3 | as above | as above | 5-6 / 3-5 | same as top choice | same | same |
+| all trees | inner top, second or skip | as above | as above | 5-6 / 3-5 | same as top choice | same | same |
 | **recommended** | **top choice** | 20 trees × depth 3, high | 4-7 | 4-5 / 3-4 | 2 / 2 | 3-5 / 3-4 | 3-5 / 3-5 |
 | recommended | top choice | 20 trees × depth 3, low | 6-10 | same | 2 / 2 | 3-5 / 3-4 | 3-5 / 3-5 |
 | **recommended** | **top choice** | **50 trees × depth 3, high** | 3-4 | same | 2 / 2 | **3-4 / 3-4** | **3-4 / 3-4** |
 | recommended | top choice | 50 trees × depth 3, low | 5-7 | same | 2 / 2 | 3-5 / 3-4 | 3-5 / 3-5 |
 | recommended | top choice | 50 trees × depth 4, high | 2 | same | 2 / 2 | 2 / 2 | 2 / 2 |
 | recommended | top choice | 50 trees × depth 4, low | 4-6 | same | 2 / 2 | 3-5 / 3-4 | 3-5 / 3-5 |
-| recommended | 3 × 3 | any ranker, either case | 2-10 | 2 / 2 | 2 / 2 | 2 / 2 | 2 / 2 |
+| recommended | inner top, second or skip | any ranker, either case | 2-10 | 2 / 2 | 2 / 2 | 2 / 2 | 2 / 2 |
 | all in one network | either | any ranker, either case | 1-6 | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 1 |
 
 (Links alone allow 2 / 2 at 25 Gb/s, 5 / 4 at 56 Gb/s, 9 / 7 at 112 Gb/s.)
@@ -5031,18 +5311,18 @@ DSPs (top choice) or 2,340 (inner 3 × 3, sized for 8 surfaces); preprocessing a
 - **25 Gb/s: the links, 2 slices**, for every ranker and fit.
 - **56 Gb/s: the DSPs, 3-4 slices with the top-choice fit** (4-5 if the preprocessing is tables, 3-4 if it is
   arithmetic; the links allow 5 / 4); with the 50 trees × depth 3 ranker in the high-cost case the LUTs bind at the same 3-4;
-  with 50 trees × depth 4 in the high-cost case the LUTs bind at 2. With the inner 3 × 3 fit the DSPs bind at 2.
+  with 50 trees × depth 4 in the high-cost case the LUTs bind at 2. With the inner top, second or skip fit the DSPs bind at 2.
 - **112 Gb/s: the DSPs, 3-5 slices with the top-choice fit**; same pattern; the links (9 / 7) no longer matter.
-- **The inner 3 × 3 fit costs the board one to three slices** once the network is on DSPs: its 2,340 DSPs per slice
-  are mostly the nine χ² values at the largest surface pattern. The inner 2 × 2 (816 DSPs) gives 3-4 with tables and
-  2-3 with arithmetic; INT8 packing of the network would give 7-9 (top choice, tables) and 3 (3 × 3).
+- **The inner top, second or skip fit costs the board one to three slices** once the network is on DSPs: its 2,340 DSPs per slice
+  are mostly the nine χ² values at the largest surface pattern. The inner top or second (816 DSPs) gives 3-4 with tables and
+  2-3 with arithmetic; INT8 packing of the network would give 7-9 (top choice, tables) and 3 (inner top, second or skip).
 - **All trees** are bound by LUTs at 1-2 at every line rate (with the corrected 842k the LUTs bind before the links
   even at 25 Gb/s for most rankers); **all in one network** by DSPs at 1.
 
 **Latency of the full chain** [E] (rank-then-fit with the one-pass fit and the sorted-list store: 91-112 clocks with
-the top choice, 104-127 with the inner 3 × 3; then the track MVAs):
+the top choice, 104-127 with the inner top, second or skip; then the track MVAs):
 
-| track MVAs | top choice | inner 3 × 3 |
+| track MVAs | top choice | inner top, second or skip |
 |---|---|---|
 | all trees (14 clocks) | 105-126 clocks, 0.44-0.53 µs | 118-141, 0.49-0.59 µs |
 | **recommended (33-46 clocks)** | **124-158 clocks, 0.52-0.66 µs** | **137-173, 0.57-0.72 µs** |
@@ -5170,7 +5450,7 @@ Part C:
 - Follow-up 1: two options on all four layers was costed only.
 
 - Part B: the window was sized for 98 % only (no 99 % variant); no pre-selection or separate treatment of the 15 %
-  of tracks without an outer cluster; step 1 with N > 1; the as-specified tree-regression step 1 only as the
+  of tracks without an outer cluster; step 1 with more than one combination; the as-specified tree-regression step 1 only as the
   one-line comparison (its narrowed window and step 2 were not built).
 - Part C and B: a small tree model as the final ranking; the angles as fit inputs; quantised scores, coefficients
   and inputs; the top-ranked instead of the nearest outer cluster in the outward-aware inputs; the H→ττ files as a
@@ -5194,11 +5474,11 @@ Part C:
 1. **Step 1 of the two-step form.** Done here: ranker plus fixed-coefficient fit on IL3, IL4, ID3, ID4 (the
    coordinator's choice). As written in the task: a tree regression of five parameters; measured only as a one-line
    comparison (prompt z0 869 against 554 µm, tan λ 6.5 against 5.4 × 10⁻³ after step 1), not carried through step 2.
-2. **Ranker size.** Depth 20 trees × depth 3: 9 % of a VU13P, 28 µm and 110 µm with N = 1. Depth 50 trees × depth 4: 41 %, 26 µm and 103 µm.
-3. **Combinations in the two-step form.** N = 1 (about 175 multiplications); N = 8 (about 1,360) for 1-2 µm and a
+2. **Ranker size.** Depth 20 trees × depth 3: 9 % of a VU13P, 28 µm and 110 µm with top on every surface. Depth 50 trees × depth 4: 41 %, 26 µm and 103 µm.
+3. **Combinations in the two-step form.** top on every surface (about 175 multiplications); top or second on the 3 closest-scored surfaces (8) (about 1,360) for 1-2 µm and a
    20 % narrower 95 % width; or the 9 with leave-out (about 1,400), the only one that moves displaced tracks
    (670 → 596 µm).
-4. **One stage or two.** One stage with N = 8: 0.36-0.43 µs, 236 forests. Two steps with N = 1: 0.46-0.55 µs, 48
+4. **One stage or two.** One stage with top or second on the 3 closest-scored surfaces (8): 0.36-0.43 µs, 236 forests. Two steps with top on every surface: 0.46-0.55 µs, 48
    forests. All estimated.
 5. **Slots.** 8 / 4 / 8 / 4 on both the outer and the inner surfaces, filled nearest first, in place of the ruled
    64 / 32 / 16 / 4 (and 64 / 32 / 16 / 8 on the discs). In the one-stage form the ruled counts stay.
@@ -5212,8 +5492,8 @@ Part C:
      combinations.
    - Depth 50 trees × depth 4, outward-aware: 28 µm and 106 µm with combinations; 212 % of a VU13P in the high-cost case, about
      54 % in the low-cost case [E]. Needs either the low-cost implementation or fewer slots.
-2. **How many combinations.** N = 1 (97 multiplications, no χ²), N = 8 (about 1,280), or the 9 combinations with
-   leave-out (about 1,300, and the only variant that helps displaced tracks). N = 16 buys 0-2 µm over N = 8.
+2. **How many combinations.** Top on every surface (97 multiplications, no χ²), top or second on the 3 closest-scored surfaces (8) (about 1,280), or the 9 combinations with
+   leave-out (about 1,300, and the only variant that helps displaced tracks). top or second on the 4 closest-scored surfaces (16) buys 0-2 µm over top or second on the 3 closest-scored surfaces (8).
 3. **Part B as specified, or adapted.** Step 1 as a tree regression (as written in the task), or step 1 as the
    ranker plus linear fit on IL3, IL4, ID3, ID4. Either way the deliverable is the narrowed-window occupancy and the
    slot count for IL1, IL2, ID1, ID2.

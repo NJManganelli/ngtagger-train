@@ -1,5 +1,7 @@
 # Resume notes: shared network for the seven track MVAs (written 2026-11-22 17:22 CST)
 
+> Plain names since 2026-11-25; see the naming key at the top of `doc-archive/br-gbl/TRAINING_STUDY.md`.
+
 Write-up (interim): `~/smartpixels/doc-archive/track-mvas-unattached-clusters/SHARED_NETWORK.md`. Outputs:
 `/Volumes/WDMac/smartpixels_scratch/track_mva_shared_network/` (OUT). Code: this folder. Python:
 `/Users/nmangane/smartpixels/ngtagger-train/.pixi/envs/default/bin/python`. Machine rules: one job at a time, at most
@@ -153,7 +155,7 @@ Write-up (interim): `~/smartpixels/doc-archive/track-mvas-unattached-clusters/SH
 ## 2026-11-24 22:30-23:59: track MVAs_BRGBL (physicist's "red flag" ruling; postfixes _BRGBL / _seedlessRefit / _OT / _OTextended)
 - Plan BRGBL_MVA_PLAN.md (22:36; follow-ups 23:14, 23:26, reference 23:47). Write-up: SHARED_NETWORK.md section
   "Track MVAs_BRGBL" (after the Final block); existing headings/table labels relabelled _seedlessRefit (labels only).
-- Code: brgbl_chain.py (recommended selection d3_n50c, inner 3x3 price 100; checks equal the price study's stored
+- Code: brgbl_chain.py (recommended selection d3_n50c, inner top, second or skip, price 100; checks equal the price study's stored
   choices/combinations), brgbl_inputs.py (common list_BRGBL), brgbl_trees.py, brgbl_net.py (11 outputs; --corr-hidden,
   --corr-block, --corr-detach, --six-only), brgbl_eval.py, brgbl_report.py, brgbl_mva.py (one command per scenario),
   coop_guard.sh (waits for the heavy lane, <= 6 s for the other agents' light jobs), run_brgbl.sh.

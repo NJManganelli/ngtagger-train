@@ -1,5 +1,7 @@
 # Plan: a leave-out price that depends on how displaced the track looks (pre-declared)
 
+> Plain names since 2026-11-25 (see the naming key at the top of `doc-archive/br-gbl/TRAINING_STUDY.md`); the frozen copies on WDMac keep the wording as declared.
+
 Written 2026-11-24, 21:42-21:45 CST (clock read with `date`), **before any validation-set width of the conditional
 forms was computed and before any test-set result of this study was computed or read.** What had been looked at
 when this was written: the first-stage quantities on the TRAINING files only (`eval/pcond_explore_rkmx_out_d4_n50c_g.json`),
@@ -37,7 +39,7 @@ for array (50 trees × depth 4: TTbar and H→ττ test; 50 trees × depth 3: TT
 
 ## The forms and their parameters
 
-- **Form 1, inner 3 × 3:** kept combination = lowest χ² + price × (surfaces left empty), with
+- **Form 1, inner top, second or skip:** kept combination = lowest χ² + price × (surfaces left empty), with
   **price = P_lo if z ≥ c, else 100**. Grid: c ∈ {2, 3, 4, 5, 6, 8, 10, 15}; P_lo ∈ {0, 4, 9.21, 16, 30, 50}
   (48 points). P_lo = 0 leaves the two innermost used inner surfaces empty for flagged tracks.
 - **Form 2, top choice:** the inner score threshold is **t_hi if z ≥ c, else 0.1** (outer surfaces keep 0.1).

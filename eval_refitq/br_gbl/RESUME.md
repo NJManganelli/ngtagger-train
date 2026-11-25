@@ -1,5 +1,7 @@
 # RESUME notes: direct-regression / rank-then-fit study (written 2026-11-22 17:20 CST)
 
+> Plain names since 2026-11-25 (inner top, second or skip (9) was "inner 3 x 3", and so on); see the naming key at the top of `doc-archive/br-gbl/TRAINING_STUDY.md`. File and code names (cand22, dr22_*, x22, ...) keep the old handles.
+
 Write-up: `/Users/nmangane/smartpixels/doc-archive/br-gbl/TRAINING_STUDY.md`
 (the current step is its section "Board budget and time slices (INTERIM ...)", just before "Resources").
 Code: this folder. Outputs: `/Volumes/WDMac/smartpixels_scratch/direct_regression_bdt/` (`tables/`, `models/`,
@@ -171,7 +173,7 @@ The headline tables then are in `logs/fu5_rkmx_out_d4_n50c.log` and `logs/fu5_rk
   estimate (including 3 x 20 and 4 x 50) into `eval/fu6_rankscan.json` and prints one line per ranker into
   `logs/fu6_rankscan.log` (LUTs per pipeline high / low cost, share of a full tree, IL1 top-1, and per sample the
   b/c d0, prompt z0 [change against 4 x 50 with paired error], displaced d0, prompt d0, for the top choice and the
-  3 x 3 at price 100). Log `logs/rankscan.log`, marker `logs/rankscan.done`. About 5 minutes per ranker once the
+  inner top, second or skip at price 100). Log `logs/rankscan.log`, marker `logs/rankscan.done`. About 5 minutes per ranker once the
   two other detached scripts release the lock; all three share the guard lock, so only one job runs at a time.
 - Not in the scan: input bit widths (12, 10, 8), not implemented (inputs would have to be rounded before training
   and prediction in `rank.features` and `partb.feats2`).
@@ -198,7 +200,7 @@ The headline tables then are in `logs/fu5_rkmx_out_d4_n50c.log` and `logs/fu5_rk
 - All detached scripts finished (logs/fu5_finish.done, discbits.done, rankscan.done). Nothing is running.
 - Written into TRAINING_STUDY.md: the disc group-bit verdict (NOT met: disc cores 56 / 81 and 35 / 58 against 49 / 77
   and 28 / 55; prompt z0 +1.5 +- 0.5 um worse; reported chain keeps the regression-fitted step 1), item 3 (ranker
-  scan: knee at 140-190k LUTs per pipeline; depth 3 x 50 is the smallest within 1 um of 4 x 50 for the 3 x 3 choice),
+  scan: knee at 140-190k LUTs per pipeline; depth 3 x 50 is the smallest within 1 um of 4 x 50 for inner top, second or skip choice),
   the sorted-list store as the assumed form in the budget, and a "Board budget and time slices" block in the
   one-page summary. The INTERIM marks are removed.
 - Still not done: input bit widths (12, 10, 8) for the ranker; the VP1802 look-up (figures from memory, unverified).
@@ -210,7 +212,7 @@ The headline tables then are in `logs/fu5_rkmx_out_d4_n50c.log` and `logs/fu5_rk
   156). (2) The Versal board: VP1802 with 120 links (30 QSFP), each 25 Gb/s NRZ or 56 / 112 Gb/s PAM4. (3) The plain
   broken-line step 1 is the reported chain (no disc bits); regression-fitted step 1 becomes a comparison line.
   (4) Raw 32-bit clusters buffered in UltraRAM and unpacked just before the tracks.
-- `run_fu7.sh` (nohup): `DRB_FU5_FULL=1 fu5.py --config 1` for both rankers (adds the inner 2 x 2; writes
+- `run_fu7.sh` (nohup): `DRB_FU5_FULL=1 fu5.py --config 1` for both rankers (adds the inner top or second; writes
   eval/fu5_est_<ranker>_1full.npz), then `fu7.py` -> eval/fu7_reported_chain.json and logs/fu7_reported_chain.log;
   marker logs/fu7.done. About 6 minutes.
 
@@ -218,7 +220,7 @@ The headline tables then are in `logs/fu5_rkmx_out_d4_n50c.log` and `logs/fu5_rk
 
 - Reported chain now: plain broken-line step 1 + broken-line final fit (ladder-bit tables, no disc bits), slots
   8/4/8/4, threshold 0.1, price 100, mixed training. Headline in eval/fu7_reported_chain.json (TTbar, H->tautau,
-  combined; top choice, inner 2 x 2, inner 3 x 3; regression-fitted step 1 as the comparison line) and at the top of
+  combined; top choice, inner top or second, inner top, second or skip; regression-fitted step 1 as the comparison line) and at the top of
   TRAINING_STUDY.md's summary. Estimates of the broken-line chain: eval/fu5_est_<ranker>_1full.npz (keys top, x22,
   p100); the earlier eval/fu5_est_<ranker>_1.npz has top and p100 only.
 - Board budget revised in TRAINING_STUDY.md ("Revision of 2026-11-24"): own pipelines per slice (shared pipelines =
@@ -246,7 +248,7 @@ The headline tables then are in `logs/fu5_rkmx_out_d4_n50c.log` and `logs/fu5_rk
 ## Update 2026-11-24 17:41 CST: final-tables step started
 
 - Rulings: clean-track MVA as trees; start-radius = distilled output of the shared network; |d0| beside the d0
-  variance in the network. Inner 3 x 3 (best / second / empty) is the comparison of interest; inner 2 x 2 has no
+  variance in the network. Inner top, second or skip (9) is the comparison of interest; inner top or second has no
   "empty" option. VP1802 vendor figures given by the physicist: 3,360,896 LUTs, 6,721,792 FFs, 4,941 BRAM, 2,549 URAM,
   14,352 DSP58, 4 SLRs, 120 links. VU13P: 1,728,000 LUTs, 3,456,000 FFs, 2,688 BRAM, 1,280 URAM, 12,288 DSP48E2.
 - Item 1 running detached: `run_fu8.sh` (DRB_FU5_FULL=1 DRB_FU5_BE=1 fu5.py --config 1 for both rankers ->
@@ -259,7 +261,7 @@ The headline tables then are in `logs/fu5_rkmx_out_d4_n50c.log` and `logs/fu5_rk
   post-adder, AMD AM004 design-entry page). Item 4 emulator mode `slices.py mix` added (one slice full, others
   TTbar; all full; no-drop queue); run it guarded: `$PY -B run_guarded.py -- $PY -B slices.py mix --periods 2000`.
 - 17:47: item 1 done (eval/fu8_best_empty.json, logs/fu8_best_empty.log): inner {best,empty}^2 at price 100, TTbar:
-  50x4 21.9 / 92.4 / 470 um (3x3: 21.5 / 91.0 / 468; top 22.8 / 92.8 / 756); 20x3 23.4 / 96.3 / 529 (3x3 22.3 / 94.5 / 542).
+  50x4 21.9 / 92.4 / 470 um (inner top, second or skip: 21.5 / 91.0 / 468; top 22.8 / 92.8 / 756); 20x3 23.4 / 96.3 / 529 (inner top, second or skip 22.3 / 94.5 / 542).
   Item 4 emulation done (eval/slices_mix.json, logs/slices_mix.log): no-drop shared queue, one slice full + others
   TTbar: P = 3 for k = 2-4 (99.9 % wait 6-11 clocks), P = 4 for k = 6 (3) and 9 (11); all slices full: P = 2k.
 - 17:56: item 3 done: "## Final resource tables (2026-11-24)" is now at the top of TRAINING_STUDY.md (device table,
@@ -335,9 +337,9 @@ The headline tables then are in `logs/fu5_rkmx_out_d4_n50c.log` and `logs/fu5_rk
 - New: the broken-line step-1 chain for rkmx_out_d3_n50c (files with _g: step1, pairs, windows, cand2, step-2 forests
   in models/, partb_choice/partb_results for val only). Step-2 choices of every set come from the saved forests
   (pricecond.py choice), equal to partb's own files where both exist.
-- Verdict: inner 3 x 3 conditional price NOT met (both rankers; b/c-daughter d0 +0.9 / +1.5 um on TTbar test, small
+- Verdict: inner top, second or skip conditional price NOT met (both rankers; b/c-daughter d0 +0.9 / +1.5 um on TTbar test, small
   displaced gain); top-choice conditional inner threshold met for 50 x 3 (cut 1.5, threshold 0.2), not for 50 x 4.
-  Recommendation: keep price 100 for the inner 3 x 3.
+  Recommendation: keep price 100 for the inner top, second or skip.
 - TTbar 9, 10 and H->tautau 5 have now also shown the b/c effect of a displacement condition: any new condition form
   needs a fresh test sample (H->tautau 7, 8 are still clean).
 - Not done: the lean selection's 20 x 3 ranker with the conditional threshold; a condition that spares b/c daughters;
@@ -354,35 +356,35 @@ The headline tables then are in `logs/fu5_rkmx_out_d4_n50c.log` and `logs/fu5_rk
 - Training class: matched, production radius > 1 mm, NOT b/c daughters (9,130 training tracks); same inputs and
   candidates as the prompt step-2 ranker; seeds 1-3, deployed the best by validation log-loss (seed 1 everywhere).
   Pairings: prompt 50 x 3 with displaced 20 x 3 and 50 x 3; prompt 50 x 4 with displaced 20 x 3 and 50 x 4.
-- Verdict: chain 4 (top + displaced top, two fits) does NOT replace the 3 x 3 (TTbar prompt z0 +2.4-3.3 um, b/c d0
-  +1.2-1.9 um, 95 % width 1.21-1.31 x; displaced d0 equal); chain 3 (3 x 3 + 1) not met (prompt z0 +0.4-0.5 um at
-  2.1-2.6 paired errors; displaced -37/-40 um on the 50 x 3 prompt side); chain 4 as an upgrade of the top choice
-  met for 50 x 3 prompt + 20 x 3 displaced (-323 +- 39 um at +0.2 um prompt z0). Recommendation: keep the 3 x 3.
-- Cost [E]: chain 4 about 1,408 DSPs per unit (two fits + two chi2 at k = 8), i.e. saves about 810, not 1,700;
+- Verdict: inner top, plus the displaced ranker's top (two fits) does NOT replace inner top, second or skip (TTbar prompt z0 +2.4-3.3 um, b/c d0
+  +1.2-1.9 um, 95 % width 1.21-1.31 x; displaced d0 equal); inner top, second or skip, plus the displaced ranker's top not met (prompt z0 +0.4-0.5 um at
+  2.1-2.6 paired errors; displaced -37/-40 um on the 50 x 3 prompt side); inner top, plus the displaced ranker's top as an upgrade of the top choice
+  met for 50 x 3 prompt + 20 x 3 displaced (-323 +- 39 um at +0.2 um prompt z0). Recommendation: keep inner top, second or skip.
+- Cost [E]: inner top, plus the displaced ranker's top about 1,408 DSPs per unit (two fits + two chi2 at k = 8), i.e. saves about 810, not 1,700;
   displaced forests 72k (20 x 3) / 161k (50 x 3) / 255k (50 x 4) LUTs per unit; LUTs bind, units per board unchanged.
-- Diagnostic after the test quote (validation only, not pre-declared): inner 2 x 2 + displaced candidate within
-  +0.3-1.2 um of the 3 x 3 in prompt z0 and -40 to -77 um in displaced d0, about 1,400 DSPs: candidate for a
+- Diagnostic after the test quote (validation only, not pre-declared): inner top or second, plus the displaced ranker's top within
+  +0.3-1.2 um of inner top, second or skip in prompt z0 and -40 to -77 um in displaced d0, about 1,400 DSPs: candidate for a
   pre-declared test (needs a test sample decision: TTbar 9, 10 + H->tautau 5 now seen by two displacement studies).
-- Not done: chain 4 with the lean selection's 20 x 3 prompt chain (rkmx_out_d3_n20c, broken-line chain exists).
+- Not done: inner top, plus the displaced ranker's top with the lean selection's 20 x 3 prompt chain (rkmx_out_d3_n20c, broken-line chain exists).
 
-## Update 2026-11-24 23:46 CST: inner 2 x 2 + displaced top / + displaced 2 x 2 (the physicist's follow-up)
+## Update 2026-11-24 23:46 CST: inner top or second, plus the displaced ranker's top / top or second, plus the displaced ranker's top or second (the physicist's follow-up)
 
 - Plan (pre-declared 23:15-23:17, before any validation number): doc-archive/br-gbl/DISPLACED_2X2_PLAN.md; frozen
   copy logs/DISPLACED_2X2_PLAN_as_declared_2026-11-24_2317.md on WDMac. Write-up: TRAINING_STUDY.md section "The inner
-  2 x 2 with the displaced ranker" (newest, before the displaced-ranker section).
+  inner top or second with the displaced ranker" (newest, before the displaced-ranker section).
 - Code: dranker.py cand22 / tune22 / test22 / report22 (earlier commands unchanged), run_dr22.sh (waits for the shared
   guard lock; the angle x quantization sweep holds it between short jobs). Outputs eval/dr22_AAAA_OT_BRGBL_*,
   logs/dr22_AAAA_OT_BRGBL_* on WDMac. Nothing retrained (deployed displaced forests, seed 1). Nothing running.
-- Chains: A = prompt 2 x 2 + displaced top (5 fits); B = prompt 2 x 2 + displaced 2 x 2 (8 fits; empty per surface by
+- Options: inner top or second, plus the displaced ranker's top (5 fits); inner top or second, plus the displaced ranker's top or second (8 fits; empty per surface by
   the displaced best below t_d, one shared pattern). Grid t_d {0.2, 0.3, 0.5} x P_d {16, 30, 50, 100}; admissible
-  within +0.1 um and 1.05 x of the 3 x 3 on validation; every pick landed on P_d 100.
-- Verdict: success criterion (protected + displaced gain vs the 3 x 3) not met on any of 8 lines (no gain, -7 to
-  +24 um). Second reading "equivalent at fewer DSPs": A on all 4 lines, B on the two 50 x 4 lines. Chain A = the 3 x 3
+  within +0.1 um and 1.05 x of inner top, second or skip on validation; every pick landed on P_d 100.
+- Verdict: success criterion (protected + displaced gain vs inner top, second or skip) not met on any of 8 lines (no gain, -7 to
+  +24 um). Second reading "equivalent at fewer DSPs": inner top or second, plus the displaced ranker's top on all 4 lines, inner top or second, plus the displaced ranker's top or second on the two 50 x 4 lines. Inner top or second, plus the displaced ranker's top = inner top, second or skip
   within errors at about 1,400 DSPs per unit (-820), 5 fits, -3 clocks, +72k LUTs (20 x 3 displaced); units per board
-  unchanged (LUT-bound); VU13P best-resolution unit goes over the 70 % LUT guide. Recommendation: keep the 3 x 3;
+  unchanged (LUT-bound); VU13P best-resolution unit goes over the 70 % LUT guide. Recommendation: keep inner top, second or skip;
   record A for a DSP-bound design.
 
-## Update 2026-11-25 07:38 CST: combinatorics study (outer x inner matrix; what the inner 3 x 3 catches) RUNNING
+## Update 2026-11-25 07:38 CST: combinatorics study (outer x inner matrix; what the inner top, second or skip catches) RUNNING
 
 - Plan (pre-declared 07:13-07:16, before any number): doc-archive/br-gbl/COMBINATORICS_PLAN.md; frozen copy
   logs/COMBINATORICS_PLAN_as_declared_2026-11-25_0716.md on WDMac.
@@ -394,22 +396,39 @@ The headline tables then are in `logs/fu5_rkmx_out_d4_n50c.log` and `logs/fu5_rk
   the displaced ranker of the two 2026-11-24 studies was TRAINED and APPLIED on the REGRESSION-fitted step-1 chain's
   candidates (cand2_<R>_*, step1_<R>_*), not the broken-line chain's (_g). Prompt side unaffected. Fixed in dranker.py
   and combi.py (partb.SUF = SUF at import). The matrix's top-only row gives chains A and B with displaced candidates on
-  the broken-line candidates (forests unchanged); cells also carry "A/B as reported earlier" and chain 4 both ways.
+  the broken-line candidates (forests unchanged); the pairing evaluation also carries both displaced-ranker options "as reported earlier" and inner top, plus the displaced ranker's top both ways.
 - Candidate rebuild: exact (combi.recand = partb.cands logic in memory, nano re-read, ~5-8 s for all files); 100 %
   identical to the stored _g candidates (eval/cmb_AAAA_OT_BRGBL_recheck_*.json). A first superset-based rebuild (OT-only
   window tables) missed about 2 % of candidates and was replaced (minor deviation, documented).
 
 ## Update 2026-11-25 08:14 CST: combinatorics study DONE
 
-- Write-up: TRAINING_STUDY.md section "Outer × inner combinatorics, and what the inner 3 × 3 catches" (newest, before
-  "The inner 2 × 2 with the displaced ranker"); correction notes added at the top of the two 2026-11-24 sections.
-- Result: keep outer top-only x inner 3 x 3 at price 100. Cells passing the declared rule: outer 3 x 3 x inner 3 x 3
-  (prompt z0 -0.8 +- 0.4, prompt d0 -0.3 +- 0.1 um) and outer 3 x 3 x A / B (prompt d0 -0.3), at the 2-error edge,
-  about 9 x the step-2 hardware (21k DSPs, 2.4M LUTs per unit for 3x3 x 3x3: fits neither device). Loss from the outer top
-  choice vs TRUTH-ONLY outer (inner 3 x 3): prompt z0 +3.3 +- 0.4, displaced d0 +191 +- 34 um; vs outer 3 x 3 only
-  +0.8 / -20. Outer 2 x 2 is worse than top-only. The 3 x 3's gain over the 2 x 2 = empty options on far-displaced
+- Write-up: TRAINING_STUDY.md section "Outer × inner combinatorics, and what the inner top, second or skip catches" (newest, before
+  "Inner top or second with the displaced ranker"); correction notes added at the top of the two 2026-11-24 sections.
+- Result: keep outer top x inner top, second or skip at price 100. Pairings passing the declared rule: outer top, second or skip x inner top, second or skip
+  (prompt z0 -0.8 +- 0.4, prompt d0 -0.3 +- 0.1 um) and outer top, second or skip x the two displaced-ranker options (prompt d0 -0.3), at the 2-error edge,
+  about 9 x the step-2 hardware (21k DSPs, 2.4M LUTs per unit for outer and inner top, second or skip: fits neither device). Loss from the outer top
+  choice vs outer true own clusters (inner top, second or skip): prompt z0 +3.3 +- 0.4, displaced d0 +191 +- 34 um; vs outer top, second or skip only
+  +0.8 / -20. Outer top or second is worse than outer top. Inner top, second or skip's gain over inner top or second = empty options on far-displaced
   tracks (85 % of its displaced drops have no own cluster); on prompt tracks 46 % of its drops were the own top cluster.
 - The partb.SUF slip: effect on chains A, B, 4 inside the errors (A 22.4 / 92.0 (1163) / 557 vs 22.3 / 92.0 (1155) /
   560); verdicts stand. Not redone: retraining the displaced forests on the broken-line candidates (choice for the
-  physicist), chain 3 at t_d 0.2, the other pairings.
+  physicist), inner top, second or skip, plus the displaced ranker's top at t_d 0.2, the other pairings.
 - Nothing running. Outputs: eval/cmb_AAAA_OT_BRGBL_* (report.md = all tables), logs/cmb_AAAA_OT_BRGBL_*.
+
+## Update 2026-11-25 09:43 CST: "top or skip" option added; plain names throughout
+
+- Plan addendum (written before any number of it): COMBINATORICS_PLAN.md, frozen copy
+  logs/COMBINATORICS_PLAN_with_addendum_2026-11-25_0922.md. Re-selection only (outer o00/o02/o20/o22, inner
+  p00/p02/p20/p22 of the stored files); combi.py ROWS/COLS now carry the plain names; eval/cmb_AAAA_OT_BRGBL_cells_*,
+  _report.md regenerated (first versions kept as *_v1).
+- Result: outer top or skip x inner top, second or skip beats today's pairing on all five columns (combined test: prompt
+  z0 -2.5 +- 0.3 um, 95 % -370, b/c d0 -1.1, prompt d0 -0.7, displaced d0 -55 +- 20); TTbar, H->tautau and validation
+  agree. Cost: 4 x the step-2 hardware (9,360 DSPs, 1.06M LUTs per unit [E]). Next study proposed (not run): outer skip
+  in the final fit only, today's inner candidates. Inner top or skip (outer top): keeps 97 % of the displaced d0 gain,
+  42 % of the prompt z0 core gain, saves about 240 DSPs.
+- Plain-name rename applied to every listed document (naming key at the top of TRAINING_STUDY.md; pointers at the
+  other files' tops). Rename tool and pre-rename copies: scratchpad cmbdbg/rename.py, cmbdbg/before_rename/.
+  Not renamed: verbatim quotes, the key tables, file/code names (cand22, dr22_*, x22, inner3x3 model dir, cells),
+  grid-cell blocks in CLUSTER_PREPROCESSING.md, N = slots in TRANSFORMER_AND_CONDENSATION_LOOKUP.md, tree sizes,
+  "TRUTH-ONLY" truth-leak markers of Parts A-C. Frozen WDMac plan copies untouched. Nothing running.

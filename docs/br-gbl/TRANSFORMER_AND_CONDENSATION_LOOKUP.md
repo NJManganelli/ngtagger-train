@@ -1,5 +1,7 @@
 # Transformers, attention and object condensation in trigger firmware: what is published, and what could fit
 
+> In this file N is a number of slots, not a set of cluster combinations; for those see the naming key at the top of `doc-archive/br-gbl/TRAINING_STUDY.md`.
+
 2026-11-21, 22:00 CST (clock read with `date`). Desk lookup: nothing trained, no code, nothing built.
 
 **Labels on every number:**

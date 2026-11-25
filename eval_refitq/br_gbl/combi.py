@@ -571,11 +571,14 @@ def variant(a):
 
 # ==================================================================================================== Part 2: cells
 OUTS = [f"{x}{y}" for x in range(3) for y in range(3)] + ["T"]
-ROWS = {"top-only": ["00"], "2 x 2": ["00", "01", "10", "11"], "3 x 3": OUTS[:9], "TRUTH-ONLY": ["T"]}
+# Plain names (the physicist, 2026-11-25): each option by what each surface of the pair may take.
+TS, TSS, TRU = "top or skip", "top, second or skip", "true own clusters"
+DT, DTS = "top or second, plus the displaced ranker's top", "top or second, plus the displaced ranker's top or second"
+ROWS = {"top": ["00"], "top or second": ["00", "01", "10", "11"], TS: ["00", "02", "20", "22"], TSS: OUTS[:9], TRU: ["T"]}
 P2 = ["p00", "p01", "p10", "p11"]
-COLS = {"top-only": ["p00"], "2 x 2": P2, "3 x 3": [f"p{x}{y}" for x in range(3) for y in range(3)], "TRUTH-ONLY": ["truth"],
-        "A: 2 x 2 + displaced top": P2 + ["d00"], "B: 2 x 2 + displaced 2 x 2": P2 + ["d00", "d01", "d10", "d11"]}
-TODAY = ("top-only", "3 x 3")
+COLS = {"top": ["p00"], "top or second": P2, TS: ["p00", "p02", "p20", "p22"], TSS: [f"p{x}{y}" for x in range(3) for y in range(3)],
+        TRU: ["truth"], DT: P2 + ["d00"], DTS: P2 + ["d00", "d01", "d10", "d11"]}
+TODAY = ("top", TSS)
 PRICES = [30.0, 50.0, 100.0, 200.0]
 FK = ("d", "chi2", "nc", "O", "used")
 MET2 = {"b/c d0": (0, "hf"), "prompt d0": (0, "pr"), "displaced d0": (0, "di"), "prompt z0": (1, "pr"), "prompt 1/R": (2, "pr"),
@@ -654,8 +657,8 @@ def cell_extras(D, kept, oi, ii):
     mm = m & (nc > 0)
     r["chi2 tail share"] = float((CHI2.sf(kept["chi2"][mm].astype(np.float64), nc[mm]) < 0.01).mean())
     cl = class_masks(D["truth"])
-    r["kept outer combination not the top, by class"] = {cn: float((oi[mk] > 0).mean()) for cn, mk in cl.items() if mk.sum() and "," not in cn}
-    r["kept inner combination not the first, by class"] = {cn: float((ii[mk] > 0).mean()) for cn, mk in cl.items() if mk.sum() and "," not in cn}
+    r["kept outer combination not the top, by class"] = {cn: float((oi[mk] > 0).mean()) for cn, mk in cl.items() if mk.sum() and not cn.startswith(DCLS + ",")}
+    r["kept inner combination not the first, by class"] = {cn: float((ii[mk] > 0).mean()) for cn, mk in cl.items() if mk.sum() and not cn.startswith(DCLS + ",")}
     return r
 
 
@@ -684,19 +687,19 @@ def cells(a):
     _, d22, _ = load_d22(R0, SIZE, set_)
     dtop = [x for x in dcs if abs(x["td"] - TDF) < 1e-9][0]
     est["today, stored candidates"] = D["ot"] + choose_general(cands, PHI)[1]
-    est["A as reported earlier"] = D["ot"] + choose_general(two + [with_price(dtop, PHI)], PHI)[1]
-    est["B as reported earlier"] = D["ot"] + choose_general(two + [with_price(x, PHI) for x in d22[TDF]], PHI)[1]
-    est["chain 4 (t_d 0.3, P_d 30) as reported earlier"] = D["ot"] + choose_general(cands[:1] + [with_price(dtop, 30.0)], PHI)[1]
+    est[f"inner {DT}: as reported earlier"] = D["ot"] + choose_general(two + [with_price(dtop, PHI)], PHI)[1]
+    est[f"inner {DTS}: as reported earlier"] = D["ot"] + choose_general(two + [with_price(x, PHI) for x in d22[TDF]], PHI)[1]
+    est["inner top, plus the displaced ranker's top (t_d 0.3, P_d 30): as reported earlier"] = D["ot"] + choose_general(cands[:1] + [with_price(dtop, 30.0)], PHI)[1]
     v0 = V["00"]
     c4 = [{"d": v0["p00_d"].astype(np.float64), "chi2": v0["p00_chi2"].astype(np.float64), "nskip": v0["p00_nsk"].astype(np.float64),
            "nc": v0["p00_nc"], "O": v0["p00_O"], "used": v0["p00_used"]},
           {"d": v0["d00_d"].astype(np.float64), "chi2": v0["d00_chi2"].astype(np.float64), "nskip": v0["d00_nsk"].astype(np.float64),
            "nc": v0["d00_nc"], "O": v0["d00_O"], "used": v0["d00_used"], "offset": (30.0 - PHI) * v0["d00_nsk"].astype(np.float64)}]
-    est["chain 4 (t_d 0.3, P_d 30), displaced on the broken-line candidates"] = D["ot"] + choose_general(c4, PHI)[1]
+    est["inner top, plus the displaced ranker's top (t_d 0.3, P_d 30): displaced on the broken-line candidates"] = D["ot"] + choose_general(c4, PHI)[1]
     del c4, v0
     del Dc, cands, two, dcs, d22, dtop
     # secondary: one price per cell (cells with an empty option), tuned on validation only
-    multi = [(r, c) for r in ROWS for c in COLS if r == "3 x 3" or c in ("3 x 3", "A: 2 x 2 + displaced top", "B: 2 x 2 + displaced 2 x 2")]
+    multi = [(r, c) for r in ROWS for c in COLS if r in (TS, TSS) or c in (TS, TSS, DT, DTS)]
     sec_file = os.path.join(EV, f"{P}_secondary_picks.json")
     if set_ == "val":
         for r, c in multi:
@@ -713,7 +716,7 @@ def cells(a):
     res = {}
     for lab, sl in (("TTbar", slice(0, n1)), ("H->tautau", slice(n1, None)), ("combined", slice(None))):
         Ds = {k: v[sl] for k, v in D.items() if isinstance(v, np.ndarray) and len(v) == len(D["ot"])}
-        pairs = [(f"top-only | {c}", f"{r} | {c}") for c in COLS for r in ("2 x 2", "3 x 3", "TRUTH-ONLY")]
+        pairs = [(f"top | {c}", f"{r} | {c}") for c in COLS for r in ("top or second", TS, TSS, TRU)] + [(f"top | {TS}", "top | top")]
         res[lab] = {"widths": evaluate2(Ds, {n: e[sl] for n, e in est.items()}, today, a.nboot, pairs),
                     "extras": {n: cell_extras(Ds, {k: v[sl] for k, v in kk.items()}, oi[sl], ii[sl]) for n, (kk, oi, ii) in kepts.items()}}
     if set_ == "val":
@@ -751,24 +754,28 @@ def cells(a):
 
 
 # ==================================================================================================== report
-CSHORT = {"top-only": "top", "2 x 2": "2 × 2", "3 x 3": "3 × 3", "TRUTH-ONLY": "TRUTH", "A: 2 x 2 + displaced top": "A",
-          "B: 2 x 2 + displaced 2 x 2": "B"}
-NOUT = {"top-only": 1, "2 x 2": 4, "3 x 3": 9, "TRUTH-ONLY": 1}
-INNER_DSP = {"top-only": (80, 352), "2 x 2": (348, 348), "3 x 3": (1110, 1110), "A: 2 x 2 + displaced top": (700, 700),
-             "B: 2 x 2 + displaced 2 x 2": (696, 696)}
-NFIT = {"top-only": 1, "2 x 2": 4, "3 x 3": 9, "A: 2 x 2 + displaced top": 5, "B: 2 x 2 + displaced 2 x 2": 8}
+LBL = {"top": "top (1)", "top or second": "top or second (4)", TS: "top or skip (4)", TSS: "top, second or skip (9)",
+       TRU: "true own clusters", DT: DT + " (5)", DTS: DTS + " (8)"}
+NOUT = {"top": 1, "top or second": 4, TS: 4, TSS: 9, TRU: 1}
+# inner fits and chi2 per outer combination, per pipeline, at the largest pattern [E]: (alone in the pairing, with rivals)
+INNER_DSP = {"top": (80, 352), "top or second": (348, 348), TS: (990, 990), TSS: (1110, 1110), DT: (700, 700), DTS: (696, 696)}
+NFIT = {"top": 1, "top or second": 4, TS: 4, TSS: 9, DT: 5, DTS: 8}
+FITLUT = {"top": 5, "top or second": 8, TS: 8, TSS: 10, DT: 12, DTS: 12}
 
 
 def cost(row, col):
     """[E] per unit (2 pipelines), at the largest pattern (k = 8): every outer combination is its own step-1 fit (20
     DSPs per pipeline), projection update (40), fetch and keep-nearest (60k LUTs per unit), step-2 forests (196k per unit,
-    50 trees x depth 3) and, for A / B, displaced forests (72k); its inner fits share nothing with the other outer
-    combinations' (different step-1 tracks, different candidates). A single candidate in the whole cell needs no chi2."""
+    50 trees x depth 3) and, with the displaced ranker, displaced forests (72k); its inner fits share nothing with the
+    other outer combinations' (different step-1 tracks, different candidates). A lone fit in the pairing needs no chi2.
+    'top or skip' inner: the same four surface patterns as 'top, second or skip' (fits 4 x 10 k, an outer block of chi2
+    per pattern), without the second-choice candidates' own terms: about 990 per pipeline (four fully separate
+    patterns, n^2 + n each: 1,128)."""
     no = NOUT[row]
     single, multi = INNER_DSP[col]
-    inner = single if (no == 1 and col == "top-only") else multi
+    inner = single if (no == 1 and col == "top") else multi
     dsp = 2 * no * (20 + 40 + inner)
-    lut = no * (60 + 196 + (72 if col.startswith(("A", "B")) else 0)) + no * {"top-only": 5, "2 x 2": 8, "3 x 3": 10}.get(col, 12)
+    lut = no * (60 + 196 + (72 if col in (DT, DTS) else 0)) + no * FITLUT[col]
     nc = no * NFIT[col]
     lev = int(np.ceil(np.log2(max(nc, 1))))
     return {"fits": nc, "DSPs": dsp, "LUTs (k)": lut, "final-choice levels": lev, "store copies": no}
@@ -776,30 +783,38 @@ def cost(row, col):
 
 def report(a):
     T = json.load(open(os.path.join(EV, f"{P}_cells_test.json")))
-    Tv = json.load(open(os.path.join(EV, f"{P}_cells_val.json")))
     sp = json.load(open(os.path.join(EV, f"{P}_secondary_picks.json")))
     L = []
-    pm = lambda w, m, k="core": f"{w[m][k]:.1f} ± {w[m][k + '_err']:.1f}"  # noqa: E731
-    pd_ = lambda w, m, k="core", f=1, ref="vs today": (f"{w[m][ref][k]:+.{f}f} ± {w[m][ref][k + '_err']:.{f}f}" if ref in w[m] else "—")  # noqa: E731
+    pm = lambda w, m, k="core": (f"{w[m][k]:.1f} ± {w[m][k + '_err']:.1f}" if np.isfinite(w[m][k]) else "—")  # noqa: E731
+    pd_ = lambda w, m, k="core", f=1, ref="vs today": (f"{w[m][ref][k]:+.{f}f} ± {w[m][ref][k + '_err']:.{f}f}" if ref in w[m] and np.isfinite(w[m][ref][k]) else "—")  # noqa: E731
     W = T["results"]["combined"]["widths"]
-    # headline grids
+    today = " | ".join(TODAY)
     for met, k, f, title in (("prompt z0", "core", 1, "prompt z0 core"), ("prompt z0", "w95", 0, "prompt z0 95 % width"),
-                             ("b/c d0", "core", 1, "b/c-daughter d0 core"), ("displaced d0", "core", 0, "displaced d0 core"),
-                             ("prompt d0", "core", 1, "prompt d0 core"), ("displaced not b/c d0", "core", 0, "displaced, not b/c, d0 core")):
-        L += [f"\n**{title}, combined test: value, and change against today's cell (outer top-only × inner 3 × 3) ± paired error, µm**\n",
-              "| outer \\ inner | " + " | ".join(CSHORT[c] for c in COLS) + " |", "|---|" + "---|" * len(COLS)]
+                             ("b/c d0", "core", 1, "b/c-daughter d0 core"), ("prompt d0", "core", 1, "prompt d0 core"),
+                             ("displaced d0", "core", 0, "displaced d0 core"), ("displaced not b/c d0", "core", 0, "displaced, not b/c, d0 core")):
+        L += [f"\n**{title}, combined test: value, and change against today's pairing (outer top × inner top, second or skip) ± paired error, µm**\n",
+              "| outer option \\ inner option | " + " | ".join(LBL[c] for c in COLS) + " |", "|---|" + "---|" * len(COLS)]
         for r in ROWS:
             cells_ = []
             for c in COLS:
                 w = W[f"{r} | {c}"]
                 v = f"{w[met][k]:.{f}f}"
-                cells_.append(v if (r, c) == TODAY else f"{v} ({pd_(w, met, k, f)})")
-            L.append(f"| {CSHORT[r]} | " + " | ".join(cells_) + " |")
-    # full tables per sample
+                cells_.append(f"**{v}** (today)" if (r, c) == TODAY else f"{v} ({pd_(w, met, k, f)})")
+            L.append(f"| {LBL[r]} | " + " | ".join(cells_) + " |")
+    # what the skip option keeps (outer top)
+    L += ["\n**Outer top × inner top or skip, against today's pairing and against inner top** (combined test; µm; the share kept = (inner top − inner top or skip) / (inner top − inner top, second or skip))\n",
+          "| column | inner top | inner top or skip | inner top, second or skip (today) | top or skip minus today | share of today's gain over inner top kept |", "|---|---|---|---|---|---|"]
+    for met, k, f in (("prompt z0", "core", 1), ("prompt z0", "w95", 0), ("prompt d0", "core", 1), ("b/c d0", "core", 1),
+                      ("displaced d0", "core", 0), ("displaced not b/c d0", "core", 0)):
+        a_, b_, c_ = W["top | top"][met][k], W[f"top | {TS}"][met][k], W[today][met][k]
+        sh = (a_ - b_) / (a_ - c_) if abs(a_ - c_) > 1e-9 else float("nan")
+        L.append(f"| {met} {'95 %' if k == 'w95' else 'core'} | {a_:.{f}f} | {b_:.{f}f} | {c_:.{f}f} | {pd_(W[f'top | {TS}'], met, k, f)} | {100 * sh:.0f} % |")
     for lab in ("TTbar", "H->tautau", "combined"):
         Wl, Xl = T["results"][lab]["widths"], T["results"][lab]["extras"]
-        L += [f"\n**All cells, {lab.replace('H->tautau', 'H→ττ')} test** (core ± error, µm; 1/R in 1e-5 /cm, φ0 in mrad, tan λ in 1e-3; prompt tracks for 1/R, φ0, tan λ)\n",
-              "| cell (outer \\| inner) | b/c d0 | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced not b/c d0 | 1/R | φ0 | tan λ | own kept outer / inner | kept not own outer / inner | χ² tail |",
+        sname = lab.replace("H->tautau", "H→ττ")
+        note = " (the b/c-daughter column is empty: 25 b/c daughters, fewer than the 40 a width needs; prompt d0 has its own column)" if lab == "H->tautau" else ""
+        L += [f"\n**All pairings, {sname} test**{note} (core ± error, µm; 1/R in 1e-5 /cm, φ0 in mrad, tan λ in 1e-3; prompt tracks for 1/R, φ0, tan λ)\n",
+              "| outer option \\| inner option | b/c d0 | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced not b/c d0 | 1/R | φ0 | tan λ | own kept outer / inner | kept not own outer / inner | χ² tail |",
               "|---|---|---|---|---|---|---|---|---|---|---|---|"]
         names = [n for n in Wl if n != "seedlessRefit"]
         for n in ["seedlessRefit"] + names:
@@ -811,38 +826,38 @@ def report(a):
             L.append(f"| {nm} | {pm(w, 'b/c d0')} | {w['prompt z0']['core']:.1f} ± {w['prompt z0']['core_err']:.1f} ({w['prompt z0']['w95']:.0f}) | "
                      f"{w['displaced d0']['core']:.0f} ± {w['displaced d0']['core_err']:.0f} | {pm(w, 'prompt d0')} | {w['displaced not b/c d0']['core']:.0f} ± {w['displaced not b/c d0']['core_err']:.0f} | "
                      f"{pm(w, 'prompt 1/R')} | {pm(w, 'prompt phi0', 'core')} | {pm(w, 'prompt tanL')} | {ex} |")
-        L += [f"\n**Changes against today's cell, {lab.replace('H->tautau', 'H→ττ')} test, paired errors** (b/c d0 / prompt z0 core / prompt z0 95 % / displaced d0 / prompt d0 / 1/R / φ0 / tan λ)\n",
-              "| cell | change |", "|---|---|"]
+        L += [f"\n**Changes against today's pairing, {sname} test, paired errors** (b/c d0 / prompt z0 core / prompt z0 95 % / displaced d0 / prompt d0 / 1/R / φ0 / tan λ)\n",
+              "| outer option \\| inner option | change |", "|---|---|"]
         for n in names:
             w = Wl[n]
             if "vs today" not in w["prompt z0"]:
                 continue
             L.append(f"| {n.replace(' | ', ' \\| ')} | {pd_(w, 'b/c d0')} / {pd_(w, 'prompt z0')} / {pd_(w, 'prompt z0', 'w95', 0)} / {pd_(w, 'displaced d0', 'core', 0)} / "
                      f"{pd_(w, 'prompt d0')} / {pd_(w, 'prompt 1/R')} / {pd_(w, 'prompt phi0', 'core', 2)} / {pd_(w, 'prompt tanL', 'core', 2)} |")
-    # the loss from the outer top choice
-    L += ["\n**The loss from the outer top choice, combined test** (outer top-only minus the other row, same inner column; ± paired error; positive = the top choice is worse), µm\n",
-          "| inner column | against | prompt z0 core | prompt z0 95 % | prompt d0 | b/c d0 | displaced d0 | displaced not b/c d0 |", "|---|---|---|---|---|---|---|---|"]
+    L += ["\n**The loss from the outer top choice, combined test** (outer top minus the other outer option, same inner option; ± paired error; positive = outer top is worse), µm\n",
+          "| inner option | outer option compared | prompt z0 core | prompt z0 95 % | prompt d0 | b/c d0 | displaced d0 | displaced not b/c d0 |", "|---|---|---|---|---|---|---|---|"]
     for c in COLS:
-        w = W[f"top-only | {c}"]
-        for r in ("TRUTH-ONLY", "2 x 2", "3 x 3"):
+        w = W[f"top | {c}"]
+        for r in (TRU, "top or second", TS, TSS):
             ref = f"vs {r} | {c}"
-            L.append(f"| {CSHORT[c]} | outer {CSHORT[r]} | {pd_(w, 'prompt z0', 'core', 1, ref)} | {pd_(w, 'prompt z0', 'w95', 0, ref)} | {pd_(w, 'prompt d0', 'core', 1, ref)} | "
+            L.append(f"| {LBL[c]} | {LBL[r]} | {pd_(w, 'prompt z0', 'core', 1, ref)} | {pd_(w, 'prompt z0', 'w95', 0, ref)} | {pd_(w, 'prompt d0', 'core', 1, ref)} | "
                      f"{pd_(w, 'b/c d0', 'core', 1, ref)} | {pd_(w, 'displaced d0', 'core', 0, ref)} | {pd_(w, 'displaced not b/c d0', 'core', 0, ref)} |")
-    # what would change the recommendation (combined test; declared rule)
-    L += ["\n**The declared rule** (combined test): better than today's on one of b/c d0, prompt z0 core, prompt z0 95 %, displaced d0, prompt d0 by more than 2 paired errors, and not worse by more than 2 on any of them (ceiling rows and columns excluded)\n",
-          "| cell | better beyond 2 errors | worse beyond 2 errors | changes the recommendation |", "|---|---|---|---|"]
+    L += ["\n**The declared rule** (combined test): better than today's pairing on one of b/c d0, prompt z0 core, prompt z0 95 %, displaced d0, prompt d0 by more than 2 paired errors, and not worse by more than 2 on any of them (true-own-cluster ceilings excluded)\n",
+          "| outer option \\| inner option | better beyond 2 errors | worse beyond 2 errors | changes the recommendation |", "|---|---|---|---|"]
     keys = (("b/c d0", "core"), ("prompt z0", "core"), ("prompt z0", "w95"), ("displaced d0", "core"), ("prompt d0", "core"))
+    nt = 0
     for r in ROWS:
         for c in COLS:
-            if r == "TRUTH-ONLY" or c == "TRUTH-ONLY" or (r, c) == TODAY:
+            if r == TRU or c == TRU or (r, c) == TODAY:
                 continue
+            nt += 1
             w = W[f"{r} | {c}"]
-            better = [f"{m} {k}" for m, k in keys if w[m]["vs today"][k] < -2 * w[m]["vs today"][k + "_err"]]
-            worse = [f"{m} {k}" for m, k in keys if w[m]["vs today"][k] > 2 * w[m]["vs today"][k + "_err"]]
+            better = [f"{m} {'95 %' if k == 'w95' else 'core'}" for m, k in keys if w[m]["vs today"][k] < -2 * w[m]["vs today"][k + "_err"]]
+            worse = [f"{m} {'95 %' if k == 'w95' else 'core'}" for m, k in keys if w[m]["vs today"][k] > 2 * w[m]["vs today"][k + "_err"]]
             L.append(f"| {r} \\| {c} | {', '.join(better) or '—'} | {', '.join(worse) or '—'} | {'**yes**' if better and not worse else 'no'} |")
-    # secondary
-    L += ["\n**Secondary (declared): one price per cell tuned on validation** (grid 30 / 50 / 100 / 200; admissible within +0.1 µm and 1.05 × of the cell at 100)\n",
-          "| cell | picked price (admissible) | test: change against the same cell at 100: b/c d0 / prompt z0 / 95 % / displaced d0 |", "|---|---|---|"]
+    L.append(f"\n({nt} pairings × 5 columns = {5 * nt} tests.)")
+    L += ["\n**Secondary (declared): one price per pairing tuned on validation** (grid 30 / 50 / 100 / 200; admissible within +0.1 µm and 1.05 × of the same pairing at 100)\n",
+          "| outer option \\| inner option | picked price (admissible) | test: change against the same pairing at 100: b/c d0 / prompt z0 / 95 % / displaced d0 |", "|---|---|---|"]
     for base, v in sp.items():
         nm = f"{base} | price {v['price']:g} (secondary)"
         if nm in W:
@@ -852,18 +867,18 @@ def report(a):
                      f"{w['prompt z0']['w95'] - w0['prompt z0']['w95']:+.0f} / {w['displaced d0']['core'] - w0['displaced d0']['core']:+.0f} |")
         else:
             L.append(f"| {base.replace(' | ', ' \\| ')} | 100 ({', '.join(f'{x:g}' for x in v['admissible'])}) | (the primary) |")
-    # costs
     L += ["\n**Cost per unit (2 pipelines) [E]** (largest pattern k = 8; every outer combination its own step-1 fit, projection, fetch, step-2 forests and inner fits)\n",
-          "| cell (outer \\| inner) | fits per track | DSPs (step-1 + projection + final fits and χ²) | LUTs (fetch + forests + fit logic) | final-choice levels | cluster-store read copies |",
+          "| outer option \\| inner option | fits per track | DSPs (step-1 + projection + final fits and χ²) | LUTs (fetch + forests + fit logic) | final-choice levels | cluster-store read copies |",
           "|---|---|---|---|---|---|"]
-    for r in ("top-only", "2 x 2", "3 x 3"):
+    for r in ("top", "top or second", TS, TSS):
         for c in COLS:
-            if c == "TRUTH-ONLY":
+            if c == TRU:
                 continue
             q = cost(r, c)
             L.append(f"| {r} \\| {c} | {q['fits']} | {q['DSPs']:,} | {q['LUTs (k)']:,}k | {q['final-choice levels']} | {q['store copies']} |")
-    L.append(f"\nReferences on the same tracks: {json.dumps({n: (round(W[n]['b/c d0']['core'], 1), round(W[n]['prompt z0']['core'], 1), round(W[n]['prompt z0']['w95']), round(W[n]['displaced d0']['core'])) for n in ('today, stored candidates', 'A as reported earlier', 'B as reported earlier')})}")
-    L.append(f"\nVariant checks: {json.dumps(T['variant info'].get('00', {}))}")
+    refs = [n for n in W if "as reported earlier" in n or "broken-line candidates" in n or n == "today, stored candidates"]
+    L.append("\nReferences on the same tracks (b/c d0 / prompt z0 / 95 % / displaced d0): " + "; ".join(
+        f"{n}: {W[n]['b/c d0']['core']:.1f} / {W[n]['prompt z0']['core']:.1f} / {W[n]['prompt z0']['w95']:.0f} / {W[n]['displaced d0']['core']:.0f}" for n in refs))
     txt = "\n".join(L) + "\n"
     open(os.path.join(EV, f"{P}_report.md"), "w").write(txt)
     print(txt)

@@ -1,7 +1,9 @@
 # Plan: a second inner-surface ranker trained on displaced tracks (pre-declared)
 
+> Plain names since 2026-11-25 (see the naming key at the top of `doc-archive/br-gbl/TRAINING_STUDY.md`); the frozen copy on WDMac keeps the wording as declared.
+
 Written 2026-11-24, 22:16-22:22 CST (clock read with `date`), **before any displaced ranker was trained, before any
-validation width of the new chains was computed and before any test number of this study.** What had been looked at
+validation width of the new inner options was computed and before any test number of this study.** What had been looked at
 when this was written: the class composition of the TRAINING files only (`eval/dr_look_rkmx_out_d3_n50c_g.json`,
 table below), and the price study's results (TRAINING_STUDY.md, "A leave-out price that depends on how displaced the
 track looks"), whose test quote on TTbar 9, 10 and H→ττ 5 showed the b/c-daughter effect that motivates the class
@@ -59,9 +61,9 @@ Training files, prompt chain 50 trees × depth 3 (`eval/dr_look_rkmx_out_d3_n50c
 - **Inner surfaces (IL1, IL2, ID1, ID2):** the displaced ranker's top-scoring candidate if its displaced score is
   ≥ t_d, else **empty**. This is its own score threshold, the same t_d on all four inner surfaces.
 - **Outer surfaces:** as the top choice (step-1 choices above 0.1), identical for every candidate.
-- **Fit:** the same broken-line ladder-bit tables and fit as the nine combinations (its own surface pattern).
+- **Fit:** the same broken-line ladder-bit tables and fit as the nine combinations of inner top, second or skip (its own surface pattern).
 - **Surfaces left empty** (for the price) = inner surfaces on which the prompt top choice (threshold 0.1) has a
-  cluster and the displaced candidate has none. This is the 3 × 3's definition (an empty option is counted where the
+  cluster and the displaced candidate has none. This is inner top, second or skip's definition (an empty option is counted where the
   top choice offers a cluster). A cluster the displaced candidate adds where the prompt top choice has none costs no
   price; its χ² terms count.
 - **Choice rule, unchanged:** lowest χ² + price × (surfaces left empty), applied to all candidates; ties go to the
@@ -69,11 +71,11 @@ Training files, prompt chain 50 trees × depth 3 (`eval/dr_look_rkmx_out_d3_n50c
 - **Its own price (declared):** the displaced candidate's empty surfaces are priced at P_d, the nine others keep
   100. P_d = 100 is in the grid, so "no own price" is one of the tuned points. No other offset or bias.
 
-## The four chains (same tracks)
+## The four inner options (outer top; same tracks)
 
 1. **top choice** (threshold 0.1 everywhere);
-2. **inner 3 × 3** at price 100 (today's recommended form);
-3. **3 × 3 + 1:** the nine combinations plus the displaced candidate;
+2. **inner top, second or skip** at price 100 (today's recommended form);
+3. **inner top, second or skip, plus the displaced ranker's top (10):** the nine combinations of inner top, second or skip plus the displaced candidate;
 4. **top + displaced top:** the top choice and the displaced candidate, two fits.
 
 ## Sizes, seeds, trials
@@ -94,8 +96,8 @@ Training files, prompt chain 50 trees × depth 3 (`eval/dr_look_rkmx_out_d3_n50c
 
 - **Grid:** t_d ∈ {0.1, 0.2, 0.3, 0.5, 0.7}; P_d ∈ {0, 4, 9.21, 16, 30, 50, 100} (35 points per chain).
 - On the **combined validation set**, 200 event-bootstrap draws:
-  - **chain 3:** admissible = prompt z0 core and b/c-daughter d0 core each at most **+0.3 µm** above chain 2;
-  - **chain 4:** admissible = prompt z0 core and b/c-daughter d0 core each at most **+0.3 µm** above chain 1;
+  - **inner top, second or skip, plus the displaced ranker's top:** admissible = prompt z0 core and b/c-daughter d0 core each at most **+0.3 µm** above inner top, second or skip;
+  - **inner top, plus the displaced ranker's top:** admissible = prompt z0 core and b/c-daughter d0 core each at most **+0.3 µm** above inner top;
   - **pick** = the admissible point with the smallest displaced d0 core; ties to the larger P_d, then the larger t_d.
 - (A fixed µm bound, not "+1 paired error": the price study showed that the paired error shrinks with the number of
   tracks touched, which made its rule admit only points with no effect at all.)
@@ -110,30 +112,30 @@ Training files, prompt chain 50 trees × depth 3 (`eval/dr_look_rkmx_out_d3_n50c
 
 **Protected columns: b/c-daughter d0 and prompt z0.**
 
-- **(A) Chain 3 as an add-on to chain 2** — met if all hold:
-  1. TTbar: b/c-daughter d0 core at most +2 paired errors and at most **+0.5 µm** above chain 2;
-  2. TTbar: prompt z0 core at most +2 paired errors and at most **+0.5 µm** above chain 2;
-  3. H→ττ: prompt z0 core at most +2 paired errors above chain 2;
-  4. combined (TTbar + H→ττ): displaced d0 core below chain 2 by more than 2 paired errors.
-- **(B) Chain 4 as an upgrade of chain 1** — the same four conditions against chain 1.
-- **(C) Chain 4 as a replacement of chain 2 (the physicist's question: drop the 3 × 3 back to two fits)** — met if
+- **The add-on criterion: inner top, second or skip, plus the displaced ranker's top as an add-on to inner top, second or skip** — met if all hold:
+  1. TTbar: b/c-daughter d0 core at most +2 paired errors and at most **+0.5 µm** above inner top, second or skip;
+  2. TTbar: prompt z0 core at most +2 paired errors and at most **+0.5 µm** above inner top, second or skip;
+  3. H→ττ: prompt z0 core at most +2 paired errors above inner top, second or skip;
+  4. combined (TTbar + H→ττ): displaced d0 core below inner top, second or skip by more than 2 paired errors.
+- **The upgrade criterion: inner top, plus the displaced ranker's top as an upgrade of inner top** — the same four conditions against inner top.
+- **The replacement criterion: inner top, plus the displaced ranker's top as a replacement of inner top, second or skip (the physicist's question: drop inner top, second or skip back to two fits)** — met if
   all hold:
-  1. TTbar: b/c-daughter d0 core at most **+1.0 µm** above chain 2;
-  2. TTbar: prompt z0 core at most **+1.0 µm** above chain 2;
-  3. H→ττ: prompt z0 core at most **+1.0 µm** above chain 2;
-  4. TTbar: prompt z0 95 % width at most **1.10 ×** chain 2's;
-  5. combined: displaced d0 core not worse than chain 2 by more than 2 paired errors.
-  (The allowed loss of 1.0 µm is a tolerance, declared because dropping the 3 × 3 saves DSPs; chain 1 today is
-  1.8-2.6 µm worse than chain 2 in prompt z0.)
-- **Headline:** the 50 trees × depth 3 pairing (recommended selection), both displaced sizes. "Drop the 3 × 3" is
-  supported if (C) is met there for at least one displaced size; "3 × 3 + 1" is supported if (A) is met there. The
+  1. TTbar: b/c-daughter d0 core at most **+1.0 µm** above inner top, second or skip;
+  2. TTbar: prompt z0 core at most **+1.0 µm** above inner top, second or skip;
+  3. H→ττ: prompt z0 core at most **+1.0 µm** above inner top, second or skip;
+  4. TTbar: prompt z0 95 % width at most **1.10 ×** inner top, second or skip's;
+  5. combined: displaced d0 core not worse than inner top, second or skip by more than 2 paired errors.
+  (The allowed loss of 1.0 µm is a tolerance, declared because dropping inner top, second or skip saves DSPs; inner top today is
+  1.8-2.6 µm worse than inner top, second or skip in prompt z0.)
+- **Headline:** the 50 trees × depth 3 pairing (recommended selection), both displaced sizes. "Drop inner top, second or skip" is
+  supported if the replacement criterion is met there for at least one displaced size; "inner top, second or skip, plus the displaced ranker's top (10)" is supported if the add-on criterion is met there. The
   50 trees × depth 4 pairing is judged the same way and reported beside it.
 - Multiplicity, stated: up to 12 verdict lines; a single "met" at 2 paired errors among them is weaker evidence than
   the same result for both sizes.
 
 ## Reported columns
 
-Per sample (TTbar test, H→ττ test, combined), all four chains on the same tracks, paired errors against chain 2:
+Per sample (TTbar test, H→ττ test, combined), all four inner options on the same tracks, paired errors against inner top, second or skip:
 b/c-daughter d0 (prompt d0 in its place for H→ττ, 25 b/c daughters), prompt z0 core and 95 % width, displaced d0,
 prompt d0; own cluster kept on IL1, wrong IL1 offers left out, own IL1 top choices dropped (and, extra, replaced by
 another cluster); how often the displaced candidate wins, per class (prompt, b/c daughters, displaced, displaced not
@@ -155,7 +157,7 @@ training class (displaced, not b/c).
 
 - **Material** (a ruling before anything ships): any test file in a choice; truth or a track-MVA output as an input;
   a change of the training class, the candidate definition, the grids, the admissibility, the pick rule or a success
-  criterion after a validation width of the new chains or a test number is seen; deploying an average of trials
+  criterion after a validation width of the new inner options or a test number is seen; deploying an average of trials
   instead of the declared single best; any change to the reference chains (prompt rankers, slots, threshold 0.1,
   price 100, tables).
 - **Minor** (ship documented, no extra review round): the trial-discard details; the grid-edge extension above; the

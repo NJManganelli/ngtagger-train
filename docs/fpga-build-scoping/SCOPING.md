@@ -1,5 +1,7 @@
 # Building and testing the SmartPixels L1 models on FPGA toolchains: scoping plan
 
+> Sets of cluster combinations carry plain names since 2026-11-25; see the naming key at the top of `doc-archive/br-gbl/TRAINING_STUDY.md`.
+
 2026-11-24. The resource and budget numbers (sections 0, 5 and 6) were revised at 18:44 CST by the direct-regression
 study. The build plan (the header, section 0 items 1 and 4, sections 1-4 and 7-9) was rewritten between 18:45 and 19:01 CST for
 the **emulation-only path**, by the physicist's ruling of 2026-11-24: no Vitis or Vivado build tools for now; only
@@ -39,7 +41,7 @@ or 100 trees of depth 4 per window ("100 trees × depth 3", "100 trees × depth 
    | block | tool | status |
    |---|---|---|
    | ranker trees and the clean-track trees | **conifer 1.9 xilinxhls backend:** the forest built by hand from the booster JSON, thresholds pre-rounded up to the input grid, the generated HLS C++ compiled with clang++ against the open ap headers | clean-track trees **done, 0 LSB** (section 4.4); rankers next |
-   | broken-line fit and the choice | **hand-written HLS C++** (ap_int / ap_fixed codes, constant shifts, II = 1 pragmas). The coefficients are table data, so hls4ml and da4ml do not apply. | top choice **done, 0 LSB** (section 4.5); χ² and the inner 3 × 3 next |
+   | broken-line fit and the choice | **hand-written HLS C++** (ap_int / ap_fixed codes, constant shifts, II = 1 pragmas). The coefficients are table data, so hls4ml and da4ml do not apply. | top choice **done, 0 LSB** (section 4.5); χ² and the inner top, second or skip next |
    | six-output network | **hls4ml** (Vitis backend, Latency strategy) from a plain Keras rebuild of `export_qat8.json` with every type set by hand. It keeps the trained half-to-even rounding (`AP_RND_CONV`) and puts the products on DSPs, as the recommended chain does. **da4ml** is the cross-check and the LUT-only alternative; it is bit-exact only with half-up rounding. | not started (the rounding question, section 8) |
    | encoders, start-radius read-out, projection, slot filling, store, interleave, output | hand-written HLS C++ with integer Python models | not started |
 
@@ -59,7 +61,7 @@ or 100 trees of depth 4 per window ("100 trees × depth 3", "100 trees × depth 
        112 Gb/s: **27-32 of 120**;
      - VU13P: everything at 25 Gb/s (no PAM4): clusters 39 / 52, outputs 6 + 6 + 6: **61 / 74 of 128**.
    - **Per unit** [D: TS]: lean (20 trees of depth 3 ranker, top-choice fit) 514-656k LUTs; recommended
-     (50 trees × depth 3, inner 3 × 3) 745-887k; best resolution (50 trees of depth 4, inner 3 × 3) 1.09-1.23M.
+     (50 trees × depth 3, inner top, second or skip) 745-887k; best resolution (50 trees of depth 4, inner top, second or skip) 1.09-1.23M.
    - **Units per board (boards in the system):**
 
      | selection | VP1802 | VU13P |
@@ -218,7 +220,7 @@ Per track, after the clusters are stored, in processing order (TS stage numbers 
 | window fetch, differences, keep the nearest 8 / 4 (slot filling) (5, 8) | hand HLS C++: a fixed sorting network with one pinned tie rule | the study's nearest-K selection (numpy `argsort`; its tie rule must be pinned and shared) | not started |
 | ranking rounds 1 and 2, then top-1 / top-2 per surface and the score threshold (6, 9) | **conifer xilinxhls C++** (one forest per surface; the slot copies are the same logic) + hand HLS C++ for the top-2 and threshold | xgboost on the quantised inputs | method verified on the clean-track trees |
 | first-stage broken-line fit (7) and step-2 projection update (8) | hand HLS C++ (table lookup, multiply-accumulate) | the study's fit; an integer model to write | started: section 3.2 |
-| final broken-line fit, top choice or inner 3 × 3 with χ² plus penalty (10) | hand HLS C++ | the study's fit and choice; an integer model | **top choice done, 0 LSB (section 4.5)**; χ², the inner 3 × 3 and the pointer ROM not started |
+| final broken-line fit, top choice or inner top, second or skip with χ² plus penalty (10) | hand HLS C++ | the study's fit and choice; an integer model | **top choice done, 0 LSB (section 4.5)**; χ², the inner top, second or skip and the pointer ROM not started |
 | fixed-slot interleave of two track streams at 360 MHz (only with the 360 MHz option) | hand HLS C++, clock-level model | TS's fixed assignment (8 links into 9 slots per 3 clocks) | not started |
 | track MVAs: input encoders, six-output network, start-radius read-out (11b) | encoders and read-out in hand HLS C++; **network in hls4ml** (section 3.3) | `encoders.py`, `qmodel.py` (integer form to write) | not started |
 | track MVAs: clean-track trees (11a) | **conifer xilinxhls C++** | xgboost on the quantised inputs | **done, 0 LSB (section 4.4)** |
@@ -269,7 +271,7 @@ Per track, after the clusters are stored, in processing order (TS stage numbers 
   one of 7,139 coefficient sets [D].
 - **Per set:** the fit coefficients (5 × up to 16) and the χ² matrix. η < 0 is mirrored by sign flips.
 - **The fit** = coefficients · residuals; **χ²** = rᵀ P r.
-- **Inner 3 × 3:** 9 combinations of top, second or empty on the two innermost surfaces. The kept one has the lowest
+- **Inner top, second or skip:** 9 combinations of top, second or empty on the two innermost surfaces. The kept one has the lowest
   χ² + 100 × (empty surfaces).
 - **The one-shot form equals the sequential update** to 3 × 10⁻⁷ µm [D], so the one-shot form is built.
 
@@ -612,8 +614,8 @@ HE's routability rule of thumb):
 | ranker two-step 50 trees × depth 4, high-cost / low-cost | 710k / 185k | 0 | 41 % / 11 % | 21 % / 6 % |
 | ranker one-stage 236 slots 20 trees × depth 3 | 779k | 0 | 45 % | 23 % |
 | ranker one-stage 50 trees × depth 4 / 200 trees × depth 4 / 200 trees × depth 6 | 3.66M / 14M / 37M | 0 | ✗ (212 % / 820 % / 2,170 %) | ✗ (109 % / 417 % / 1,100 %) |
-| GBL top choice / inner 2 × 2 / inner 3 × 3, at k = 8, per unit | small | 280 / 816 / 2,340 | 2 % / 7 % / 19 % of the DSPs | 2 % / 6 % / 16 % of the DSPs |
-| GBL coefficient memory, 7,139 sets | — | — | ≤ 28 Mb of 455 Mb | ≤ 28 Mb; **ports**: about 54 UltraRAM wide per read, × 4 for 3 × 3 [E] |
+| GBL top choice / inner top or second / inner top, second or skip, at k = 8, per unit | small | 280 / 816 / 2,340 | 2 % / 7 % / 19 % of the DSPs | 2 % / 6 % / 16 % of the DSPs |
+| GBL coefficient memory, 7,139 sets | — | — | ≤ 28 Mb of 455 Mb | ≤ 28 Mb; **ports**: about 54 UltraRAM wide per read, × 4 for inner top, second or skip [E] |
 | track MVA trees as in SN (one window + start once) | 50-80k | 0 | 3-5 % | 1.5-2.5 % |
 | track MVA trees, both windows + start × 12 thresholds [E, section 3.4] | about 415k | 0 | 24 % | 12 % |
 | DNN 1.5k / 3k / 6k / 12k on DSPs, not packed (2 pipelines, one track per clock each) | 66k / 124k / 227k / 458k (8 b) | 2,633 / 5,239 / 9,990 / 20,659 | 21 % / 43 % / 81 % / **168 % ✗** of the DSPs | 18 % / 37 % / 70 % / **144 % ✗** of the DSPs |
@@ -622,8 +624,8 @@ HE's routability rule of thumb):
 
 **Reading.**
 - **A unit fits either device;** the VU13P holds 1-2 units, the VP1802 2-4 (6.1).
-- **DSPs** are the tighter resource for the inner 3 × 3 fit with a large DSP network. A DSP DNN at 6k plus GBL
-  3 × 3 is about 100 % of the VU13P's DSPs and 86 % of the VP1802's for one unit, so that combination still wants
+- **DSPs** are the tighter resource for the inner top, second or skip fit with a large DSP network. A DSP DNN at 6k plus GBL
+  inner top, second or skip is about 100 % of the VU13P's DSPs and 86 % of the VP1802's for one unit, so that combination still wants
   II = 2 sharing (Q8) or a DA DNN.
 - **DSP packing** of the 8-bit network: two INT8 products per DSP48E2 (about ÷ 1.75 in practice) on the VU13P; the
   DSP58's INT8 dot-product mode (TS applies ÷ 2.5-3) on the VP1802. S1b measures both.
@@ -666,8 +668,8 @@ earlier versions are kept there as recorded studies):
   | selection | LUTs | DSPs, VP1802 / VU13P | block RAM | UltraRAM, VP1802 / VU13P |
   |---|---|---|---|---|
   | lean: 20 trees × depth 3 ranker, top choice, table preprocessing, packed network, clean trees | 514-656k | 1,301-1,673 / 1,916-2,116 | 168-843 | 116-138 / 110-130 |
-  | recommended: 50 trees × depth 3, inner 3 × 3 | 745-887k | 3,361-3,733 / 3,976-4,176 | 168-843 | 186-208 / 180-200 |
-  | best resolution: 50 trees × depth 4, inner 3 × 3, arithmetic preprocessing, network not packed | 1.09-1.23M | 5,596-6,350 on both | 130-157 | 186-208 / 180-200 |
+  | recommended: 50 trees × depth 3, inner top, second or skip | 745-887k | 3,361-3,733 / 3,976-4,176 | 168-843 | 186-208 / 180-200 |
+  | best resolution: 50 trees × depth 4, inner top, second or skip, arithmetic preprocessing, network not packed | 1.09-1.23M | 5,596-6,350 on both | 130-157 | 186-208 / 180-200 |
 
 - **Units per board** (LUTs to 70 %; 162 units in the system):
 
@@ -700,7 +702,7 @@ only binding resource: one translation unit per forest at `-O0`.
 |---|---|---|---|
 | 1. clean-track trees | conifer export of output 0 of both windows' boosters, formats chosen on validation, HLS C++ testbench, 0-LSB check and the agreement with the float model on the test tracks | 0.5 | **done** (section 4.4) |
 | 2. broken-line fit, top choice | export of the coefficient sets with their keys; integer reference; HLS C++ (lookup, multiply-accumulate, χ²); width scan against the float fit in µm and LSB | 2-3 | **the fit done, 0 LSB** (section 4.5); still to do: the key-to-set pointer ROM, the χ², a residual-width scan (about 1-1.5 days) |
-| 3. inner 3 × 3 and the choice | the nine combinations with shared terms, χ² + 100 × empty, argmin with pinned ties; agreement of the choice | 2 | not started |
+| 3. inner top, second or skip and the choice | its nine combinations with shared terms, χ² + 100 × empty, argmin with pinned ties; agreement of the choice | 2 | not started |
 | 4. rankers | 8 forests (round 1 outer, round 2 inner) via the route of 3.1; input widths against own-cluster rates and µm; top-1 / top-2 and score threshold in hand HLS C++ | 2-3 | not started |
 | 5. six-output network | integer reference of `qmodel`; the Keras rebuild with explicit types; hls4ml `compile()` C++; 0 LSB on 25 outputs; then the encoders and the start-radius read-out in hand HLS C++ with integer models | 4-6 | not started (decision on rounding first: question 2) |
 | 6. projection, window fetch, slot filling, step-2 update | integer projection model; the nearest-8 / 4 selection as a fixed sorting network with the pinned tie rule; identical slot contents against the Python chain | 4-6 | not started |

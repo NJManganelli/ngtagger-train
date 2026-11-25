@@ -1,6 +1,8 @@
 # Part B tables (two-step form, coordinator's form). Measured on the test files (TTbar 9, 10) unless marked.
 
-Fixed settings, not retuned in Part B: score threshold 0.1, leave-out price 100 (both were tuned in Part C after test-file numbers had been seen; every N = 1 / N = 8 line depends on the threshold, every leave-out line on both).
+> Plain names since 2026-11-25 ("top on every surface" was "N = 1", and so on); see the naming key at the top of `doc-archive/br-gbl/TRAINING_STUDY.md`.
+
+Fixed settings, not retuned in Part B: score threshold 0.1, leave-out price 100 (both were tuned in Part C after test-file numbers had been seen; every top on every surface / top or second on the 3 closest-scored surfaces (8) line depends on the threshold, every leave-out line on both).
 
 ## Step 1 (ranker + fit on IL3, IL4, ID3, ID4): core widths of prompt tracks
 
@@ -49,54 +51,54 @@ Step-1 class = number of outer surfaces with a cluster used in step 1. Class 0 t
 | ranker (both steps) | step-2 slots IL1 / IL2 / ID1 / ID2 | estimator | b/c-daughter d0 | displaced d0 | prompt z0 | prompt d0 | own cluster kept on IL1 | against Part C: b/c d0 | prompt z0 |
 |---|---|---|---|---|---|---|---|---|---|
 | depth 3 × 20 trees | 128 / 32 / 32 / 32 | seedlessRefit | 20 ± 1 (673) | 365 ± 49 (8481) | 89 ± 1 (1502) | 36 ± 0 (449) | nan | – | – |
-| depth 3 × 20 trees | 128 / 32 / 32 / 32 | Part C (one stage), N = 1 | 57 ± 9 (1334) | 1128 ± 70 (9591) | 165 ± 3 (8999) | 59 ± 1 (1355) | 0.833 | – | – |
-| depth 3 × 20 trees | 128 / 32 / 32 / 32 | Part C (one stage), N = 8 | 37 ± 4 (1162) | 1091 ± 74 (9403) | 126 ± 2 (6580) | 49 ± 1 (1061) | 0.873 | – | – |
-| depth 3 × 20 trees | 128 / 32 / 32 / 32 | Part C (one stage), 9 combinations with leave-out | 32 ± 3 (848) | 699 ± 47 (8499) | 124 ± 2 (5426) | 49 ± 1 (1067) | 0.867 | – | – |
-| depth 3 × 20 trees | 128 / 32 / 32 / 32 | two-step, N = 1 | 29 ± 2 (959) | 803 ± 65 (9463) | 113 ± 2 (3836) | 45 ± 0 (929) | 0.908 | -28.6 (± 8.2) | -52.1 (± 2.5) |
-| depth 3 × 20 trees | 128 / 32 / 32 / 32 | two-step, N = 8 | 27 ± 2 (780) | 799 ± 62 (9269) | 106 ± 2 (3060) | 43 ± 0 (768) | 0.917 | -10.7 (± 3.1) | -19.2 (± 1.1) |
-| depth 3 × 20 trees | 128 / 32 / 32 / 32 | two-step, 9 combinations with leave-out | 27 ± 2 (583) | 627 ± 46 (8640) | 108 ± 1 (3014) | 43 ± 0 (759) | 0.914 | -5.2 (± 1.9) | -16.3 (± 1.1) |
+| depth 3 × 20 trees | 128 / 32 / 32 / 32 | Part C (one stage), top on every surface | 57 ± 9 (1334) | 1128 ± 70 (9591) | 165 ± 3 (8999) | 59 ± 1 (1355) | 0.833 | – | – |
+| depth 3 × 20 trees | 128 / 32 / 32 / 32 | Part C (one stage), top or second on the 3 closest-scored surfaces (8) | 37 ± 4 (1162) | 1091 ± 74 (9403) | 126 ± 2 (6580) | 49 ± 1 (1061) | 0.873 | – | – |
+| depth 3 × 20 trees | 128 / 32 / 32 / 32 | Part C (one stage), top, second or skip on the two least certain surfaces (9) | 32 ± 3 (848) | 699 ± 47 (8499) | 124 ± 2 (5426) | 49 ± 1 (1067) | 0.867 | – | – |
+| depth 3 × 20 trees | 128 / 32 / 32 / 32 | two-step, top on every surface | 29 ± 2 (959) | 803 ± 65 (9463) | 113 ± 2 (3836) | 45 ± 0 (929) | 0.908 | -28.6 (± 8.2) | -52.1 (± 2.5) |
+| depth 3 × 20 trees | 128 / 32 / 32 / 32 | two-step, top or second on the 3 closest-scored surfaces (8) | 27 ± 2 (780) | 799 ± 62 (9269) | 106 ± 2 (3060) | 43 ± 0 (768) | 0.917 | -10.7 (± 3.1) | -19.2 (± 1.1) |
+| depth 3 × 20 trees | 128 / 32 / 32 / 32 | two-step, top, second or skip on the two least certain surfaces (9) | 27 ± 2 (583) | 627 ± 46 (8640) | 108 ± 1 (3014) | 43 ± 0 (759) | 0.914 | -5.2 (± 1.9) | -16.3 (± 1.1) |
 | depth 3 × 20 trees | 8 / 4 / 8 / 4 | seedlessRefit | 20 ± 1 (673) | 365 ± 49 (8481) | 89 ± 1 (1502) | 36 ± 0 (449) | nan | – | – |
-| depth 3 × 20 trees | 8 / 4 / 8 / 4 | Part C (one stage), N = 1 | 57 ± 9 (1334) | 1128 ± 70 (9591) | 165 ± 3 (8999) | 59 ± 1 (1355) | 0.833 | – | – |
-| depth 3 × 20 trees | 8 / 4 / 8 / 4 | Part C (one stage), N = 8 | 37 ± 4 (1162) | 1091 ± 74 (9403) | 126 ± 2 (6580) | 49 ± 1 (1061) | 0.873 | – | – |
-| depth 3 × 20 trees | 8 / 4 / 8 / 4 | Part C (one stage), 9 combinations with leave-out | 32 ± 3 (848) | 699 ± 47 (8499) | 124 ± 2 (5426) | 49 ± 1 (1067) | 0.867 | – | – |
-| depth 3 × 20 trees | 8 / 4 / 8 / 4 | two-step, N = 1 | 28 ± 2 (815) | 743 ± 55 (9569) | 109 ± 2 (3318) | 44 ± 0 (765) | 0.924 | -29.6 (± 8.4) | -56.1 (± 2.6) |
-| depth 3 × 20 trees | 8 / 4 / 8 / 4 | two-step, N = 8 | 26 ± 1 (667) | 725 ± 50 (9254) | 104 ± 2 (2565) | 42 ± 0 (645) | 0.929 | -11.3 (± 3.1) | -21.7 (± 1.2) |
-| depth 3 × 20 trees | 8 / 4 / 8 / 4 | two-step, 9 combinations with leave-out | 26 ± 2 (566) | 600 ± 40 (8572) | 105 ± 2 (2823) | 43 ± 0 (697) | 0.927 | -5.6 (± 1.9) | -18.6 (± 1.1) |
+| depth 3 × 20 trees | 8 / 4 / 8 / 4 | Part C (one stage), top on every surface | 57 ± 9 (1334) | 1128 ± 70 (9591) | 165 ± 3 (8999) | 59 ± 1 (1355) | 0.833 | – | – |
+| depth 3 × 20 trees | 8 / 4 / 8 / 4 | Part C (one stage), top or second on the 3 closest-scored surfaces (8) | 37 ± 4 (1162) | 1091 ± 74 (9403) | 126 ± 2 (6580) | 49 ± 1 (1061) | 0.873 | – | – |
+| depth 3 × 20 trees | 8 / 4 / 8 / 4 | Part C (one stage), top, second or skip on the two least certain surfaces (9) | 32 ± 3 (848) | 699 ± 47 (8499) | 124 ± 2 (5426) | 49 ± 1 (1067) | 0.867 | – | – |
+| depth 3 × 20 trees | 8 / 4 / 8 / 4 | two-step, top on every surface | 28 ± 2 (815) | 743 ± 55 (9569) | 109 ± 2 (3318) | 44 ± 0 (765) | 0.924 | -29.6 (± 8.4) | -56.1 (± 2.6) |
+| depth 3 × 20 trees | 8 / 4 / 8 / 4 | two-step, top or second on the 3 closest-scored surfaces (8) | 26 ± 1 (667) | 725 ± 50 (9254) | 104 ± 2 (2565) | 42 ± 0 (645) | 0.929 | -11.3 (± 3.1) | -21.7 (± 1.2) |
+| depth 3 × 20 trees | 8 / 4 / 8 / 4 | two-step, top, second or skip on the two least certain surfaces (9) | 26 ± 2 (566) | 600 ± 40 (8572) | 105 ± 2 (2823) | 43 ± 0 (697) | 0.927 | -5.6 (± 1.9) | -18.6 (± 1.1) |
 | depth 3 × 20 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | seedlessRefit | 20 ± 1 (673) | 365 ± 49 (8481) | 89 ± 1 (1502) | 36 ± 0 (449) | nan | – | – |
-| depth 3 × 20 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | Part C (one stage), N = 1 | 57 ± 9 (1334) | 1128 ± 69 (9591) | 165 ± 3 (8969) | 59 ± 1 (1354) | 0.833 | – | – |
-| depth 3 × 20 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | Part C (one stage), N = 8 | 37 ± 4 (1162) | 1085 ± 74 (9211) | 126 ± 2 (6576) | 49 ± 1 (1062) | 0.873 | – | – |
-| depth 3 × 20 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | Part C (one stage), 9 combinations with leave-out | 32 ± 3 (848) | 698 ± 47 (8531) | 124 ± 2 (5418) | 49 ± 1 (1066) | 0.867 | – | – |
-| depth 3 × 20 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | two-step, N = 1 | 28 ± 2 (890) | 800 ± 63 (9254) | 110 ± 2 (3374) | 44 ± 0 (758) | 0.924 | -29.5 (± 8.4) | -55.4 (± 2.6) |
-| depth 3 × 20 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | two-step, N = 8 | 26 ± 1 (694) | 757 ± 53 (8943) | 104 ± 2 (2602) | 42 ± 0 (636) | 0.930 | -11.1 (± 3.1) | -21.5 (± 1.1) |
-| depth 3 × 20 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | two-step, 9 combinations with leave-out | 26 ± 2 (545) | 613 ± 39 (8553) | 105 ± 2 (2834) | 43 ± 0 (679) | 0.928 | -5.6 (± 1.9) | -18.6 (± 1.1) |
+| depth 3 × 20 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | Part C (one stage), top on every surface | 57 ± 9 (1334) | 1128 ± 69 (9591) | 165 ± 3 (8969) | 59 ± 1 (1354) | 0.833 | – | – |
+| depth 3 × 20 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | Part C (one stage), top or second on the 3 closest-scored surfaces (8) | 37 ± 4 (1162) | 1085 ± 74 (9211) | 126 ± 2 (6576) | 49 ± 1 (1062) | 0.873 | – | – |
+| depth 3 × 20 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | Part C (one stage), top, second or skip on the two least certain surfaces (9) | 32 ± 3 (848) | 698 ± 47 (8531) | 124 ± 2 (5418) | 49 ± 1 (1066) | 0.867 | – | – |
+| depth 3 × 20 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | two-step, top on every surface | 28 ± 2 (890) | 800 ± 63 (9254) | 110 ± 2 (3374) | 44 ± 0 (758) | 0.924 | -29.5 (± 8.4) | -55.4 (± 2.6) |
+| depth 3 × 20 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | two-step, top or second on the 3 closest-scored surfaces (8) | 26 ± 1 (694) | 757 ± 53 (8943) | 104 ± 2 (2602) | 42 ± 0 (636) | 0.930 | -11.1 (± 3.1) | -21.5 (± 1.1) |
+| depth 3 × 20 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | two-step, top, second or skip on the two least certain surfaces (9) | 26 ± 2 (545) | 613 ± 39 (8553) | 105 ± 2 (2834) | 43 ± 0 (679) | 0.928 | -5.6 (± 1.9) | -18.6 (± 1.1) |
 | depth 4 × 50 trees | 128 / 32 / 32 / 32 | seedlessRefit | 20 ± 1 (673) | 365 ± 49 (8481) | 89 ± 1 (1502) | 36 ± 0 (449) | nan | – | – |
-| depth 4 × 50 trees | 128 / 32 / 32 / 32 | Part C (one stage), N = 1 | 37 ± 4 (832) | 1089 ± 73 (9281) | 120 ± 2 (5260) | 47 ± 0 (639) | 0.904 | – | – |
-| depth 4 × 50 trees | 128 / 32 / 32 / 32 | Part C (one stage), N = 8 | 28 ± 2 (608) | 989 ± 73 (9088) | 106 ± 1 (3062) | 43 ± 0 (504) | 0.929 | – | – |
-| depth 4 × 50 trees | 128 / 32 / 32 / 32 | Part C (one stage), 9 combinations with leave-out | 28 ± 2 (611) | 679 ± 46 (8542) | 107 ± 2 (3782) | 43 ± 0 (701) | 0.924 | – | – |
-| depth 4 × 50 trees | 128 / 32 / 32 / 32 | two-step, N = 1 | 26 ± 1 (513) | 698 ± 57 (9039) | 103 ± 1 (2088) | 42 ± 0 (492) | 0.942 | -11.3 (± 3.1) | -17.8 (± 1.0) |
-| depth 4 × 50 trees | 128 / 32 / 32 / 32 | two-step, N = 8 | 25 ± 1 (461) | 677 ± 51 (8973) | 99 ± 1 (1660) | 41 ± 0 (417) | 0.946 | -3.2 (± 1.1) | -6.6 (± 0.6) |
-| depth 4 × 50 trees | 128 / 32 / 32 / 32 | two-step, 9 combinations with leave-out | 25 ± 1 (463) | 615 ± 44 (8476) | 101 ± 1 (1992) | 41 ± 0 (480) | 0.944 | -3.1 (± 1.0) | -6.2 (± 0.6) |
+| depth 4 × 50 trees | 128 / 32 / 32 / 32 | Part C (one stage), top on every surface | 37 ± 4 (832) | 1089 ± 73 (9281) | 120 ± 2 (5260) | 47 ± 0 (639) | 0.904 | – | – |
+| depth 4 × 50 trees | 128 / 32 / 32 / 32 | Part C (one stage), top or second on the 3 closest-scored surfaces (8) | 28 ± 2 (608) | 989 ± 73 (9088) | 106 ± 1 (3062) | 43 ± 0 (504) | 0.929 | – | – |
+| depth 4 × 50 trees | 128 / 32 / 32 / 32 | Part C (one stage), top, second or skip on the two least certain surfaces (9) | 28 ± 2 (611) | 679 ± 46 (8542) | 107 ± 2 (3782) | 43 ± 0 (701) | 0.924 | – | – |
+| depth 4 × 50 trees | 128 / 32 / 32 / 32 | two-step, top on every surface | 26 ± 1 (513) | 698 ± 57 (9039) | 103 ± 1 (2088) | 42 ± 0 (492) | 0.942 | -11.3 (± 3.1) | -17.8 (± 1.0) |
+| depth 4 × 50 trees | 128 / 32 / 32 / 32 | two-step, top or second on the 3 closest-scored surfaces (8) | 25 ± 1 (461) | 677 ± 51 (8973) | 99 ± 1 (1660) | 41 ± 0 (417) | 0.946 | -3.2 (± 1.1) | -6.6 (± 0.6) |
+| depth 4 × 50 trees | 128 / 32 / 32 / 32 | two-step, top, second or skip on the two least certain surfaces (9) | 25 ± 1 (463) | 615 ± 44 (8476) | 101 ± 1 (1992) | 41 ± 0 (480) | 0.944 | -3.1 (± 1.0) | -6.2 (± 0.6) |
 | depth 4 × 50 trees | 16 / 8 / 16 / 8 | seedlessRefit | 20 ± 1 (673) | 365 ± 49 (8481) | 89 ± 1 (1502) | 36 ± 0 (449) | nan | – | – |
-| depth 4 × 50 trees | 16 / 8 / 16 / 8 | Part C (one stage), N = 1 | 37 ± 4 (832) | 1089 ± 73 (9281) | 120 ± 2 (5260) | 47 ± 0 (639) | 0.904 | – | – |
-| depth 4 × 50 trees | 16 / 8 / 16 / 8 | Part C (one stage), N = 8 | 28 ± 2 (608) | 989 ± 73 (9088) | 106 ± 1 (3062) | 43 ± 0 (504) | 0.929 | – | – |
-| depth 4 × 50 trees | 16 / 8 / 16 / 8 | Part C (one stage), 9 combinations with leave-out | 28 ± 2 (611) | 679 ± 46 (8542) | 107 ± 2 (3782) | 43 ± 0 (701) | 0.924 | – | – |
-| depth 4 × 50 trees | 16 / 8 / 16 / 8 | two-step, N = 1 | 26 ± 1 (516) | 677 ± 52 (8805) | 103 ± 1 (2083) | 42 ± 0 (491) | 0.942 | -11.7 (± 3.2) | -17.6 (± 1.0) |
-| depth 4 × 50 trees | 16 / 8 / 16 / 8 | two-step, N = 8 | 25 ± 1 (463) | 653 ± 50 (8941) | 100 ± 1 (1655) | 41 ± 0 (415) | 0.946 | -3.5 (± 1.0) | -6.4 (± 0.6) |
-| depth 4 × 50 trees | 16 / 8 / 16 / 8 | two-step, 9 combinations with leave-out | 25 ± 1 (550) | 601 ± 44 (8442) | 101 ± 1 (1975) | 41 ± 0 (494) | 0.944 | -3.3 (± 1.1) | -6.3 (± 0.7) |
+| depth 4 × 50 trees | 16 / 8 / 16 / 8 | Part C (one stage), top on every surface | 37 ± 4 (832) | 1089 ± 73 (9281) | 120 ± 2 (5260) | 47 ± 0 (639) | 0.904 | – | – |
+| depth 4 × 50 trees | 16 / 8 / 16 / 8 | Part C (one stage), top or second on the 3 closest-scored surfaces (8) | 28 ± 2 (608) | 989 ± 73 (9088) | 106 ± 1 (3062) | 43 ± 0 (504) | 0.929 | – | – |
+| depth 4 × 50 trees | 16 / 8 / 16 / 8 | Part C (one stage), top, second or skip on the two least certain surfaces (9) | 28 ± 2 (611) | 679 ± 46 (8542) | 107 ± 2 (3782) | 43 ± 0 (701) | 0.924 | – | – |
+| depth 4 × 50 trees | 16 / 8 / 16 / 8 | two-step, top on every surface | 26 ± 1 (516) | 677 ± 52 (8805) | 103 ± 1 (2083) | 42 ± 0 (491) | 0.942 | -11.7 (± 3.2) | -17.6 (± 1.0) |
+| depth 4 × 50 trees | 16 / 8 / 16 / 8 | two-step, top or second on the 3 closest-scored surfaces (8) | 25 ± 1 (463) | 653 ± 50 (8941) | 100 ± 1 (1655) | 41 ± 0 (415) | 0.946 | -3.5 (± 1.0) | -6.4 (± 0.6) |
+| depth 4 × 50 trees | 16 / 8 / 16 / 8 | two-step, top, second or skip on the two least certain surfaces (9) | 25 ± 1 (550) | 601 ± 44 (8442) | 101 ± 1 (1975) | 41 ± 0 (494) | 0.944 | -3.3 (± 1.1) | -6.3 (± 0.7) |
 | depth 4 × 50 trees | 8 / 4 / 8 / 4 | seedlessRefit | 20 ± 1 (673) | 365 ± 49 (8481) | 89 ± 1 (1502) | 36 ± 0 (449) | nan | – | – |
-| depth 4 × 50 trees | 8 / 4 / 8 / 4 | Part C (one stage), N = 1 | 37 ± 4 (832) | 1089 ± 73 (9281) | 120 ± 2 (5260) | 47 ± 0 (639) | 0.904 | – | – |
-| depth 4 × 50 trees | 8 / 4 / 8 / 4 | Part C (one stage), N = 8 | 28 ± 2 (608) | 989 ± 73 (9088) | 106 ± 1 (3062) | 43 ± 0 (504) | 0.929 | – | – |
-| depth 4 × 50 trees | 8 / 4 / 8 / 4 | Part C (one stage), 9 combinations with leave-out | 28 ± 2 (611) | 679 ± 46 (8542) | 107 ± 2 (3782) | 43 ± 0 (701) | 0.924 | – | – |
-| depth 4 × 50 trees | 8 / 4 / 8 / 4 | two-step, N = 1 | 26 ± 1 (537) | 668 ± 47 (8834) | 102 ± 1 (2064) | 42 ± 0 (489) | 0.940 | -11.4 (± 3.1) | -18.1 (± 1.0) |
-| depth 4 × 50 trees | 8 / 4 / 8 / 4 | two-step, N = 8 | 25 ± 1 (471) | 645 ± 48 (8888) | 100 ± 1 (1650) | 41 ± 0 (433) | 0.943 | -3.3 (± 1.1) | -6.4 (± 0.6) |
-| depth 4 × 50 trees | 8 / 4 / 8 / 4 | two-step, 9 combinations with leave-out | 25 ± 1 (506) | 603 ± 43 (8467) | 101 ± 1 (1995) | 41 ± 0 (499) | 0.942 | -3.2 (± 1.1) | -6.5 (± 0.7) |
+| depth 4 × 50 trees | 8 / 4 / 8 / 4 | Part C (one stage), top on every surface | 37 ± 4 (832) | 1089 ± 73 (9281) | 120 ± 2 (5260) | 47 ± 0 (639) | 0.904 | – | – |
+| depth 4 × 50 trees | 8 / 4 / 8 / 4 | Part C (one stage), top or second on the 3 closest-scored surfaces (8) | 28 ± 2 (608) | 989 ± 73 (9088) | 106 ± 1 (3062) | 43 ± 0 (504) | 0.929 | – | – |
+| depth 4 × 50 trees | 8 / 4 / 8 / 4 | Part C (one stage), top, second or skip on the two least certain surfaces (9) | 28 ± 2 (611) | 679 ± 46 (8542) | 107 ± 2 (3782) | 43 ± 0 (701) | 0.924 | – | – |
+| depth 4 × 50 trees | 8 / 4 / 8 / 4 | two-step, top on every surface | 26 ± 1 (537) | 668 ± 47 (8834) | 102 ± 1 (2064) | 42 ± 0 (489) | 0.940 | -11.4 (± 3.1) | -18.1 (± 1.0) |
+| depth 4 × 50 trees | 8 / 4 / 8 / 4 | two-step, top or second on the 3 closest-scored surfaces (8) | 25 ± 1 (471) | 645 ± 48 (8888) | 100 ± 1 (1650) | 41 ± 0 (433) | 0.943 | -3.3 (± 1.1) | -6.4 (± 0.6) |
+| depth 4 × 50 trees | 8 / 4 / 8 / 4 | two-step, top, second or skip on the two least certain surfaces (9) | 25 ± 1 (506) | 603 ± 43 (8467) | 101 ± 1 (1995) | 41 ± 0 (499) | 0.942 | -3.2 (± 1.1) | -6.5 (± 0.7) |
 | depth 4 × 50 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | seedlessRefit | 20 ± 1 (673) | 365 ± 49 (8481) | 89 ± 1 (1502) | 36 ± 0 (449) | nan | – | – |
-| depth 4 × 50 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | Part C (one stage), N = 1 | 37 ± 4 (832) | 1091 ± 72 (9281) | 120 ± 2 (5260) | 47 ± 0 (639) | 0.904 | – | – |
-| depth 4 × 50 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | Part C (one stage), N = 8 | 28 ± 2 (608) | 987 ± 73 (8980) | 106 ± 1 (3072) | 43 ± 0 (504) | 0.928 | – | – |
-| depth 4 × 50 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | Part C (one stage), 9 combinations with leave-out | 28 ± 2 (611) | 679 ± 45 (8542) | 107 ± 2 (3782) | 43 ± 0 (701) | 0.924 | – | – |
-| depth 4 × 50 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | two-step, N = 1 | 26 ± 2 (513) | 670 ± 50 (9000) | 103 ± 2 (2111) | 42 ± 0 (489) | 0.941 | -11.2 (± 3.1) | -17.7 (± 1.0) |
-| depth 4 × 50 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | two-step, N = 8 | 25 ± 1 (480) | 635 ± 46 (8766) | 100 ± 1 (1680) | 41 ± 0 (439) | 0.944 | -3.4 (± 1.1) | -6.2 (± 0.6) |
-| depth 4 × 50 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | two-step, 9 combinations with leave-out | 25 ± 1 (519) | 596 ± 44 (8427) | 101 ± 1 (2016) | 41 ± 0 (511) | 0.942 | -3.2 (± 1.1) | -6.3 (± 0.7) |
+| depth 4 × 50 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | Part C (one stage), top on every surface | 37 ± 4 (832) | 1091 ± 72 (9281) | 120 ± 2 (5260) | 47 ± 0 (639) | 0.904 | – | – |
+| depth 4 × 50 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | Part C (one stage), top or second on the 3 closest-scored surfaces (8) | 28 ± 2 (608) | 987 ± 73 (8980) | 106 ± 1 (3072) | 43 ± 0 (504) | 0.928 | – | – |
+| depth 4 × 50 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | Part C (one stage), top, second or skip on the two least certain surfaces (9) | 28 ± 2 (611) | 679 ± 45 (8542) | 107 ± 2 (3782) | 43 ± 0 (701) | 0.924 | – | – |
+| depth 4 × 50 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | two-step, top on every surface | 26 ± 2 (513) | 670 ± 50 (9000) | 103 ± 2 (2111) | 42 ± 0 (489) | 0.941 | -11.2 (± 3.1) | -17.7 (± 1.0) |
+| depth 4 × 50 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | two-step, top or second on the 3 closest-scored surfaces (8) | 25 ± 1 (480) | 635 ± 46 (8766) | 100 ± 1 (1680) | 41 ± 0 (439) | 0.944 | -3.4 (± 1.1) | -6.2 (± 0.6) |
+| depth 4 × 50 trees, outer slots 8 / 4 / 8 / 4 | 8 / 4 / 8 / 4 | two-step, top, second or skip on the two least certain surfaces (9) | 25 ± 1 (519) | 596 ± 44 (8427) | 101 ± 1 (2016) | 41 ± 0 (511) | 0.942 | -3.2 (± 1.1) | -6.3 (± 0.7) |
 
 ## Step-2 own-cluster rates per |η| benchmark (denominator as in Part C: crossings of matched tracks with an own cluster on the surface, OT-only crossing)
 

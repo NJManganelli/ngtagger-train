@@ -1,5 +1,7 @@
 # One shared network for the seven track MVAs: network_seedlessRefit, and network_BRGBL (from 2026-11-24 evening)
 
+> Sets of cluster combinations carry plain names since 2026-11-25; see the naming key at the top of `doc-archive/br-gbl/TRAINING_STUDY.md`. The model directory `models_sep/brgbl_sep_*_inner3x3_*` keeps the old handle.
+
 2026-11-24, 19:00 CST (work of 2026-11-22 and 2026-11-24). Placeholder angles and a stand-in cluster network: nothing
 here is a statement about the detector. AAAA in full; the ruled design in all six detector scenarios. Numbers are **measured** unless marked
 **[estimated]** (all costs). "Paired error": the tree report's event bootstrap on the same test tracks. It does not
@@ -105,7 +107,7 @@ reference 23:47. Tables: `OUTB/tables_alpha_beta_AAAA_none_rkmx_out_d3_n50c_BRGB
 
 ### Answer first_BRGBL
 
-1. **tracks_BRGBL:** the recommended selection (ranker 50 trees × depth 3, broken-line step 1, inner 3 × 3, price
+1. **tracks_BRGBL:** the recommended selection (ranker 50 trees × depth 3, broken-line step 1, inner top, second or skip, price
    100). It is recomputed on all 13 role files and checked:
    - against the price study's stored choices (48 arrays identical);
    - against its stored 9 combinations (the kept estimate equal to 10⁻¹⁵);
@@ -395,7 +397,7 @@ z0 µm; 1/R 10⁻⁵ cm⁻¹; φ0 mrad; tanL 10⁻³.
     for the fit and −0.1 to +0.2 µm corrected. The per-track solve's 4 µm in the prompt z0 core (TRAINING_STUDY.md, "The fit stage
     like for like") is not recovered.
 - **Where the gain comes from, read from the pattern (not separately tested):**
-  - Displaced tracks gain like an ejection of wrong clusters: displaced d0 756 → 505-528 µm. The inner 3 × 3 at price
+  - Displaced tracks gain like an ejection of wrong clusters: displaced d0 756 → 505-528 µm. The inner top, second or skip at price
     100 reaches 466 µm with 2,220 DSPs per unit.
   - From 32 × 16 up, 1/R improves for every class, beyond both fits. On the 52 shared events: BR-GBL 7.13, seedlessRefit 7.98, BR-GBL +
     network 5.80. That looks like a per-track weighting of the OT curvature against the pixels, where the fixed fit
@@ -614,8 +616,8 @@ network ((d), 3,264 multiplications) leaves the six untouched; it buys only disp
 6. **Angles:** the form without angles is as good or better. The angle inputs add 512 multiplications and slightly
    worsen b/c d0 (+9.5 % against +4.2 %). The angles are placeholders, so this says nothing about real-sensor angles.
 7. **What the network does not fix:** b/c-daughter d0 (+3-10 %) and the prompt z0 core (+0.5-1.4 %). For those the
-   per-track solve (about 4 µm in prompt z0) or the inner 3 × 3 remain the levers. Not combined with the network here:
-   **the network on top of the inner 3 × 3 chain was not tried**, though it is the recommended selection.
+   per-track solve (about 4 µm in prompt z0) or the inner top, second or skip remain the levers. Not combined with the network here:
+   **the network on top of the inner top, second or skip chain was not tried**, though it is the recommended selection.
 8. **File roles:**
    - (a) uses the BR-GBL study's roles. Its training files are in-sample for the chain's rankers and tables.
    - (b) uses the shared network's split minus every TTbar 9, 10 event, and its test is only the 52 test events there

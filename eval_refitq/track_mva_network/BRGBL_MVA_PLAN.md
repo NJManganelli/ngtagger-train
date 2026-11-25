@@ -1,5 +1,7 @@
 # Track MVAs_BRGBL: trained on BR-GBL tracks, with the five parameter corrections in the joint network (plan)
 
+> Plain names since 2026-11-25; see the naming key at the top of `doc-archive/br-gbl/TRAINING_STUDY.md`.
+
 Written 2026-11-24 22:36 CST (clock read with `date`), before any model of this plan was trained, before any
 validation width of a new model and before any test number. Results go into a new section of
 `doc-archive/track-mvas-unattached-clusters/SHARED_NETWORK.md` titled with the _BRGBL postfix. Code: `brgbl_*.py` in
@@ -15,7 +17,7 @@ of the joint network.
 - **The recommended selection:**
   - ranker 50 trees × depth 3 (`rkmx_out_d3_n50c`), broken-line step 1 (`_g`);
   - slots 8 / 4 / 8 / 4, score threshold 0.1;
-  - inner 3 × 3 (best / second / empty on the two innermost used inner surfaces), price 100;
+  - Inner top, second or skip (best / second / empty on the two innermost used inner surfaces), price 100;
   - final fit on the ladder-bit tables with model-computed sets.
   - The step-2 choice comes from the saved step-2 forests applied to the stored candidates of every file (the price
     study's and partb.step2's code path); the 9 combinations come from fu3.all_options, the kept one from fu3.choose.
@@ -25,7 +27,7 @@ of the joint network.
   - its price-100 cores on TTbar test equal the reported 21.9 / 91.6 / 499 µm.
 - **Every OT track of the 13 role files.** Roles by file, the chain's: training TTbar 1, 2, 3, 5, 7 + H→ττ 1, 2, 3;
   validation TTbar 8 + H→ττ 4; test TTbar 9, 10 + H→ττ 5, quoted once. TTbar 4, 6 and H→ττ 7, 8 are never read.
-- **Not the top choice as a second point:** the recommended selection is the inner 3 × 3, and a network on the top
+- **Not the top choice as a second point:** the recommended selection is the inner top, second or skip, and a network on the top
   choice is already measured (the previous section).
 
 ## 2. Inputs: the common list_BRGBL (alpha_beta: 81, one to one with the shared network's)

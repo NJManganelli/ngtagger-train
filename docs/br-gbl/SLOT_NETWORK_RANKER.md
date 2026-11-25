@@ -1,5 +1,7 @@
 # A small neural network per slot as the ranker of the rank-then-fit form: training study
 
+> Sets of cluster combinations carry plain names since 2026-11-25 ("inner top, second or skip (9)" and so on); see the naming key at the top of `doc-archive/br-gbl/TRAINING_STUDY.md`.
+
 2026-11-22, clock read with `date` (CST): started 06:17, pre-declaration 06:33 (amended 06:44, before the first full
 training), first full training 06:44, last result 08:44, written 08:30-08:50. Python only; detector scenario AAAA; TTbar
 200 pileup, study tier; the tree study's split (training TTbar 1, 2, 3, 5, 7; validation TTbar 8; test TTbar 9, 10).
@@ -18,10 +20,10 @@ matched tracks), unless marked "validation".
    - From 102 multiplications per slot at 8 bits the per-slot network is within 0.3 points of the 4 × 50 forests or
      above them on every own-cluster rate (IL1 top-1 0.951 against 0.947, at no |η| benchmark more than 0.3 points
      lower), and equal or better in
-     b/c-daughter d0 (23.0 against 22.8 µm top choice, 21.5 against 21.4 µm inner 3 × 3) and in prompt z0 (90.8
+     b/c-daughter d0 (23.0 against 22.8 µm top choice, 21.5 against 21.4 µm inner top, second or skip) and in prompt z0 (90.8
      against 92.6 µm, and a 95 % width of 1,001 against 1,394 µm).
    - Displaced d0 is wider by 107-123 µm (2.5-2.6 paired errors): 864 against 742 µm with the top choice, 580 against
-     473 µm with the inner 3 × 3.
+     473 µm with the inner top, second or skip.
    - Only the two largest sizes pass all six width conditions, and not consistently: 394 per slot at 8 bits and 198
      per slot at 6 bits pass; 198 at 8 bits and 394 at 6 bits fail on displaced d0 with the top choice (+129 ± 58 and
      +122 ± 50 µm). Those sizes need 24,800 and 46,500 DSPs per processor [E], 2.0 and 3.8 times the 12,288 of a
@@ -58,7 +60,7 @@ matched tracks), unless marked "validation".
 
 ## The table: sizes against the trees (network in both steps, test files)
 
-Rates and widths [M]. Widths: core width in µm, top choice / inner 3 × 3 at price 100, fixed broken-line tables with
+Rates and widths [M]. Widths: core width in µm, top choice / inner top, second or skip at price 100, fixed broken-line tables with
 the ladder bit; in brackets the paired difference to the 4 × 50 forests with its event-bootstrap error (200
 replicas). "Worst IL1 |η|": the lowest difference to the 4 × 50 forests over the seven |η| benchmarks, in points.
 DSPs, LUTs and clocks [E] (section "Cost"); LUTs = adders and activations as an adder tree in LUTs, multiplications
@@ -93,7 +95,7 @@ in DSPs; clocks = one network evaluation with that adder tree.
 rates and widths on the test files, no network involved, and the input distributions of the validation file.)
 
 **What is compared.** Two-step form, slots 8 / 4 / 8 / 4 on the outer and on the inner surfaces, score threshold 0.1,
-fixed broken-line coefficient tables with the ladder bit, inner 3 × 3 with "empty" at the frozen price of 100: the
+fixed broken-line coefficient tables with the ladder bit, inner top, second or skip with "empty" at the frozen price of 100: the
 tree study's chain, imported unchanged. Only the scorer changes: the scoring forests of both steps are replaced by
 small fully connected networks, one per surface (four per step), fed exactly the forests' slot inputs. Test files
 TTbar 9 and 10, the same tracks as the trees.
@@ -106,7 +108,7 @@ width; network better is always allowed):
    than 1.0 point.
 2. The three core widths (b/c-hadron-daughter d0, prompt z0, displaced d0) not wider than the trees' by more than
    twice the paired event-bootstrap error (200 replicas over the test events), both for the top choice and for the
-   inner 3 × 3 at price 100: six numbers.
+   inner top, second or skip at price 100: six numbers.
 - "Matches" = 1 and 2. The answer for each tree size is the smallest network size that matches, per bit width.
 - The verdict is taken on the **full network chain**: network step 1 → step-1 fit → narrowed window re-sized from
   the network's own step 1 (as the tree study did for each forest) → step-2 candidates → network step 2 → final fit.
@@ -175,7 +177,7 @@ from their −1e9 marker).
 | bit width | smallest size that matches the 4 × 50 forests | smallest size that matches the 3 × 20 forests |
 |---|---|---|
 | 8 bits (inputs 12) | **394 per slot** (198 fails displaced d0 with the top choice by +129 ± 58 µm; 102 fails displaced d0 in both lines) | **56 per slot** (28 fails: b/c-daughter d0 top choice +5.2 ± 1.6 µm) |
-| 6 bits (inputs 12) | **198 per slot** (but 394 fails displaced d0 with the top choice, +122 ± 50 µm) | **56 per slot** (28 fails: b/c-daughter d0 top choice +8.2 ± 2.1 µm, IL1 at 0.0 −1.1 points, displaced d0 inner 3 × 3 +98 ± 47 µm) |
+| 6 bits (inputs 12) | **198 per slot** (but 394 fails displaced d0 with the top choice, +122 ± 50 µm) | **56 per slot** (28 fails: b/c-daughter d0 top choice +8.2 ± 2.1 µm, IL1 at 0.0 −1.1 points, displaced d0 inner top, second or skip +98 ± 47 µm) |
 
 - Every failure against the 4 × 50 forests at 8 bits from 102 per slot, and at 6 bits from 198 per slot, is
   displaced d0, at 2.2-2.6 paired errors.
@@ -197,8 +199,8 @@ from their −1e9 marker).
   3 × 20 0.934 (0.967, 0.966, 0.954, 0.896, 0.904, 0.924, 0.925); IL2 0.958 and 0.950. Identical to TRAINING_STUDY.md.
 - **Chain** (tables rebuilt with the tree study's code: 985 sets from training tracks, ladder radii 2.78 / 3.30,
   5.91 / 6.42, 10.23 / 10.75, 14.42 / 14.93 cm): 4 × 50 top choice 22.8 ± 1.3 (539), 92.6 ± 1.0 (1394), 742 ± 78;
-  inner 3 × 3 21.4 ± 1.0 (537), 91.0 ± 1.0 (1035), 473 ± 56; 3 × 20 top choice 25.1 ± 1.4 (1008), 98.8 ± 1.3 (3248),
-  967 ± 79; inner 3 × 3 22.9 ± 1.1 (763), 94.2 ± 1.1 (1909), 548 ± 56; regression-fitted comparison lines 26.2 / 102.7
+  inner top, second or skip 21.4 ± 1.0 (537), 91.0 ± 1.0 (1035), 473 ± 56; 3 × 20 top choice 25.1 ± 1.4 (1008), 98.8 ± 1.3 (3248),
+  967 ± 79; inner top, second or skip 22.9 ± 1.1 (763), 94.2 ± 1.1 (1909), 548 ± 56; regression-fitted comparison lines 26.2 / 102.7
   / 670 and 27.9 / 109.6 / 800. Identical to the tree study's summary table, errors included.
 - **My copy of the step-1 fit, window sizing and step-2 candidate code** (needed for the network's own windows), run
   with the 4 × 50 forests' stored step-1 choices: step-1 parameters identical on all eight TTbar files (largest
@@ -285,32 +287,32 @@ Every surface, all |η|, top-1 / top-2 (outer surfaces: step 1; inner: step 2):
 
 Core width ± error (95 % width), µm; Δ = network minus 3 × 20 forests, paired error. The same against the 4 × 50
 forests is in the main table; its 95 % widths: 4 × 50 top choice b/c-daughter d0 539, prompt z0 1,394, displaced d0
-10,350; inner 3 × 3 537, 1,035, 9,821.
+10,350; inner top, second or skip 537, 1,035, 9,821.
 
 | ranker | line | b/c-daughter d0 | Δ | prompt z0 | Δ | displaced d0 | Δ |
 |---|---|---|---|---|---|---|---|
 | 3 × 20 forests | top choice | 25.1 ± 1.4 (1008) | — | 98.8 ± 1.3 (3248) | — | 967 ± 80 (10224) | — |
-| 3 × 20 forests | inner 3 × 3 | 22.9 ± 1.1 (763) | — | 94.2 ± 1.1 (1909) | — | 548 ± 56 (10277) | — |
+| 3 × 20 forests | inner top, second or skip | 22.9 ± 1.1 (763) | — | 94.2 ± 1.1 (1909) | — | 548 ± 56 (10277) | — |
 | network 28, 8 bits | top choice | 30.3 ± 2.1 (765) | +5.2 ± 1.6 | 97.2 ± 1.3 (1913) | −1.6 ± 0.7 | 933 ± 73 (9648) | −33 ± 66 |
-| network 28, 8 bits | inner 3 × 3 | 23.5 ± 1.2 (656) | +0.5 ± 0.7 | 92.7 ± 1.1 (1362) | −1.5 ± 0.5 | 628 ± 72 (9396) | +81 ± 44 |
+| network 28, 8 bits | inner top, second or skip | 23.5 ± 1.2 (656) | +0.5 ± 0.7 | 92.7 ± 1.1 (1362) | −1.5 ± 0.5 | 628 ± 72 (9396) | +81 ± 44 |
 | network 56, 8 bits | top choice | 25.0 ± 1.3 (604) | −0.1 ± 0.8 | 94.1 ± 1.0 (1470) | −4.6 ± 0.7 | 892 ± 77 (10320) | −74 ± 63 |
-| network 56, 8 bits | inner 3 × 3 | 22.5 ± 1.1 (588) | −0.4 ± 0.5 | 91.7 ± 1.0 (1153) | −2.5 ± 0.5 | 579 ± 69 (9559) | +32 ± 44 |
+| network 56, 8 bits | inner top, second or skip | 22.5 ± 1.1 (588) | −0.4 ± 0.5 | 91.7 ± 1.0 (1153) | −2.5 ± 0.5 | 579 ± 69 (9559) | +32 ± 44 |
 | network 102, 8 bits | top choice | 23.0 ± 1.2 (561) | −2.1 ± 0.8 | 90.8 ± 1.0 (1001) | −8.0 ± 0.8 | 864 ± 87 (10718) | −102 ± 65 |
-| network 102, 8 bits | inner 3 × 3 | 21.5 ± 1.0 (508) | −1.4 ± 0.6 | 90.2 ± 1.0 (949) | −4.0 ± 0.5 | 580 ± 71 (10704) | +32 ± 44 |
+| network 102, 8 bits | inner top, second or skip | 21.5 ± 1.0 (508) | −1.4 ± 0.6 | 90.2 ± 1.0 (949) | −4.0 ± 0.5 | 580 ± 71 (10704) | +32 ± 44 |
 | network 198, 8 bits | top choice | 22.2 ± 1.3 (550) | −2.9 ± 0.9 | 90.0 ± 1.0 (871) | −8.8 ± 0.8 | 871 ± 93 (10814) | −95 ± 62 |
-| network 198, 8 bits | inner 3 × 3 | 21.5 ± 1.1 (489) | −1.4 ± 0.6 | 89.6 ± 1.0 (854) | −4.5 ± 0.5 | 535 ± 64 (10430) | −13 ± 33 |
+| network 198, 8 bits | inner top, second or skip | 21.5 ± 1.1 (489) | −1.4 ± 0.6 | 89.6 ± 1.0 (854) | −4.5 ± 0.5 | 535 ± 64 (10430) | −13 ± 33 |
 | network 394, 8 bits | top choice | 22.6 ± 1.3 (544) | −2.4 ± 0.8 | 89.3 ± 1.0 (794) | −9.5 ± 0.8 | 795 ± 79 (10610) | −172 ± 58 |
-| network 394, 8 bits | inner 3 × 3 | 21.6 ± 1.1 (589) | −1.3 ± 0.5 | 89.4 ± 1.0 (856) | −4.7 ± 0.5 | 534 ± 64 (10128) | −14 ± 36 |
+| network 394, 8 bits | inner top, second or skip | 21.6 ± 1.1 (589) | −1.3 ± 0.5 | 89.4 ± 1.0 (856) | −4.7 ± 0.5 | 534 ± 64 (10128) | −14 ± 36 |
 | network 28, 6 bits | top choice | 33.2 ± 2.6 (821) | +8.2 ± 2.1 | 99.1 ± 1.4 (2056) | +0.4 ± 0.7 | 944 ± 76 (9594) | −23 ± 65 |
-| network 28, 6 bits | inner 3 × 3 | 24.2 ± 1.3 (678) | +1.2 ± 0.8 | 92.8 ± 1.0 (1405) | −1.4 ± 0.4 | 646 ± 73 (9343) | +98 ± 47 |
+| network 28, 6 bits | inner top, second or skip | 24.2 ± 1.3 (678) | +1.2 ± 0.8 | 92.8 ± 1.0 (1405) | −1.4 ± 0.4 | 646 ± 73 (9343) | +98 ± 47 |
 | network 56, 6 bits | top choice | 26.4 ± 1.6 (628) | +1.3 ± 0.9 | 95.2 ± 1.1 (1668) | −3.6 ± 0.6 | 875 ± 78 (10134) | −92 ± 66 |
-| network 56, 6 bits | inner 3 × 3 | 22.7 ± 1.0 (600) | −0.2 ± 0.5 | 92.0 ± 1.0 (1253) | −2.1 ± 0.4 | 590 ± 70 (9512) | +43 ± 42 |
+| network 56, 6 bits | inner top, second or skip | 22.7 ± 1.0 (600) | −0.2 ± 0.5 | 92.0 ± 1.0 (1253) | −2.1 ± 0.4 | 590 ± 70 (9512) | +43 ± 42 |
 | network 102, 6 bits | top choice | 25.7 ± 1.6 (665) | +0.6 ± 0.9 | 94.4 ± 1.1 (1350) | −4.4 ± 0.7 | 899 ± 70 (10879) | −68 ± 63 |
-| network 102, 6 bits | inner 3 × 3 | 22.5 ± 1.2 (640) | −0.4 ± 0.7 | 92.2 ± 1.0 (1150) | −2.0 ± 0.4 | 566 ± 62 (10388) | +18 ± 48 |
+| network 102, 6 bits | inner top, second or skip | 22.5 ± 1.2 (640) | −0.4 ± 0.7 | 92.2 ± 1.0 (1150) | −2.0 ± 0.4 | 566 ± 62 (10388) | +18 ± 48 |
 | network 198, 6 bits | top choice | 22.1 ± 1.1 (521) | −2.9 ± 0.9 | 90.9 ± 1.0 (909) | −7.8 ± 0.7 | 831 ± 93 (10708) | −136 ± 63 |
-| network 198, 6 bits | inner 3 × 3 | 21.5 ± 1.0 (502) | −1.4 ± 0.5 | 90.6 ± 1.0 (911) | −3.5 ± 0.5 | 510 ± 58 (10302) | −38 ± 36 |
+| network 198, 6 bits | inner top, second or skip | 21.5 ± 1.0 (502) | −1.4 ± 0.5 | 90.6 ± 1.0 (911) | −3.5 ± 0.5 | 510 ± 58 (10302) | −38 ± 36 |
 | network 394, 6 bits | top choice | 23.5 ± 1.3 (615) | −1.6 ± 0.9 | 91.5 ± 1.0 (916) | −7.3 ± 0.7 | 864 ± 89 (11059) | −102 ± 66 |
-| network 394, 6 bits | inner 3 × 3 | 21.6 ± 1.0 (541) | −1.3 ± 0.6 | 90.5 ± 1.1 (913) | −3.7 ± 0.5 | 500 ± 59 (10247) | −47 ± 32 |
+| network 394, 6 bits | inner top, second or skip | 21.6 ± 1.0 (541) | −1.3 ± 0.6 | 90.5 ± 1.1 (913) | −3.7 ± 0.5 | 500 ± 59 (10247) | −47 ± 32 |
 
 - **The networks narrow the prompt-z0 tails most:** from 102 per slot at 8 bits the 95 % width of prompt z0 is
   794-1,001 µm with the top choice, against 1,394 (4 × 50), 3,248 (3 × 20) and seedlessRefit's 1,502.
@@ -333,7 +335,7 @@ cluster where a cluster is used anyway (number of such crossings).
 - On prompt tracks the same network uses the own cluster as often or more often on every surface (IL1 0.949
   against 0.943) and wrong clusters less often (IL1 17.7 % against 20.0 %, IL3 8.8 % against 14.2 %).
 - The 3 × 20 forests attach wrong clusters to displaced tracks far more often than the network and still reach
-  548 µm with the inner 3 × 3. So it is not one number that decides displaced d0: the network loses own clusters
+  548 µm with the inner top, second or skip. So it is not one number that decides displaced d0: the network loses own clusters
   (−0.6 to −2.8 points on every surface) and attaches more wrong ones on the discs.
 - Not explored: training with displaced tracks weighted up, or a threshold per surface; either would leave the
   pre-declared frozen chain.
@@ -372,7 +374,7 @@ discarded by the rule):
 
 Only the step-2 scorer is replaced; step 1, its fit and the narrowed window are the 4 × 50 forests' own, so the
 step-2 candidates and inputs are exactly those the forests' step 2 saw. Test files; widths as in the main table,
-core width (difference to the 4 × 50 forests ± paired error), top choice / inner 3 × 3. Last column: the same size's
+core width (difference to the 4 × 50 forests ± paired error), top choice / inner top, second or skip. Last column: the same size's
 step-1 networks on their own (outer surfaces, test files), for the record.
 
 | step-2 scorer (step 1: 4 × 50 forests) | IL1 top-1 / worst \|η\| against 4 × 50 | IL2 / ID1 / ID2 top-1 | b/c-daughter d0 | prompt z0 | displaced d0 | step-1 networks alone: IL3 / IL4 / ID3 / ID4 top-1 |
@@ -392,7 +394,7 @@ step-1 networks on their own (outer surfaces, test files), for the record.
   top choice +3.3 µm against 12-bit inputs).
 - Behind the forests' step 1, 198 per slot (6 bits) and 394 per slot (8 bits) pass all six width conditions;
   198 misses the IL1 condition at |η| 2.4 (−1.4 points). At 102 per slot displaced d0 is within two paired errors
-  with the inner 3 × 3 (+43 ± 26 µm) but not with the top choice (+194 ± 47 µm).
+  with the inner top, second or skip (+43 ± 26 µm) but not with the top choice (+194 ± 47 µm).
 - The step-2 network of 102 per slot reaches IL1 0.947 here and 0.951 behind its own step 1 and window: the
   network's own step 1 does not hurt its step 2; the displaced-d0 loss is present in both placements.
 - The step-1 networks alone are within 0.5 points of the 4 × 50 forests on IL3 and IL4, and above them on ID3
@@ -452,7 +454,7 @@ each step: 48 slot evaluations per pipeline, every multiplication one DSP slice 
   part (number of clusters in the window, the outer cluster's values) has about 5 terms, as short as the per-slot
   sum, so the context adds no clock. Forests: 10 clocks (3 × 20) and 12 (4 × 50). The chain runs a network
   twice in sequence, so the difference counts twice; the tree study's two-step chain is 110-131 clocks with the top
-  choice and 123-146 with the inner 3 × 3.
+  choice and 123-146 with the inner top, second or skip.
 - **Mixed placements for the sizes that do not fit:**
   - 102 per slot with the first layer and the context in DSPs and the hidden layers in LUTs: 7,488 DSPs (61 %) and
     5,184 multiplications of 8 × 8 bits in LUTs, 78-156k LUTs, plus the 287k of adders.

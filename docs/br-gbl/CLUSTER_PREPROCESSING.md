@@ -1,5 +1,7 @@
 # Preprocessing the SmartPixels clusters before the tracks arrive: what it costs and what it saves
 
+> In this file "2 × 2" and "3 × 3" are blocks of grid cells of the cluster store, not sets of cluster combinations; for those see the naming key at the top of `doc-archive/br-gbl/TRAINING_STUDY.md`.
+
 2026-11-22, 06:28 CST (clock read with `date`). Desk study with two small read-only measurements. No code changed
 outside the scratch folder, nothing built, nothing trained.
 

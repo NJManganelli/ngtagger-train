@@ -1,5 +1,7 @@
 # Output track word of the SmartPixels board: three allocations (128, 160, 192 bits), one identical word for every destination
 
+> Sets of cluster combinations carry plain names since 2026-11-25; see the naming key at the top of `doc-archive/br-gbl/TRAINING_STUDY.md`.
+
 2026-11-24, 19:30 CST (clock read with `date`; the measurements of 18:40-19:05 are unchanged, the allocation is new).
 Desk work plus cheap measurements on stored per-track arrays; nothing trained, no CMSSW change, nothing pushed.
 Detector scenario AAAA, 200 pileup, study tier, placeholder angles and the stand-in cluster network: **no statement
@@ -157,7 +159,7 @@ less than 1 % of the output's information (or by less than the paired error of t
 called "recommended" in the first version; the allocations of section 1 take max(today's width, need) for the track
 parameters. "Resolution" gives core / 95 % half-widths of (estimate − truth) on the test tracks
 (TTbar 9, 10 and H→ττ 5 combined; 40,936 prompt, 1,454 b/c-hadron daughters, 4,780 displaced) [M]: OT track as stored;
-seedlessRefit as stored; the rank-then-fit chain's recommended selection (50 trees × depth 3 ranker, inner 3 × 3,
+seedlessRefit as stored; the rank-then-fit chain's recommended selection (50 trees × depth 3 ranker, inner top, second or skip,
 price 100; the stored per-track estimate of that ranker has the regression-fitted step 1). Units per field.
 
 | field | meaning, units | initial bits [W] (range, LSB) | resolution it must carry [M]: prompt / b/c / displaced, core (95 %) | sufficient bits | need (sufficient + 1) | notes |
@@ -174,7 +176,7 @@ price 100; the stored per-track estimate of that ranker has the regression-fitte
 | OT hit pattern | layers with a stub | 7 | — | 0 | 0 | as above; the inner surface pattern takes its place for consumers that count hits |
 | track-quality MVA (trkMVA1) | P(genuine), 8 bins | 3 | — | **0** | **0** | replaced by the clean-track MVA |
 | other MVAs | two specialised selections | 6 | — | **0** | **0** | replaced by the clean-track MVA (its displaced window) and the start-radius outputs |
-| **new:** inner surface pattern | attached cluster on IL1, IL2, IL3, IL4, ID1, ID2, ID3, ID4 | 0 | 79 distinct patterns on the test tracks, entropy 3.5 bits, 63 cover 99.9 % [M] | **7** (a code for the 79 patterns) | **8** (one bit per surface, no decoding table) | Optional, why a surface is empty: +8 "crossed" bits (attached / crossed but nothing above the score threshold / not crossed: 250 distinct, entropy 3.9 bits [M]) and +2 bits "left empty by the price rule" on the two innermost inner surfaces of the inner 3 × 3 choice (not stored per track) |
+| **new:** inner surface pattern | attached cluster on IL1, IL2, IL3, IL4, ID1, ID2, ID3, ID4 | 0 | 79 distinct patterns on the test tracks, entropy 3.5 bits, 63 cover 99.9 % [M] | **7** (a code for the 79 patterns) | **8** (one bit per surface, no decoding table) | Optional, why a surface is empty: +8 "crossed" bits (attached / crossed but nothing above the score threshold / not crossed: 250 distinct, entropy 3.9 bits [M]) and +2 bits "left empty by the price rule" on the two innermost inner surfaces of the inner top, second or skip choice (not stored per track) |
 | **new:** fit χ² (inner) | χ² of the chain's broken-line fit over the chosen clusters | 0 | not stored per track | 0 | 0 | The clean-track MVA reads the per-surface χ² terms. Optional 4 bits (the OT word's 16 χ²/dof bins) for monitoring or cut-based consumers |
 | **new:** clean-track MVA | logit of P(clean track), 100 trees × depth 3 per window | 0 | information 0.0431 ± 0.0022 nats per track (prompt window), 0.483 ± 0.008 (displaced) [M] | **5** (logit, range −7.4 to 6.0) [M] | **6** | probability domain needs 8 bits [M]; at 6 bits the clean efficiency at 10 % of non-clean tracks kept is 0.693 against 0.696 [M] |
 | **new:** predicted d0 width | log σ̂(d0), σ in µm | 0 | 0.189 ± 0.007 / 1.055 ± 0.046 nats (prompt / displaced window) [M] | **6** (1.91 to 9.57) | **7** | |
@@ -206,7 +208,7 @@ superseded by the allocations of section 1; with today's widths as a floor the s
   in width costs one bit).
 - **The rank-then-fit chain's resolution is close to seedlessRefit's**, so the widths do not depend on which of the
   two is sent. 1/R is better than both stored fits (prompt 6.9 against 8.0 × 10⁻⁵ cm⁻¹).
-- The 50 trees × depth 4 inner 3 × 3 selection (broken-line chain) gives the same widths within 0.5 bit [M].
+- The 50 trees × depth 4 inner top, second or skip selection (broken-line chain) gives the same widths within 0.5 bit [M].
 
 ### 1c. Nonuniform codes for d0 and z0 (measured; not chosen)
 
@@ -356,7 +358,7 @@ section 1.
   This holds for that width and every larger one scanned. The class is the most precise one (b/c-hadron daughters
   for every parameter); prompt and the |η| and pT subsets are also scanned.
 - Measurement: quantizing the stored estimates of the test tracks (seedlessRefit, the recommended chain, the
-  50 trees × depth 4 inner 3 × 3 chain).
+  50 trees × depth 4 inner top, second or skip chain).
 - **The grid offset is averaged over 8 random shifts.** The b/c class has 1,454 tracks; there one fixed grid moves
   the 16 % / 84 % order statistics by ±0.4-0.7 % depending on where it falls (measured spread over offsets). The
   offset average gives the expected change, and its spread gives the noise floor.
@@ -537,7 +539,7 @@ duplicates over the links (more than 104 candidates per sector at times): not pr
 
 ## Not done
 
-- The chain's fit χ² and the 3 × 3 ejection flags are not stored per track: their bits are desk numbers.
+- The chain's fit χ² and inner top, second or skip ejection flags are not stored per track: their bits are desk numbers.
 - The explicit covariance widths (5-6 bits per entry) are estimates; no covariance is stored per track for the chain.
 - The sector-local φ0 range actually used, and a tan λ code with growing steps: not checked.
 - Whether each consumer uses each field: not checked (the word is identical for all destinations by ruling).
