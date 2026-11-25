@@ -1,10 +1,12 @@
-# Regressing track parameters directly with boosted decision trees: training study
+# Boosted cluster ranking with a broken-line fit for the SmartPixels refit: training study, board budget and final resource tables
 
-2026-11-24, 18:43 CST (clock read with `date`; earlier parts written 2026-11-21 23:13 to 2026-11-24 18:33). Python
+2026-11-24, 19:12 CST (clock read with `date`; earlier parts written 2026-11-21 23:13 to 2026-11-24 18:44). Python
 only; detector scenario AAAA; prompt OT tracks (`L1TTrack`); 200 pileup, study tier; TTbar and H→ττ. **All parts,
 follow-ups and the board budget are complete; the final resource tables (directly below) collect the board numbers
 by stage, consolidated for the VP1802 and the VU13P side by side at 360 MHz, with outputs to Correlator Layer 1, the
-GTT and the GMT (rulings of 2026-11-24).**
+GTT and the GMT (rulings of 2026-11-24).** The present work is the ranking form: boosted decision trees choose the
+clusters (Parts C and B) and a fixed-coefficient broken-line fit gives the parameters. **Part A, regressing the track
+parameters directly with trees, was the earlier attempt and is abandoned; it is kept for the record.**
 
 Labels: **[M]** measured here, **[E]** estimated (arithmetic or the hardware document's formula given). **†** = depends
 on the score threshold or the leave-out variant, which were introduced after test-file numbers had been seen (see the
@@ -305,6 +307,112 @@ board latency is the same for all three destinations and for both devices [E]:
   No gap was given for the GMT.
 - 360 MHz does not shorten the latency in the conservative reading (the stages keep their time in ns); it buys the
   interleave, i.e. fewer pipelines per unit.
+
+### The fit stage like for like: fixed coefficients, a per-track broken-line solve, and the Kalman refit
+
+**The question (the physicist, 2026-11-24):** what would a per-track solve cost in latency and DSPs, what is the
+equivalent Kalman cost, and is the broken-line fit cheap only because it takes a shortcut whose cost against the
+true fit is not yet known?
+
+**Comparison basis.** Fit stage only; the same inputs (the OT seed with its covariance, plus the chosen clusters on up
+to 8 surfaces); one track per clock per pipeline at 360 MHz; DSPs per pipeline (a unit has 2).
+
+**Assumptions for the solve** [E]:
+- **System:** the General Broken Lines form (Kleinwort, arXiv:1201.4320 [looked up]): one q/p correction plus 2
+  offsets per point, so **17 unknowns for 8 points**. It is a bordered band matrix with band width m = 5 and border
+  b = 1 (§1, §3), solved by root-free Cholesky (LDLᵀ). The solution costs O(n_par (m + 1)²) operations, linear in
+  the number of points (§2.2, §4.2). The OT seed enters as an external 5 × 5 precision at the reference point. Its
+  diagonal covariance needs 5 reciprocals; the 7 step lengths need 7 more.
+- **Building the normal equations** per track: per point the measurement projection and its weight (about 24
+  multiplications); per kink (6 inner points) the kink Jacobian from the step lengths and its contribution to the
+  7 × 7 block (about 60 with diagonal 2 × 2 blocks, about 180 with general ones); the seed term (about 200). In all
+  about **800-1,500**.
+- **Dense LDLᵀ of 17 × 17:** about 820 multiply-adds for the factor, plus about 140 scalings, about 290 for the
+  substitutions: **about 1,250**.
+- **Banded LDLᵀ (m = 5, b = 1):** per pivot 15 trailing updates, 5 scalings and 6 border updates; with the
+  substitutions **about 650** (the paper's 17 × 6² ≈ 610).
+- **DSPs:** one DSP58 per product; on the VU13P about 1.5 DSP48E2 per product, because the normal-matrix entries need
+  wider operands than 27 × 18. Each reciprocal is a block-RAM seed plus one Newton-Raphson step: 2-3 DSPs, about
+  10 clocks on DSP58 and 12 on DSP48E2 (a two-DSP cascade at 24 bits). A LUT-only iterative divider takes 20-26
+  clocks instead. One dependent DSP step is 4 clocks at 360 MHz.
+- **Latency is set by the pivot chain, not by the multiplications.** Each of the 17 pivots needs the previous one's
+  reciprocal and one or two dependent multiply-subtracts: 14-18 clocks per pivot on DSP58, 16-20 on DSP48E2, 24-34
+  with a LUT divider. The banded form has the same chain as the dense one; it saves multiplications, not time.
+- The rest of the latency: the build, 22-26 clocks; the border (q/p) solve, the back substitution of the reference
+  point and the conversion to the five track parameters, 34-42 clocks (36-44 on DSP48E2).
+- **Best case:** if the two offset directions decouple (diagonal transformation matrices, m = 4; Kleinwort §3), the
+  two chains of 8 pivots run in parallel and meet at the border.
+
+| fit stage | multiplications per track | sequential reciprocals | DSPs per pipeline, VP1802 / VU13P | latency at 360 MHz | label |
+|---|---|---|---|---|---|
+| **fixed broken-line coefficients, top choice (as built)** | 80 (5 parameters × up to 16 coordinates; the coefficients are a table read) | 0 | 80 / 80 | 15-18 clocks, 42-50 ns | E (stage 10) |
+| fixed broken-line coefficients, inner 3 × 3 (as built: 9 fits and their χ²) | about 1,110 | 0 | 1,110 / 1,110 | 33-41 clocks, 92-114 ns | E (stage 10) |
+| **per-track broken-line solve, dense LDLᵀ (17 × 17)** | 2,000-2,800 | 17 (+12 in parallel) | about 2,100-2,900 / 3,100-4,300 | 294-374 clocks, 0.82-1.04 µs (DSP58); 332-412, 0.92-1.14 µs (DSP48E2); 490-670, 1.4-1.9 µs with a LUT divider | E |
+| **per-track broken-line solve, banded (bordered band, m = 5, b = 1)** | 1,450-2,150 | 17 (+12 in parallel) | about 1,500-2,250 / 2,250-3,350 | the same as dense; 168-212 clocks, 0.47-0.59 µs if the two directions decouple | E; operation scaling L |
+| the same, with the inner 3 × 3 (4 distinct matrices from the empty choices: 4 factorisations, 9 substitutions) | about 4,500-5,300 | 4 × 17 | about 4,700-5,500 / about 7,000-8,200 | about the same as one solve, if the 4 run in parallel | E |
+| Kalman refit, update only, 8 sequential updates | about 8 × 52-67 | 8, one inside each update | 416-536 (measured on DSP48E2 devices) | 8 × 40-55 = 320-440 clocks, 0.89-1.22 µs | L per update (arXiv:1910.12668 §4.1, Tables 1-2); E for 8 |
+| Kalman fit given the clusters, at the track finder's per-layer time | — | 8 | — | about 8 × 128 ns = 1.02 µs | L (Schuh: 894 ns for 7 layers at 360 MHz); E for 8 |
+| seedlessRefit chain as costed (projection, fetch, sequential ranking and update on 8 (6) surfaces) | — | 8 | about 950 (1,900 per 2 pipelines) | 1.45-2.8 µs | E (`HARDWARE_ESTIMATE.md`, section 9) |
+| recorded: the follow-up 2 form (a 16 × 16 coordinate covariance, then the 5-parameter solve) | about 8,200 | 21 | — | — | E (follow-up 2, "Cost") |
+
+- **Per unit on the board:** the banded solve with the top choice takes 3,000-4,500 DSPs per unit on the VP1802
+  (21-31 % of the device) and 4,500-6,700 on the VU13P (37-55 %), against 160 for the fixed top-choice fit. With
+  the inner 3 × 3 it would take 65-76 % of a VP1802's DSPs per unit (at most 1 unit per board), and more than a VU13P
+  holds.
+- **Against the Kalman update:** the per-track solve needs 3-7 times the DSPs of 8 Kalman updates (3-5 for the banded
+  form) and about the same latency (0.5-1.0 µs against 0.9-1.2 µs). Its operation count is the lower one only in software, where
+  multiplications are reused; at one track per clock every multiplication is its own DSP.
+
+**The accuracy side** [M; TTbar test; core width ± error (95 % width), µm; b/c-daughter d0 / prompt z0 / displaced
+d0]:
+
+| fit | true own clusters (the ceiling) | the ranker's top choice (two-step, 50 trees × depth 4, regression-fitted step 1) |
+|---|---|---|
+| seedlessRefit as stored (Kalman; its own cluster choice in both columns) | 19.8 / 89.4 (1502) / 365 | 19.8 / 89.4 (1502) / 365 |
+| **per-track broken-line** | **19.5 / 81.5 (498) / 193** | **22.0 / 87.8 (1319) / 731** |
+| fixed tables with the ladder bit, 6-10 % of tracks on a per-track fall-back | 19.4 / 85.0 (557) / 210 | 22.0 / 92.0 (1333) / 735 |
+| fixed tables with the ladder bit, every track on a table set (the hardware form) | 20.2 / 85.6 / 215 | 22.8 / 92.8 (1335) / 756 (the reported chain, broken-line step 1) |
+
+**What is measured of the shortcut's cost** (fixed tables against the per-track solve, same inputs):
+- **Cores:**
+  - prompt z0 +3.5 to +4.1 µm with the true clusters and +4.2 µm with the ranker's top choice;
+  - b/c-daughter d0 within 0.7 µm (0.0 with the ranker's choice);
+  - displaced d0 +17 to +22 µm with the true clusters, +4 µm with the ranker's choice (wrong clusters dominate
+    there).
+- **Tails:**
+  - the 95 % width of prompt z0 is 498 → 557 µm with the true clusters;
+  - the share of tracks with a χ² probability below 1 % is 10.8 % → 18.2 %, mostly tracks on 5-6 surfaces, where
+    the radius spread inside a ladder group adds up; this feeds the ejection decisions.
+- **The 15 % of tracks in bins with model-computed sets:** 4-8 % wider there.
+- The per-track solve itself beats seedlessRefit in prompt z0 (81.5 against 89.4 µm with the true clusters; 87.8
+  against 89.4 with the ranker's choice). So the fixed tables are not the reason the chain trails seedlessRefit on
+  displaced tracks; the cluster choice is.
+
+**What is not measured:**
+- **The per-track uncertainty.** The fixed tables give the bin's covariance; a per-track solve gives one that
+  follows the exact radius and pT inside the bin. Whether the track MVAs or the downstream triggers gain from it is
+  untested (the desk argument in item 2 of the board budget says it adds no measurement-dependent information).
+- **Robustness to real-detector effects:** misalignment, module positions away from the two nominal ladder-group
+  radii per layer, material different from the model the sets were computed with. Every number here uses the
+  simulation's ideal geometry and the same material model as the tables, so none of these effects is in them. The
+  tables encode per-bin geometry, so they would have to be recomputed from the alignment, and possibly with more
+  ladder groups. The per-track solve takes aligned positions directly.
+- **Table regeneration:** how often, from which alignment payload, and loading 9-28 Mbit per board. Not studied.
+- **Fixed-point behaviour of the per-track solve** (17 dependent pivots at 18-27 bits): not emulated.
+- **In between, not costed:** tables with a linear correction in the crossing radius and 1/pT inside a bin. That
+  is the part the per-track solve adds ("the cluster radius exactly, per track", 3.5 µm in prompt z0, in follow-up
+  2).
+
+**Answer, plainly.**
+- **Yes:** the broken-line fit is cheap because the solve is done once per bin offline and stored as coefficients,
+  so each track needs a table read and a dot product: 80 DSPs and about 45 ns.
+- **Doing the solve per track** costs 1,500-2,900 DSPs per pipeline on the VP1802 (2,250-4,300 on the VU13P) and
+  0.5-1.0 µs. That is the latency of the
+  Kalman refit's updates, and more DSPs.
+- **The shortcut's measured price** is about 4 µm in the prompt z0 core, nothing in the b/c-daughter d0 core, and
+  wider tails (χ² tail share 10.8 → 18.2 %).
+- **Its unmeasured price** is robustness to alignment and material, the per-track uncertainty, and the table
+  regeneration workflow.
 
 ### Recorded study (superseded by the consolidated tables above): the final tables at 240 MHz, VU13P and VP1802, one output destination
 
@@ -919,7 +1027,7 @@ for the second stage is acceptable.
 7. **Angle inputs matter to the ranker in today's simulation** (IL1 top-1 at 50 trees × depth 4: 91.8 % with, 83.0 %
    without; prompt z0 at N = 1: 120 against 157 µm). The angles are placeholders: no detector conclusion.
 
-### Part A, the one-step form
+### Part A, the one-step form (the earlier, abandoned attempt; kept for the record)
 
 1. **Part A fails by its pre-declared criterion, in both headline numbers and at every size trained.** [M]
 
@@ -1086,7 +1194,7 @@ Part C verdicts [M]:
 | N = 8 or 16 worth it (more than twice the paired error) | **worth it** | d0 −9.4 ± 2.8, z0 −14.3 ± 0.9 µm at 50 trees × depth 4; larger for smaller rankers; N = 16 over N = 8: 0-2 µm |
 | Precision not limited by tree step size (below 212 µm and 639 µm) | **shows** | 26-57 µm and 100-165 µm; ceiling 24 and 96 |
 
-## Part A: what was done
+## Part A: what was done (the earlier, abandoned attempt; kept for the record)
 
 **Events and split (by file).** TTbar files 4 and 6 were never read (`nano_path` refuses them).
 
@@ -1146,7 +1254,7 @@ truth), on all test tracks of the class. Errors: bootstrap over the 200 test eve
 of a difference on the same resampled events. The OT track and seedlessRefit (`L1TSmartPixelsTrack`, 1:1 with
 `L1TTrack`; refit performed on 99.86 % of tracks, the rest are copies of the OT track) are evaluated on the same tracks.
 
-## Part A: results
+## Part A: results (the earlier, abandoned attempt; kept for the record)
 
 ### Slots [M]
 
@@ -3295,7 +3403,7 @@ Part C:
 15. **Two-pass fit** instead of the plain one: 26 k instead of 10 k multiplications, for 1-7 µm at the ceiling.
 16. **No ranker size between 20 trees × depth 3 and 50 trees × depth 4**, which is where the high-cost budget ends.
 
-## What the Part A numbers said about Parts B and C (reasoning written before Part C; kept as written)
+## What the Part A numbers said about Parts B and C (reasoning written before Part C; kept as written; Part A is the earlier, abandoned attempt)
 
 - A forest handles "cancel one input" well (prompt d0) and "pick the right cluster among many and combine two layers
   linearly" badly (z0, displaced d0). That is the hardware document's section 6 expectation.

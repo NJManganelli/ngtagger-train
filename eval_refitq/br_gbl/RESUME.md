@@ -316,3 +316,11 @@ The headline tables then are in `logs/fu5_rkmx_out_d4_n50c.log` and `logs/fu5_rk
   board lean 2 (81 boards; 1 at 16,000 clusters), recommended 1 (162; 2 interleaved only at lower estimates), best
   1 (162, 63-71 % LUTs). VP1802 unchanged (lean 4/41, rec 3/54, best 2/81). Latency the same on both devices.
   Output word size a parameter (OUTPUT_FORMAT.md will set it). Calc: scratchpad c360/calc.py, calc_vu.py. Hand back.
+- 19:12: documents moved: /Users/nmangane/smartpixels/doc-archive/br-gbl/ (old doc-archive/direct-regression-bdt is a
+  link to it; code and WDMac data paths unchanged). TS retitled (boosted cluster ranking + broken-line fit, board
+  budget, final resource tables); Part A labelled the earlier, abandoned attempt. New TS subsection "The fit stage
+  like for like" (after the latency table): fixed fit 80 DSPs / 15-18 clk; per-track GBL solve 17 unknowns,
+  dense 2,000-2,800 mult, banded 1,450-2,150 (Kleinwort O(n(m+1)^2), m=5, b=1), 17 sequential pivots ->
+  294-374 clk (0.82-1.04 us) DSP58, 0.47-0.59 us if directions decouple; KF 8 updates 416-536 DSPs, 0.89-1.22 us;
+  measured shortcut cost: prompt z0 core +3.5-4.2 um, chi2 tail 10.8 -> 18.2 %; alignment/material not measured.
+  Hand back.
