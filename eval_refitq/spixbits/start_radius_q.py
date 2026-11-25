@@ -254,10 +254,10 @@ def provenance():
     if job and (Path(job) / "launch.json").exists():
         L = json.load(open(Path(job) / "launch.json"))
         ts = L.get("tree_state", {})
-        return {"repository": "ngtagger-train-spixbits", "commit": ts.get("commit"), "branch": ts.get("branch"), "tree_state": ts.get("state"),
+        return {"repository": "ngtagger-train", "commit": ts.get("commit"), "branch": ts.get("branch"), "tree_state": ts.get("state"),
                 "modified_files": ts.get("modified_files"), "lane_job": os.environ.get("SP_JOB_ID"), "manifest_hash": L.get("manifest_hash")}
     git = lambda *c: subprocess.run(["git", "-C", str(HERE), *c], capture_output=True, text=True).stdout.strip()    # noqa: E731
-    return {"repository": "ngtagger-train-spixbits", "commit": git("rev-parse", "HEAD"), "branch": git("branch", "--show-current"),
+    return {"repository": "ngtagger-train", "commit": git("rev-parse", "HEAD"), "branch": git("branch", "--show-current"),
             "tree_state": "this file modified against the commit" if git("status", "--porcelain", "--", str(Path(__file__).resolve())) else "this file as committed",
             "lane_job": None}
 

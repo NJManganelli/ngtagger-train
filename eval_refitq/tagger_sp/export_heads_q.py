@@ -107,7 +107,7 @@ def convert(a):
                                                "window, best of 20 trials by validation information)"},
                         "conifer_vs_booster_max_abs_at_training": trial["model_file_vs_booster_max_abs"],
                         "source": {"npz": str(src), "npz_sha256": digest(src, "sha256"),
-                                   "repository": "ngtagger-train-spixbits", "trial_record": str(Path(a.trials_dir) / mask / f"{key}.json")}}
+                                   "repository": "ngtagger-train", "trial_record": str(Path(a.trials_dir) / mask / f"{key}.json")}}
             print(f"converted {mask} {q} ({key}): 12 models", flush=True)
     man_path.write_text(json.dumps(man, indent=1))
     return check(a)

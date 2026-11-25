@@ -293,7 +293,7 @@ def main():
           "the two scans are compared on the same tracks in `results/compare_ptcap_vs_first_scan.md`."), "",
          f"Made {prov['run_at_local']} (machine-local time) from the scan units that existed then. The scan was "
          + ("still running" if any(v["quantization_scenarios_analysed"] < prov["quantization_scenarios_in_registry"] for v in prov["detector_scenarios"].values()) else "complete") + ". Specification: `PLAN.md`. "
-         "Re-make at any time: `python eval_refitq/spixbits/analysis/run_all.py` in the worktree `ngtagger-train-spixbits` (branch `spixbits`).", "",
+         "Re-make at any time: `python eval_refitq/spixbits/analysis/run_all.py` in the repository `ngtagger-train` (the spixbits study is merged into BR-GBLv1 and main).", "",
          *partial_note(prov),
          "| detector scenario | quantization scenarios complete on all five scan files (of %d) | quantization scenarios present on some files only |" % prov["quantization_scenarios_in_registry"], "|---|---|---|"]
     for s, v in prov["detector_scenarios"].items():
@@ -369,7 +369,7 @@ def main():
           "- `results/fixed_points.json`, `results/scans.json`, `results/near_full.json`: all numbers, with the list of quantization scenarios complete, partial and missing when they were made.",
           "- `results/fixed_points_<detector scenario>.md`, `results/fixed_points_cross.md`, `results/scans_<detector scenario>.md`, `results/near_full.md`: tables.",
           "- `results/fig/*.png`, `*.svg`: figures (matplotlib defaults).",
-          "- Code: `ngtagger-train-spixbits/eval_refitq/spixbits/analysis/` (core.py summaries and bootstrap per quantization scenario; fixed_points.py; scans.py; near_full.py; readme.py; run_all.py).",
+          "- Code: `ngtagger-train/eval_refitq/spixbits/analysis/` (core.py summaries and bootstrap per quantization scenario; fixed_points.py; scans.py; near_full.py; readme.py; run_all.py).",
           "- Scan outputs and their schema: `~/smartpixels/scratch_local/spixbits/` (units/, SCHEMA.md, RESUME.md, arms.json). This document was made from the units in `" + str(core.UNITS) + "`.", ""]
     open(OUT, "w").write("\n".join(L))
     print("written", OUT, len(L), "lines")

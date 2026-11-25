@@ -11,7 +11,8 @@ import sys
 OUT = os.path.expanduser("~/smartpixels/scratch_local/tagger_slimtier_v2")
 os.environ["TAGGER_SP_TIER"] = "slim"
 os.environ["TAGGER_SP_OUT"] = OUT
-CODE = os.path.expanduser("~/smartpixels/ngtagger-train-tagger")          # tagger-slimtier 686cfcb, the run's code
+CODE = os.path.expanduser("~/smartpixels/ngtagger-train-brgbl")           # the merged code (BR-GBLv1). The run used tagger-slimtier
+# 686cfcb; the merged code loads the run's 16 trainings and test events identically (checked 2026-11-24).
 sys.path.insert(0, os.path.join(CODE, "eval_refitq/tagger_sp"))
 sys.path.insert(0, os.path.join(CODE, "src"))
 

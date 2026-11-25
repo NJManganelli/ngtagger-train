@@ -145,7 +145,7 @@ def cpu(log):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", required=True)
-    ap.add_argument("--tagger-src", default="/Users/nmangane/smartpixels/ngtagger-train-tagger/src")
+    ap.add_argument("--tagger-src", default="/Users/nmangane/smartpixels/ngtagger-train-brgbl/src")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     masks = ("AAAA", "AAAI", "IAAA")

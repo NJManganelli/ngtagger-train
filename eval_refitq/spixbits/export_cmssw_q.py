@@ -72,6 +72,15 @@ def git_head():
     return r.stdout.strip()
 
 
+def git_branch():
+    """The branch the code runs from: the lane job's recorded tree state, else git (None if neither says)."""
+    job = os.environ.get("SP_JOB_DIR")
+    if job and os.path.exists(os.path.join(job, "launch.json")):
+        return json.load(open(os.path.join(job, "launch.json"))).get("tree_state", {}).get("branch")
+    r = subprocess.run(["git", "-C", str(HERE), "branch", "--show-current"], capture_output=True, text=True)
+    return r.stdout.strip() or None
+
+
 def recreate(path):
     """uproot.recreate on a fresh file: over an existing one it keeps the old file's length (trailing bytes)."""
     import uproot
@@ -241,7 +250,7 @@ def export(a):
     man = {"schema": "spix-outputs-payload/1",
            "what": "the SmartPixels output emulation payload (quantization scenarios truncfloat, trunc4744, trunc4444)",
            "version": "v1", "files": {p.name: {"sha256": sha256(p), "md5": md5(p), "bytes": p.stat().st_size} for p in files},
-           "provenance": {"repository": "ngtagger-train-spixbits", "branch": "spixbits", "commit": git_head(),
+           "provenance": {"repository": "ngtagger-train", "branch": git_branch(), "commit": git_head(),
                           "exporter": "eval_refitq/spixbits/export_cmssw_q.py",
                           "sources": {"cache/link_tables.json": sha256(ST.CACHE / "link_tables.json"),
                                       "cache/network_residuals.npz": sha256(ST.CACHE / "network_residuals.npz"),
