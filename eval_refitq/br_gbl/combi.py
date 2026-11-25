@@ -414,10 +414,11 @@ def outer_arrays(D, c, s_, choice):
     return U, V, R_, Z, O, nskip
 
 
-def gather(set_, choice, tb, extra=()):
+def gather(set_, choice, tb, extra=(), cand=None, sel=None):
     """One outer combination on one set: step-1 refit, rebuilt inner candidates, prompt and displaced scores, per-file;
     concatenated. extra: further outer combinations whose outer clusters (not their step 1) are kept beside, as
-    '<k>o<oa><ob>' and 'nsk_o<oa><ob>' (the outer skip in the final fit only). -> G, Dall, info."""
+    '<k>o<oa><ob>' and 'nsk_o<oa><ob>' (the outer skip in the final fit only). cand(sample, f) / sel(sample, f): the
+    outer candidates and the step-1 selection (default: today's). -> G, Dall, info."""
     import fu2
     import xgboost as xgb
     from fu2c import with_code
@@ -434,8 +435,8 @@ def gather(set_, choice, tb, extra=()):
     parts, info = [], {}
     for sample, f in set_files(set_):
         D = fu2.load([(sample, f)], [R0])
-        c = rank.load_file(sample, f)
-        s_ = np.load(os.path.join(EV, f"sel_{R0}_{sample}_f{f:02d}.npz"))
+        c = rank.load_file(sample, f) if cand is None else cand(sample, f)
+        s_ = np.load(os.path.join(EV, f"sel_{R0}_{sample}_f{f:02d}.npz")) if sel is None else sel(sample, f)
         Uo, Vo, Ro, Zo, Oo, nsk_o = outer_arrays(D, c, s_, choice)
         ext = {}
         for ch in extra:
@@ -446,7 +447,7 @@ def gather(set_, choice, tb, extra=()):
         par = D["ot"] + d1
         nouter = (nc1 // 2).astype(int)
         chi1 = np.nan_to_num(chi1, nan=-1.0)
-        if choice == (0, 0):
+        if choice == (0, 0) and sel is None:
             S = np.load(os.path.join(EV, f"step1_{R0}{SUF}_{sample}_f{f:02d}.npz"))
             info[f"{sample}{f}: step-1 equals the stored one, largest |par| difference"] = float(np.abs(S["par"] - par).max())
         X = recand(sample, f, par, nouter, chi1, W, c["t_ot"], c["t_truth"])

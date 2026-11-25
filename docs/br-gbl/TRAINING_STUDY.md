@@ -51,7 +51,19 @@ File and code names that still carry an old handle (kept, so that logs and froze
 - **Model directory:** `models_sep/brgbl_sep_*_inner3x3_*` (`SHARED_NETWORK.md`): networks trained on the tracks of
   inner top, second or skip.
 
-**Newest (2026-11-25, 13:55-14:10 CST): where the own cluster ends up on the outer surfaces under today's step 1**
+**Newest (2026-11-25, 15:05-15:55 CST): wider outer windows, a pair ranker, and the region question** (section of that
+name; tables in `tables_outer_windows_pair_ranker.md`; the pair ranker's chain step not yet done):
+- **A 99 % outer window** with retrained outer forests (slots 8 / 4 / 16 / 8) improves today's 27-fit form by −1.2 ±
+  0.3 µm prompt z0 (95 % width −48 µm, prompt d0 −0.2 µm). The declared choice, 99.5 % (slots 16 / 8 / 16 / 8), is
+  equal within errors and costs twice the added forest instances.
+- **The pair ranker** (nearest 4 × nearest 4 plus singles, shared forest, 24 instances) beats the single scorers on the
+  disc pair (right pair 92.7 against 89.1 %). It loses on the barrel (89.8 against 95.4 %, mostly single-surface
+  tracks), and it costs about +2-4 clocks. It does not replace the singles overall.
+- **Region:** a region input is never used by the forests; the region differences are geometry.
+- **The review's crossing findings:** 20-42 % of IL3's "no own cluster" are geometric misses; the disc band 16-16.5 cm
+  adds 4-6 % crossings.
+
+**Before it (2026-11-25, 13:55-14:10 CST): where the own cluster ends up on the outer surfaces under today's step 1**
 (section of that name; descriptive, tables in `tables_outer_own_cluster.md`):
 - **Barrel layers (IL3, IL4):** the own cluster is kept on 91-92 % of crossings. The largest recoverable loss is the
   window (own cluster outside it, 1.5-1.6 %), not the ranking (0.4-0.6 %).
@@ -2773,6 +2785,318 @@ Same TTbar test tracks; "previous chain" = forests trained on TTbar only, coeffi
   tracks).
 - **H→ττ 7 and 8 remain untouched** and are the only clean files left; TTbar 9 and 10 and now H→ττ 5 have been
   looked at.
+
+## Wider outer windows, a pair ranker beside today's outer scorers, and the region question (2026-11-25, 15:05-15:55 CST; the chain part of the pair ranker not yet done)
+
+- **The physicist:**
+  - "Yes, widen the outer windows, and yes, pair ranker should run in parallel. I hope that ranker can in fact replace
+    the individual scorers, so test also the IL3 / IL4 region symmetrically. Also, are the rankers dependent on which
+    region they're in (barrel, endcap, overlap)?"
+  - Earlier: "We need to take extreme care in adding additional latency, we are near the threshold".
+- **Plan:** `OUTER_WINDOWS_AND_PAIR_RANKER_PLAN.md`, written 15:05 CST before any number; frozen copy
+  `logs/OUTER_WINDOWS_AND_PAIR_RANKER_PLAN_as_declared_2026-11-25_1505.md`.
+- **Tables:** `tables_outer_windows_pair_ranker.md`.
+- **Data use:** every choice on validation (TTbar 8, H→ττ 4); test (TTbar 9, 10, H→ττ 5) for reporting. Truth only for
+  labels, window sizing (today's own-cluster pairs of TTbar 1, 2, 3, 5) and evaluation.
+- **Chain numbers** use my explicit 27-fit final-fit-only form (outer "top or skip, never both" × inner "top, second or
+  skip", price 100), not the skips agent's subtraction form, whose outputs do not exist yet.
+- **"A member is right"** when an own cluster is chosen, or nothing is chosen on a surface where the track has no own
+  cluster at all, or the surface is not crossed. The definition is the same for every window and slot count.
+
+### Answer first
+
+1. **Wider windows help the chain, and 99 % is enough.**
+   - **The window study:** at 99 % the own cluster falls outside the window on 0.6-0.8 % of crossings instead of
+     1.5-1.8 %. At 99.5 % it is 0.2-0.3 %.
+     - The windows grow fast. Mean clusters per window on IL3 / IL4 / ID3 / ID4: 1.9 / 1.2 / 5.5 / 3.7 today,
+       5.1 / 2.5 / 10.6 / 6.5 at 99 %, and 23.5 / 11.6 / 21.7 / 13.6 at 99.5 %.
+     - **IL4 and ID4 then lose own clusters to their 4 slots:** at 99 %, ID4 loses 0.74 % and ID3 (8 slots) 0.44 %;
+       at 99.5 %, 0.17 % (IL4) and 1.11 % (ID4).
+   - **The declared choice rule** (validation) took 99.5 % with all slots grown to 16 / 8 / 16 / 8.
+   - **With the outer forests retrained and the chain carried through,** both 99.5 % and 99 % beat today's 27-fit form
+     on prompt z0 (combined test):
+
+     | window (outer slots) | prompt z0 core | 95 % width | prompt d0 | b/c d0 | displaced d0 |
+     |---|---|---|---|---|---|
+     | 99.5 % (16 / 8 / 16 / 8) | −1.1 ± 0.2 µm (90.6 → 89.4) | −64 ± 16 µm | −0.3 ± 0.1 µm | −0.4 ± 0.3 µm | +3 ± 20 µm |
+     | 99 % (8 / 4 / 16 / 8) | −1.2 ± 0.3 µm | −48 ± 15 µm | −0.2 ± 0.1 µm | −0.5 ± 0.3 µm | −8 ± 19 µm |
+
+     - Both pass the declared rule; validation agrees (−1.2 and −1.1 µm).
+     - The two windows are equal within errors. 99 % is far cheaper: 12 more forest instances per pipeline instead of
+       24, and 2.5-11 clusters per window on average to sort instead of 12-24.
+   - **The gain needs the retrained scorers and the fit.** At the ranking level a wider window keeps the own cluster a
+     little more often on the barrel (+0.6 points) and not on the discs. It also keeps more wrong clusters where the
+     track has no own cluster, so the member-right rate drops by 0.3-1.0 points. The final fit then drops the wrong
+     ones and keeps the recovered own ones.
+2. **The pair ranker beats the single scorers on the discs and loses on the barrel.** Test, ranking level, all tracks
+   of the pair type:
+
+   | | right pair: pair ranker | right pair: today's single scorers | both own chosen: pair ranker | both own chosen: single scorers |
+   |---|---|---|---|---|
+   | ID3 + ID4 | 92.7 % | 89.1 % | 94.5 % | 91.8 % |
+   | IL3 + IL4 | 89.8 % | 95.4 % | 98.0 % | 97.5 % |
+
+   - **ID3 + ID4:** the gain is largest forward (|η| above 2.4: 93.5 against 82.7 % right) and for displaced tracks
+     (70 against 40 %). "Both own chosen" is on tracks with an own cluster on both surfaces; its ceiling for the nearest
+     4 × nearest 4 is 97.0 %.
+   - **IL3 + IL4:** the pair ranker equals the single scorers when both own clusters exist. It loses on choosing
+     "nothing": single-surface tracks 87.7 against 94.0 %, mostly IL3-only tracks at |η| 1.2-2.0.
+   - **No variant fixes the barrel:**
+     - 100 trees (same depth), separate forests per pair type, and per-pair-type thresholds;
+     - today's 98 % window instead of 99.5 % brings the barrel to 93.6 %, still below 95.4 %.
+   - **Over all tracks it does not replace the singles:** 90.8 % right against 93.2 %; on today's window, 93.2 % against
+     93.2 %.
+   - **The barrel pair is already near its ceiling:** the singles reach 97.5 % both-own against 98.2 % for the nearest
+     4 × nearest 4.
+   - **Latency [E]:** the same 24 forest instances (shared forest) and the same depth, but a choice over 24 candidates
+     (5 comparator levels against 3) and the pair-input arithmetic. That is about 2-4 clocks more, so **not at equal
+     latency**.
+   - **The ranking-level best combination** (not declared, so a choice for the physicist): the pair ranker on the disc
+     pair and today's single scorers on the barrel. That gives 94.4 % right over all tracks against 93.2 %; its latency
+     is the pair ranker's on the disc pipeline path.
+3. **Region: the scorers do not need it.**
+   - A region input (barrel only / disc only / transition), added to the retrained outer forests, is never used: 0
+     splits on all four surfaces, identical results. The pair forest gives it no gain either (0-0.1 %).
+   - The rates do differ by region: IL3 keeps its own cluster on 93.3 % of barrel-only crossings and 75.4 % in the
+     transition; the discs on 71-72 % disc-only against 88-90 % in the transition.
+   - That comes from geometry: missing own clusters at the barrel ends, and the most forward tracks. tan λ and z0
+     already carry the region.
+   - Separate forests have little to train on: disc-only is 5-6 % of the ID3 / ID4 training rows, transition 20 % of
+     IL3's; IL4 is 100 % barrel only.
+4. **The fit review's crossing findings, measured here.**
+   - Of IL3's 1,776 test crossings without an own cluster, 20 % have the true helix beyond the module end (|z| > 20.07
+     cm) at the nominal radius, and 42 % at the nominal radius + 1 cm. At |η| 1.6-2.0 the shares are 50 % and more.
+     These are geometric misses that no window recovers.
+   - The disc band 16-16.5 cm (never searched) holds 4.1 % (ID3) and 6.3 % (ID4) extra crossings. On ID4 at |η|
+     1.6-2.0 it is a third more (573 on top of 1,739), exactly where most tracks have only one outer surface.
+
+### A. Wider OT-only windows [M]
+
+- **Window refit:** today's procedure and margin at 98 / 99 / 99.5 / 99.8 %, in my own file
+  (`outer_windows_pair/windows_wide.json`). The 98 % and 99 % fits reproduce today's file exactly (largest parameter
+  difference 0).
+- **Candidates:** rebuilt from the nano files for the widest window, with a flag per target.
+  - At 98 % they differ from today's candidate tables on 0.02-0.03 % of track-surfaces. Today's φ pre-search is
+    slightly narrower than the window; the 98 % row below uses the exact window.
+  - Today's scorers are always evaluated on today's candidates.
+- **Window study** (test; validation in the tables file; % of matched crossings):
+
+  | target | own outside the window IL3 / IL4 / ID3 / ID4 | mean clusters in the window | overflow beyond 8 / 4 / 8 / 4 | own beyond 8 / 4 / 8 / 4 | own beyond 16 / 8 / 16 / 8 |
+  |---|---|---|---|---|---|
+  | 98 % | 1.57 / 1.54 / 1.79 / 1.84 | 1.9 / 1.2 / 5.5 / 3.7 | 0.8 / 0.4 / 20 / 29 | 0.00 / 0.00 / 0.14 / 0.35 | 0.00 / 0.00 / 0.03 / 0.02 |
+  | 99 % | 0.61 / 0.62 / 0.76 / 0.65 | 5.1 / 2.5 / 10.6 / 6.5 | 12 / 11 / 52 / 60 | 0.03 / 0.01 / 0.44 / 0.74 | 0.00 / 0.00 / 0.13 / 0.10 |
+  | 99.5 % | 0.21 / 0.24 / 0.28 / 0.18 | 23.5 / 11.6 / 21.7 / 13.6 | 88 / 88 / 80 / 91 | 0.22 / 0.17 / 0.72 / 1.11 | 0.06 / 0.04 / 0.29 / 0.32 |
+  | 99.8 % | 0.17 / 0.20 / 0.21 / 0.14 | 29.2 / 14.2 / 27.8 / 17.8 | 91 / 91 / 88 / 93 | 0.25 / 0.18 / 0.78 / 1.14 | 0.08 / 0.07 / 0.34 / 0.35 |
+
+- **The choice (validation, declared rule):**
+  - slots grow where the own cluster beyond today's slots exceeds 0.2 % of crossings;
+  - then the target with the most own clusters among the slots, a tie within one error going to the narrower window.
+
+  | target | slots | own in the slots |
+  |---|---|---|
+  | 98 % | 8 / 4 / 8 / 8 | 92.55 ± 0.13 % |
+  | 99 % | 8 / 4 / 16 / 8 | 93.54 ± 0.12 % |
+  | **99.5 % (chosen)** | **16 / 8 / 16 / 8** | **93.88 ± 0.12 %** |
+  | 99.8 % | 16 / 8 / 16 / 8 | 93.90 ± 0.12 % |
+
+- **Retrained outer forests** (50 trees × depth 3, today's inputs and parameters; training rows on 16 / 8 / 16 / 8 slots
+  at 99.5 %, on 16 / 4 / 16 / 8 at 99 %). Test, all matched crossings, IL3 / IL4 / ID3 / ID4:
+
+  | scorer | own kept | member right | kept top is another particle's |
+  |---|---|---|---|
+  | today (98 %) | 90.9 / 92.0 / 89.2 / 87.2 | 97.2 / 98.7 / 93.2 / 90.8 | 2.6 / 1.3 / 5.8 / 8.5 |
+  | 99 % (reported, not chosen) | 91.6 / 92.6 / 89.3 / 87.0 | 97.3 / 98.3 / 92.5 / 89.9 | 2.4 / 1.6 / 6.1 / 8.9 |
+  | 99.5 % (chosen) | 91.5 / 92.6 / 89.1 / 87.1 | 96.9 / 98.0 / 92.2 / 89.8 | 2.5 / 1.6 / 6.2 / 9.0 |
+
+- **The chain** (step 1 from the retrained forests; today's step-1 fit, inner candidates, step 2 and tables; 200 event
+  bootstrap draws; combined test). Change against today's 27-fit form:
+
+  | line | prompt z0 core | 95 % width | b/c d0 | prompt d0 | displaced d0 |
+  |---|---|---|---|---|---|
+  | 99.5 %, 27-fit form | −1.15 ± 0.24 | −64 ± 16 | −0.39 ± 0.32 | −0.27 ± 0.07 | +3 ± 20 |
+  | 99 %, 27-fit form | −1.20 ± 0.25 | −48 ± 15 | −0.53 ± 0.32 | −0.22 ± 0.07 | −8 ± 19 |
+
+  - **Rule:** both better beyond 2 errors on prompt z0, 95 % width and prompt d0, and worse on none.
+  - **TTbar:** −1.1 µm prompt z0 for both. **H→ττ:** −0.9 ± 0.6 and −0.8 ± 0.6 µm.
+  - **Validation:** 99.5 % −1.20 ± 0.37 µm (95 % −115 µm); 99 % −1.06 ± 0.34 µm (95 % −98 µm). On validation the 99 %
+    window's displaced d0 is +49 ± 27 µm, against −8 ± 19 µm on test.
+  - **Without the final-fit skip** (outer top × inner top, second or skip, against today's same pairing), the wider
+    window also gains: −1.3 ± 0.3 (99.5 %) and −1.4 ± 0.3 µm (99 %) prompt z0, and −226 and −163 µm on the 95 % width.
+    The displaced d0 is noisy there (+483 ± 233 µm on its 95 % width at 99.5 %).
+
+### B. The pair ranker, ranking level [M]
+
+- **Built as declared:**
+  - pair type by the innermost crossed outer surface;
+  - candidates (nearest 4 or none) × (nearest 4 or none) without the empty pair: 24 per pair type, 18.5 per track on
+    average;
+  - single-surface tracks: the nearest 4 with the other member "not crossed".
+- **Inputs:**
+  - both members' differences to the OT track;
+  - slot index and present / none / not-crossed flag;
+  - window counts and the 22 OT inputs;
+  - pair consistency: Δu, Δv, the chord's direction against the OT in r-φ and r-z, and each member's angles against
+    the chord;
+  - the pair type and the region.
+- **Label:** both members right, where any own cluster counts. The fit review confirms that the disc multiples are
+  genuine module overlaps.
+- **Training:** 0.98 M rows (half the training tracks), 343 split nodes.
+- **Which inputs it uses:** the pair-consistency inputs carry most of the gain: Δv 32 %, the second member's window
+  count 23 %, the slot indices 16 %, Δu 6 %, the chord in r-z 5 %.
+- **Threshold:** 0.3 on validation, the edge of the declared grid. A wider diagnostic scan, declared after the first
+  numbers, peaks at 0.3-0.5 and changes nothing.
+
+| test, right pair (all tracks of the pair type) / both own chosen (tracks with an own cluster on both) | IL3 + IL4 | ID3 + ID4 | all tracks: right pair |
+|---|---|---|---|
+| today's single scorers (98 %) | 95.4 / 97.5 | 89.1 / 91.8 | 93.2 |
+| single scorers retrained on 99.5 % | 96.0 / 98.1 | 88.8 / 91.3 | 93.5 |
+| **pair ranker, 50 × depth 3, 99.5 % (declared)** | **89.8 / 98.0** | **92.7 / 94.5** | **90.8** |
+| pair ranker, 100 × depth 3, 99.5 % (declared larger size) | 88.9 / 97.9 | 92.3 / 94.0 | 90.1 |
+| pair ranker, one forest per pair type, 99.5 % (declared secondary) | 91.6 / 97.8 | 90.5 / 95.8 | 91.2 |
+| pair ranker, 50 × depth 3, today's 98 % window (reported, not chosen) | 93.6 / 97.8 | 92.6 / 94.5 | 93.2 |
+| ceiling of both own chosen, nearest 4 × nearest 4 | 99.4 at 99.5 %; 98.2 at 98 % | 97.0 at 99.5 %; 96.4 at 98 % | |
+
+- **Single-surface tracks** (no pair possible): IL3 + IL4 type 87.7 % (pair ranker) against 94.0 % (singles); ID3 + ID4
+  type 92.3 against 93.5 %.
+- **By |η|** (test, pair ranker against today's singles):
+  - barrel: 92.3 against 96.1 % at |η| < 0.4; 84.3 against 93.6 % at 1.2-1.6; 83.5 against 93.3 % at 1.6-2.0;
+  - discs: 92.9 against 92.8 % at 1.6-2.0; 92.6 against 86.3 % at 2.0-2.4; 93.5 against 82.7 % above 2.4.
+- **By class, discs:** prompt 94.8 against 93.6 %; displaced beyond 5 cm 70.2 against 40.0 %.
+- **By region, discs:** disc only 83.2 against 71.0 %; transition 93.0 against 89.6 %.
+- **By pT:** the pattern is the same in every pT bin (tables file).
+- **Validation agrees:**
+  - barrel 90.8 against 95.6 %, discs 92.9 against 88.8 %;
+  - on the 98 % window, 94.1 against 95.6 % and 92.5 against 88.8 %.
+
+**Cost and latency [E]:**
+- **Forest instances:** the shared forest needs 24 per pipeline (one pair type per track), the same as today's 24, at
+  the same node count (343 against today's 320-342). Separate forests need 48.
+- **The choice:** argmax over 24 is 5 comparator levels against today's 3 per surface, about +1-2 clocks at 360 MHz.
+- **The pair inputs:** a subtraction and a multiplication by a stored 1 / (r2 − r1) per candidate, about +1-2 clocks
+  before the forest. Today's scorers already form u − u_outer against the next surface, so part of that is not new.
+- **The forest itself:** the same depth, the same clocks.
+- **Net: about +2-4 clocks.** The pair ranker cannot replace the single scorers at equal latency. At the ranking level
+  it is better only on the discs.
+
+**Cost of the wider windows [E]:**
+- **99.5 % (16 / 8 / 16 / 8):**
+  - 48 outer forest instances per pipeline instead of 24 (about +97k LUTs per pipeline at 4k LUTs per instance);
+  - a choice over 16 (+1 level, about +1 clock);
+  - the keep-nearest selection must find the nearest 16 among up to 166 clusters (99 % point, IL3) instead of 8
+    among up to 8. That stage is not estimated here and may dominate.
+- **99 % (8 / 4 / 16 / 8):**
+  - +12 instances (+48k LUTs per pipeline);
+  - +1 choice level on ID3;
+  - the nearest 16 among up to 34 (ID3) for the keep-nearest stage.
+- **A wider window by itself** adds no clocks.
+
+### C. Region [M]
+
+- **Region** of a track from its eight crossings: barrel only, disc only, or transition (both).
+
+| surface | training rows: barrel only / disc only / transition | today, own kept: barrel only / disc only / transition (test) | today, member right |
+|---|---|---|---|
+| IL3 | 80 % / 0 / 20 % | 93.3 / — / 75.4 % | 97.5 / — / 95.2 % |
+| IL4 | 100 % / 0 / 0 | 92.0 / — / — | 98.7 / — / — |
+| ID3 | 0 / 5 % / 95 % | — / 71.0 / 89.7 % | — / 80.6 / 93.5 % |
+| ID4 | 0 / 6 % / 94 % | — / 71.9 / 87.9 % | — / 80.7 / 91.2 % |
+
+- The region input in the retrained outer forests: 0 splits on all four surfaces, so the results are identical to
+  without it.
+- In the pair forest it carries 0.0-0.1 % of the gain.
+- **Reading:** the forests already separate the regions through tan λ and z0. A region input is not needed. Separate
+  forests per region are not supported by the training rows (5-6 % disc only on ID3 / ID4).
+- The low disc-only rate is the most forward tracks; there the pair ranker gains most (83.2 against 71.0 % right).
+
+### The fit review's crossing findings (FIT_MODEL_REVIEW.md, finding 2), measured on these tables [M]
+
+| surface | crossings without an own cluster | true helix beyond \|z\| 20.07 cm, at the nominal radius / at + 1 cm |
+|---|---|---|
+| IL3 | 1,776 of 26,523 | 352 (20 %) / 753 (42 %) |
+| IL4 | 1,271 of 21,038 | 273 (21 %) / 497 (39 %) |
+
+- By |η| (nominal radius):
+  - IL3: 236 of 638 at 1.2-1.6, and 58 of 116 at 1.6-2.0;
+  - IL4: 170 of 435 at 0.8-1.2, and 91 of 206 at 1.2-1.6.
+- In the loss tables, "no own cluster" at the barrel ends is therefore largely geometric misses. A wider window cannot
+  recover them.
+- **Disc band 16-16.5 cm** (the OT helix there, not searched today): ID3 586 tracks (4.1 % of its crossings), ID4 615
+  (6.3 %).
+  - At |η| 1.6-2.0: 442 on top of 5,993 (ID3) and 573 on top of 1,739 (ID4).
+  - The review finds own clusters on 67-93 % of such tracks. With them, many single-surface tracks there would have a
+    pair.
+- I did not change the shared crossing code.
+
+### What ALGORITHM.md would need (for the coordinator; I do not edit it)
+
+- **Nothing yet:** no change is adopted.
+- **If the physicist adopts the 99 % outer window:**
+  - the window target 99 % on IL3, IL4, ID3, ID4 (parameters in `outer_windows_pair/windows_wide.json`, today's
+    procedure);
+  - step-1 slots 8 / 4 / 16 / 8;
+  - the outer forests `outer_windows_pair/wide0.99_{IL3,IL4,ID3,ID4}.ubj` (50 trees × depth 3, today's inputs, the
+    window count on the new window);
+  - the keep-nearest stage over up to 34 clusters.
+- **If the disc pair ranker is adopted later:** its candidate set, inputs, label and threshold as above.
+
+### Choices for the physicist (each with the alternative)
+
+1. **Adopt the 99 % outer window** (slots 8 / 4 / 16 / 8), retrained outer forests: prompt z0 −1.2 ± 0.3 µm on today's
+   27-fit form.
+   - The declared rule picked 99.5 %. It is equal within errors and costs 12 more instances and a much larger
+     keep-nearest stage.
+   - Alternative: 99.5 %, or keep 98 %.
+2. **The pair ranker:**
+   - use it on the disc pair only (ranking level: 92.7 against 89.1 % right; both own 94.5 against 91.8 %), at about
+     +2-4 clocks on that path;
+   - or drop it.
+   - Replacing the barrel single scorers is not supported by these numbers.
+3. **The chain part of the pair ranker** (step 1 taking its choice, the 27-fit form, the five columns): next, as
+   planned, for the disc pair with the singles on the barrel. That combination was not declared; it needs a one-line
+   addendum.
+4. **The crossing rules** (the review's fix): the disc band and the barrel ends change the denominators here and add
+   pairs at |η| 1.6-2.0. Worth doing before the pair ranker's chain step.
+
+### Deviations from the plan
+
+- **Minor, documented:**
+  - the 98 % candidates come from the exact window (0.02-0.03 % of track-surfaces differ from today's tables);
+  - the evaluation's "right" uses the track's own cluster on the surface (window-independent), while the training
+    label uses the candidate slots, as declared;
+  - the pair ranker's threshold sits at the edge of the declared grid; the wider scan is a diagnostic only;
+  - extra lines, reported and not chosen: the 99 % window (retrained and carried through the chain) and the pair
+    ranker on today's 98 % window.
+- **Material: none.** No test number entered a choice. The window, slots, threshold and forest size followed the
+  declared rules on validation.
+
+### Resources [M]
+
+- Guarded jobs on the shared lane:
+  - window refit 4 s;
+  - candidate rebuild, 13 files in one job, about 25 s;
+  - outer retraining, 3 forests sets in one job, 40 s and 1.24 GB;
+  - chain, about 2.5-4 minutes per set, up to 1.1 GB;
+  - pair trainings 3-6 s, up to 1.37 GB.
+  3 threads.
+- Outputs on the internal disk: 229 MB under `scratch_local/direct_regression_bdt/outer_windows_pair/` (22 GB free).
+  WDMac: logs and the plan copy only (7.2 GB free).
+
+### Files
+
+- **Code (`scratch_local/direct_regression_bdt/`):**
+  - `owpr.py`: `windows`, `widecand(s)`, `wstudy`, `wtrain(s)`, `region`, `ptrain`, `peval`, `pcompare`, `wchain`,
+    `wcells`, `geomiss`, `owreport`;
+  - the runners `run_owpr_{a,b,c,d}.sh`;
+  - `combi.gather` now takes optional outer candidates and selections, with today's as the default.
+- **Outputs (`outer_windows_pair/`):**
+  - `windows_wide.json`;
+  - `widecand_*.npz`;
+  - `wstudy.json`;
+  - `wide0.995*`, `wide0.99*` (forests, selections, json);
+  - `region.json`;
+  - `pair*` (forests, json), `peval_*.json`, `pcompare_*.json`;
+  - `wchain_*.npz`, `wcells_*.json`;
+  - `geomiss.json`.
 
 ## Where the track's own cluster ends up on the outer surfaces under today's step 1 (2026-11-25, 13:55-14:10 CST)
 
