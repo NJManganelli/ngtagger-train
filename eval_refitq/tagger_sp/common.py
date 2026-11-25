@@ -36,7 +36,8 @@ import os
 import numpy as np
 
 # TAGGER_SP_TIER: "canonical" (the canon_v5 / canon_v4 nanos, below) or "slim" (the grid-produced slim tagger tier,
-# slimtier.py: its own file inventory, event pairing across masks, hash splits and the stored CMSSW track heads)
+# slimtier.py: per sample (ttbar, htt) its own file inventory, event pairing across masks and hash splits; the stored
+# CMSSW track heads)
 TIER = os.environ.get("TAGGER_SP_TIER", "canonical")
 if TIER not in ("canonical", "slim"):
     raise ValueError(f"TAGGER_SP_TIER {TIER!r}")
@@ -131,7 +132,7 @@ PT_MIN, ETA_MAX = 15.0, 2.4
 ETA_BINS = [0.0, 1.1, 1.8, 2.4]
 PT_BINS = [15, 25, 40, 70, 1e9]
 
-GROUPS_ALL = ["baseline", "track", "trkquality", "vertexdxy_pv", "trackres", "trackmva"]
+GROUPS_ALL = ["baseline", "track", "trkquality", "vertexdz_pv", "trackres", "trackmva"]
 # the slim tier carries the CMSSW-computed reference heads (*_head_*): the "plus track-quality heads" cell reads them
 # ("trackheads", the deployed path) instead of fitting the Python heads
 # (prompt collection: no stored heads exist; the same "trackheads" slots are filled from the Python heads, quant_shift.py)
@@ -144,16 +145,28 @@ if HEAD_GROUP == "trackheads":
 # track's parameters, fit quality, resolution, IT hits); L3 = "trackmva" (+ track-MVA scores).
 # Controls: L2' / L3' = "track" / "trackmva" on IIII (the same slots filled from the OT track,
 # OT-only MVA heads) -> separates "more features" from "better tracks".
+# DUPLICATE INPUT REMOVED 2026-10-30 (physicist): until then "track" and "trackmva" also had vtxpv_dxy (group
+# "vertexdxy_pv"), an exact copy of trk_d0. Every "track" / "trackmva" training since this study began (2026-09-30)
+# carries it: the canon_v2 ladder, canon_v5 jobs 1 and 2, the d0 upper-bound and joint-heads studies, the first
+# slim-tier run, and every tagger training of the prompt collection, the quantization scenarios and the start-radius /
+# candidates input sets (2026-11-13 to 2026-11-22, made on BR-GBLv1 before this fix was merged into it). Their prediction files record those inputs, so trial_select / analyze treat them as stale
+# (stale_reason): they can only be re-analysed with the code they were made with.
+# Branch L1h = "heads" (user): "baseline" + the track-quality heads WITHOUT the "track" inputs -- the case where
+# the track's own parameters cannot be carried from the tracks through PF / PUPPI / Correlator Layer 2
+# clustering to the jet inference, but the per-track head outputs can; L1h' = "heads" on IIII (OT-only heads).
+# "heads" and the prompt collection's "candheads" (below) are the same inputs under two names: "heads" is the name of
+# slim-tier run 2 (2026-11-03), "candheads" that of the later prompt-collection runs (2026-11-18 on).
 VARIANTS = {
     "baseline": ["baseline"],
-    "track": ["baseline", "track", "trkquality", "vertexdxy_pv", "trackres"],
-    "trackmva": ["baseline", "track", "trkquality", "vertexdxy_pv", "trackres", HEAD_GROUP],
+    "track": ["baseline", "track", "trkquality", "vertexdz_pv", "trackres"],
+    "trackmva": ["baseline", "track", "trkquality", "vertexdz_pv", "trackres", HEAD_GROUP],
+    "heads": ["baseline", HEAD_GROUP],
 }
 # jointly trained track-quality heads (joint_heads.py): the "track" inputs + the six heads of one head version
 # (reference = uncoupled, A = outputs apart, B = errors apart), each from its own jet caches (jets_dir)
 JOINT_VERSIONS = ("ref", "A", "B")
 VARIANTS.update({f"joint_{v}": VARIANTS["track"] + ["trackjoint"] for v in JOINT_VERSIONS})
-LEVEL = {"baseline": 1, "track": 2, "trackmva": 3, **{f"joint_{v}": 3 for v in JOINT_VERSIONS}}
+LEVEL = {"baseline": 1, "track": 2, "trackmva": 3, "heads": "1h", **{f"joint_{v}": 3 for v in JOINT_VERSIONS}}
 # Prompt collection: further sets of tagger inputs with the per-track displacement heads (second version,
 # eval_refitq/spixbits/displacement.py, supplied by quant_shift.py): "trackrange" = + the production-radius range (low,
 # median, high); "trackrangep" = + the range and the class probabilities. SmartPixels detector scenarios only (IIII has
@@ -251,11 +264,9 @@ def freeze_fileset(samples) -> dict:
     calls it once at the start, so files finishing mid-run cannot split the masks)."""
     import json
 
-    if TIER == "slim":                               # its own inventory (complete files, markers, common events)
-        if list(samples) != ["ttbar"]:
-            raise ValueError("the slim tier holds TTbar only")
-        inv = slim().freeze()
-        return {m: [u["job"] for u in inv["masks"][m]["usable"]] for m in MASKS}
+    if TIER == "slim":                # per sample, its own inventory (complete files, markers, common events)
+        out = slim().freeze(list(samples))
+        return {s: {m: [u["job"] for u in inv["masks"][m]["usable"]] for m in inv["masks"]} for s, inv in out.items()}
     fs = {s: sorted(set.intersection(*(set(n for n, _ in files(s, m)) for m in MASKS))) for s in samples}
     os.makedirs(os.path.dirname(fileset_path()), exist_ok=True)
     with open(fileset_path(), "w") as f:
@@ -269,7 +280,7 @@ def study_files(sample: str, mask: str) -> list[tuple[int, str]]:
     import json
 
     if TIER == "slim":
-        return slim().frozen_files(mask)
+        return slim().frozen_files(sample, mask)
     if os.path.exists(fileset_path()):
         common = set(json.load(open(fileset_path()))[sample])
     else:
@@ -319,12 +330,26 @@ def _on_reference(sample: str, evids: dict[int, np.ndarray], table) -> dict[int,
     return out
 
 
+def stale_reason(variant: str, mask: str, d) -> str | None:
+    """Why a prediction file `d` of train.py is not a current training of (variant, mask): another sample set (an
+    earlier run), or inputs other than VARIANTS[variant] resolves to today (e.g. trainings with the duplicate
+    vtxpv_dxy). None if it is current."""
+    from ngtagger.data.features import resolve_feature_groups
+
+    samples = [str(x) for x in d["samples"]]
+    if samples != built_samples(mask):
+        return f"samples {samples}"
+    if [str(x) for x in d["features"]] != resolve_feature_groups(VARIANTS[variant]):
+        return "other inputs than the current input set"
+    return None
+
+
 def split_table(sample: str, evids: dict[int, np.ndarray]) -> dict[int, np.ndarray]:
     """{file number: bool test mask in the file's entry order}, from each file's (n, 3)
     (run, lumi, event) array. The choice is made on the events sorted by identity, so it
     is the same set of events in every mask whatever the entry order."""
-    if TIER == "slim":                               # a hash of the identity: stable as files arrive
-        return {n: slim().is_test(e) for n, e in evids.items()}
+    if TIER == "slim":                               # a hash of the identity (per sample): stable as files arrive
+        return {n: slim().is_test(sample, e) for n, e in evids.items()}
     if SPLIT_REFERENCE:
         ref = reference_evids(sample)
         return _on_reference(sample, evids, _split_table(sample, ref))
@@ -354,7 +379,7 @@ def val_table(sample: str, evids: dict[int, np.ndarray], test: dict[int, np.ndar
     TRAINING events (not in `test`), chosen on the events sorted by identity, so it is the same set
     of events in every mask, cell and trial."""
     if TIER == "slim":
-        return {n: slim().is_val(e) & ~test[n] for n, e in evids.items()}
+        return {n: slim().is_val(sample, e) & ~test[n] for n, e in evids.items()}
     if SPLIT_REFERENCE:
         ref = reference_evids(sample)
         val = _on_reference(sample, evids, _val_table(sample, ref, _split_table(sample, ref)))
@@ -376,20 +401,31 @@ def _val_table(sample: str, evids: dict[int, np.ndarray], test: dict[int, np.nda
 
 
 def event_key(sample_idx, fileno, evid):
-    """int64 key of (sample, file, lumi, event) -- unique within the study. The slim tier keys by identity only
-    (its job numbers do not identify the same events in another mask)."""
+    """int64 key of (sample, file, lumi, event) -- unique within the study (one run per sample). The slim tier keys by
+    (sample, lumi, event) (its job numbers do not identify the same events in another mask); the sample keeps an
+    identity that repeats across samples apart."""
     evid = np.asarray(evid, np.int64)
     if TIER == "slim":
         fileno = 0
+    sr = np.unique(np.column_stack([np.broadcast_to(np.asarray(sample_idx, np.int64), (len(evid),)), evid[:, 0]]),
+                   axis=0)
+    if len(np.unique(sr[:, 0])) != len(sr):
+        raise ValueError("event_key leaves out the run: one run per sample")
     if (evid[:, 2] >= 10**7).any() or (evid[:, 1] >= 10**6).any():
         raise ValueError("event / lumi number beyond the key range")
     return ((np.asarray(sample_idx, np.int64) * 100 + fileno) * 10**6 + evid[:, 1]) * 10**7 + evid[:, 2]
 
 
-def event_filter(evid) -> np.ndarray:
-    """Per (run, lumi, event): used by the study? The slim tier uses only the events present in every mask."""
+def key_sample_idx(key) -> np.ndarray:
+    """The sample index of event_key keys."""
+    return np.asarray(key, np.int64) // (100 * 10**13)
+
+
+def event_filter(sample: str, evid) -> np.ndarray:
+    """Per (run, lumi, event) of `sample`: used by the study? The slim tier uses only the sample's events present in
+    every mask."""
     evid = np.asarray(evid, np.int64).reshape(-1, 3)
-    return slim().in_common(evid) if TIER == "slim" else np.ones(len(evid), bool)
+    return slim().in_common(sample, evid) if TIER == "slim" else np.ones(len(evid), bool)
 
 
 def tag(sample: str, mask: str, n: int) -> str:

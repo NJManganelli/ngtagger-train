@@ -10,7 +10,9 @@ best trial is reported beside it. The test set is read here only.
 HEADLINE: with vs without SmartPixels per SP mask at equal inputs: <variant>@<SP mask> - <variant>@IIII, for
 the three input sets (baseline = L1-L0, track = L2-L2', trackmva = L3-L3'). The other ladder steps
 (common.VARIANTS): L2-L1 (+ refit track features), L3-L2 (+ track-MVA scores), L2'-L0, L3'-L2' (the same
-additions on OT tracks), L3-L0 (total).
+additions on OT tracks), L3-L0 (total). When "heads" cells exist (baseline + the track-MVA heads, without the
+track inputs): their headline L1h-L1h' and the branch steps L1h-L1 (+ heads alone), L3-L1h (+ track inputs,
+given the heads), L1h'-L0 (+ OT heads alone); shown only when those cells were trained.
 
 Test sets hold the same EVENTS in every mask (the jets differ: each scenario re-emulates PF/PUPPI/jets), so
 every difference is paired at the event level: each bootstrap replicate draws multinomial counts over the
@@ -89,7 +91,7 @@ def stock_reference():
     sc, lab = [], []
     for s, n, _ in man["files"]:
         d = np.load(os.path.join(C.cache_dir("jets"), C.tag(s, C.BASELINE_MASK, n) + ".npz"))
-        sel = d["is_test"] & (d["pt"] > C.PT_MIN) & (np.abs(d["eta"]) < C.ETA_MAX) & C.event_filter(d["evid"])[d["entry"]]
+        sel = d["is_test"] & (d["pt"] > C.PT_MIN) & (np.abs(d["eta"]) < C.ETA_MAX) & C.event_filter(s, d["evid"])[d["entry"]]
         sc.append(d["stock_bTagScore"][sel])
         lab.append(d["label"][sel])
     sc, lab = np.concatenate(sc), np.concatenate(lab)
@@ -140,6 +142,18 @@ STEPS += [("Lm-Lm'  candidates + track MVA outputs: SmartPixels - OT", ("candmva
           ("Lh'-L0  track-quality heads alone on the candidates, OT tracks", ("candheads", "IIII"), L0),
           ("Lm'-Lh'  start-radius head (reduced form) beside the track-quality heads, OT tracks", ("candmva", "IIII"), ("candheads", "IIII"))]
 MAIN_STEPS = [x for x in STEPS if x[1][0] == x[2][0] and x[1][1] == "M" and x[2][1] == "IIII"]   # the with-vs-without-SmartPixels steps
+# the "heads" input set (common.VARIANTS): baseline + the track-MVA heads without the track inputs. Its steps are
+# shown only when its cells exist (main: present_steps), so outputs without them are unchanged. The same inputs are the
+# prompt collection's "candheads" (steps Lh-...), under the name of the later runs.
+_HW, _HW_OT = (("track-quality heads", "OT track-quality heads") if C.COLLECTION == "prompt" else
+               ("stored track heads", "stored OT track heads") if C.TIER == "slim" else
+               ("track-MVA scores", "MVA scores, OT tracks"))
+HEADS_STEPS = [
+    (f"L1h-L1h'  baseline + {_HW}: SmartPixels - OT", ("heads", "M"), ("heads", "IIII")),
+    (f"L1h-L1  + {_HW}, no track inputs", ("heads", "M"), ("baseline", "M")),
+    (f"L3-L1h  + track inputs, given the {_HW}", ("trackmva", "M"), ("heads", "M")),
+    (f"L1h'-L0  + {_HW_OT}, no track inputs", ("heads", "IIII"), L0),
+]
 # jointly trained track-quality heads (joint_heads.py): reference (uncoupled), A (outputs apart), B (errors apart)
 JOINT_STEPS = [
     ("Jref  joint heads, reference: SmartPixels - OT", ("joint_ref", "M"), ("joint_ref", "IIII")),
@@ -152,7 +166,8 @@ JOINT_STEPS = [
     ("Jref-L3  joint reference - today's heads, SmartPixels", ("joint_ref", "M"), ("trackmva", "M")),
 ]
 # the with-vs-without-SmartPixels step of each input set (the headline pages)
-HEAD_LABEL = {a[0]: lab for lab, a, b in STEPS + JOINT_STEPS if a[0] == b[0] and a[1] == "M" and b[1] == "IIII"}
+HEAD_LABEL = {a[0]: lab for lab, a, b in STEPS + HEADS_STEPS + JOINT_STEPS
+              if a[0] == b[0] and a[1] == "M" and b[1] == "IIII"}
 def with_menu(keys):
     """The metric keys that exist: those at the "menu" working point only where the stock scores do."""
     return [k for k in keys if HAS_STOCK or "@menu" not in k]
@@ -281,16 +296,16 @@ def cell_metrics(d, W):
 
 # ------------------------------------------------------------------ loading
 def load_trials():
-    """{(variant, mask): {seed: test predictions}} of every trial of the current build's samples (dev files
-    with a tag suffix and stale files of another sample set ignored)."""
+    """{(variant, mask): {seed: test predictions}} of every current trial (dev files with a tag suffix, and stale
+    files of another sample set or of other inputs -- common.stale_reason -- ignored)."""
     P = {}
     for f in sorted(glob.glob(os.path.join(C.OUT, "preds", "*.npz"))):
         m = re.fullmatch(r"([AI]{4})_(\w+?)_s(\d+)\.npz", os.path.basename(f))
         if not m or m.group(2) not in C.VARIANTS:
             continue              # dev runs carry a tag suffix
         d = np.load(f)
-        if [str(x) for x in d["samples"]] != C.built_samples(m.group(1)):
-            continue              # stale: an earlier run's sample set
+        if C.stale_reason(m.group(2), m.group(1), d):
+            continue              # stale: an earlier run's sample set or inputs
         P.setdefault((m.group(2), m.group(1)), {})[int(m.group(3))] = {
             "prob": d["prob"].astype(np.float64), "label": d["label"], "pt": d["pt"], "eta": d["eta"],
             "sample": d["sample"], "samples": [str(x) for x in d["samples"]],
@@ -441,10 +456,16 @@ def resolve(cell, mask):
     return (cell[0], mask if cell[1] == "M" else cell[1])
 
 
+def present_steps(steps, M):
+    """The steps whose two cells exist for at least one SP mask."""
+    return [(lab, a, b) for lab, a, b in steps
+            if any(resolve(a, m) in M and resolve(b, m) in M for m in SP_MASKS)]
+
+
 def ladder(M, regs, which="ens"):
     L = {}
     for mask in SP_MASKS:
-        for lab, a, b in STEPS + JOINT_STEPS:
+        for lab, a, b in STEPS + HEADS_STEPS + JOINT_STEPS:
             for reg in regs:
                 for k in [k for k in M[next(iter(M))][which][reg] if "_thr@" not in k]:
                     v = step_value(M, resolve(a, mask), resolve(b, mask), reg, k, which)
@@ -500,7 +521,7 @@ def stock_wp(ev, cnt):
         b, lab, key = [], [], []
         for s, n, _ in man["files"]:
             d = np.load(os.path.join(C.cache_dir("jets"), C.tag(s, mask, n) + ".npz"))
-            sel = d["is_test"] & (d["pt"] > C.PT_MIN) & (np.abs(d["eta"]) < C.ETA_MAX) & C.event_filter(d["evid"])[d["entry"]]
+            sel = d["is_test"] & (d["pt"] > C.PT_MIN) & (np.abs(d["eta"]) < C.ETA_MAX) & C.event_filter(s, d["evid"])[d["entry"]]
             b.append(d["stock_bTagScore"][sel])
             lab.append(d["label"][sel])
             key.append(C.event_key(man["samples"].index(s), n, d["evid"][d["entry"][sel]]))
@@ -547,9 +568,10 @@ def short(lab):
     return lab.split("  ")[0]
 
 
-STEP_NOTE = ("Steps: " + "; ".join(f"{short(lab)} = {lab.split('  ', 1)[1]}" for lab, _, _ in STEPS)
-             + ". Cell: difference of the deployed taggers (mean of the best 3 trials) ± (event bootstrap ⊕ "
-             "trial spread) (significance); the two error parts are listed separately in summary.json.")
+def step_note(steps):
+    return ("Steps: " + "; ".join(f"{short(lab)} = {lab.split('  ', 1)[1]}" for lab, _, _ in steps)
+            + ". Each entry: difference of the deployed taggers (mean of the best 3 trials) ± (event bootstrap ⊕ "
+            "trial spread) (significance); the two error parts are listed separately in summary.json.")
 
 
 def table_page(pdf, title, header, rows, note=None, fontsize=7.0, col_widths=None, max_rows=30):
@@ -640,27 +662,27 @@ def plot_rocs(pdf, P, STK=None):
             hl.setdefault(lab, h)
     fig.legend(list(hl.values()), list(hl), loc="lower center", ncol=6, frameon=False,
                title="scenario (IIII = OT baseline)")
-    fig.suptitle("Efficiency vs mistag on the test set (deployed tagger of each cell). Dotted: the matched "
+    fig.suptitle("Efficiency vs mistag on the test set (deployed tagger of each training). Dotted: the matched "
                  "working points; grey: < 10 background test jets", fontsize=10)
     fig.tight_layout(rect=(0, 0.06, 1, 0.97))
     pdf.savefig(fig)
     plt.close(fig)
 
 
-def plot_steps(pdf, L, mask, what, regs_or_keys, xlabels, title, ylabel):
-    """Step gains (MAIN_STEPS) vs classes or bins for one mask. what='metric:<k>' plots metric k
+def plot_steps(pdf, L, mask, steps, what, regs_or_keys, xlabels, title, ylabel):
+    """Step gains (`steps`: the headline steps) vs classes or bins for one mask. what='metric:<k>' plots metric k
     over regions regs_or_keys; what='region:<reg>' plots the metrics regs_or_keys in region reg."""
     import matplotlib.pyplot as plt
 
     fig, ax = plt.subplots(figsize=(11.69, 5.2))
-    for i, (lab, _, _) in enumerate(MAIN_STEPS):
+    for i, (lab, _, _) in enumerate(steps):
         ys, es = [], []
         for q in regs_or_keys:
             reg, k = (q, what.split(":", 1)[1]) if what.startswith("metric:") else (what.split(":", 1)[1], q)
             v = L[mask].get(lab, {}).get(reg, {}).get(k)
             ys.append(v["diff"] if v else np.nan)
             es.append(np.hypot(v["boot_err"], v["seed_err"]) if v else np.nan)
-        x = np.arange(len(regs_or_keys)) + (i - (len(MAIN_STEPS) - 1) / 2) * 0.15
+        x = np.arange(len(regs_or_keys)) + (i - (len(steps) - 1) / 2) * 0.15
         col = STEP_COLORS[i % len(STEP_COLORS)]
         ax.errorbar(x, ys, yerr=es, fmt=STEP_MARKERS[i % len(STEP_MARKERS)], color=col, ms=5, lw=1, capsize=2,
                     label=lab, mfc="white" if "OT tracks" in lab else col)
@@ -676,8 +698,6 @@ def plot_steps(pdf, L, mask, what, regs_or_keys, xlabels, title, ylabel):
     plt.close(fig)
 
 
-SLIM_DATASET = ("/RelValTTbar_14TeV/CMSSW_20_1_0_pre2-PU_150X_mcRun4_realistic_v1_STD_D121_RegeneratedGS_PU_"
-                "20260917_163358_RV24-v1/GEN-SIM-DIGI-RAW")
 SLIM_HEADS = ("the stored CMSSW track-quality heads (reference heads v2p6pre1), read from the slim files as the "
               "trkhead_* inputs: P(clean) and log sigma_hat of d0, z0, tanL, 1/R and phi; SmartPixels masks from "
               "L1TSmartPixelsExtTrack_head_*, IIII from L1TExtTrack_head_* at the track's l1TrackIdx")
@@ -687,22 +707,30 @@ if C.COLLECTION == "prompt":
                   f"1/R and phi; quantization scenario {C.QUANT or 'unquantized, no cluster limit'!r}, candidates' dxy and z0 {C.CANDIDATES!r}")
 
 
-def slim_inputs(n_test_events):
-    """The slim tier's inputs as recorded by its frozen inventory (slimtier.freeze)."""
+def slim_inputs(ev, samples):
+    """The slim tier's inputs as recorded by its frozen inventories (slimtier.freeze), per sample; `ev` = the test-event
+    keys (common.event_key)."""
     import hashlib
 
     import slimtier
 
-    ip = slimtier.inventory_path()
-    inv = json.load(open(ip))
-    return {"tier": "slim tagger tier (SPTaggerTier, refit v3; one CRAB task per mask)", "dataset": SLIM_DATASET,
-            "base": inv["base"], "frozen": inv["frozen"],
+    n_test = np.bincount(C.key_sample_idx(ev), minlength=len(samples))
+    out = {"tier": "slim tagger tier (SPTaggerTier, refit v3; one CRAB task per sample and mask)",
+           "pairing": "within each sample, masks paired by (run, lumi, event); only the sample's events present in every "
+                      "mask are used; every key carries the sample",
+           "track_heads": SLIM_HEADS, "samples": {}}
+    for i, s in enumerate(samples):
+        ip = slimtier.inventory_path(s)
+        inv = json.load(open(ip))
+        out["samples"][s] = {
+            "dataset": inv["dataset"], "root": inv["root"], "frozen": inv["frozen"],
             "usable_files": {m: len(x["usable"]) for m, x in inv["masks"].items()},
             "rejected_files": {m: len(x["rejected"]) for m, x in inv["masks"].items()},
-            "events_common_to_all_masks": inv["common_events"], "n_test_events": int(n_test_events),
-            "inventory": ip, "inventory_sha256": hashlib.sha256(open(ip, "rb").read()).hexdigest(),
-            "pairing": "masks paired by (run, lumi, event); only the events present in every mask are used",
-            "track_heads": SLIM_HEADS}
+            "events_common_to_all_masks": inv["common_events"], "runs": inv["runs"],
+            "identities_also_in_another_sample": inv["identities_also_in_another_sample"],
+            "n_test_events": int(n_test[i]),
+            "inventory": ip, "inventory_sha256": hashlib.sha256(open(ip, "rb").read()).hexdigest()}
+    return out
 
 
 def nominal_boot(m):
@@ -744,6 +772,8 @@ def main():
     regs = list(M[next(iter(M))]["ens"])
     L = {m: v for m, v in ladder(M, regs).items() if ("baseline", m) in M}
     LB = ladder(M, ["incl"], "best")
+    heads_steps = present_steps(HEADS_STEPS, M)            # [] without "heads" cells
+    main_steps = MAIN_STEPS + [x for x in heads_steps if x[0] == HEAD_LABEL["heads"]]
     N = counts(P)
     RCH = reachability(P)
     STK = stock_wp(ev, cnt) if HAS_STOCK else {}
@@ -765,6 +795,9 @@ def main():
              for (v, m) in P}
     head = {mask: {lab.split("  ")[1]: L[mask][lab]["incl"] for lab in HEAD_LABEL.values() if lab in L[mask]}
             for mask in L}
+    sample_regs = [r for r in regs if r.startswith("sample:")]
+    head_by_sample = {mask: {lab.split("  ")[1]: {r: L[mask][lab][r] for r in sample_regs}
+                             for lab in HEAD_LABEL.values() if lab in L[mask]} for mask in L}
     head_best = {mask: {lab.split("  ")[1]: {k: LB[mask][lab]["incl"][k] for k in KEY_METRICS}
                         for lab in HEAD_LABEL.values() if lab in LB.get(mask, {})} for mask in LB}
     summary = {
@@ -772,10 +805,11 @@ def main():
                  "OT-only control IIII" if C.TIER == "slim" else
                  "SmartPixels L1 jet multiclass tagging on canon_v5 (refit v3): deployed taggers vs the OT baseline"),
         "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "samples": samples,
-        "inputs": (slim_inputs(len(ev)) if C.TIER == "slim" else
+        "inputs": (slim_inputs(ev, samples) if C.TIER == "slim" else
                    {"sp_masks": C.CANON["sp"], "IIII": C.CANON[C.BASELINE_MASK]}),
         "acceptance": {"pt_min_GeV": C.PT_MIN, "abs_eta_max": C.ETA_MAX},
-        "split": ({"method": "splitmix64 hash of (run, lumi, event) (slimtier.is_test / is_val): stable as files arrive",
+        "split": ({"method": "per sample, a splitmix64 hash of (run, lumi, event) with the sample's own seeds "
+                             "(slimtier.is_test / is_val; TTbar's seeds are the first run's): stable as files arrive",
                    "test_fraction": C.TEST_FRACTION, "validation_fraction_of_training_events": C.VAL_FRACTION,
                    "n_test_events": int(len(ev))} if C.TIER == "slim" else
                   {"test_fraction": C.TEST_FRACTION, "validation_fraction_of_training_events": C.VAL_FRACTION,
@@ -783,15 +817,15 @@ def main():
                    "n_test_events": int(len(ev))}),
         "selection_rules": json.load(open(os.path.join(C.OUT, "selection.json")))["rules"],
         "variants": C.VARIANTS, "steps_definition": {lab: [f"{x[0]}@{x[1]}" for x in (a_, b_)]
-                                                     for lab, a_, b_ in STEPS + JOINT_STEPS},
+                                                     for lab, a_, b_ in STEPS + heads_steps + JOINT_STEPS},
         "headline_definition": "per SP mask and input set: deployed tagger on the mask minus deployed tagger on "
                                "IIII (inclusive test set); diff, boot_err (paired event bootstrap), seed_err "
                                "(trial spread)",
-        "headline": head, "headline_single_best": head_best,
+        "headline": head, "headline_single_best": head_best, "headline_by_sample": head_by_sample,
         "n_bootstrap": a.boot, "jet_counts_train_test": N, "track_mva_heldout": mva,
         "cells": cells, "steps": L,
         "working_points": {
-            "definition": "matched fake rates, ties split (ngtagger.definitions.matched_wp): every cell's deployed "
+            "definition": "matched fake rates, ties split (ngtagger.definitions.matched_wp): every training's deployed "
                           "tagger gets the threshold on D at which the background (udsg; tau: light+gluon jets) "
                           "fraction of its own test jets in acceptance equals the target exactly, recomputed in "
                           "every replicate. " + ("'menu' = the udsg fake rate of the stock menu cut bTagScore > 0.15 on "
@@ -818,24 +852,29 @@ def main():
             n_first = max(sum(1 for t in x["sel"]["seeds"] if t < 10) for x in P.values())
             n_top = max(sum(1 for t in x["sel"]["seeds"] if t >= 10) for x in P.values())
             text_page(pdf, "SmartPixels L1 jet tagging on the grid slim tagger tier: retrained taggers vs the OT-only control", [
-                "Input: the grid-produced slim tagger tier (SPTaggerTier, refit v3), one CRAB task per IT active-layer mask:",
-                "  AAAA, AAAI, IAAA (SmartPixels (SP) tracks feed the L1 vertex, PF, PUPPI and SC4 NG jets; A/I = IT layer",
+                "Input: the grid-produced slim tagger tier (SPTaggerTier, refit v3), one CRAB task per sample and IT active-layer",
+                "  mask: AAAA, AAAI, IAAA (SmartPixels (SP) tracks feed the L1 vertex, PF, PUPPI and SC4 NG jets; A/I = IT layer",
                 "  group active/inactive) and IIII (the OT-only control: OT passthrough, OT heads only).",
-                f"Dataset: {SLIM_DATASET}",
-                f"Files: {si['base']}",
-                f"  usable per mask {si['usable_files']}, rejected {si['rejected_files']} (frozen {si['frozen']}).",
-                f"Events paired across masks by (run, lumi, event): {si['events_common_to_all_masks']} events common to every mask; "
-                f"{si['n_test_events']} test events.",
-                f"Split: a 64-bit hash of (run, lumi, event): {C.TEST_FRACTION:.0%} test, validation {C.VAL_FRACTION:.0%} of the rest "
-                "(early stopping, trial screen and choice only).",
+                *[ln for s, x in si["samples"].items() for ln in (
+                    f"{s}: {x['dataset']}",
+                    f"  usable files per mask {x['usable_files']}, rejected {sum(x['rejected_files'].values())} (frozen "
+                    f"{x['frozen']});",
+                    f"  {x['events_common_to_all_masks']} events common to every mask, {x['n_test_events']} of them test events.")],
+                "Events paired across masks by (run, lumi, event) within each sample; every key carries the sample. The",
+                "  samples are trained together (framework class and pT weights) and reported together and per sample.",
+                f"Split: per sample, a 64-bit hash of (run, lumi, event) with the sample's own seed: {C.TEST_FRACTION:.0%} test,",
+                f"  validation {C.VAL_FRACTION:.0%} of the rest (early stopping, trial screen and choice only).",
                 f"Jets: SC4 NG (L1puppiJetSC4NG), reco pT > {C.PT_MIN:g} GeV, |eta| < {C.ETA_MAX:g}; <= 16 constituents (framework cap).",
                 "Labels (framework labels.py, identical in every scenario): b charm light gluon tau+ tau- muon electron.",
-                "Tagger (every cell): framework DeepSetHGQ2 with upstream's ReLU on the class logits; framework loss, class",
+                "Tagger (every training): framework DeepSetHGQ2 with upstream's ReLU on the class logits; framework loss, class",
                 "weighting and callbacks; batch 128 / lr 1e-3. CPU.",
                 "Input sets: baseline = upstream hardware inputs; track = + the constituent track's parameters, fit quality,",
                 "  resolution and IT hits; trackmva = + the stored CMSSW track-quality heads (trkhead_*: P(clean), log sigma_hat",
                 "  of d0, z0, tanL, 1/R, phi; reference heads v2p6pre1 read from the slim files; no head is fitted here).",
-                f"TRIALS (a reduced TEST run): {n_first} per cell (+{n_top} if fewer than 3 kept); failed = degenerate on the",
+                *(["  heads = baseline + the same stored heads, WITHOUT the track inputs (the case where the track's own",
+                   "  parameters cannot follow the candidates through PF, PUPPI and Correlator Layer 2 clustering to the jets)."]
+                  if heads_steps else []),
+                f"TRIALS (a reduced TEST run): {n_first} per training (+{n_top} if fewer than 3 kept); failed = degenerate on the",
                 "  validation jets; outliers by a robust rule; the DEPLOYED tagger = mean softmax of the 3 kept trials with the",
                 "  lowest validation loss (single best beside it).",
                 "HEADLINE: with vs without SmartPixels per mask at equal inputs = deployed tagger on the mask minus on IIII.",
@@ -854,15 +893,18 @@ def main():
                 f"Samples: {samples} combined. Split by event identity, identical in all masks: {C.TEST_FRACTION:.0%} test (TTbar",
                 "test events only from f03-f10: f01/f02 trained the cluster-angle CNN); validation = a fixed "
                 f"{C.VAL_FRACTION:.0%} of the training",
-                "events, the same for every trial, cell and mask (early stopping, trial screen and choice only).",
+                "events, the same for every trial, training and mask (early stopping, trial screen and choice only).",
                 f"Jets: SC4 NG (L1puppiJetSC4NG), reco pT > {C.PT_MIN:g} GeV, |eta| < {C.ETA_MAX:g}; <= 16 constituents (framework cap).",
                 "Labels (framework labels.py, identical in every scenario): b charm light gluon tau+ tau- muon electron.",
-                "Tagger (every cell): framework DeepSetHGQ2 with upstream's ReLU on the class logits; framework loss, class",
+                "Tagger (every training): framework DeepSetHGQ2 with upstream's ReLU on the class logits; framework loss, class",
                 "weighting and callbacks; batch 128 / lr 1e-3 (the stock 2048 / 1e-2 does not learn on ~5k jets). CPU.",
                 "Input sets: baseline = upstream hardware inputs; track = + the constituent track's parameters, fit quality,",
                 "  resolution and IT hits; trackmva = + track-quality head outputs (gradient-boosted, fitted per scenario on",
                 "  the training events).",
-                "TRIALS (training policy): 10 per cell (+10 if fewer than 3 kept); failed = degenerate on the validation jets",
+                *(["  heads = baseline + the same head outputs, WITHOUT the track inputs (the case where the track's own",
+                   "  parameters cannot follow the candidates through PF, PUPPI and Correlator Layer 2 clustering to the jets)."]
+                  if heads_steps else []),
+                "TRIALS (training policy): 10 per training (+10 if fewer than 3 kept); failed = degenerate on the validation jets",
                 "  (> 1% identical outputs or a working-point threshold on a tie block); outliers by a robust rule; the",
                 "  DEPLOYED tagger = mean softmax of the 3 kept trials with the lowest validation loss (single best beside it).",
                 "HEADLINE: with vs without SmartPixels per mask at equal inputs = deployed tagger on the mask minus on IIII.",
@@ -878,10 +920,10 @@ def main():
                  " ".join(map(str, x["sel"]["deployed_seeds"])),
                  " ".join(f"{x['sel']['trials'][str(s)]['val_closs']:.3f}" for s in x["sel"]["deployed_seeds"]),
                  x["sel"]["flag"] or ""] for (v, m), x in sorted(P.items())]
-        table_page(pdf, "Trials per cell: launched, failed, outliers, kept, deployed (chosen on validation jets)",
-                   ["cell", "launched", "failed", "outliers", "kept", "deployed seeds", "their validation loss", "flag"],
+        table_page(pdf, "Trials per training: launched, failed, outliers, kept, deployed (chosen on validation jets)",
+                   ["training", "launched", "failed", "outliers", "kept", "deployed seeds", "their validation loss", "flag"],
                    rows, note="Failed = degenerate on the validation jets (the d0 study's screen); outliers: robust "
-                              "z of the validation loss or b vs udsg AUC beyond 3.5 (cells with >= 5 non-failed).")
+                              "z of the validation loss or b vs udsg AUC beyond 3.5 (trainings with >= 5 non-failed trials).")
         rows = []
         for mask in [m for m in C.MASKS if m in N]:
             for s, cc in N[mask].items():
@@ -906,11 +948,21 @@ def main():
         rows = []
         for k in KEY_METRICS:
             rows.append([k] + [fmt_step(LB.get(m, {}).get(lab, {}).get("incl", {}).get(k))
-                               for lab, _, _ in MAIN_STEPS for m in SP_MASKS])
-        table_page(pdf, "HEADLINE with the single best trial per cell (instead of the best-3 ensemble)",
-                   ["metric"] + [f"{lab.split('  ')[0].split('-')[0]}: {m}" for lab, _, _ in MAIN_STEPS
-                                 for m in SP_MASKS], rows, fontsize=6.0,
+                               for lab, _, _ in main_steps for m in SP_MASKS])
+        table_page(pdf, "HEADLINE with the single best trial per training (instead of the best-3 ensemble)",
+                   ["metric"] + [f"{lab.split('  ')[0].split('-')[0]}: {m}" for lab, _, _ in main_steps
+                                 for m in SP_MASKS], rows, fontsize=6.0 if len(main_steps) <= 3 else 4.8,
                    note="Error = event bootstrap ⊕ kept-trial SD (one model's spread).")
+        if len(sample_regs) > 1:          # several samples: the headline in each (AUCs: thresholds play no part)
+            ks = ["b_vs_udsg_auc", "c_vs_udsg_auc", "tau_vs_jet_auc", "macro_auc"]
+            rows = [[v, k] + [fmt_step(L.get(m, {}).get(HEAD_LABEL[v], {}).get(r, {}).get(k))
+                              for r in ["incl"] + sample_regs for m in SP_MASKS]
+                    for v in variants for k in ks]
+            table_page(pdf, "HEADLINE per sample: SmartPixels minus IIII (deployed taggers trained on all samples)",
+                       ["input set", "metric"] + [f"{r.replace('sample:', '')}: {m}" for r in ["incl"] + sample_regs
+                                                  for m in SP_MASKS], rows, fontsize=5.0,
+                       note="Each region's AUC uses only its own test jets. Differences ± (event bootstrap ⊕ trial "
+                            "spread) (significance). 'incl' = all samples together.")
         if STK:
             ks = ["b_eff@cut", "udsg_mistag@cut"] + [f"b_eff@{pct(x)}" for x in MISTAGS]
             rows = [[m, f"{STK[m]['n_b']} / {STK[m]['n_udsg']}"] + [fmt(*STK[m][k]) for k in ks]
@@ -929,7 +981,17 @@ def main():
                 rows.append([k, fmt(*o) if o else "-"] + [fmt_step(L[mask].get(lab, {}).get("incl", {}).get(k))
                                                           for lab, _, _ in STEPS])
             table_page(pdf, f"All steps ({mask} vs IIII), inclusive test set", hdr, rows, fontsize=6.0,
-                       note=STEP_NOTE + " L0 column: absolute value ± event bootstrap.")
+                       note=step_note(STEPS) + " L0 column: absolute value ± event bootstrap.")
+        for mask in [m for m in SP_MASKS if m in L and any(lab in L[m] for lab, _, _ in heads_steps)]:
+            hdr = ["metric (inclusive)", "L0 (IIII) abs."] + [short(lab) for lab, _, _ in heads_steps]
+            rows = []
+            for k in KEY_METRICS + ["b_vs_light_auc", "c_vs_light_auc"] + ALL_AUCS:
+                o = cells.get(f"baseline@{C.BASELINE_MASK}", {}).get("deployed", {}).get("incl", {}).get(k)
+                rows.append([k, fmt(*o) if o else "-"] + [fmt_step(L[mask].get(lab, {}).get("incl", {}).get(k))
+                                                          for lab, _, _ in heads_steps])
+            table_page(pdf, f"Baseline + {_HW}, without the track inputs ({mask} vs IIII), inclusive test set",
+                       hdr, rows, fontsize=6.0, note=step_note(heads_steps) + " L0 column: absolute value ± event "
+                                                                              "bootstrap.")
         for mask in [m for m in SP_MASKS if m in L and any(lab in L[m] for lab, _, _ in JOINT_STEPS)]:
             hdr = ["metric (inclusive)"] + [short(lab) for lab, _, _ in JOINT_STEPS]
             rows = [[k] + [fmt_step(L[mask].get(lab, {}).get("incl", {}).get(k)) for lab, _, _ in JOINT_STEPS]
@@ -940,7 +1002,8 @@ def main():
                        + ". Deployed taggers (best-3 mean); ± (event bootstrap ⊕ trial spread) (significance).")
         for mask in [m for m in SP_MASKS if m in L]:
             aucs = ALL_AUCS + ["b_vs_udsg_auc", "c_vs_udsg_auc", "tau_vs_jet_auc", "b_vs_light_auc", "c_vs_light_auc"]
-            plot_steps(pdf, L, mask, "region:incl", aucs, [k.replace("auc_", "").replace("_auc", "") for k in aucs],
+            plot_steps(pdf, L, mask, main_steps, "region:incl", aucs,
+                       [k.replace("auc_", "").replace("_auc", "") for k in aucs],
                        "with vs without SmartPixels per input set: per class (one-vs-rest AUC) and pairwise AUCs",
                        "Δ AUC")
             bins = [r for r in regs if r.startswith(("abs_eta:", "pt:"))]
@@ -950,19 +1013,23 @@ def main():
                            ("c_vs_udsg_eff@10%", "Δ c eff (10% udsg mistag)"),
                            ("tau_vs_jet_eff@10%", "Δ tau eff (10% light+gluon mistag)"),
                            ("macro_auc", "Δ macro AUC")):
-                plot_steps(pdf, L, mask, f"metric:{k}", bins, [b.replace("abs_eta:", "|η| ").replace("pt:", "pT ")
-                                                               for b in bins],
+                plot_steps(pdf, L, mask, main_steps, f"metric:{k}", bins,
+                           [b.replace("abs_eta:", "|η| ").replace("pt:", "pT ") for b in bins],
                            f"with vs without SmartPixels in |η| and pT bins: {k}", lab)
-            rows = []
-            for reg in bins + [r for r in regs if r.startswith("sample:")]:
-                for k in with_menu(["b_vs_udsg_eff@menu", "b_vs_udsg_eff@10%", "b_vs_udsg_eff@1%", "c_vs_udsg_eff@10%",
-                                    "tau_vs_jet_eff@menu", "tau_vs_jet_eff@10%", "macro_auc"]):
-                    o = cells.get(f"baseline@{C.BASELINE_MASK}", {}).get("deployed", {}).get(reg, {}).get(k)
-                    rows.append([reg, k, fmt(*o) if o else "-"] + [fmt_step(L[mask].get(lab, {}).get(reg, {}).get(k))
-                                                                  for lab, _, _ in STEPS])
-            table_page(pdf, f"All steps ({mask}) by region", ["region", "metric", "L0 (IIII) abs."]
-                       + [short(lab) for lab, _, _ in STEPS], rows, fontsize=4.8,
-                       note=STEP_NOTE + " Efficiencies at the INCLUSIVE matched working point of each cell.")
+            for title, steps in ((f"All steps ({mask}) by region", STEPS),
+                                 (f"Baseline + {_HW}, without the track inputs ({mask}) by region", heads_steps)):
+                if not steps:                                          # no "heads" cells
+                    continue
+                rows = []
+                for reg in bins + [r for r in regs if r.startswith("sample:")]:
+                    for k in with_menu(["b_vs_udsg_eff@menu", "b_vs_udsg_eff@10%", "b_vs_udsg_eff@1%", "c_vs_udsg_eff@10%",
+                                        "tau_vs_jet_eff@menu", "tau_vs_jet_eff@10%", "macro_auc"]):
+                        o = cells.get(f"baseline@{C.BASELINE_MASK}", {}).get("deployed", {}).get(reg, {}).get(k)
+                        rows.append([reg, k, fmt(*o) if o else "-"]
+                                    + [fmt_step(L[mask].get(lab, {}).get(reg, {}).get(k)) for lab, _, _ in steps])
+                table_page(pdf, title, ["region", "metric", "L0 (IIII) abs."] + [short(lab) for lab, _, _ in steps],
+                           rows, fontsize=4.8,
+                           note=step_note(steps) + " Efficiencies at the INCLUSIVE matched working point of each training.")
         for n in WP_PAIRS:
             rows = []
             for c in [c for c in [(v, m) for v in C.VARIANTS for m in C.MASKS] if c in M]:
@@ -974,16 +1041,16 @@ def main():
                     flag = " [unreachable]" if nb < 1 else (" [<10 bkg jets]" if nb < 10 else "")
                     row += [fmt(*e) + flag, fmt(t[0], None, 4)]
                 rows.append(row)
-            hdr = ["cell"] + [f"{wp_title(x)}: {k}" for x in MISTAGS for k in ("eff", "threshold on D")]
-            table_page(pdf, f"Working points per cell: {n} (deployed tagger; eff ± event bootstrap)", hdr,
+            hdr = ["training"] + [f"{wp_title(x)}: {k}" for x in MISTAGS for k in ("eff", "threshold on D")]
+            table_page(pdf, f"Working points per training: {n} (deployed tagger; eff ± event bootstrap)", hdr,
                        rows, fontsize=6,
-                       note="Threshold = D value at which the background fraction of the cell's own test jets equals "
+                       note="Threshold = D value at which the background fraction of the training's own test jets equals "
                             "the target (ties split). [unreachable]: n_bkg x mistag < 1 test jet; [<10 bkg jets]: "
                             "the point rests on < 10 background jets.")
         cl = [c for c in [(v, m) for v in C.VARIANTS for m in C.MASKS] if c in M]
         for chunk in (KEY_METRICS + ["b_vs_light_auc", "c_vs_light_auc"], ALL_AUCS):
             rows = [[k] + [fmt(*cells[f"{c[0]}@{c[1]}"]["deployed"]["incl"][k]) for c in cl] for k in chunk]
-            table_page(pdf, "Absolute inclusive values per cell (deployed tagger ± event bootstrap)", ["metric"]
+            table_page(pdf, "Absolute inclusive values per training (deployed tagger ± event bootstrap)", ["metric"]
                        + [f"{c[0]}@{c[1]}" for c in cl], rows, fontsize=5.3)
         plot_rocs(pdf, P, STK)
         if mva:

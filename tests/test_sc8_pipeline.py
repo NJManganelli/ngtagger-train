@@ -34,9 +34,10 @@ SC8_TABLES = {
 }
 
 
-def _write_nano(tmp_path, tables, name, n_events=8):
+def _write_nano(tmp_path, tables, name, n_events=8, extra=None):
     """Two jets per event, two constituents each; cand 0/2 track-matched.
-    `tables` selects the jet/link/cand/track table NAMES (SC4 vs SC8).
+    `tables` selects the jet/link/cand/track table NAMES (SC4 vs SC8); `extra`
+    adds tables ({name: zipped awkward array}).
 
     NOTE: uproot's how="zip" reader groups jagged branches by shared offsets,
     so every collection here carries a pairwise-DISTINCT per-event count
@@ -109,6 +110,7 @@ def _write_nano(tmp_path, tables, name, n_events=8):
             "phi": [[-2.0] * 9] * n_events,
             "pdgId": [[11] * 9] * n_events, "statusFlags": [[1] * 9] * n_events,
         }),
+        **(extra or {}),
     }
     f = uproot.recreate(tmp_path / name)
     types = {k: (v.type if isinstance(v, ak.Array) else v.dtype) for k, v in tree.items()}
@@ -138,6 +140,23 @@ def test_load_jets_tables(tmp_path, tables, fname):
     assert ak.all(ak.num(constituents.pt, axis=2) == 2)
     # track crossref resolved through l1TrackIdx
     assert float(ak.flatten(constituents.trk_trkMVA1, axis=None)[0]) == pytest.approx(0.9)
+
+
+def test_load_jets_vertexdz_pv(tmp_path):
+    """"vertexdz_pv" = the constituent track's z0 minus the first L1Vertex z0, 0 for a constituent without a
+    track, and nothing else (its former vtxpv_dxy was a copy of trk_d0 and is gone)."""
+    from ngtagger.data.features import build_features
+    from ngtagger.data.nano import load_jets
+
+    n = 8   # one vertex per event: a per-event count distinct from every other table's
+    path = _write_nano(tmp_path, SC4_TABLES, "pv.root", n_events=n,
+                       extra={"L1Vertex": ak.zip({"z0": [[0.5]] * n})})
+    jets, const, _ = load_jets([path], n_const=8, feature_groups=["baseline", "vertexdz_pv"], **SC4_TABLES)
+    X, names = build_features(jets, const, n_const=8, feature_groups=["baseline", "vertexdz_pv"])
+    assert "vtxpv_dxy" not in names and names[-1] == "vtxpv_dz"
+    dz = X[:, :2, -1].reshape(n, 2, 2)[0]          # event 0: (jet, constituent)
+    # jet 0: cand 0 (track 0, z0 0.01), cand 1 (no track); jet 1: cand 2 (track 1, z0 -0.02), cand 3 (no track)
+    assert dz == pytest.approx(np.array([[0.01 - 0.5, 0.0], [-0.02 - 0.5, 0.0]]))
 
 
 @pytest.mark.parametrize("tables,fname", _TABLE_SETS)

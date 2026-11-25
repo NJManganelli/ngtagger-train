@@ -18,9 +18,10 @@ is the ladder's):
      (CMSSW L1 convention d0 = x sin(phi) - y cos(phi) = -dxy(offline); checked on prompt
      hard-scatter TPs: tp_d0 = GenVtx_x sin(phi0) - GenVtx_y cos(phi0) to 0.5 um). Every
      track of the event gets the hard-scatter PV correction -- right only for hard-scatter
-     tracks (pile-up tracks come from other vertices). Slots that carry d0:
+     tracks (pile-up tracks come from other vertices). Slots that carry d0 (this study's recorded
+     trainings, made before 2026-10-30, also had vtxpv_dxy, an exact copy of trk_d0 corrected the same
+     way; it has since been removed):
        trk_d0      (track group, L2/L3)       the SP (refit) track's float d0
-       vtxpv_dxy   (vertexdxy_pv group)       identical to trk_d0 (no transverse PV in L1)
        dxy         (baseline group, all L)    the PF/PUPPI candidate's hardware dxy: unsigned,
                    sqrt-like code of the track word's hwD0 = floor(d0 / (1/256 cm)) (13 bit,
                    39 um LSB), dxy = hwDxy / 64 cm; re-derived from d0' through the encoding
@@ -222,8 +223,8 @@ def apply(X, names, S, mode):
     if mode in ("B", "D"):
         corr = np.where(has, pv_proj(S["pv_x"][:, None], S["pv_y"][:, None], S["trk_phi"].astype(np.float64)), 0.0)
         d0 = d0 - corr
-        for nm in ("trk_d0", "vtxpv_dxy"):
-            X[..., names.index(nm)] = np.where(has, d0, X[..., names.index(nm)]).astype(np.float32)
+        i = names.index("trk_d0")
+        X[..., i] = np.where(has, d0, X[..., i]).astype(np.float32)
         code, _ = dxy_code(hwd0(d0[has]))
         X[..., names.index("dxy")][has] = (code * DXY_LSB_CM).astype(np.float32)
     if mode in ("C", "D"):

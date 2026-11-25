@@ -215,8 +215,9 @@ def load_jets(
     constituent's tracker track (via the recovered l1TrackIdx into track_table):
       - "refitbdt": the on-the-fly Stage-3 refit-quality conifer score of the
         constituent's SmartPixels-refit track (needs refit_config + refit_bdt_json).
-      - "vertexdxy_pv": the transverse IP (dxy) of the constituent track w.r.t.
-        the emulated primary vertex (L1Vertex z0 + track d0/z0/phi).
+      - "vertexdz_pv": the constituent track's longitudinal offset from the
+        emulated primary vertex (track z0 - the first L1Vertex z0); 0 for a
+        constituent without a track.
       - "trackres": the track fit's sigma(d0), sigma(z0) (sqrt of the covariance) and the
         number of accepted IT hits (0 when the track table has none: OT-only tracks).
       - "trackmva": the per-track resolution-quality MVA heads of the
@@ -239,7 +240,7 @@ def load_jets(
     them; constituents without a track keep theirs.
     """
     groups = feature_groups or ["baseline"]
-    need_trk_gather = any(g in groups for g in ("track", "trkquality", "refitbdt", "vertexdxy_pv",
+    need_trk_gather = any(g in groups for g in ("track", "trkquality", "refitbdt", "vertexdz_pv",
                                                 "trackmva", "trackres", "trackjoint", "trackheads", *DISP_GROUPS,
                                                 *START_GROUPS))
     start_names = [c for g in START_GROUPS if g in groups for c in START_GROUP_NAMES[g]]
@@ -291,7 +292,7 @@ def load_jets(
         max_events=max_events,
         extra_track_branches=extra_trk or None,
         link_cand_table=link_cand_table if need_trk_gather else None,
-        vertex_table=vertex_table if "vertexdxy_pv" in groups else None,
+        vertex_table=vertex_table if "vertexdz_pv" in groups else None,
     )
     if track_override is not None:
         tr = events[track_table]
@@ -383,19 +384,15 @@ def load_jets(
         vtx = vertex_dxy_features(events[track_table], sanitize=True)
         for name, col in vtx.items():
             const[name] = ak.broadcast_arrays(ak.Array(col), const["pt"])[0]
-    if "vertexdxy_pv" in groups:
-        # per-constituent-track transverse IP wrt the emulated PV:
-        # dxy = d0 - (x_pv sin(phi) - y_pv cos(phi)); with only PV z0 available
-        # the transverse PV position is the beamspot (0,0), so this reduces to
-        # the track's own d0 -- BUT we also gate on |z0_trk - z0_pv| so the
-        # feature is the b-tagging-style displacement of PV-associated tracks.
-        d0 = crossref_gather(cands, events[track_table], nested_idx, link_idx_field, "d0")
+    if "vertexdz_pv" in groups:
+        # the constituent track's z0 minus the first L1Vertex's z0 (vertex z0 0 when the event has none); 0 for a
+        # constituent without a track (user, 2026-11-02), which would otherwise carry -z0(PV)
         z0t = crossref_gather(cands, events[track_table], nested_idx, link_idx_field, "z0")
+        has_trk = _gather2(cands[link_idx_field], nested_idx) >= 0
         pv_z0 = ak.firsts(events[vertex_table]["z0"], axis=1)
         pv_z0 = ak.fill_none(pv_z0, 0.0)
         pv_b = ak.broadcast_arrays(pv_z0, const["pt"])[0]
-        const["vtxpv_dxy"] = d0
-        const["vtxpv_dz"] = z0t - pv_b
+        const["vtxpv_dz"] = ak.where(has_trk, z0t - pv_b, 0.0)
     if "refitbdt" in groups:
         from ngtagger.data.refit_bdt_feature import refit_bdt_per_constituent
 

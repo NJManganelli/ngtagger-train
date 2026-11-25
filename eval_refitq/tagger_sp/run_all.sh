@@ -8,9 +8,11 @@
 #                                                       trial screen and choice (trial_select.py); 10 more
 #                                                       trials for cells with fewer than 3 kept; analysis
 #   eval_refitq/tagger_sp/run_all.sh all SAMPLES...     build, then train
-# TAGGER_VARIANTS: the sets of tagger inputs trained (default "baseline track trackmva"; the prompt collection also has
-# "trackrange" and "trackrangep", the displacement heads, for today's tracks of the SmartPixels detector scenarios).
-# SAMPLES: ttbar [htt]. TAGGER_SP_TIER=slim: the slim tagger tier (slimtier.py; ttbar only). TRIAL_SEEDS / TOPUP_SEEDS:
+# TAGGER_VARIANTS: the sets of tagger inputs trained (default "baseline track trackmva"; "heads" = baseline + the
+# track-quality heads; the prompt collection also has "trackrange" and "trackrangep", the displacement heads, for today's
+# tracks of the SmartPixels detector scenarios). Naming a set adds its trainings to an existing output: the other
+# trainings' trials are kept, and the selection and analysis cover every training.
+# SAMPLES: ttbar [htt]. TAGGER_SP_TIER=slim: the slim tagger tier (slimtier.py; ttbar and htt). TRIAL_SEEDS / TOPUP_SEEDS:
 # the trials per cell (default 10 + a top-up of 10). Outputs under common.OUT; logs in OUT/logs (run.log: one line per step, ends with
 # "end rc=N"); the selection, summary and PDF are copied to OUT/results_<samples>/ at the end.
 # Exit: 0 ok; 1 a step failed; 3 a cell has no kept trial after the top-up (material: no result for it).
@@ -21,6 +23,11 @@ SAMPLES=("${@:-ttbar}")
 PY=${TAGGER_PY:-/Users/nmangane/smartpixels/ngtagger-train/.pixi/envs/default/bin/python}
 D=eval_refitq/tagger_sp
 OUT=$($PY -c "import sys; sys.path.insert(0, '$D'); import common as C; print(C.OUT)") || exit 1
+# an output on an external volume needs that volume mounted: never create /Volumes/<name>/... on the internal disk
+case $OUT in
+  /Volumes/*) V=/Volumes/$(echo "$OUT" | cut -d/ -f3)
+              mount | grep -q " on $V (" || { echo "tagger: $V is not mounted (output $OUT); set TAGGER_SP_OUT" >&2; exit 1; } ;;
+esac
 LOG=$OUT/logs
 mkdir -p "$LOG"
 TAG=$(IFS=_; echo "${SAMPLES[*]}")
@@ -28,10 +35,11 @@ TAG=$(IFS=_; echo "${SAMPLES[*]}")
 # Top-up seeds must start at 10 (trial_select.TOPUP_SEEDS).
 TRIAL_SEEDS=${TRIAL_SEEDS:-0 1 2 3 4 5 6 7 8 9}
 TOPUP_SEEDS=${TOPUP_SEEDS:-10 11 12 13 14 15 16 17 18 19}
+TAGGER_VARIANTS=${TAGGER_VARIANTS:-baseline track trackmva}
 export OMP_NUM_THREADS=2 PY D LOG TAG SAMPLES_STR="${SAMPLES[*]}"
 say() { echo "$(date -u +%FT%TZ) tagger $*" | tee -a "$LOG/run.log"; }
 fail() { say "$* FAILED"; say "end rc=1"; exit 1; }
-say "start $PHASE [${SAMPLES[*]}] tier ${TAGGER_SP_TIER:-canonical} trials [$TRIAL_SEEDS] top-up [$TOPUP_SEEDS] in $PWD"
+say "start $PHASE [${SAMPLES[*]}] tier ${TAGGER_SP_TIER:-canonical} input sets [$TAGGER_VARIANTS] trials [$TRIAL_SEEDS] top-up [$TOPUP_SEEDS] in $PWD"
 
 build() {
   $PY -c "import sys; sys.path.insert(0, '$D'); import common as C; print('frozen file set:', \
@@ -55,7 +63,7 @@ select_trials() {
 }
 
 train() {
-  for m in IIII AAAA AAAI IAAA; do for v in ${TAGGER_VARIANTS:-baseline track trackmva}; do
+  for m in IIII AAAA AAAI IAAA; do for v in $TAGGER_VARIANTS; do
     case "$m $v" in "IIII trackrange"*|"IIII trackband"|"IIII tracklnr"|"IIII candmvafull") continue;; esac   # displacement-head input sets: SmartPixels detector scenarios only
     echo "$m $v"; done; done \
     | train_cells "$TRIAL_SEEDS" || fail "training (first trials)"

@@ -38,10 +38,11 @@ FEATURE_GROUPS = {
     # time from the extended-track table via ngtagger.train.nnvtx; needs
     # 5-parameter d0, i.e. track_table=L1TExtTrack)
     "vertexdxy": ["vtx_dx", "vtx_dy", "vtx_dxsig", "vtx_dysig"],
-    # Stage-4 per-constituent-track vertex-dxy emulation: transverse IP (dxy)
-    # of each constituent's 5-par prompt track and its longitudinal offset from
-    # the emulated PV (L1Vertex z0). A classic b-tagging displacement feature.
-    "vertexdxy_pv": ["vtxpv_dxy", "vtxpv_dz"],
+    # the constituent track's longitudinal offset from the emulated PV (track z0 - the first L1Vertex z0); 0 for a
+    # constituent without a track.
+    # Until 2026-10-30 this group was "vertexdxy_pv" and also held vtxpv_dxy: L1 has no transverse PV position
+    # (the beamspot is taken as (0, 0)), so that was the track's own d0, a copy of trk_d0. Removed as a duplicate.
+    "vertexdz_pv": ["vtxpv_dz"],
     # Stage-4 on-the-fly refit-quality BDT score: the constituent's SmartPixels
     # refit track scored by the deployed Stage-3 conifer (0 for tracks without
     # a refit / neutral constituents).

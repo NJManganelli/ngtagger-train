@@ -69,7 +69,7 @@ def load_mask(mask, samples, variant=None, train_events=None):
                 names = fn
             elif fn != names:
                 raise RuntimeError("feature names differ between caches")
-            use_ev = C.event_filter(d["evid"])                        # slim tier: events common to every mask
+            use_ev = C.event_filter(s, d["evid"])                     # slim tier: the sample's events in every mask
             test_keys.append(C.event_key(si, n, d["evid"][d["test_entries"] & use_ev]))
             train_ev.append(d["evid"][~d["test_entries"] & use_ev])
             acc = (d["pt"] > C.PT_MIN) & (np.abs(d["eta"]) < C.ETA_MAX) & use_ev[d["entry"]]
@@ -83,11 +83,11 @@ def load_mask(mask, samples, variant=None, train_events=None):
     D = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
     D["test_event_keys"] = np.sort(np.concatenate(test_keys))
     if train_events:
-        if C.TIER != "slim":
-            raise ValueError("--train-events is a slim-tier option")
+        if C.TIER != "slim" or len(samples) != 1:
+            raise ValueError("--train-events is a slim-tier option for one sample")
         import slimtier
 
-        keep_ev = slimtier.training_subset(np.concatenate(train_ev), train_events)
+        keep_ev = slimtier.training_subset(samples[0], np.concatenate(train_ev), train_events)
         k = slimtier.key64(D["evid"])
         keep = D["is_test"].astype(bool) | np.isin(k, keep_ev)
         D = {key: (v[keep] if key != "test_event_keys" else v) for key, v in D.items()}
@@ -190,7 +190,7 @@ def main():
             if current:
                 print(f"{name}: exists, skipped", flush=True)
                 continue
-            print(f"{name}: stale prediction file (another sample set or split), retrained", flush=True)
+            print(f"{name}: stale prediction file (another sample set, split or input list), retrained", flush=True)
         order = np.concatenate([tr_idx[np.random.default_rng(seed).permutation(len(tr_idx))], va_idx])
         ds = {
             "X_train": X[order], "y_train": y[order], "pt_train": D["target_pt"][order],

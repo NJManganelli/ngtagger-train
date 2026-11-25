@@ -221,7 +221,7 @@ def build_lut(n_files=12):
 
     seen, n = {}, 0
     for mask in C.MASKS:
-        for _, p in slimtier.frozen_files(mask)[:n_files]:
+        for _, p in slimtier.frozen_files("ttbar", mask)[:n_files]:     # the prompt collection holds TTbar only
             A = uproot.open(p)["Events"].arrays([f"{C.CAND_TABLE}_hwDxy", f"{C.CAND_TABLE}_l1TrackIdx", f"{C.TRACK_TABLE}_d0"])
             li = A[f"{C.CAND_TABLE}_l1TrackIdx"]
             ok = li >= 0

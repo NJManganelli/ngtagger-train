@@ -14,7 +14,8 @@ engine.Side:
   clean, and the five residuals in the head units.
 - jt_*: per L1puppiJetSC4NG jet: the matched GenJet (dR < 0.4) pT, eta and flavour code, the filled constituents.
 - cn_*: per filled constituent (the 16 leading per jet): the deployed tagger's inputs (tagger_sp.common.VARIANTS
-  ["joint_ref"]: baseline, track, trkquality, vertexdxy_pv, trackres, trackjoint), with its jet's GenJet cell.
+  ["joint_ref"]: baseline, track, trkquality, vertexdz_pv, trackres, trackjoint), with its jet's GenJet cell.
+  Extractions made before 2026-10-30 also hold cn_vtxpv_dxy, an exact copy of cn_trk_d0 (since removed).
 
 The heads are the deployed reference (lambda 0) boosters of heads_cmssw/work (export_heads.py train); heads parity
 shows they equal CMSSW's head columns.

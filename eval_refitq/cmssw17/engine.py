@@ -454,7 +454,7 @@ def ml_catalogue():
     feats.append(("charged:puppiweight", "puppiweight", "tagger_neutral", lambda d: charged(d)))
     feats.append(("neutral:puppiweight", "puppiweight", "tagger_neutral", lambda d: ~charged(d)))
     for f in ("trk_rInv", "trk_tanL", "trk_z0", "trk_d0", "trk_chi2XYRed", "trk_chi2ZRed", "trk_chi2BendRed",
-              "trk_trkMVA1", "vtxpv_dxy", "vtxpv_dz", "trk_sig_d0", "trk_sig_z0", "trk_nITHits"):
+              "trk_trkMVA1", "vtxpv_dz", "trk_sig_d0", "trk_sig_z0", "trk_nITHits"):
         feats.append((f"track:{f}", f, "tagger_track", lambda d: charged(d)))
     for h in HEAD_NAMES:      # the head inputs: computed from the heads, so held-out events only on D121
         feats.append((f"track:trkjoint_{h}", f"trkjoint_{h}", "tagger_track",
