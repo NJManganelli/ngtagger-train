@@ -1,12 +1,19 @@
 # Building and testing the SmartPixels L1 models on FPGA toolchains: scoping plan
 
-2026-11-24 (sections 0, 5 and 6 revised 2026-11-24 18:44 CST by the direct-regression study, which owns them; sections
-1-4 and 7-9, the build plan, are owned by another agent from 2026-11-24). A plan, not an implementation. Nothing was trained, synthesised or compiled for it. Read-only on all
-models and code. The only things run were Python API, version and model-structure checks on this Mac, plus one
-da4ml cost trace.
+2026-11-24. The resource and budget numbers (sections 0, 5 and 6) were revised at 18:44 CST by the direct-regression
+study. The build plan (the header, section 0 items 1 and 4, sections 1-4 and 7-9) was rewritten between 18:45 and 19:01 CST for
+the **emulation-only path**, by the physicist's ruling of 2026-11-24: no Vitis or Vivado build tools for now; only
+HLS, hls4ml and emulation.
+
+What was run on this Mac:
+- Python API, version and model-structure checks, and one da4ml cost trace;
+- **two blocks emulated bit-accurately in C++** (clang++ with the open ap_fixed headers): the clean-track trees and
+  the final broken-line fit (top choice), sections 4.4 and 4.5.
+
+Nothing was synthesised. Nothing was trained. Every model and every other study's code was read only.
 
 **Labels.** Every number carries one of these:
-- **[M]** measured here today (Python checks on the stored models).
+- **[M]** measured here today (Python checks on the stored models; the C++ emulation results).
 - **[L]** looked up, with the source.
 - **[D]** a desk number from the write-ups (each is itself [M] or [E] there; the write-up is cited).
 - **[E]** an estimate made here.
@@ -23,14 +30,17 @@ or 100 trees of depth 4 per window ("100 trees × depth 3", "100 trees × depth 
 
 ## 0. Answer first
 
-1. **Tool path per family.**
+1. **Tool path per block, for the emulation-only path** (sections 3 and 4).
 
-   | family | primary path | cross-check / fallback | why |
-   |---|---|---|---|
-   | Ranker BDTs | **conifer 1.9, VHDL backend** for synthesis numbers; **conifer HLS backend (Vitis HLS)** for csim/cosim and for an HLS-integrated pipeline | a small custom forest generator (Python → VHDL) only if stage 2 shows the comparator-sharing gain (item 6) is worth having | conifer is the CMS standard, is fully unrolled with II = 1, and its VHDL form is where the desk's 12 LUTs per node comes from (HE: arXiv:2002.02534). The rankers are single-output `binary:logistic`, with no missing-direction trouble (item 5). |
-   | GBL fit | **hand-written Vitis HLS C++** (ap_fixed, II = 1), checked against a new integer numpy model | hand RTL only for the table-address / top-2 / min-χ² glue, if HLS latency is poor | The coefficients are **table data, not constants** (7,139 sets), so the products are variable × variable. DA, da4ml and hls4ml do not apply. It is a lookup, a MAC and a quadratic form, a natural HLS kernel. |
-   | Track MVAs, trees | **conifer**, after a small custom conversion step (conifer cannot read these boosters as they stand: item 4) | — | |
-   | Track MVAs, DNN | **da4ml direct trace from `export_qat{8,6}.json`** → Verilog/VHDL RTL (LUT-only, II = 1) | (a) the same network re-instantiated in HGQ2/Keras → hls4ml `distributed_arithmetic` + `bit_exact`; (b) hls4ml `Latency` strategy (DSP-based) for the DSP-versus-LUT comparison | The export already holds integer weights and power-of-two exponents, so a da4ml trace reproduces them exactly with no framework round trip. The knot read-out and encoders are hand HLS/RTL in every path. |
+   | block | tool | status |
+   |---|---|---|
+   | ranker trees and the clean-track trees | **conifer 1.9 xilinxhls backend:** the forest built by hand from the booster JSON, thresholds pre-rounded up to the input grid, the generated HLS C++ compiled with clang++ against the open ap headers | clean-track trees **done, 0 LSB** (section 4.4); rankers next |
+   | broken-line fit and the choice | **hand-written HLS C++** (ap_int / ap_fixed codes, constant shifts, II = 1 pragmas). The coefficients are table data, so hls4ml and da4ml do not apply. | top choice **done, 0 LSB** (section 4.5); χ² and the inner 3 × 3 next |
+   | six-output network | **hls4ml** (Vitis backend, Latency strategy) from a plain Keras rebuild of `export_qat8.json` with every type set by hand. It keeps the trained half-to-even rounding (`AP_RND_CONV`) and puts the products on DSPs, as the recommended chain does. **da4ml** is the cross-check and the LUT-only alternative; it is bit-exact only with half-up rounding. | not started (the rounding question, section 8) |
+   | encoders, start-radius read-out, projection, slot filling, store, interleave, output | hand-written HLS C++ with integer Python models | not started |
+
+   The earlier version of this plan chose da4ml as the network's primary path and Vitis HLS / Vivado for C simulation
+   and synthesis. The ruling and the rounding question changed both (section 3.3).
 
 2. **Device fit at a glance** (consolidated 2026-11-24; the full tables are in TS, "Final resource tables", and
    section 6 here):
@@ -66,15 +76,21 @@ or 100 trees of depth 4 per window ("100 trees × depth 3", "100 trees × depth 
    - **The SharedNet QAT rounds with `torch.round` (half to even). da4ml 0.4.1 offers only TRN and RND (half up).** Bit exactness fails on exact ties unless one side changes (section 4.3).
    - **conifer 1.9's xgboost converter cannot read the six-target track-MVA boosters** (`num_target = 6`, vector base score). Their trees are interleaved exactly like a 6-class model, so a hand-built conifer ensemble dict with `n_classes = 6` works (section 3.4).
 
-4. **This Mac can do all the conversion, Python emulation and C++/ap_fixed emulation** (with clang, the bundled ap headers, and Verilator/GHDL if installed). **Nothing about synthesis, csim with Xilinx libraries, cosim or place-and-route can run here.** That needs a Linux x86-64 host with Vivado/Vitis and a licence that covers both parts:
-   - up to 2025.2: Enterprise edition, since the free Standard edition covers neither part [L];
-   - from 2026.1: the Core tier or above for the VU13P [L]; **the tier for Versal Premium was not read** (the Versal Prime row says Pro or above; check the Premium row of the same UG973 table).
+4. **The build route.**
+   - **Now, on this Mac:** every conversion, the Python integer references and the C++ emulation of every block,
+     with clang++ and the open ap headers (section 1).
+   - **RTL simulation** of conifer's VHDL or da4ml's Verilog needs GHDL or Verilator: a Homebrew install, asked of the
+     physicist and not answered. Nothing is installed.
+   - **Synthesis, C simulation with the Xilinx libraries, co-simulation and place-and-route are out of scope by the
+     ruling.** When build tools exist, they need a Linux x86-64 host with Vivado / Vitis and a licence for both parts:
+     - up to 2025.2, the Enterprise edition (the free Standard edition covers neither part) [L];
+     - from 2026.1, the Core tier or above for the VU13P [L]. The tier for Versal Premium was not read (section 5).
 
 5. **The documents agree on the device and its figures.** TS and `fisher-condensate/explained/hardware.md` compare
    against the **Versal Premium VP1802**. Its figures are the vendor table's, given by the physicist (2026-11-24): 3,360,896
-   LUTs; 6,721,792 flip-flops; 4,941 block RAM (174 Mb); 2,549 UltraRAM (717 Mb); 14,352 DSP58; 4 SLRs. The track rate
-   question of `HANDOFF_2026-11-24.md` is reconciled in TS (the "1 track every 2 clocks" was the 128-bit format in
-   360 MHz word clocks; the 1.93 tracks per 240 MHz clock was both 96-bit links of a slice, consistent). The final
+   LUTs; 6,721,792 flip-flops; 4,941 block RAM (174 Mb); 2,549 UltraRAM (717 Mb); 14,352 DSP58; 4 SLRs. The track rate is
+   reconciled in TS: "1 track every 2 clocks" is the 128-bit format counted in 360 MHz link-word clocks, and 1.93 tracks
+   per 240 MHz clock was both 96-bit links of a slice, so the two statements are consistent. The final
    tables carry the VP1802 and the VU13P side by side (ruling of 2026-11-24).
 
 ---
@@ -85,7 +101,8 @@ or 100 trees of depth 4 per window ("100 trees × depth 3", "100 trees × depth 
 for now; only HLS, hls4ml and emulation. Sections 1-4 and 7-9 now describe that path. Blocks that would normally be
 hand VHDL are written as synthesizable-style HLS C++ (static sizes, ap_fixed types, no dynamic memory, loops with fixed
 bounds, the pragmas one would use). They compile and run bit-accurately with clang++ today and can be synthesised later.
-The first block is done: section 4.4.
+Two blocks are done, both 0 LSB against their Python integer models on every test track: the clean-track trees
+(section 4.4) and the final broken-line fit, top choice (section 4.5).
 
 ### 1.1 What can and cannot be verified here
 
@@ -149,16 +166,22 @@ Verilator only if the LUT-only network becomes a candidate.
 
 | block of the chain | model and file(s) | objective | outputs | trees | split nodes | inputs (used) | missing-value directions |
 |---|---|---|---|---|---|---|---|
-| ranking round 1 (outer surfaces), recommended 50 trees × depth 3 | `direct_regression_bdt/models/rkmx_out_d3_n50_{IL3,IL4,ID3,ID4}.ubj` | binary:logistic | 1 | 50 per surface | not counted today | 32 | not read today (the 50 trees of depth 4 and the 20 trees of depth 3 files: all right) |
-| ranking round 2 (inner surfaces), recommended | `step2_rkmx_out_d3_n50c_slots8-4-8-4_{IL1,IL2,ID1,ID2}.ubj` (regression-fitted step 1; broken-line step-1 versions `_g_` exist only for 50 trees × depth 4 and 20 trees × depth 3) | binary:logistic | 1 | 50 | not counted today | 39 | not read today |
+| ranking round 1 (outer surfaces), recommended 50 trees × depth 3 | `direct_regression_bdt/models/rkmx_out_d3_n50_{IL3,IL4,ID3,ID4}.ubj` | binary:logistic | 1 | 50 per surface | 340 (IL3), 321 (ID4); the other two not counted | 32 (26 used on IL3, 19 on ID4) | all `default_left = 0` on the two read |
+| ranking round 2 (inner surfaces), recommended | `step2_rkmx_out_d3_n50c_slots8-4-8-4_{IL1,IL2,ID1,ID2}.ubj` (regression-fitted step 1; broken-line step-1 versions `_g_` exist only for 50 trees × depth 4 and 20 trees × depth 3) | binary:logistic | 1 | 50 | 348 (IL1), 335 (ID2); the other two not counted | 39 (25 used on IL1, 26 on ID2) | all `default_left = 0` on the two read |
 | ranker alternatives | `rkmx_out_d4_n50_*` (562-686 split nodes per surface), `rkmx_out_d3_n20_*` (136-140), `step2_rkmx_out_d4_n50c_slots8-4-8-4_*` (631-684) | binary:logistic | 1 | 50 / 20 / 50 | as given | 32 / 32 / 39 | all `default_left = 0` (missing goes right) |
 | **clean-track trees (done, section 4.4)** | output 0 of `standard_retrain/models/final_alpha_beta_AAAA/booster_{prompt,displaced}.json`, i.e. the trees with `tree_info == 0` | the clean logistic loss (stored as reg:squarederror, `num_target = 6`) | 1 used of 6 | **100 of depth 3 per window** | **696 per window** | 81 (prompt 60, displaced 63) | all right; the test inputs hold no NaN; the −1e9 sentinel (538k test input values) goes left by value |
 | track MVAs, network (ruled design) | `track_mva_shared_network/models/AAAA_alpha_beta_sets_s1500_d0latevar_hd0+z0+tanl+rinv+phi+start_kd0.5c_r2_seed3/export_qat8.json` | — | 12 window outputs + 13 start-radius values | — | — | 81 + \|d0\| and the d0 variance (start-radius output only) | none: sentinels are zeroed and gated by the "attached" bits (`encoders.py`) |
 | not in the ruled chain | the other five outputs of the six-target boosters (4,190 / 4,177 split nodes with clean); the start-radius forest `start_present_AAAA/booster_cumulative.json` (2,186 split nodes, 54 inputs with mixed missing directions) | | | | | | |
 
 Facts used later [M]:
+- **Six-target window boosters:** 600 trees each, `num_target = 6` with 100 trees per output, interleaved per output
+  (`tree_info` 0, 1, ..., 5, 0, ...). That is the layout conifer uses for multi-class.
 - **Ruled network:** 1,554 multiplications per track (1,338 needing a DSP), hidden width 12, 8 bits. The rebuilt
   fixed-point outputs equal the stored test outputs exactly (`cache/AAAA_netfeatures_qat8.json`).
+  - Why this network [D: SN]: the six-output network plus the present clean-track trees, distilled at teacher share
+    0.5, is not worse than the seven tree models on all 13 comparisons from 1,554 multiplications at 8 bits.
+  - With the ten-network ensemble as teacher it passes at 6 bits too.
+  - An all-in-one network fails the clean displaced-track check, so the clean MVA stays as trees.
 - **Export contents (6k example, 8 bits):**
   - `in_int` per input;
   - `act_int` per hidden layer;
@@ -191,7 +214,7 @@ Per track, after the clusters are stored, in processing order (TS stage numbers 
 | window fetch, differences, keep the nearest 8 / 4 (slot filling) (5, 8) | hand HLS C++: a fixed sorting network with one pinned tie rule | the study's nearest-K selection (numpy `argsort`; its tie rule must be pinned and shared) | not started |
 | ranking rounds 1 and 2, then top-1 / top-2 per surface and the score threshold (6, 9) | **conifer xilinxhls C++** (one forest per surface; the slot copies are the same logic) + hand HLS C++ for the top-2 and threshold | xgboost on the quantised inputs | method verified on the clean-track trees |
 | first-stage broken-line fit (7) and step-2 projection update (8) | hand HLS C++ (table lookup, multiply-accumulate) | the study's fit; an integer model to write | started: section 3.2 |
-| final broken-line fit, top choice or inner 3 × 3 with χ² plus penalty (10) | hand HLS C++ | the study's fit and choice; an integer model | started (top choice): section 3.2 |
+| final broken-line fit, top choice or inner 3 × 3 with χ² plus penalty (10) | hand HLS C++ | the study's fit and choice; an integer model | **top choice done, 0 LSB (section 4.5)**; χ², the inner 3 × 3 and the pointer ROM not started |
 | fixed-slot interleave of two track streams at 360 MHz (only with the 360 MHz option) | hand HLS C++, clock-level model | TS's fixed assignment (8 links into 9 slots per 3 clocks) | not started |
 | track MVAs: input encoders, six-output network, start-radius read-out (11b) | encoders and read-out in hand HLS C++; **network in hls4ml** (section 3.3) | `encoders.py`, `qmodel.py` (integer form to write) | not started |
 | track MVAs: clean-track trees (11a) | **conifer xilinxhls C++** | xgboost on the quantised inputs | **done, 0 LSB (section 4.4)** |
@@ -262,9 +285,17 @@ Per track, after the clusters are stored, in processing order (TS stage numbers 
 4. **Scope.** The fit block is the table, the multiply-accumulate, the χ² and the choice. The projection and the
    step-2 update are separate blocks with their own C++ (section 3.0).
 
+**Status (2026-11-24, 18:57 CST).** Items 1 and 2 are done for the top choice, and the HLS C++ kernel runs: section
+4.5.
+- The exporter rebuilds the study's tables from the training files and dumps, per test track, the residuals, the set
+  used and the float fit. It reproduces the study's stored estimates exactly.
+- `hls/bl_fit.cpp`: 5 × 16 products of 18 × 18 bits, constant per-entry shifts onto one accumulator, round, saturate,
+  and the η mirror. That is 80 DSP products per fit [E], matching TS's 160 per two pipelines.
+- The set index is computed in Python. The pointer ROM from key to set is the next piece, then the χ².
+
 ### 3.3 Track MVAs, the six-output network: hls4ml (primary), da4ml (cross-check)
 
-**Choice: hls4ml.** Three reasons:
+**Choice: hls4ml.** This replaces the earlier plan's da4ml-first route. Three reasons:
 1. **Rounding.** The trained model rounds half to even (`torch.round` in `qmodel.fq`). ap_fixed's `AP_RND_CONV` is
    exactly that, so hls4ml's C++ reproduces the model as trained.
    - da4ml 0.4.1 has only TRN and RND (half up). It is bit-exact only after the Python reference moves to half up,
@@ -308,7 +339,14 @@ Each gets an integer Python model, replacing `encoders.apply` on float64 and the
 
 The custom route of 3.1 on output 0 of the six-target boosters gives 0 LSB on every test track (section 4.4). The
 six-class dictionary (`n_classes = 6`, trees 6i + j) remains the route if the all-trees design comes back. The
-start-radius forest (evaluated at 9.3 thresholds per track on average) is not in the ruled chain.
+start-radius forest is not in the ruled chain.
+
+**If the all-trees design comes back, its cost is not the earlier 50-80k LUTs:**
+- the two window forests have 8,367 comparators [M], and with the start-radius forest's 2,225 that is 10,592,
+  about 127k LUTs at 12 per comparator for one evaluation [E];
+- the start-radius forest is evaluated at each of a track's thresholds: 9.3 on average, up to 11, plus the first
+  crossing [M]. Fully parallel that is about 415k LUTs per copy [E];
+- 54 of its inputs send missing values in mixed directions [M].
 
 ---
 
@@ -368,8 +406,11 @@ Other traps, unchanged:
 
 ### 4.4 First result: the clean-track trees, bit-accurate in C++ [M]
 
-**Formats.** The rule was written in `fpga_emulation/RESUME.md` at 18:27 CST, before any scan; the choice was made on
-validation tracks.
+**Formats.** The rule was written down at 18:27 CST, before any scan (`fpga_emulation/RESUME.md`), and the choice was
+made on validation tracks only. The rule: the smallest input width W and score fraction Fs such that, in both windows,
+at least 99.9 % of tracks keep their decision at the float model's 10 % working point and the clean information
+changes by less than 0.0005 nats. Fs was chosen with float inputs, W with float leaves, and the pair was then checked
+jointly (prompt validation: 99.91 %, +1.3e-5 nats; displaced: 100 %).
 - **Inputs:** 18 bits, with a per-input binary point set by the range of both windows' thresholds (the finest that
   keeps every threshold inside). Never-negative inputs use all 2^18 codes. Values beyond the range saturate.
 - **Thresholds:** rounded up to the grid.
@@ -426,6 +467,61 @@ Score bits with float inputs: 8 and 10 fractional bits keep 99.77 % and 99.76 % 
 - **Machine rules:** every job ran alone with at most 3 threads. Two compiles exceeded the 1.4 GB rule: −O2 at
   1.82 GB for 57 s, and −O1 for the displaced forest at 1.51 GB for 17 s. Nothing was killed; the build script now
   defaults to −O0 (0.77 GB). conifer's own pybind bridge (`compile()`, −O3) was not run for that reason.
+
+### 4.5 Second result: the final broken-line fit, top choice, bit-accurate in C++ [M]
+
+**Chain.** The reported chain's final fit:
+- broken-line step 1, ranker `rkmx_out_d4_n50c`, inner slots 8/4/8/4, score threshold 0.1;
+- fixed ladder-bit tables (`fu4.build`: 915 sets from the training files, the rest computed from the model);
+- top choice on every surface.
+
+Test tracks: TTbar 9, 10 and H→ττ 5. 45,773 of 46,454 tracks have a fit; they use 4,190 coefficient sets (3,275 of
+them model-computed).
+
+**Exporter check:** the dumped residuals and sets, refitted in float64, equal the study's stored top-choice estimate
+(`eval/fu5_est_rkmx_out_d4_n50c_1full.npz`) exactly (largest difference 0).
+
+**Formats**, fixed before any comparison:
+- residuals: 18-bit codes, rounded to nearest; U with 15 fractional bits (±4 cm, LSB 0.31 µm), V with 13 (±16 cm,
+  LSB 1.22 µm); none saturated;
+- coefficients: 18-bit codes with one binary point per (output, coordinate entry), from the largest |coefficient| of
+  that entry over the sets;
+- products floored onto an accumulator with 6 guard bits;
+- outputs rounded half up. d0 and z0 have 18 fractional bits (LSB 0.038 µm).
+
+| output | C++ against the Python integer model | C++ against the float fit: RMS | 99.9 % of tracks within | largest | largest, in output LSB |
+|---|---|---|---|---|---|
+| d0 | **0 LSB, 0 tracks differ** | 0.21 µm | 0.97 µm | 3.9 µm | 102 |
+| z0 | **0 LSB, 0 tracks differ** | 1.19 µm | 10.8 µm | 20.0 µm | 524 |
+| 1/R | **0 LSB** | 2.0e-7 cm⁻¹ | 1.3e-6 | 2.2e-6 | 9,437 (LSB 2.3e-10) |
+| φ0 | **0 LSB** | 4.1e-6 rad | 1.7e-5 | 6.3e-5 | 1,056 |
+| tan λ | **0 LSB** | 1.9e-5 | 1.2e-4 | 2.7e-4 | 1,142 |
+
+**Where the differences from the float fit come from:**
+- They are the rounding of the residuals. Coefficient rounding alone gives z0 RMS 0.16 µm and largest 4.0 µm.
+- The worst z0 tracks use the discs only: the z0 coefficients on the disc r residuals reach −21 and +16, so one
+  residual LSB of 1.22 µm becomes up to 26 µm of z0.
+- With the disc r residuals at 15 fractional bits (they stay below 2.7 cm here), z0 drops to RMS 0.68 µm, 99.9 %
+  within 3.2 µm, largest 9.8 µm (`fit_top_rkmx_out_d4_n50c_discv15/`).
+- d0 is set by the IL1 / IL2 U residuals: coefficients up to 15 times an LSB of 0.31 µm.
+
+**Physics, measured** (fitc.evaluate, 200 event resamples, paired; combined test sample):
+
+| | core width of the float fit | C++ minus float |
+|---|---|---|
+| b/c-daughter d0 | 22.66 ± 1.22 µm | +0.02 ± 0.08 µm |
+| prompt z0 | 93.19 ± 1.17 µm | −0.01 ± 0.11 µm (disc r at 15 bits: +0.02 ± 0.11) |
+| displaced d0 | 803 ± 72 µm | −0.10 ± 0.16 µm |
+
+All three are inside the 0.2 µm criterion of 4.2, within their errors.
+
+**Machine:** every job of this result ran under `fpga_emulation/guard.py` (kills above 1.4 GB, compiles included).
+Peaks: 0.98 GB for the dump (73 s), 0.45 GB for the physics check, 0.17 GB for the compile.
+
+**Files:**
+- code: `fit_dump.py`, `fit_fixed.py`, `fit_physics.py`, `hls/bl_fit.{h,cpp}`, `hls/bl_fit_tb.cpp`;
+- outputs: `fit_dump_rkmx_out_d4_n50c_top.npz`, `fit_top_rkmx_out_d4_n50c{,_discv15}/` (codes, coefficient memory,
+  generated formats header, references, `agreement.{json,md}`, `physics.json`).
 
 ---
 
@@ -599,7 +695,7 @@ only binding resource: one translation unit per forest at `-O0`.
 | stage | content | effort | status |
 |---|---|---|---|
 | 1. clean-track trees | conifer export of output 0 of both windows' boosters, formats chosen on validation, HLS C++ testbench, 0-LSB check and the agreement with the float model on the test tracks | 0.5 | **done** (section 4.4) |
-| 2. broken-line fit, top choice | export of the coefficient sets with their keys; integer reference; HLS C++ (lookup, multiply-accumulate, χ²); width scan against the float fit in µm and LSB | 2-3 | started (section 3.2) |
+| 2. broken-line fit, top choice | export of the coefficient sets with their keys; integer reference; HLS C++ (lookup, multiply-accumulate, χ²); width scan against the float fit in µm and LSB | 2-3 | **the fit done, 0 LSB** (section 4.5); still to do: the key-to-set pointer ROM, the χ², a residual-width scan (about 1-1.5 days) |
 | 3. inner 3 × 3 and the choice | the nine combinations with shared terms, χ² + 100 × empty, argmin with pinned ties; agreement of the choice | 2 | not started |
 | 4. rankers | 8 forests (round 1 outer, round 2 inner) via the route of 3.1; input widths against own-cluster rates and µm; top-1 / top-2 and score threshold in hand HLS C++ | 2-3 | not started |
 | 5. six-output network | integer reference of `qmodel`; the Keras rebuild with explicit types; hls4ml `compile()` C++; 0 LSB on 25 outputs; then the encoders and the start-radius read-out in hand HLS C++ with integer models | 4-6 | not started (decision on rounding first: question 2) |
@@ -653,18 +749,30 @@ The emulation stages above give each of these its testbench and golden outputs.
    - (b) emulate from the nano floats quantised as in 4.4 until they exist.
 
    My suggestion: (b), then (a) before stage 9.
-5. **The working-point constant of the clean-track trees.** Two options:
+5. **Residual formats of the broken-line fit.** Three options:
+   - (a) 18 bits as declared (U 15, V 13 fractional bits): z0 RMS 1.2 µm, largest 20 µm, core widths unchanged;
+   - (b) the same with the disc r residuals at 15 fractional bits (free: a different binary point): z0 RMS 0.7 µm,
+     largest 9.8 µm;
+   - (c) 20-bit residuals: about 4 times smaller again [E]; still one DSP operand (27 × 18 takes them on the 27-bit
+     side).
+
+   My suggestion: (b) now, and a scan in stage 2.
+6. **The working-point constant of the clean-track trees.** Two options:
    - (a) defined on the float model, as today;
    - (b) re-derived on the emulated scores. It moves the prompt efficiency at 10 % by +0.0001.
 
-**Answered or no longer open:**
-- the device (VP1802);
-- the start-radius MVA (the network's output, by ruling);
-- the throughput (fixed latency, own pipelines; the 360 MHz interleave as an option, TS);
-- tools and licence (deferred by the ruling; the licence notes of section 9 remain for later);
-- the hls4ml version: the installed CMS fork serves the emulation; mainline 1.3 or later is a synthesis-time
-  question;
-- the fit block's scope: the fit and the choice only. The projection and the step-2 update are their own blocks.
+**The earlier plan's eight open questions, as they stand now** (numbered as in the earlier version):
+
+| | question | now |
+|---|---|---|
+| 1 | which hls4ml: the installed CMS-L1T-Jet-Tagging fork (distributed arithmetic, da4ml 0.4.x) or mainline 1.3 or later (da4ml 0.5.x) | **open, not urgent:** the fork serves the emulation; choose at synthesis time |
+| 2 | the upstream bit formats of the inputs (OT track word, refit outputs, covariances, cluster words) | **open:** choice 4 above |
+| 3 | the network's rounding: half up (da4ml) or half to even (hls4ml with `AP_RND_CONV`) | **open:** choice 2 above |
+| 4 | the Linux host, the licence and the tool release | **deferred by the ruling** (no build tools for now); the licence facts are in section 0 item 4 and section 5 |
+| 5 | the target device | **answered:** the Versal Premium VP1802 as the stand-in for a newer board, with the VU13P side by side; 360 MHz from input to output (section 0) |
+| 6 | the broken-line fit's scope | **proposed here:** the fit block is the table, the multiply-accumulate, the χ² and the choice. The projection and the step-2 update are their own blocks. For the physicist to confirm. |
+| 7 | the start-radius MVA as trees (replicated per threshold, sentinels) | **answered by ruling:** it is the network's distilled output; the trees are not in the chain |
+| 8 | the throughput target per block | **answered:** fixed latency and no queues; one track per clock per pipeline, with the fixed-slot interleave as an option (TS "Final resource tables") |
 
 **Risks:**
 - **Synthesizability is not checked by any tool here.** clang++ ignores the pragmas. A block that is bit-exact in C++
