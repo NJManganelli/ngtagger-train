@@ -397,7 +397,7 @@ duplicates over the links (more than 104 candidates per sector at times): not pr
   together, about 5 × 28 instead of 5 × 21 multiplications per option and one more adder level (+1-2 clocks), with
   tables multiplied by the OT patterns.
 - **Net: about 0.85-1.0 µs less latency for the whole chain.** That is more than the SmartPixels board's own
-  0.57-0.74 µs [given: recommended selection, TRAINING_STUDY.md].
+  0.57-0.74 µs [given: recommended selection, `doc-archive/br-gbl/TRAINING_STUDY.md`].
 
 **What it changes, for the physicist to weigh (an architecture change):**
 - **The track finder no longer delivers fitted tracks.** Its output becomes seeds plus matched stubs after the
