@@ -7,6 +7,10 @@ by stage, consolidated for the VP1802 and the VU13P side by side at 360 MHz, wit
 GTT and the GMT (rulings of 2026-11-24).** The present work is the ranking form: boosted decision trees choose the
 clusters (Parts C and B) and a fixed-coefficient broken-line fit gives the parameters. **Part A, regressing the track
 parameters directly with trees, was the earlier attempt and is abandoned; it is kept for the record.**
+**Newest (2026-11-24, 21:29-22:05 CST): a leave-out price that depends on how displaced the track looks** (section
+"A leave-out price that depends on how displaced the track looks", before "Board budget and time slices"). Verdict by
+the pre-declared criterion: not met for the inner 3 × 3 (keep price 100); met for the top-choice form's inner score
+threshold with 50 trees × depth 3, not with 50 trees × depth 4.
 
 Labels: **[M]** measured here, **[E]** estimated (arithmetic or the hardware document's formula given). **†** = depends
 on the score threshold or the leave-out variant, which were introduced after test-file numbers had been seen (see the
@@ -2670,6 +2674,367 @@ Same TTbar test tracks; "previous chain" = forests trained on TTbar only, coeffi
 - **H→ττ 7 and 8 remain untouched** and are the only clean files left; TTbar 9 and 10 and now H→ττ 5 have been
   looked at.
 
+## A leave-out price that depends on how displaced the track looks (2026-11-24, 21:29-22:05 CST)
+
+The physicist's go of 2026-11-24: make the leave-out price of the inner 3 × 3 (and the inner score threshold of the
+top-choice form) depend on how displaced the track looks after the first-stage fit; prompt-looking tracks keep about
+100, displaced-looking ones get a low price. Goal: the displaced-track gain of a low price without its prompt z0
+cost. The plan, with the success criterion and the deviation classes, was written before any validation width of the
+conditional forms and before any test number (`PRICE_CONDITION_PLAN.md` in this folder; frozen copies in
+`logs/PRICE_CONDITION_PLAN_as_declared_2026-11-24_2145.md` and `..._with_addendum_2026-11-24_2151.md` on WDMac).
+Code: `pricecond.py`, `pcond_diag.py`, `run_pcond_a.sh`, `run_pcond_b.sh`; numbers: `eval/pcond_*` and
+`logs/pcond_*` on WDMac. All results are [M] unless marked.
+
+### Answer first
+
+- **Inner 3 × 3, conditional price: the pre-declared criterion is not met, for either ranker.** The prompt z0 part
+  works (0.0-0.5 µm against price 16's 9.0 µm), but there is little displaced gain to recover in the reported chain,
+  and the condition takes it out of the b/c-hadron daughters:
+  - the uniform price 16 itself buys only −30 ± 18 µm (50 trees × depth 4) and −46 ± 19 µm (50 trees × depth 3) of
+    displaced d0 on the combined test sample (TTbar alone: −11 ± 20 and −39 ± 23);
+  - **b/c-hadron daughters look displaced**: 81-83 % of them have a production radius above 1 mm, and the condition
+    flags 12-24 % of them against 1-2 % of prompt tracks. A low price then drops their own IL1 cluster more often
+    (1.5-1.9 % → 4.0-6.9 %), and the b/c-daughter d0 core on TTbar test widens by +0.9 ± 0.4 µm (50 trees × depth 4,
+    declared pick) and +1.5 ± 0.4 µm (50 trees × depth 3, declared pick), as much as with price 16 (+1.3-1.4 µm).
+    The validation files did not show this cost (b/c d0 within ±0.2 µm there).
+- **Top choice, conditional inner threshold: met for 50 trees × depth 3, not met for 50 trees × depth 4.**
+  - 50 trees × depth 3 (cut 1.5, threshold 0.2): displaced d0 −121 ± 30 µm on the combined test sample at
+    +0.1 ± 0.1 µm prompt z0 and no b/c-daughter cost;
+  - 50 trees × depth 4 (cut 4, threshold 0.5): −123 ± 30 µm at +0.2-0.3 ± 0.1 µm prompt z0, but that is under half
+    of the uniform threshold 0.5's gain (−315 ± 42 µm, at +3.7 µm prompt z0), which the criterion asks for.
+  - The top-choice form stays well behind the inner 3 × 3 at price 100 either way (combined test, 50 trees × depth 3:
+    displaced d0 745 against 554 µm, prompt z0 94.8 against 92.1 µm).
+- **Recommended price form: keep the uniform price 100 for the inner 3 × 3.** For a selection that keeps the top
+  choice, the conditional inner threshold is a cheap gain worth carrying (tested here with the 50-tree rankers only;
+  the lean selection's 20 trees × depth 3 ranker was not run).
+- **Hardware cost [E]: about nothing.** 50-70 LUTs per pipeline, no DSP, no extra block RAM (one more word in each
+  existing step-1 coefficient set), no added clock.
+
+### What was built
+
+**The condition.** z = |d0₁| / σ₁, with d0₁ the first-stage fit's d0 (OT seed + up to two outer clusters, the
+broken-line step 1 of the reported chain) and σ₁ its uncertainty as a table entry:
+- the table key is the step-1 coefficient key (|η| bin of 0.1, 4 pT bins, outer-surface pattern, ladder bits of IL3
+  and IL4); the entry is the mean model variance over the training tracks with that key (453 keys with at least 20);
+- a key with fewer than 20 training tracks takes the model value for the track (1.4-2.0 % of tracks), as the
+  coefficient sets do with model-computed entries;
+- a track without an outer cluster has d0₁ = the OT d0 and σ₁ = the prior's;
+- no truth and no track-MVA output enters. The tabulated σ₁ is within −15 % / +27 % of the per-track model value
+  (5-95 %) [training files].
+
+**Why this variable** (training files only, 50 trees × depth 4):
+
+| quantity | flags prompt | flags displaced | flags b/c daughters |
+|---|---|---|---|
+| \|d0₁\| / σ₁ ≥ 3 | 4.3 % | 53 % | 34 % |
+| \|d0₁\| / σ₁ ≥ 5 | 2.2 % | 38 % | 22 % |
+| \|d0₁\| / σ₁ ≥ 10 | 0.9 % | 18 % | 10 % |
+| OT seed \|d0\| / prior σ ≥ 3 | 2.0 % | 26 % | 10 % |
+| first-stage χ² probability below 1 % | 3.3 % | 13 % | 5 % |
+
+- The first-stage χ² adds little: among tracks with z < 5 it flags 8 % of displaced against 2.3 % of prompt.
+- Flagged share of displaced tracks by production radius (z ≥ 5): 10 % at 1-5 mm, 30 % at 5-20 mm, 45 % at
+  2-5 cm, 50 % beyond 5 cm.
+- The b/c-daughter column was in the plan's look but its consequence was not foreseen; see "Why the inner 3 × 3 does
+  not gain" below.
+
+**The forms.**
+- **Form 1, inner 3 × 3:** kept combination = lowest χ² + price × (surfaces left empty), with price = P_lo if z ≥ c,
+  else 100. Grid c ∈ {2, 3, 4, 5, 6, 8, 10, 15}, P_lo ∈ {0, 4, 9.21, 16, 30, 50}.
+- **Form 2, top choice:** inner score threshold t_hi if z ≥ c, else 0.1 (outer surfaces keep 0.1). Grid: c as above,
+  t_hi ∈ {0.2, 0.3, 0.5, 0.7, 0.9, no inner cluster}.
+
+**The chain.** The reported chain: broken-line step 1 and final fit, slots 8 / 4 / 8 / 4, threshold 0.1, high price
+100, mixed training. Both rankers on it:
+- **50 trees × depth 4** (best resolution), as stored;
+- **50 trees × depth 3** (recommended selection): its broken-line step-1 chain was built here for the first time
+  (step 1: 367 sets from training tracks + 265 from the model; windows, candidates and step-2 forests from the
+  training files only, exactly as for 50 trees × depth 4). Its price-100 line on TTbar test, 21.9 / 91.6 / 499 µm, is
+  within errors of the regression-fitted step-1 numbers carried in the final tables (21.8 / 91.8 / 503 µm).
+
+**Consistency checks [M].**
+- The recomputed first stage equals the stored one: largest difference 0.0 cm on all 13 role files, both rankers.
+- The step-2 choices recomputed from the saved forests equal partb's stored choice files array for array.
+- The price-100 and top-choice estimates on the test files equal the stored reported-chain estimates
+  (`fu5_est_rkmx_out_d4_n50c_1full.npz`): largest difference 0.0.
+- The general chooser with a copy of a candidate appended gives the identical choice (the extra-candidate path).
+
+### Validation (TTbar 8 + H→ττ 4): the picks [M]
+
+Rule (declared): admissible = prompt z0 core and b/c-daughter d0 core each within +1 paired error of the uniform
+reference; pick = smallest displaced d0 core. Changes against the uniform reference on the combined validation set,
+µm (prompt z0 / b/c-daughter d0 / displaced d0):
+
+| ranker | form | uniform low setting | declared pick | its change | extra line (not pre-declared) | its change |
+|---|---|---|---|---|---|---|
+| 50 trees × depth 4 | 3 × 3 price | price 16: +9.0 ± 0.8 / −0.1 ± 0.8 / −67 ± 34 | cut 10, price 4 | +0.0 ± 0.0 / −0.0 ± 0.5 / −8 ± 18 | cut 5, price 9.21 | +0.4 ± 0.2 / −0.2 ± 0.7 / −48 ± 24 |
+| 50 trees × depth 4 | top-choice threshold | 0.5: +3.4 ± 0.6 / +0.4 ± 0.8 / −352 ± 65 | cut 4, threshold 0.5 | +0.1 ± 0.1 / −0.0 ± 0.3 / −205 ± 47 | cut 2, threshold 0.5 | +0.5 ± 0.2 / +0.1 ± 0.4 / −269 ± 55 |
+| 50 trees × depth 3 | 3 × 3 price | price 16: +9.5 ± 0.9 / +0.3 ± 0.9 / −47 ± 31 | cut 8, price 4 | +0.1 ± 0.1 / −0.0 ± 0.5 / −11 ± 19 | cut 6, price 4 | +0.4 ± 0.1 / +0.3 ± 0.7 / −34 ± 20 |
+| 50 trees × depth 3 | top-choice threshold | 0.2: +0.4 ± 0.3 / +0.0 ± 0.6 / −240 ± 51 | cut 1.5, threshold 0.2 (after the one grid-edge extension) | +0.0 ± 0.2 / −0.1 ± 0.3 / −185 ± 43 | cut 2, threshold 0.3 | +0.5 ± 0.2 / −0.1 ± 0.4 / −274 ± 58 |
+
+- **The declared rule admits only points with a prompt cost of about zero**, because the paired error shrinks with
+  the number of tracks the condition touches (0.0-0.2 µm). For the inner 3 × 3 that leaves nearly no displaced gain
+  on validation (−8 and −11 µm).
+- **The extra line** (prompt z0 within +0.5 µm, b/c-daughter d0 within +1 paired error) was declared at 21:51,
+  after the 50 trees × depth 4 validation curve and before the 50 trees × depth 3 curve and any test number
+  (addendum of the plan). It is reported beside the declared pick, with its label, and judged by the same criterion.
+- On validation the conditional price dominates the uniform one: for 50 trees × depth 4, cut 5 with price 9.21 buys
+  72 % of price 16's displaced gain at 4 % of its prompt cost; cut 4 with price 9.21 buys more than all of it
+  (−75 ± 29 µm) at +1.0 ± 0.2 µm.
+- The 50 trees × depth 3 top-choice pick sat at the cut-grid edge (2); the grid was extended once to 1.5, as the plan
+  allows, and the pick moved to 1.5 (again the edge; no second extension).
+- Full curves: `logs/pcond_tune_<ranker>.log`, `eval/pcond_tune_<ranker>_g.json`.
+
+### Test files, quoted once [M]
+
+Core width ± error (95 % width in brackets), µm. For H→ττ the first column is prompt d0 (25 b/c daughters). Rates
+from the kept combination: own cluster kept on IL1, wrong IL1 offers left out, own IL1 top choices dropped, and the
+χ² tail share (kept combination's χ² probability below 1 %, matched tracks).
+
+**Inner 3 × 3, 50 trees × depth 4:**
+
+| sample | line | b/c d0 (H→ττ: prompt d0) | prompt z0 | displaced d0 | prompt d0 | own IL1 kept | wrong IL1 left out | own IL1 dropped | χ² tail |
+|---|---|---|---|---|---|---|---|---|---|
+| TTbar | seedlessRefit | 19.8 ± 0.7 | 89.4 ± 1.1 (1502) | 365 ± 49 | 36.3 | | | | |
+| TTbar | price 100 | 21.5 ± 1.0 | 91.0 ± 1.0 (1041) | 468 ± 49 | 37.8 | 0.935 | 34.3 % | 1.0 % | 17.3 % |
+| TTbar | price 16 | 22.8 ± 1.2 | 99.9 ± 1.4 (1722) | 457 ± 50 | 40.2 | 0.879 | 56.8 % | 6.8 % | 9.4 % |
+| TTbar | **conditional: cut 10, price 4 (declared)** | 22.4 ± 1.0 | 91.0 ± 1.0 (1045) | 466 ± 50 | 37.8 | 0.933 | 39.0 % | 1.2 % | 17.0 % |
+| TTbar | conditional: cut 5, price 9.21 (extra line) | 21.8 ± 1.1 | 91.4 ± 1.0 (1090) | 447 ± 50 | 37.9 | 0.932 | 42.7 % | 1.4 % | 16.5 % |
+| H→ττ | seedlessRefit | 37.3 ± 0.6 | 92.0 ± 2.4 (1477) | 741 ± 132 | 37.3 | | | | |
+| H→ττ | price 100 | 38.3 ± 0.6 | 93.7 ± 2.5 (1019) | 800 ± 236 | 38.3 | 0.935 | 33.5 % | 1.2 % | 16.4 % |
+| H→ττ | price 16 | 41.0 ± 0.6 | 102.8 ± 3.0 (1681) | 721 ± 229 | 41.0 | 0.877 | 48.4 % | 7.2 % | 8.6 % |
+| H→ττ | **conditional: cut 10, price 4 (declared)** | 38.3 ± 0.6 | 93.7 ± 2.6 (1012) | 764 ± 249 | 38.3 | 0.934 | 36.3 % | 1.2 % | 16.2 % |
+| H→ττ | conditional: cut 5, price 9.21 (extra line) | 38.4 ± 0.6 | 93.9 ± 2.5 (1022) | 748 ± 241 | 38.4 | 0.932 | 38.5 % | 1.4 % | 15.8 % |
+| combined | seedlessRefit | 19.8 ± 0.8 | 89.8 ± 1.1 (1492) | 418 ± 54 | 36.4 | | | | |
+| combined | price 100 | 21.4 ± 1.0 | 91.3 ± 1.2 (1037) | 523 ± 51 | 37.8 | 0.935 | 34.1 % | 1.0 % | 17.1 % |
+| combined | price 16 | 22.7 ± 1.1 | 100.3 ± 1.5 (1716) | 493 ± 53 | 40.3 | 0.879 | 55.3 % | 6.9 % | 9.3 % |
+| combined | **conditional: cut 10, price 4 (declared)** | 22.2 ± 1.0 | 91.4 ± 1.2 (1039) | 509 ± 52 | 37.8 | 0.934 | 38.5 % | 1.2 % | 16.9 % |
+| combined | conditional: cut 5, price 9.21 (extra line) | 21.6 ± 1.1 | 91.9 ± 1.2 (1078) | 489 ± 55 | 38.0 | 0.932 | 42.0 % | 1.4 % | 16.4 % |
+
+**Inner 3 × 3, 50 trees × depth 3:**
+
+| sample | line | b/c d0 (H→ττ: prompt d0) | prompt z0 | displaced d0 | prompt d0 | own IL1 kept | wrong IL1 left out | own IL1 dropped | χ² tail |
+|---|---|---|---|---|---|---|---|---|---|
+| TTbar | price 100 | 21.9 ± 1.1 | 91.6 ± 1.1 (1217) | 499 ± 54 | 38.1 | 0.932 | 36.1 % | 1.0 % | 17.4 % |
+| TTbar | price 16 | 23.2 ± 1.1 | 100.8 ± 1.5 (1832) | 459 ± 53 | 40.6 | 0.876 | 59.8 % | 6.8 % | 9.5 % |
+| TTbar | **conditional: cut 8, price 4 (declared)** | 23.4 ± 1.1 | 91.7 ± 1.1 (1226) | 481 ± 54 | 38.1 | 0.930 | 43.5 % | 1.2 % | 17.0 % |
+| TTbar | conditional: cut 6, price 4 (extra line) | 23.6 ± 1.2 | 91.8 ± 1.1 (1251) | 462 ± 52 | 38.1 | 0.928 | 45.9 % | 1.4 % | 16.7 % |
+| H→ττ | price 100 | 38.6 ± 0.5 | 95.1 ± 2.6 (1243) | 855 ± 225 | 38.6 | 0.931 | 35.4 % | 1.3 % | 16.7 % |
+| H→ττ | price 16 | 41.2 ± 0.7 | 103.6 ± 3.2 (1893) | 775 ± 191 | 41.2 | 0.874 | 52.6 % | 7.2 % | 8.8 % |
+| H→ττ | **conditional: cut 8, price 4 (declared)** | 38.6 ± 0.5 | 95.0 ± 2.7 (1243) | 839 ± 229 | 38.6 | 0.930 | 38.8 % | 1.4 % | 16.4 % |
+| H→ττ | conditional: cut 6, price 4 (extra line) | 38.6 ± 0.5 | 95.4 ± 2.7 (1253) | 839 ± 228 | 38.6 | 0.929 | 41.6 % | 1.5 % | 16.2 % |
+| combined | price 100 | 21.9 ± 1.0 | 92.1 ± 1.2 (1194) | 554 ± 54 | 38.2 | 0.932 | 35.9 % | 1.1 % | 17.3 % |
+| combined | price 16 | 23.0 ± 1.1 | 101.2 ± 1.5 (1845) | 508 ± 54 | 40.7 | 0.876 | 58.5 % | 6.9 % | 9.4 % |
+| combined | **conditional: cut 8, price 4 (declared)** | 23.2 ± 1.1 | 92.3 ± 1.2 (1211) | 542 ± 54 | 38.2 | 0.930 | 42.7 % | 1.3 % | 16.9 % |
+| combined | conditional: cut 6, price 4 (extra line) | 23.5 ± 1.2 | 92.4 ± 1.2 (1243) | 528 ± 55 | 38.3 | 0.928 | 45.1 % | 1.4 % | 16.6 % |
+
+(seedlessRefit as in the first table.)
+
+**Changes on the same tracks, with the paired error** (prompt z0 / b/c-daughter d0, for H→ττ prompt d0 /
+displaced d0), µm:
+
+| ranker | line | TTbar against price 100 | H→ττ against price 100 | combined against price 100 | combined against price 16 |
+|---|---|---|---|---|---|
+| 50 trees × depth 4 | price 16 | +9.0 ± 0.6 / +1.4 ± 0.6 / −11 ± 20 | +9.1 ± 1.3 / +2.6 ± 0.4 / −79 ± 62 | +9.0 ± 0.6 / +1.3 ± 0.6 / −30 ± 18 | — |
+| 50 trees × depth 4 | **cut 10, price 4 (declared)** | +0.0 ± 0.0 / **+0.9 ± 0.4** / −2 ± 10 | +0.0 ± 0.1 / +0.0 ± 0.0 / −37 ± 31 | +0.1 ± 0.0 / +0.8 ± 0.4 / −14 ± 10 | −8.9 ± 0.6 / −0.5 ± 0.6 / +16 ± 17 |
+| 50 trees × depth 4 | cut 5, price 9.21 (extra line) | +0.4 ± 0.1 / +0.3 ± 0.4 / −22 ± 16 | +0.2 ± 0.3 / +0.1 ± 0.1 / −52 ± 41 | +0.5 ± 0.1 / +0.3 ± 0.3 / −34 ± 19 | −8.4 ± 0.6 / −1.1 ± 0.5 / −4 ± 17 |
+| 50 trees × depth 3 | price 16 | +9.2 ± 0.7 / +1.3 ± 0.6 / −39 ± 23 | +8.6 ± 1.3 / +2.6 ± 0.4 / −80 ± 76 | +9.0 ± 0.6 / +1.1 ± 0.6 / −46 ± 19 | — |
+| 50 trees × depth 3 | **cut 8, price 4 (declared)** | +0.1 ± 0.1 / **+1.5 ± 0.4** / −17 ± 13 | −0.0 ± 0.1 / +0.0 ± 0.0 / −16 ± 31 | +0.1 ± 0.1 / +1.4 ± 0.5 / −13 ± 13 | −8.9 ± 0.6 / +0.2 ± 0.6 / +34 ± 18 |
+| 50 trees × depth 3 | cut 6, price 4 (extra line) | +0.2 ± 0.1 / **+1.7 ± 0.6** / −36 ± 17 | +0.3 ± 0.2 / +0.0 ± 0.0 / −16 ± 37 | +0.3 ± 0.1 / +1.6 ± 0.5 / −26 ± 16 | −8.8 ± 0.6 / +0.5 ± 0.7 / +20 ± 17 |
+
+**Top choice with the conditional inner threshold** (change against the top choice at 0.1, same tracks; prompt z0 /
+b/c-daughter d0 (H→ττ: prompt d0) / displaced d0):
+
+| ranker | line | TTbar: displaced d0 | TTbar change | H→ττ change | combined: prompt z0 / displaced d0 | combined change | χ² tail (combined) |
+|---|---|---|---|---|---|---|---|
+| 50 trees × depth 4 | top choice, 0.1 | 756 ± 77 | — | — | 93.2 (1310) / 803 ± 72 | — | 20.8 % |
+| 50 trees × depth 4 | uniform 0.5 | 442 ± 55 | +4.4 ± 0.5 / −0.2 ± 0.5 / −314 ± 46 | +2.9 ± 0.8 / +1.4 ± 0.3 / −395 ± 136 | 96.9 (1225) / 488 ± 52 | +3.7 ± 0.4 / −0.5 ± 0.5 / −315 ± 42 | 17.7 % |
+| 50 trees × depth 4 | **cut 4, threshold 0.5 (declared)** | 627 ± 73 | +0.2 ± 0.1 / −0.1 ± 0.4 / −129 ± 33 | +0.2 ± 0.3 / +0.0 ± 0.1 / −142 ± 87 | 93.5 (1348) / 680 ± 64 | +0.3 ± 0.1 / −0.2 ± 0.3 / −123 ± 30 | 20.0 % |
+| 50 trees × depth 4 | cut 2, threshold 0.5 (extra line) | 551 ± 69 | +0.6 ± 0.2 / −0.1 ± 0.4 / −205 ± 40 | +0.6 ± 0.4 / +0.3 ± 0.1 / −261 ± 120 | 93.8 (1398) / 617 ± 61 | +0.7 ± 0.2 / −0.1 ± 0.4 / −186 ± 36 | 19.3 % |
+| 50 trees × depth 3 | top choice, 0.1 | 800 ± 72 | — | — | 94.7 (1675) / 866 ± 72 | — | 21.7 % |
+| 50 trees × depth 3 | uniform 0.2 | 633 ± 72 | +0.6 ± 0.2 / −0.1 ± 0.3 / −167 ± 36 | +0.4 ± 0.5 / +0.3 ± 0.2 / −134 ± 105 | 95.3 (1408) / 704 ± 65 | +0.6 ± 0.2 / +0.1 ± 0.3 / −162 ± 33 | 20.2 % |
+| 50 trees × depth 3 | **cut 1.5, threshold 0.2 (declared)** | 678 ± 71 | +0.1 ± 0.1 / −0.0 ± 0.2 / −121 ± 32 | +0.1 ± 0.3 / +0.1 ± 0.1 / −98 ± 98 | 94.8 (1638) / 745 ± 65 | +0.1 ± 0.1 / +0.2 ± 0.2 / −121 ± 30 | 20.8 % |
+| 50 trees × depth 3 | uniform 0.3 | 541 ± 65 | +1.7 ± 0.3 / −0.1 ± 0.4 / −258 ± 38 | +0.8 ± 0.7 / +0.6 ± 0.2 / −336 ± 125 | 96.3 (1361) / 614 ± 58 | +1.6 ± 0.3 / +0.1 ± 0.4 / −252 ± 37 | 19.3 % |
+| 50 trees × depth 3 | cut 2, threshold 0.3 (extra line) | 634 ± 69 | +0.2 ± 0.1 / −0.1 ± 0.3 / −165 ± 29 | +0.4 ± 0.3 / +0.2 ± 0.1 / −220 ± 122 | 95.0 (1700) / 705 ± 61 | +0.3 ± 0.1 / −0.3 ± 0.2 / −161 ± 33 | 20.6 % |
+
+Rates of the top-choice lines (TTbar; own IL1 kept / wrong IL1 offers left out / own IL1 top choices dropped):
+top choice 0.941 / 0 / 0 (50 trees × depth 4) and 0.937 / 0 / 0 (50 trees × depth 3); declared conditional
+0.939 / 19.7 % / 0.2 % and 0.935 / 18.3 % / 0.2 %; extra line 0.936 / 30.5 % / 0.6 % and 0.934 / 25.1 % / 0.4 %;
+uniform 0.5: 0.908 / 61.2 % / 3.5 %; uniform 0.2: 0.928 / 30.7 % / 1.0 %. Full tables:
+`logs/pcond_report_<ranker>.md`, `logs/pcond_test_<ranker>.log`, `eval/pcond_test_<ranker>_g.json`.
+
+**Tracks flagged on the test files** (TTbar; prompt / b/c daughters / displaced):
+
+| ranker | cut | prompt | b/c daughters | displaced |
+|---|---|---|---|---|
+| 50 trees × depth 4 | 10 (declared price) | 0.9 % | 11.8 % | 18.6 % |
+| 50 trees × depth 4 | 5 (extra line price) | 2.3 % | 23.9 % | 36.7 % |
+| 50 trees × depth 4 | 4 (declared threshold) | 3.0 % | 29.4 % | 43.8 % |
+| 50 trees × depth 3 | 8 (declared price) | 1.4 % | 15.5 % | 23.8 % |
+| 50 trees × depth 3 | 6 (extra line price) | 2.1 % | 20.8 % | 31.7 % |
+| 50 trees × depth 3 | 1.5 (declared threshold) | 15.3 % | 54.1 % | 69.8 % |
+
+H→ττ flags the same shares of prompt and displaced tracks within 1.5 points, and fewer b/c daughters (8-40 % of 25
+tracks).
+
+### Verdicts against the pre-declared criterion
+
+Criterion: (1) prompt protected — TTbar prompt z0 within +2 paired errors and +1.0 µm, TTbar b/c-daughter d0
+within +2 paired errors, H→ττ prompt z0 within +2 paired errors; (2) displaced gain — combined displaced d0 better
+than the uniform reference by more than 2 paired errors, and at least half of the uniform low setting's gain.
+
+| ranker | line | prompt protected | displaced gain | verdict |
+|---|---|---|---|---|
+| 50 trees × depth 4 | 3 × 3, cut 10, price 4 (declared) | no: b/c d0 +0.95 ± 0.38 | no: −14 ± 10; price 16 −30 | **not met** |
+| 50 trees × depth 3 | 3 × 3, cut 8, price 4 (declared) | no: b/c d0 +1.50 ± 0.43 | no: −13 ± 13; price 16 −46 | **not met** |
+| 50 trees × depth 4 | 3 × 3, cut 5, price 9.21 (extra line) | no: prompt z0 +0.42 ± 0.14 (above 2 errors, below 1.0 µm) | no: −34 ± 19 (1.8 errors; more than price 16's −30) | not met |
+| 50 trees × depth 3 | 3 × 3, cut 6, price 4 (extra line) | no: b/c d0 +1.68 ± 0.56 | no: −26 ± 16 | not met |
+| 50 trees × depth 4 | top choice, cut 4, threshold 0.5 (declared) | yes: +0.17 ± 0.11; b/c −0.1 | no: −123 ± 30 is significant but under half of the uniform 0.5's −315 | **not met** |
+| 50 trees × depth 3 | top choice, cut 1.5, threshold 0.2 (declared) | yes: +0.06 ± 0.12; b/c −0.0 | yes: −121 ± 30; uniform 0.2 −162 | **met** |
+| 50 trees × depth 4 | top choice, cut 2, threshold 0.5 (extra line) | no: prompt z0 +0.62 ± 0.20 | yes: −186 ± 36; uniform −315 | not met |
+| 50 trees × depth 3 | top choice, cut 2, threshold 0.3 (extra line) | yes: +0.21 ± 0.14 | yes: −161 ± 33; uniform 0.3 −252 | met |
+
+**Overall, as declared: the inner 3 × 3 form (the headline) is not met; the top-choice form is partly met (one
+ranker of two).** Per-line verdicts: `eval/pcond_verdict_<ranker>_g.json`.
+
+### Why the inner 3 × 3 does not gain: b/c daughters look displaced [M, diagnostic after the test quote]
+
+No choice was made from this diagnostic (`pcond_diag.py`, `eval/pcond_diag_g.json`). Own IL1 top choices dropped,
+by class:
+
+| ranker | set | line | b/c daughters | displaced | prompt | b/c-daughter d0 core |
+|---|---|---|---|---|---|---|
+| 50 trees × depth 4 | validation | price 100 / 16 / cut 10, price 4 / cut 5, price 9.21 | 0.8 / 5.3 / 2.9 / 2.9 % | 1.0 / 6.4 / 3.7 / 4.2 % | 0.9 / 6.7 / 1.0 / 1.2 % | 23.4 / 23.4 / 23.4 / 23.2 µm |
+| 50 trees × depth 4 | test | the same | 1.5 / 7.9 / 4.7 / 4.0 % | 1.7 / 8.0 / 4.6 / 4.6 % | 1.0 / 6.8 / 1.0 / 1.2 % | 21.4 / 22.7 / 22.2 / 21.6 µm |
+| 50 trees × depth 3 | validation | price 100 / 16 / cut 8, price 4 / cut 6, price 4 | 1.0 / 5.0 / 3.6 / 5.2 % | 1.3 / 7.1 / 5.1 / 6.8 % | 1.0 / 6.8 / 1.1 / 1.2 % | 24.0 / 24.3 / 23.9 / 24.2 µm |
+| 50 trees × depth 3 | test | the same | 1.9 / 7.9 / 5.5 / 6.9 % | 1.9 / 8.1 / 5.3 / 6.9 % | 1.0 / 6.8 / 1.1 / 1.2 % | 21.9 / 23.0 / 23.2 / 23.5 µm |
+
+(Combined samples; b/c-daughter d0 core over TTbar and H→ττ together.)
+
+- **The condition does what it was built for on prompt tracks:** their own-cluster losses stay at 1.0-1.2 %
+  against 6.7-6.8 % with price 16, hence the 0.0-0.5 µm prompt cost.
+- **It cannot tell a b/c daughter from a far-displaced track.** 81-83 % of b/c daughters are in the "displaced"
+  class themselves (production radius above 1 mm), and their |d0| / σ₁ is large by nature. For a b/c daughter the
+  inner clusters are usually right and carry its d0; for a track produced beyond IL1 or IL2 the inner offers are
+  wrong. A low price treats both the same, so the b/c daughters lose own IL1 clusters about as often as with a uniform
+  price 16 (4-7 % against 8 %).
+- **The validation files were blind to the b/c cost** (735 b/c daughters, core moved by −0.2 to +0.2 µm), the test
+  files were not (1,454 b/c daughters, +0.3 to +1.7 µm, monotonic in the share of b/c daughters losing their
+  cluster). The declared admissibility on validation passed lines whose b/c cost showed up only on test.
+- **The displaced gain of a low price is small in this chain anyway:** the inner 3 × 3 at price 100 already leaves out
+  34-36 % of wrong IL1 offers on the fixed ladder-bit tables. Price 16 adds −11 ± 20 µm (50 trees × depth 4) and
+  −39 ± 23 µm (50 trees × depth 3) on the TTbar test, −30 and −46 µm on the combined sample. The older, pre-mixed
+  chain quoted in the task gave −21 µm (473 → 452, 50 trees × depth 4) and −56 µm (548 → 492, 20 trees × depth 3).
+- **The top-choice form gains because it has no leave-out at all:** the conditional threshold is its only way to
+  leave a wrong inner offer out, so each flagged track gains much more there, and a b/c daughter keeps its
+  high-scoring own cluster (a raised score threshold drops only low-scoring clusters, which are seldom the own one).
+
+### Hardware cost [E]
+
+Per pipeline, on top of the stages in "Final resource tables":
+
+| item | form | LUTs | DSPs | block RAM | clocks |
+|---|---|---|---|---|---|
+| c × σ₁ as one more 16-bit word in each step-1 coefficient set (about 630 sets: 10 kbit) | both | 0 | 0 | 0 (inside the stage-7 coefficient RAM; at worst 1 block RAM of 18 kb if the word width is full) | 0 (read with the coefficients) |
+| \|d0₁\| ≥ c × σ₁: one 16-18-bit magnitude comparison after the step-1 fit | both | 10-20 | 0 | 0 | 0-1, in parallel with the step-2 projection |
+| the 1-bit flag carried to the final choice (stages 8-9: 47-55 clocks at 360 MHz) | Form 1 | 2-3 (shift-register LUTs) | 0 | 0 | 0 |
+| two price constants instead of one into the cost adders of the 5 combinations with an empty surface | Form 1 | 30-40 | 0 | 0 | 0 (constant select folded into the adder input) |
+| the 1-bit flag carried to the inner ranking output (stages 8-9: 47-55 clocks) | Form 2 | 2-3 (shift-register LUTs) | 0 | 0 | 0 |
+| a second score threshold on each of the 4 inner surfaces' top choice, selected by the flag | Form 2 | 30-40 | 0 | 0 | 0 |
+| **total** | Form 1 / Form 2 | **about 45-65 / 45-65** | **0** | **0** | **0** |
+
+Per unit (2 pipelines) about 90-130 LUTs: 0.004 % of a VP1802 and 0.008 % of a VU13P. A table of prices over
+several bins of z (instead of one cut) adds one comparison and one constant per bin; still under 200 LUTs.
+
+### The extra-candidate design (built, not trained or evaluated)
+
+- `choose_general` in `pricecond.py` makes the final choice an argmin over a list of candidates. Each candidate
+  carries its fit, its χ², its number of surfaces left empty, an optional cost offset and an optional
+  "exists for this track" mask; the price may be a number or one value per track (the condition).
+- The nine inner combinations are the first nine entries. A second inner ranker's top choice (for example one
+  trained on displaced tracks) would be a tenth entry: its own fit, its χ² and its empty-surface count; the price,
+  the condition and the nine others stay as they are. A check with a copy of a candidate appended gives the
+  identical choice.
+- **Its cost if built [E]:**
+  - its fit is one more combination (about 10 multiplications per inner surface with a cluster, at most 40) plus
+    its χ² (about 50-250);
+  - the argmin goes from 9 to 10 inputs, still 4 levels;
+  - the second ranker itself (24 more forests per pipeline) dominates: about 196k LUTs at 50 trees × depth 3;
+  - latency about unchanged, since the second ranker runs beside the first.
+- The physicist has not decided on that ranker. The diagnostic above adds a reason to consider it: a ranker sees
+  the clusters themselves and can keep a b/c daughter's own cluster while leaving a far-displaced track's wrong one
+  out; a price on z cannot.
+
+### Choices for the physicist (each with the alternative)
+
+1. **Inner 3 × 3: keep price 100 (recommended), or take a conditional price despite the b/c cost.**
+   - The best measured trade is the extra line for 50 trees × depth 4 (cut 5, price 9.21): all of price 16's
+     displaced gain (−34 ± 19 against −30 ± 18 µm, combined test) for +0.4-0.5 µm prompt z0 instead of +9.0 µm, and
+     +0.3 ± 0.4 µm b/c-daughter d0 instead of +1.4 ± 0.6.
+   - It fails the declared criterion (prompt z0 above 2 paired errors; displaced gain 1.8 paired errors), and it was
+     chosen after the validation curve was seen.
+   - For 50 trees × depth 3 every conditional line costs +1.5-1.7 µm of b/c-daughter d0.
+2. **Top-choice form: carry the conditional inner threshold**, or leave it. It meets the criterion for 50 trees ×
+   depth 3 (−121 µm displaced, +0.1 µm prompt z0, about 50 LUTs). It matters only for a selection that keeps the top
+   choice: the lean selection, whose 20 trees × depth 3 ranker was not run here (about 15 minutes of jobs to add).
+3. **A displacement condition that spares b/c daughters (not tested).** For example, flag only above an absolute
+   |d0₁| of several millimetres (beyond the b/c range), or add an upper cut on the step-1 χ². Any such form would need
+   files not yet looked at for its test, since TTbar 9, 10 and H→ττ 5 have now shown the b/c effect. H→ττ 7 and 8
+   are still clean.
+4. **The extra candidate** (a displaced-trained second inner ranker): the code path exists. The diagnostic argues for
+   it over any price form, at about 196k LUTs per pipeline [E].
+5. **The declared admissibility rule** (prompt z0 within +1 paired error) is too strict for a conditional form: the
+   paired error falls with the number of tracks touched. A fixed µm bound (like the extra line's 0.5 µm), or a ratio
+   of gain to cost, would suit this kind of form better. This is a lesson for the next pre-declaration, not a reason
+   to change this verdict.
+
+### Deviations from the plan
+
+- **Minor, as declared:** the one grid-edge extension (50 trees × depth 3, top choice: cut 1.5 added on
+  validation); the extra line of the addendum (reported beside, not replacing, the declared pick); extra report
+  lines (flagged shares, the diagnostic after the quote).
+- **Not in the plan, minor:** the 50 trees × depth 3 broken-line step-1 chain had to be built (step 1, windows,
+  candidates, step-2 forests) because it existed only with the regression-fitted step 1. It was built from training
+  files only, the same code as for 50 trees × depth 4, and its step-2 forests were trained once (in the validation
+  run) and then reused for every set.
+- **Material: none.** No test file entered a choice; the variable, forms, grids, rule and criterion are as written
+  before the test; no truth and no track-MVA output in the condition.
+
+### Resources [M]
+
+- Every job through `run_guarded.py` (1.4 GB kill, 12 GB disk floor, one guarded job at a time), and `pricecond.py`
+  refuses to start while a live process holds the heavy-lane lock (the lock file held a finished job of
+  2026-11-23, process gone).
+- 3 threads (xgboost `nthread` 3, `OMP_NUM_THREADS=3`).
+- 33 guarded jobs, none killed; two `report` runs stopped on a name-parsing error and were rerun after the fix;
+  the diagnostic was rerun once after an unused line was removed (identical output).
+  Peaks:
+  - first stage 1.07-1.14 GB (31-32 s);
+  - the nine combinations 1.00-1.11 GB (112-138 s);
+  - tuning 1.08-1.10 GB (32-35 s);
+  - the 50 trees × depth 3 chain 0.31-1.04 GB;
+  - everything else below 0.6 GB.
+- Internal disk free 23.4 GB throughout. Outputs on WDMac 167 MB (`eval/pcond_*`) + 197 MB (the 50 trees × depth 3
+  broken-line chain). Nothing deleted.
+
+### Files
+
+- Plan: `doc-archive/br-gbl/PRICE_CONDITION_PLAN.md`, with frozen copies `logs/PRICE_CONDITION_PLAN_as_declared_2026-11-24_2145.md` and
+  `logs/PRICE_CONDITION_PLAN_with_addendum_2026-11-24_2151.md` on WDMac.
+- Code (`scratch_local/direct_regression_bdt/`): `pricecond.py`, `pcond_diag.py`, `run_pcond_a.sh`, `run_pcond_b.sh`.
+- WDMac `eval/`:
+  - first stage: `pcond_s1_<ranker>_g_<sample>_fNN.npz`, `pcond_s1_<ranker>_g.json`; training-file look:
+    `pcond_explore_rkmx_out_d4_n50c_g.json`;
+  - choices: `pcond_choice_<ranker>_g_slots8-4-8-4_<set>.npz` and their `_check.json`; combinations:
+    `pcond_combos_<ranker>_g_{val,test}.npz`;
+  - tuning: `pcond_tune_<ranker>_g.json` (50 trees × depth 3 before the edge extension: `_grid1.json`);
+  - test: `pcond_test_<ranker>_g.json`; verdicts `pcond_verdict_<ranker>_g.json`; diagnostic `pcond_diag_g.json`;
+  - the new 50 trees × depth 3 broken-line chain: `step1_rkmx_out_d3_n50c_g_*`, `partb_pairs_`, `partb_windows_`,
+    `partb_step1_`, `partb_choice_..._val`, `partb_results_..._val` with `rkmx_out_d3_n50c_g`; `tables/cand2_rkmx_out_d3_n50c_g_*`;
+    `models/step2_rkmx_out_d3_n50c_g_slots8-4-8-4_*.ubj`.
+- WDMac `logs/`: `pcond_a.log`, `pcond_b.log`, `pcond_tune_<ranker>.log`, `pcond_test_<ranker>.log`, `pcond_report_<ranker>.md`.
+- Ranker names: 50 trees × depth 4 = `rkmx_out_d4_n50c`; 50 trees × depth 3 = `rkmx_out_d3_n50c`.
+
 ## Board budget and time slices (written 2026-11-22 17:19-18:10 CST; items 1-5; input bit widths not done)
 
 Mixed-training chain throughout (training TTbar 1, 2, 3, 5, 7 + H→ττ 1, 2, 3; validation TTbar 8 + H→ττ 4; test
@@ -3467,7 +3832,8 @@ Part C:
    slot count for IL1, IL2, ID1, ID2.
 4. **Displaced tracks.** Accept 660-700 µm (leave-out combinations) against seedlessRefit's 365 µm, or ask for a
    dedicated treatment (for example a score threshold or price tuned for them, or a ranker trained with displaced
-   tracks weighted up). Not explored.
+   tracks weighted up). Not explored. (Explored 2026-11-24 for the price and the threshold: see "A leave-out price
+   that depends on how displaced the track looks".)
 
 ## Code and data
 

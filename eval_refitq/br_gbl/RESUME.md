@@ -324,3 +324,21 @@ The headline tables then are in `logs/fu5_rkmx_out_d4_n50c.log` and `logs/fu5_rk
   294-374 clk (0.82-1.04 us) DSP58, 0.47-0.59 us if directions decouple; KF 8 updates 416-536 DSPs, 0.89-1.22 us;
   measured shortcut cost: prompt z0 core +3.5-4.2 um, chi2 tail 10.8 -> 18.2 %; alignment/material not measured.
   Hand back.
+
+## Update 2026-11-24 22:03 CST: displacement-dependent leave-out price (the physicist's go of 2026-11-24)
+
+- Plan (pre-declared 21:42-21:45, addendum 21:51): doc-archive/br-gbl/PRICE_CONDITION_PLAN.md; frozen copies in
+  logs/PRICE_CONDITION_PLAN_*.md on WDMac. Write-up: TRAINING_STUDY.md section "A leave-out price that depends on how
+  displaced the track looks" (before "Board budget and time slices").
+- Code: pricecond.py (s1var, choice, explore, combos, tune, picks, test, report), pcond_diag.py, run_pcond_a.sh,
+  run_pcond_b.sh. Outputs eval/pcond_*, logs/pcond_* on WDMac. Everything idempotent; nothing running.
+- New: the broken-line step-1 chain for rkmx_out_d3_n50c (files with _g: step1, pairs, windows, cand2, step-2 forests
+  in models/, partb_choice/partb_results for val only). Step-2 choices of every set come from the saved forests
+  (pricecond.py choice), equal to partb's own files where both exist.
+- Verdict: inner 3 x 3 conditional price NOT met (both rankers; b/c-daughter d0 +0.9 / +1.5 um on TTbar test, small
+  displaced gain); top-choice conditional inner threshold met for 50 x 3 (cut 1.5, threshold 0.2), not for 50 x 4.
+  Recommendation: keep price 100 for the inner 3 x 3.
+- TTbar 9, 10 and H->tautau 5 have now also shown the b/c effect of a displacement condition: any new condition form
+  needs a fresh test sample (H->tautau 7, 8 are still clean).
+- Not done: the lean selection's 20 x 3 ranker with the conditional threshold; a condition that spares b/c daughters;
+  the displaced-trained second inner ranker (code path for one more candidate exists: pricecond.choose_general).
