@@ -617,9 +617,286 @@ def extra(a):
               f"pd0 {w['prompt_d0']['core']:5.1f}{s}")
 
 
+# ==================================================================================================== 2 x 2 follow-up
+# The physicist's follow-up of 2026-11-24: chain A = prompt inner 2 x 2 + the displaced top choice (5 fits); chain B =
+# prompt inner 2 x 2 + a displaced 2 x 2 (8 fits). Plan (pre-declared): doc-archive/br-gbl/DISPLACED_2X2_PLAN.md.
+# Scenario AAAA, input tracks _OT, output tracks _BRGBL: outputs eval/dr22_AAAA_OT_BRGBL_*. Nothing is retrained.
+TD22 = [0.2, 0.3, 0.5]
+PD22 = [16.0, 30.0, 50.0, 100.0]
+P22 = "dr22_AAAA_OT_BRGBL"
+
+
+def dchoice2(R, size, files, seed):
+    """As dchoice, plus the displaced ranker's SECOND choice per inner surface (keys with prefix '2')."""
+    import xgboost as xgb
+    depth, trees = size_of(size)
+    tag = tag_of(R, depth, trees, seed)
+    mods = {}
+    for si in INNER:
+        b = xgb.Booster(model_file=os.path.join(MOD, f"{tag}_{SURFN[si]}.ubj"))
+        b.set_param({"nthread": 3})
+        mods[si] = b
+    parts = []
+    for sample, f in files:
+        c = partb.load2(sample, f, R, SLOTD)
+        nt = len(c["t_ot"])
+        score = np.full(len(c["trk"]), -1.0, np.float32)
+        for si in INNER:
+            k = np.flatnonzero(c["sidx"] == si)
+            if len(k):
+                score[k] = mods[si].inplace_predict(partb.feats2(c, k))
+        i1, i2, q1, q2 = rank.top2({"trk": c["trk"], "sidx": c["sidx"], "t_ot": c["t_ot"]}, score)
+        o = {}
+        for pre, idx, q in (("", i1, q1), ("2", i2, q2)):
+            for k_ in ("U", "V", "R", "Z", "q"):
+                o[pre + k_] = np.full((nt, 8), np.nan)
+            o[pre + "O"] = np.zeros((nt, 8), bool)
+            for si in INNER:
+                ok = idx[:, si] >= 0
+                j = np.maximum(idx[:, si], 0)
+                o[pre + "U"][:, si] = np.where(ok, c["fot"][j, 0], np.nan)
+                o[pre + "V"][:, si] = np.where(ok, c["fot"][j, 1], np.nan)
+                o[pre + "R"][:, si] = np.where(ok, c["rz"][j, 0], np.nan)
+                o[pre + "Z"][:, si] = np.where(ok, c["rz"][j, 1], np.nan)
+                o[pre + "O"][:, si] = ok & c["own"][j]
+                o[pre + "q"][:, si] = np.where(ok, q[:, si], np.nan)
+        d = np.load(drb.table_path(sample, f))
+        o["ids"] = d["ids"][:, :3].astype(np.int32)
+        parts.append(o)
+        del c, d
+    return {k: np.concatenate([p_[k] for p_ in parts]) for k in parts[0]}
+
+
+def cand22(a):
+    """The displaced 2 x 2 per t_d (plan): on the two innermost inner surfaces where the displaced best is kept
+    (score >= t_d), the displaced best or second (the second whatever its score; the best where no second exists);
+    every other inner surface as the displaced top; a surface whose best is below t_d is empty in all four. Outer
+    surfaces as the top choice. Surfaces left empty counted against the prompt top choice (threshold 0.1)."""
+    from fu2c import with_code
+    from fu4 import cat
+    from pricecond import get_set
+    R, size = a.ranker, a.size
+    seed = int(json.load(open(os.path.join(EV, f"{tag_of(R, *size_of(size))}_deployed.json")))["deployed_seed"])
+    M, T = build_MT(drb.SPLIT["train"] + drb.SPLIT["train_htt"])
+    roles = [role for _, role in SETS[a.set]]
+    Dt = [get_set(R, role) for role in roles]
+    Dc = cat(Dt[0], Dt[1])
+    del Dt
+    X = dchoice2(R, size, [f for role in roles for f in drb.SPLIT[role]], seed)
+    assert np.array_equal(X["ids"], Dc["ids"][:, :3].astype(np.int32)), "displaced choice and tables are not aligned"
+    Zc = np.load(os.path.join(EV, f"pcond_combos_{R}{SUF}_{a.set}.npz"))
+    assert np.array_equal(Zc["ids"][:, :3].astype(np.int32), X["ids"]), "displaced choice and the nine combinations are not aligned"
+    estfn = lambda U, V, R_, Z: M.estimate(with_code(Dc, R_, Z), U, V, R_, Z, table=T)        # noqa: E731
+    U1, V1, R1, Z1, O1 = (Dc[f"B|{k}"].copy() for k in "UVRZO")
+    base = ~(Dc["B|s1"] >= THR)
+    for A_ in (U1, V1, R1, Z1):
+        A_[base] = np.nan
+    O1[base] = False
+    top_inner = np.isfinite(U1[:, INNER])
+    n = len(U1)
+    rows_ = np.arange(n)
+    ref = np.load(os.path.join(EV, f"dr_cand_{R}{SUF}_{size}_{a.set}.npz"))
+    out = {"ids": X["ids"], "seed": seed, "td": np.array(TD22)}
+    chk = {}
+    for i, td in enumerate(TD22):
+        Ub, Vb, Rb, Zb, Ob = U1.copy(), V1.copy(), R1.copy(), Z1.copy(), O1.copy()
+        for si in INNER:
+            keep = X["q"][:, si] >= td
+            Ub[:, si] = np.where(keep, X["U"][:, si], np.nan)
+            Vb[:, si] = np.where(keep, X["V"][:, si], np.nan)
+            Rb[:, si] = np.where(keep, X["R"][:, si], np.nan)
+            Zb[:, si] = np.where(keep, X["Z"][:, si], np.nan)
+            Ob[:, si] = keep & X["O"][:, si]
+        used_b = np.isfinite(Ub[:, INNER])
+        order = np.argsort(~used_b, axis=1, kind="stable")[:, :2]
+        has = np.take_along_axis(used_b, order, 1)
+        surf = np.array(INNER)[order]
+        for oa in range(2):
+            for ob in range(2):
+                U, V, R_, Z, O = Ub.copy(), Vb.copy(), Rb.copy(), Zb.copy(), Ob.copy()
+                for j, opt in ((0, oa), (1, ob)):
+                    if opt == 1:
+                        sj = surf[:, j]
+                        w = has[:, j] & np.isfinite(X["2U"][rows_, sj])
+                        for Tt, k_ in ((U, "U"), (V, "V"), (R_, "R"), (Z, "Z"), (O, "O")):
+                            Tt[rows_[w], sj[w]] = X["2" + k_][rows_[w], sj[w]]
+                d, chi2, nc = estfn(U, V, R_, Z)
+                used = np.isfinite(U)
+                t = f"t{i}_{oa}{ob}"
+                out[t + "_d"], out[t + "_chi2"], out[t + "_O"], out[t + "_used"] = d, np.where(np.isfinite(chi2), chi2, 0.0), O, used
+                out[t + "_nskip"] = (top_inner & ~used[:, INNER]).sum(1).astype(np.int8)
+        # the (best, best) combination must equal the displaced top of the previous study at the same t_d
+        j = [k for k, x in enumerate(ref["td"]) if abs(x - td) < 1e-9][0]
+        chk[f"t_d {td:g}: (best, best) equals the displaced top, largest |d| difference"] = float(np.abs(out[f"t{i}_00_d"] - ref[f"t{j}_d"]).max())
+        print(f"t_d {td}: second placed on surface 1 / 2: {(has[:, 0] & np.isfinite(X['2U'][rows_, surf[:, 0]])).mean():.3f} / "
+              f"{(has[:, 1] & np.isfinite(X['2U'][rows_, surf[:, 1]])).mean():.3f}", flush=True)
+    out["check"] = np.array(json.dumps(chk))
+    np.savez_compressed(os.path.join(EV, f"{P22}_{R}{SUF}_{size}_cand_{a.set}.npz"), **out)
+    print("cand22", R, size, a.set, "seed", seed, "tracks", n, "check", chk, flush=True)
+
+
+def load_d22(R, size, set_):
+    Z = dict(np.load(os.path.join(EV, f"{P22}_{R}{SUF}_{size}_cand_{set_}.npz")))
+    out = {}
+    for i, td in enumerate(Z["td"]):
+        lst = []
+        for oa in range(2):
+            for ob in range(2):
+                t = f"t{i}_{oa}{ob}"
+                lst.append({"d": Z[t + "_d"], "chi2": Z[t + "_chi2"], "O": Z[t + "_O"], "used": Z[t + "_used"],
+                            "nskip": Z[t + "_nskip"].astype(np.float64), "nc": 2 * Z[t + "_used"].sum(1)})
+        out[float(td)] = lst
+    return Z["ids"], out, json.loads(str(Z["check"]))
+
+
+def group_wins(D, k, groups):
+    cl = classes(D["truth"])
+    cl["displaced, not b/c"] = dclass(D["truth"])
+    return {g: {cn: float(np.isin(k[m], idx).mean()) for cn, m in cl.items()} for g, idx in groups.items()}
+
+
+G9 = {"top": [0], "with a second, no empty": [1, 3, 4], "with an empty surface": [2, 5, 6, 7, 8]}
+G2 = {"top": [0], "with a second": [1, 2, 3]}
+
+
+def all_chains(R, size, set_, D, cands, picks22=None):
+    """Every chain of the follow-up on one set: references (chains 1-4 at the previous study's frozen picks, the
+    prompt 2 x 2) and, with picks22 = {chain: (t_d, P_d)}, chains A and B; without, the full A / B grid."""
+    two = [c for c in cands if c["tag"][0] < 2 and c["tag"][1] < 2]
+    ids, dcs = load_dcand(R, size, set_)
+    ids2, d22, chk = load_d22(R, size, set_)
+    assert np.array_equal(ids, D["ids"][:, :3].astype(np.int32)) and np.array_equal(ids2, ids), "not aligned"
+    Tp = json.load(open(os.path.join(EV, f"dr_tune_{R}{SUF}_{size}.json")))["picks"]
+    out, groups = {}, {}
+    out["chain 1"], groups["chain 1"] = choose_general(cands[:1], 0.0), {"top": [0]}
+    out["chain 2"], groups["chain 2"] = choose_general(cands, PHI), G9
+    out["prompt 2 x 2"], groups["prompt 2 x 2"] = choose_general(two, PHI), G2
+    for ch in ("chain 3", "chain 4"):
+        td, pd_ = parse(Tp[ch]["pick"])
+        dc = [x for x in dcs if abs(x["td"] - td) < 1e-9][0]
+        out[ch] = chains(cands, dc, pd_)[ch]
+        groups[ch] = {**G9, "displaced top": [9]} if ch == "chain 3" else {"top": [0], "displaced top": [1]}
+    grid = [(td, pd_) for td in TD22 for pd_ in PD22] if picks22 is None else None
+    for ch in ("chain A", "chain B"):
+        pts = grid if picks22 is None else [picks22[ch]]
+        for td, pd_ in pts:
+            nm = ch if picks22 is not None else f"{ch} t{td:g} P{pd_:g}"
+            if ch == "chain A":
+                dc = [x for x in dcs if abs(x["td"] - td) < 1e-9][0]
+                out[nm] = choose_general(two + [with_price(dc, pd_)], PHI)
+                groups[nm] = {**G2, "displaced top": [4]}
+            else:
+                out[nm] = choose_general(two + [with_price(x, pd_) for x in d22[td]], PHI)
+                groups[nm] = {**G2, "displaced top": [4], "displaced with a second": [5, 6, 7]}
+    return out, groups, chk
+
+
+def tune22(a):
+    assert os.path.exists(os.path.join(drb.DOC, "DISPLACED_2X2_PLAN.md")), "the plan must be written before tuning"
+    R, size = a.ranker, a.size
+    D, cands, _, _, n1 = load_combos(R, "val")
+    kept, groups, chk = all_chains(R, size, "val", D, cands)
+    est = {"seedlessRefit": D["refit"][:, :2], **{n: (D["ot"] + kk[1])[:, :2] for n, kk in kept.items()}}
+    res = {}
+    for lab, sl in rows_for(D, n1).items():
+        Ds = part(D, sl)
+        res[lab] = {"widths": evaluate_x(Ds, {n: e[sl] for n, e in est.items()}, refs=("chain 1", "chain 2"), nboot=a.nboot),
+                    "extras": {n: extras(Ds, tuple(x[sl] for x in kk)) for n, kk in kept.items()},
+                    "wins": {n: group_wins(Ds, kk[0][sl], groups[n]) for n, kk in kept.items()}}
+    W = res["combined"]["widths"]
+    w2 = W["chain 2"]["prompt_z0"]["w95"]
+    picks = {}
+    for ch in ("chain A", "chain B"):
+        names = [n for n in W if n.startswith(ch + " ")]
+        adm = [n for n in names if W[n]["prompt_z0"]["vs chain 2"]["core"] <= 0.1 and W[n]["bc_d0"]["vs chain 2"]["core"] <= 0.1
+               and W[n]["prompt_z0"]["w95"] <= 1.05 * w2]
+        if adm:
+            dmin = min(W[n]["displaced_d0"]["core"] for n in adm)
+            tied = [n for n in adm if W[n]["displaced_d0"]["core"] <= dmin + 15.0]
+            best = max(tied, key=lambda n: (parse(n)[1], parse(n)[0]))
+            label = "admissible"
+        else:
+            zmin = min(W[n]["prompt_z0"]["core"] for n in names)
+            best = max([n for n in names if W[n]["prompt_z0"]["core"] <= zmin], key=lambda n: (parse(n)[1], parse(n)[0]))
+            label = "no admissible point"
+        td, pd_ = parse(best)
+        picks[ch] = {"pick": best, "t_d": td, "P_d": pd_, "label": label, "admissible": adm, "n_grid": len(names)}
+    out = {"ranker": R, "size": size, "picks": picks, "results": res, "grid": {"td": TD22, "pd": PD22}, "check": chk,
+           "written": time.strftime("%Y-%m-%d %H:%M:%S %Z")}
+    json.dump(out, open(os.path.join(EV, f"{P22}_{R}{SUF}_{size}_tune.json"), "w"), indent=1)
+    print("#####", R, size, "validation (combined TTbar 8 + H->tautau 4); check", chk)
+    for n in est:
+        w = W[n]
+        ex = res["combined"]["extras"].get(n, {})
+        v = w["prompt_z0"].get("vs chain 2")
+        s = (f" | vs chain 2: z0 {v['core']:+.2f}±{v['core_err']:.2f} bc {w['bc_d0']['vs chain 2']['core']:+.2f}±{w['bc_d0']['vs chain 2']['core_err']:.2f} "
+             f"displ {w['displaced_d0']['vs chain 2']['core']:+.0f}±{w['displaced_d0']['vs chain 2']['core_err']:.0f} w95 x{w['prompt_z0']['w95'] / w2:.3f}") if v else ""
+        e = f" | left out {ex['wrong_offer_left_empty_IL1']:.3f} dropped {ex['own_top_choice_dropped_IL1']:.4f}" if ex else ""
+        print(f"  {n:22s} bc {w['bc_d0']['core']:5.1f} z0 {w['prompt_z0']['core']:6.1f} ({w['prompt_z0']['w95']:5.0f}) displ {w['displaced_d0']['core']:5.0f}{e}{s}")
+    print("picks:", json.dumps({k: (v["pick"], v["label"], len(v["admissible"])) for k, v in picks.items()}))
+
+
+def test22(a):
+    R, size = a.ranker, a.size
+    Tn = json.load(open(os.path.join(EV, f"{P22}_{R}{SUF}_{size}_tune.json")))
+    D, cands, _, _, n1 = load_combos(R, "test")
+    picks = {ch: (Tn["picks"][ch]["t_d"], Tn["picks"][ch]["P_d"]) for ch in ("chain A", "chain B")}
+    kept, groups, chk = all_chains(R, size, "test", D, cands, picks22=picks)
+    est = {"seedlessRefit": D["refit"][:, :2], **{n: (D["ot"] + kk[1])[:, :2] for n, kk in kept.items()}}
+    Zr = os.path.join(EV, f"dr_test_{R}{SUF}_{size}.json")
+    res = {}
+    for lab, sl in rows_for(D, n1).items():
+        Ds = part(D, sl)
+        res[lab] = {"widths": evaluate_x(Ds, {n: e[sl] for n, e in est.items()}, refs=("chain 1", "chain 2"), nboot=a.nboot),
+                    "extras": {n: {**extras(Ds, tuple(x[sl] for x in kk)), **more_extras(Ds, tuple(x[sl] for x in kk))} for n, kk in kept.items()},
+                    "wins": {n: group_wins(Ds, kk[0][sl], groups[n]) for n, kk in kept.items()}}
+    prev = json.load(open(Zr))["results"]["combined"]["widths"] if os.path.exists(Zr) else {}
+    chk2 = {f"{n} equals the previous study (combined displaced d0 core)": abs(res["combined"]["widths"][n]["displaced_d0"]["core"] - prev[n]["displaced_d0"]["core"])
+            for n in ("chain 1", "chain 2", "chain 3", "chain 4") if n in prev}
+    out = {"ranker": R, "size": size, "frozen_from": f"{P22}_{R}{SUF}_{size}_tune.json", "picks": Tn["picks"], "check": {**chk, **chk2},
+           "results": res, "written": time.strftime("%Y-%m-%d %H:%M:%S %Z")}
+    json.dump(out, open(os.path.join(EV, f"{P22}_{R}{SUF}_{size}_test.json"), "w"), indent=1)
+    print("#####", R, size, "TEST, frozen picks:", picks, "| check:", out["check"])
+    for lab in res:
+        print("  ", lab)
+        W = res[lab]["widths"]
+        for n in est:
+            w = W[n]
+            v = w["prompt_z0"].get("vs chain 2")
+            s = (f" | vs chain 2: z0 {v['core']:+.2f}±{v['core_err']:.2f} bc {w['bc_d0']['vs chain 2']['core']:+.2f}±{w['bc_d0']['vs chain 2']['core_err']:.2f} "
+                 f"displ {w['displaced_d0']['vs chain 2']['core']:+.0f}±{w['displaced_d0']['vs chain 2']['core_err']:.0f}") if v else ""
+            print(f"    {n:14s} bc {w['bc_d0']['core']:5.1f} z0 {w['prompt_z0']['core']:6.1f} ({w['prompt_z0']['w95']:5.0f}) displ {w['displaced_d0']['core']:5.0f} pd0 {w['prompt_d0']['core']:5.1f}{s}")
+
+
+def verdict22(W, ch):
+    t, h, c = W["TTbar"][ch], W["H->tautau"][ch], W["combined"][ch]
+    r = "vs chain 2"
+    z, b, zh, d = t["prompt_z0"][r], t["bc_d0"][r], h["prompt_z0"][r], c["displaced_d0"][r]
+    w95 = t["prompt_z0"]["w95"] / W["TTbar"]["chain 2"]["prompt_z0"]["w95"]
+    P = {"TTbar b/c d0 <= +2 err": b["core"] <= 2 * b["core_err"], "TTbar b/c d0 <= +0.5 um": b["core"] <= 0.5,
+         "TTbar prompt z0 <= +2 err": z["core"] <= 2 * z["core_err"], "TTbar prompt z0 <= +0.5 um": z["core"] <= 0.5,
+         "H->tautau prompt z0 <= +2 err": zh["core"] <= 2 * zh["core_err"], "TTbar prompt z0 95 % width <= 1.10 x chain 2": w95 <= 1.10}
+    G = {"combined displaced d0 < -2 err": d["core"] < -2 * d["core_err"]}
+    E = {"combined displaced d0 <= +2 err": d["core"] <= 2 * d["core_err"]}
+    return {"protected": P, "gain": G, "met": all(P.values()) and all(G.values()),
+            "equivalent at fewer DSPs (second reading)": all(P.values()) and all(E.values()),
+            "numbers": {"TTbar dbc": [b["core"], b["core_err"]], "TTbar dz0": [z["core"], z["core_err"]], "Htt dz0": [zh["core"], zh["core_err"]],
+                        "combined ddispl": [d["core"], d["core_err"]], "TTbar z0 w95 ratio": w95}}
+
+
+def report22(a):
+    R, size = a.ranker, a.size
+    T = json.load(open(os.path.join(EV, f"{P22}_{R}{SUF}_{size}_test.json")))
+    W = {lab: T["results"][lab]["widths"] for lab in T["results"]}
+    out = {ch: verdict22(W, ch) for ch in ("chain A", "chain B")}
+    json.dump(out, open(os.path.join(EV, f"{P22}_{R}{SUF}_{size}_verdict.json"), "w"), indent=1)
+    print(json.dumps({"picks": {k: (v["t_d"], v["P_d"], v["label"]) for k, v in T["picks"].items()}, "check": T["check"]}, indent=1))
+    print(json.dumps(out, indent=1))
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["look", "train", "select", "cand", "tune", "test", "report", "extra"])
+    ap.add_argument("cmd", choices=["look", "train", "select", "cand", "tune", "test", "report", "extra", "cand22", "tune22", "test22", "report22"])
     ap.add_argument("--ranker", default="rkmx_out_d3_n50c")
     ap.add_argument("--depth", type=int, default=3)
     ap.add_argument("--trees", type=int, default=20)
@@ -636,7 +913,7 @@ def main():
     if not heavy_lane_free():
         raise SystemExit("the heavy-lane lock is held by a live process: not starting")
     disk_guard()
-    {"look": look, "train": train, "select": select, "cand": cand, "tune": tune, "test": test, "report": report, "extra": extra}[a.cmd](a)
+    {"look": look, "train": train, "select": select, "cand": cand, "tune": tune, "test": test, "report": report, "extra": extra, "cand22": cand22, "tune22": tune22, "test22": test22, "report22": report22}[a.cmd](a)
 
 
 if __name__ == "__main__":

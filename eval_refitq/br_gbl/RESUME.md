@@ -364,3 +364,20 @@ The headline tables then are in `logs/fu5_rkmx_out_d4_n50c.log` and `logs/fu5_rk
   +0.3-1.2 um of the 3 x 3 in prompt z0 and -40 to -77 um in displaced d0, about 1,400 DSPs: candidate for a
   pre-declared test (needs a test sample decision: TTbar 9, 10 + H->tautau 5 now seen by two displacement studies).
 - Not done: chain 4 with the lean selection's 20 x 3 prompt chain (rkmx_out_d3_n20c, broken-line chain exists).
+
+## Update 2026-11-24 23:46 CST: inner 2 x 2 + displaced top / + displaced 2 x 2 (the physicist's follow-up)
+
+- Plan (pre-declared 23:15-23:17, before any validation number): doc-archive/br-gbl/DISPLACED_2X2_PLAN.md; frozen
+  copy logs/DISPLACED_2X2_PLAN_as_declared_2026-11-24_2317.md on WDMac. Write-up: TRAINING_STUDY.md section "The inner
+  2 x 2 with the displaced ranker" (newest, before the displaced-ranker section).
+- Code: dranker.py cand22 / tune22 / test22 / report22 (earlier commands unchanged), run_dr22.sh (waits for the shared
+  guard lock; the angle x quantization sweep holds it between short jobs). Outputs eval/dr22_AAAA_OT_BRGBL_*,
+  logs/dr22_AAAA_OT_BRGBL_* on WDMac. Nothing retrained (deployed displaced forests, seed 1). Nothing running.
+- Chains: A = prompt 2 x 2 + displaced top (5 fits); B = prompt 2 x 2 + displaced 2 x 2 (8 fits; empty per surface by
+  the displaced best below t_d, one shared pattern). Grid t_d {0.2, 0.3, 0.5} x P_d {16, 30, 50, 100}; admissible
+  within +0.1 um and 1.05 x of the 3 x 3 on validation; every pick landed on P_d 100.
+- Verdict: success criterion (protected + displaced gain vs the 3 x 3) not met on any of 8 lines (no gain, -7 to
+  +24 um). Second reading "equivalent at fewer DSPs": A on all 4 lines, B on the two 50 x 4 lines. Chain A = the 3 x 3
+  within errors at about 1,400 DSPs per unit (-820), 5 fits, -3 clocks, +72k LUTs (20 x 3 displaced); units per board
+  unchanged (LUT-bound); VU13P best-resolution unit goes over the 70 % LUT guide. Recommendation: keep the 3 x 3;
+  record A for a DSP-bound design.
