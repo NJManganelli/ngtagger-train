@@ -13,7 +13,7 @@ Rulings applied (physicist, 2026-11-22):
 - (superseded 2026-11-24) the earlier cost unit, "each time slice has two track pipelines at 1.93 tracks per clock".
   It is replaced by one eta sector (one or two input links). This document now gives multiplications per track,
   LUTs per copy of each forest, and clocks. DSPs and units per board are in
-  `doc-archive/direct-regression-bdt/TRAINING_STUDY.md`, "Final resource tables".
+  `doc-archive/br-gbl/TRAINING_STUDY.md`, "Final resource tables".
 
 ## Final (2026-11-24, 19:00 CST)
 
@@ -56,7 +56,7 @@ its trees on the common list + the pair.
   trees with the former private inputs it is 0.0008-0.0017 short: beyond 2 errors in IAAA (every format) and in AAII
   in float. It reads |d0| beside the variance, not the ratio.
 
-**Costs [estimated], per copy** (DSPs and units per board per eta sector: `doc-archive/direct-regression-bdt/
+**Costs [estimated], per copy** (DSPs and units per board per eta sector: `doc-archive/br-gbl/
 TRAINING_STUDY.md`, "Final resource tables"; the earlier per-time-slice figures below are superseded):
 
 | block | multiplications per track (needing a DSP) | LUTs, one copy | clocks |
@@ -172,7 +172,7 @@ paired). Costs [estimated], in the units ruled on 2026-11-24:
   threshold evaluations per track;
 - clocks at 240 MHz along the longer path.
 
-DSPs and units per board follow from these: `doc-archive/direct-regression-bdt/TRAINING_STUDY.md`, "Final resource
+DSPs and units per board follow from these: `doc-archive/br-gbl/TRAINING_STUDY.md`, "Final resource
 tables". Every size and teacher share: `OUT/designs_AAAA.md`; this table: `OUT/designs_percopy_AAAA.md`. The earlier
 per-time-slice version (`OUT/designs_compact_AAAA.md`) is superseded.
 

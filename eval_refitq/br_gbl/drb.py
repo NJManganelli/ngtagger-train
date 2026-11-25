@@ -1,4 +1,4 @@
-"""Shared definitions of the direct-regression study (doc-archive/direct-regression-bdt/TRAINING_STUDY.md).
+"""Shared definitions of the direct-regression study (doc-archive/br-gbl/TRAINING_STUDY.md).
 
 Slots: per inner surface a fixed number of input slots, each holding one SmartPixels cluster of the 98 % OT-only
 window as four differences against the OT-only projection:
@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.expanduser("~/smartpixels/scratch_local/track_mvas_un
 import common as FC  # noqa: E402  (helix; nano_path refuses TTbar files 4 and 6; guard_inputs)
 
 OUT = "/Volumes/WDMac/smartpixels_scratch/direct_regression_bdt"
-DOC = os.path.expanduser("~/smartpixels/doc-archive/direct-regression-bdt")
+DOC = os.path.expanduser("~/smartpixels/doc-archive/br-gbl")
 WINDOWS = "/Volumes/WDMac/smartpixels_scratch/window_occupancy/windows.json"
 SENTINEL = np.float32(-1e9)
 

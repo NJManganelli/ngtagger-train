@@ -1,5 +1,5 @@
 """The table of complete designs with costs in the units of 2026-11-24 (physicist): multiplications per track, LUTs per
-copy of each block, clocks; no DSPs or units per board (those: doc-archive/direct-regression-bdt/TRAINING_STUDY.md,
+copy of each block, clocks; no DSPs or units per board (those: doc-archive/br-gbl/TRAINING_STUDY.md,
 "Final resource tables"). Reads OUT/designs_<scen>.json and combined_<scen>.json only.
 
   python designs_percopy.py --scen AAAA -> OUT/designs_percopy_<scen>.md

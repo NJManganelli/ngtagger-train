@@ -518,8 +518,8 @@ step-2 read: 4.0 µs + 104 clocks of track arrival + 73 clocks to the step-2 fet
 - Any description of a SmartPixels back end.
 
 **Local files read:**
-- `/Users/nmangane/smartpixels/doc-archive/direct-regression-bdt/HARDWARE_ESTIMATE.md`
-- `/Users/nmangane/smartpixels/doc-archive/direct-regression-bdt/TRAINING_STUDY.md`,
+- `/Users/nmangane/smartpixels/doc-archive/br-gbl/HARDWARE_ESTIMATE.md`
+- `/Users/nmangane/smartpixels/doc-archive/br-gbl/TRAINING_STUDY.md`,
   `tables_part_b_occupancy.md`
 - `/Users/nmangane/smartpixels/doc-archive/track-mvas-unattached-clusters/window_occupancy/README.md`, `tables.md`
 - `/Users/nmangane/smartpixels/doc-archive/fisher-condensate/README.md` (section 1), `explained/hardware.md`

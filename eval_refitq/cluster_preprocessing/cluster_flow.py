@@ -1,4 +1,4 @@
-"""Cluster data flow for the cluster-preprocessing desk study (doc-archive/direct-regression-bdt/CLUSTER_PREPROCESSING.md).
+"""Cluster data flow for the cluster-preprocessing desk study (doc-archive/br-gbl/CLUSTER_PREPROCESSING.md).
 Read-only on the study-tier TTbar files 1, 2, 3, 5, 7, 8, 9, 10 (never 4 or 6). Reconstruction columns only.
 
   python -I cluster_flow.py [--nev N] [--files ...]

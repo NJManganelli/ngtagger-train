@@ -122,7 +122,7 @@ Write-up (interim): `~/smartpixels/doc-archive/track-mvas-unattached-clusters/SH
 - Queue OUT/logs/jobs_phaseH.txt (runner run_cmds_frozenH.sh, log phaseH.log): scenario_eval AAAA (check), then IAAA and AAII: build_cache (alpha_beta only: OUT is at 2.7 of 3 GB), repro, teacher, 5 seeds of the ruled network, cleantrees 100x4 (tag big4), scenario_eval -> OUT/scenario_<scen>.{md,json}; markers OUT/logs/DONE_scen_<scen>.
 - AAAI, IAAI, IIAA not queued: about 95 MB per scenario would pass the 3 GB output limit.
 - 19:00 phaseH done (DONE_scen_AAAA, _IAAA, _AAII; no failure; repro and teacher exact for IAAA, AAII). Results: OUT/scenario_{AAAA,IAAA,AAII}.md; Final block at the top of SHARED_NETWORK.md (ruled design: AAAA passes float/8 bits, fails 6 bits on displaced z0; IAAA fails prompt d0 in all formats; AAII passes all, better on d0 and 1/R).
-- Costs now in per-copy units (designs_percopy.py -> OUT/designs_percopy_AAAA.md); per-time-slice figures marked superseded; DSPs/units per board: direct-regression-bdt/TRAINING_STUDY.md 'Final resource tables'.
+- Costs now in per-copy units (designs_percopy.py -> OUT/designs_percopy_AAAA.md); per-time-slice figures marked superseded; DSPs/units per board: br-gbl/TRAINING_STUDY.md 'Final resource tables'.
 - OUT is at 2.9 GB of 3: AAAI, IAAI, IIAA not run (about 0.1 GB each). Nothing queued.
 
 ## 2026-11-24 19:10: phaseI (output cap raised to 4 GB by the coordinator)

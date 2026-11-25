@@ -14,7 +14,7 @@ that is said. Section 6 lists everything that could not be opened or confirmed.
 
 Clocks are **240 MHz (4.17 ns)** unless stated. "Pipeline" means one copy of the per-track logic that accepts one new
 track every clock; a processor needs **2 pipelines, one per link** (local file:
-`direct-regression-bdt/HARDWARE_ESTIMATE.md`, section 3). The device is one Virtex UltraScale+ VU13P: 1,728,000 LUTs,
+`br-gbl/HARDWARE_ESTIMATE.md`, section 3). The device is one Virtex UltraScale+ VU13P: 1,728,000 LUTs,
 12,288 DSPs (local file, same document, section 1).
 
 ## Answer first
@@ -509,4 +509,4 @@ Scientific Reports graph-computing track trigger (https://dx.doi.org/10.1038/s41
 - `/Users/nmangane/smartpixels/doc-archive/fisher-condensate/explained/networks.md`
 - `/Users/nmangane/smartpixels/doc-archive/fisher-condensate/explained/hardware.md` (its remark on newer device
   generations not used)
-- `/Users/nmangane/smartpixels/doc-archive/direct-regression-bdt/HARDWARE_ESTIMATE.md`
+- `/Users/nmangane/smartpixels/doc-archive/br-gbl/HARDWARE_ESTIMATE.md`

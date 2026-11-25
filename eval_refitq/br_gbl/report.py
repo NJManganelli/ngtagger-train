@@ -1,7 +1,7 @@
 """Tables (markdown) and figures (PNG + SVG) of Part A from eval/results.json, eval/tree_stats.json and the logs.
 
   python -B report.py
-Writes doc-archive/direct-regression-bdt/tables_part_a.md and figures/*.png, *.svg.
+Writes doc-archive/br-gbl/tables_part_a.md and figures/*.png, *.svg.
 """
 from __future__ import annotations
 

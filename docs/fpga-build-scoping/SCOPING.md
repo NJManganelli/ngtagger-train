@@ -23,7 +23,7 @@ after that always trees first, then depth: "50 trees × depth 3". The clean-trac
 or 100 trees of depth 4 per window ("100 trees × depth 3", "100 trees × depth 4").
 
 **Write-ups this plan rests on:**
-- `doc-archive/direct-regression-bdt/TRAINING_STUDY.md` (TS), with `HARDWARE_ESTIMATE.md` (HE) beside it.
+- `doc-archive/br-gbl/TRAINING_STUDY.md` (TS), with `HARDWARE_ESTIMATE.md` (HE) beside it.
 - `doc-archive/track-mvas-unattached-clusters/SHARED_NETWORK.md` (SN).
 
 ---

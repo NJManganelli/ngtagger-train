@@ -1,6 +1,6 @@
 # RESUME notes: direct-regression / rank-then-fit study (written 2026-11-22 17:20 CST)
 
-Write-up: `/Users/nmangane/smartpixels/doc-archive/direct-regression-bdt/TRAINING_STUDY.md`
+Write-up: `/Users/nmangane/smartpixels/doc-archive/br-gbl/TRAINING_STUDY.md`
 (the current step is its section "Board budget and time slices (INTERIM ...)", just before "Resources").
 Code: this folder. Outputs: `/Volumes/WDMac/smartpixels_scratch/direct_regression_bdt/` (`tables/`, `models/`,
 `eval/`, `logs/`). Python: `/Users/nmangane/smartpixels/ngtagger-train/.pixi/envs/default/bin/python` (call it PY).

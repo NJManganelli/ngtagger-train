@@ -1,4 +1,4 @@
-"""Shared definitions of the slot-network study (doc-archive/direct-regression-bdt/SLOT_NETWORK_RANKER.md).
+"""Shared definitions of the slot-network study (doc-archive/br-gbl/SLOT_NETWORK_RANKER.md).
 
 The tree study's code (scratch_local/direct_regression_bdt) is imported and never modified; its data directory is
 only read. This study writes only under OUT.
