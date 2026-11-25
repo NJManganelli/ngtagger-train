@@ -1,0 +1,298 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[margin=1.9cm]{geometry}
+\usepackage{booktabs,tabularx,array,xcolor}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\definecolor{refit}{HTML}{2F6DB5}
+\definecolor{refitbg}{HTML}{E4EEF9}
+\definecolor{free}{HTML}{C8641B}
+\definecolor{freebg}{HTML}{FBEADB}
+\definecolor{both}{HTML}{2E8B74}
+\definecolor{bothbg}{HTML}{DFF3EE}
+\definecolor{base}{HTML}{8A8A8A}
+\definecolor{basebg}{HTML}{EFEFEF}
+\definecolor{warn}{HTML}{B03030}
+\definecolor{warnbg}{HTML}{FBE9E9}
+\newcommand{\bx}[5]{% frame, fill, width(mm), height(mm), text
+  \fcolorbox{#1}{#2}{\parbox[b][#4mm][c]{#3mm}{\centering\small #5}}}
+\newcommand{\hb}[2]{\textcolor{#1}{\rule{0.9\dimexpr#2mm\relax}{2.0ex}}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcommand{\tight}{\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}}
+\pagestyle{plain}
+\begin{document}
+
+{\LARGE\bfseries The fisherCondensate exploration against \texttt{seedlessRefit}:\\[2pt] what was built, what it costs, where it could run}
+
+\smallskip
+{\small 2026-11-21, second version (18:20 CST). Replaces the version of 16:53. Details and sources:
+\texttt{networks.md}, \texttt{hardware.md}, \texttt{cases.md} in the same folder, and \texttt{../README.md}.}
+
+\medskip
+\fcolorbox{base}{basebg}{\parbox{0.97\textwidth}{
+\textbf{In short.}
+\begin{itemize}\tight
+\item \textbf{\texttt{seedlessRefit}} exists in CMSSW and is behind every tagger result so far. It selects clusters and
+      fits them to the OT track. Small models (the track MVAs) then classify the track from the fit's outputs.
+\item \textbf{The exploration} asks whether one neural network can skip the fit: it reads the OT track, a vertex and
+      the nearby clusters, and gives the same quantities directly. Python only. Its CMSSW plan is withdrawn.
+\item \textbf{None of the trained networks fits the hardware at the stated track rate.} The smallest misses one
+      newer FPGA by a factor 6.6; the largest by a factor 456. The window search plus a Kalman refit needs
+      about 0.2 of one device. All estimated.
+\item \textbf{The physics numbers carry a flaw found today.} The ``vertex'' the networks read was built from refitted
+      tracks. They must be retrained with the OT-only vertex before any number is used.
+\item \textbf{Subject to that flaw:} at 1.1 M multiplications the fisherCondensate network ties the refit in jet b tagging (0.813 against
+      0.801); reduced in size it falls to 0.70--0.78.
+\end{itemize}}}
+
+\section*{1. The two chains, step by step}
+
+Both chains start from the same OT-only track and the same SmartPixels clusters. They differ in the three middle steps.
+In hardware both would run in the SmartPixels system, which holds the clusters and receives finished tracks from the
+track-finding processors.
+
+\medskip
+\setlength{\unitlength}{1mm}
+\begin{picture}(172,100)(0,25)
+\put(0,121){\parbox{80mm}{\centering\bfseries\color{refit} \texttt{seedlessRefit} (exists in CMSSW)}}
+\put(90,121){\parbox{80mm}{\centering\bfseries\color{free} fisherCondensate network (exploration, Python only)}}
+\put(0,106){\bx{base}{basebg}{78}{10}{OT track (outer tracker only)}}
+\put(40,104.8){\vector(0,-1){4.6}}
+\put(0,89){\bx{base}{basebg}{78}{10}{Extrapolate to each inner surface and open a window around the crossing point}}
+\put(40,87.8){\vector(0,-1){4.6}}
+\put(0,70){\bx{refit}{refitbg}{78}{12}{\textbf{Select:} rank the clusters in each window and accept the best one on a surface, or none}}
+\put(40,68.8){\vector(0,-1){4.6}}
+\put(0,51){\bx{refit}{refitbg}{78}{12}{\textbf{Fit:} Kalman update of the track with each accepted cluster $\rightarrow$ refitted d0, z0, errors, $\chi^2$, hit pattern}}
+\put(40,49.8){\vector(0,-1){4.6}}
+\put(0,32){\bx{refit}{refitbg}{78}{12}{\textbf{Classify:} small models read the fit's outputs $\rightarrow$ per-track probabilities (the track MVAs)}}
+\put(90,106){\bx{base}{basebg}{78}{10}{OT track (outer tracker only) \ \textbf{+ a vertex z}}}
+\put(130,104.8){\vector(0,-1){4.6}}
+\put(90,89){\bx{base}{basebg}{78}{10}{Extrapolate to each inner surface and open a window around the crossing point}}
+\put(130,87.8){\vector(0,-1){4.6}}
+\put(90,70){\bx{free}{freebg}{78}{12}{\textbf{No selection:} keep the nearest clusters in every window (up to 10 on IL1, 6 elsewhere; 17 per track on average)}}
+\put(130,68.8){\vector(0,-1){4.6}}
+\put(90,32){\bx{free}{freebg}{78}{31}{\textbf{One neural network does the rest.}\\[3pt]
+  It compares the clusters with each other and with the track. Each cluster proposes a correction to (d0, z0);
+  the network outputs a learned weighted mean.\\[3pt]
+  Outputs: d0, z0, their errors, and the same per-track probabilities.}}
+\end{picture}
+
+Both end with the same per-track result: d0, z0, their errors, and five per-track probabilities (b/c-hadron daughter;
+produced beyond 0.1~cm; beyond 2.75~cm, the first inner layer; hard interaction rather than pileup; genuine).
+
+\begin{tabularx}{\textwidth}{L{3.6cm}XX}
+\toprule
+ & \textcolor{refit}{\textbf{\texttt{seedlessRefit}}} & \textcolor{free}{\textbf{fisherCondensate network}} \\
+\midrule
+Status & In CMSSW and in the nano files & Python on the 1,150 study-tier events \\
+Choosing clusters & An explicit rule accepts or rejects each one & None is rejected; the network weights them \\
+Getting d0 and z0 & Kalman arithmetic & Learned from simulation \\
+Vertex & Not used by the fit & An input \\
+Classifying the track & Separate small models after the fit & The same network \\
+Multiplications per track & About 800 (estimated from the track finder's Kalman firmware) & 25 thousand to 1.1 million, by model \\
+\bottomrule
+\end{tabularx}
+
+\section*{2. The networks, exactly}
+
+Every per-track network reads 41 numbers of the OT track and, per nearby cluster, 28 numbers.
+
+\textbf{Track inputs (41):} charge/pT, ln pT, $\eta$, tan\,$\lambda$, d0, z0, z0 $-$ vertex z, vertex z; three fit
+$\chi^2$; number of stubs; the OT track-quality score; five covariance diagonals; 7 hit-pattern bits; per inner surface
+the number of clusters in the window and whether the track crosses it.
+
+\textbf{Per cluster (28):} position residuals to the extrapolation in both directions (in window widths and in mm),
+distance and rank; the cluster's direction angles against the track's, with their errors; pointing to the vertex;
+size, charge, position errors, local angles with flags; radius and $|z|$. The surface enters as a learned vector.
+
+\textbf{Outputs and what each is trained against:}
+
+\begin{tabularx}{\textwidth}{L{4.4cm}L{5.2cm}X}
+\toprule
+Output & Target (simulation truth) & Loss \\
+\midrule
+d0 and z0 corrections, their two errors and correlation & true $-$ OT value, in units of 0.05~cm (d0) and 0.2~cm (z0)
+  & Gaussian likelihood with the predicted errors, mixed with a fixed 5\,\% wide component; tracks weighted towards larger true $|$d0$|$ \\
+Four per-track probabilities & from the matched simulated particle & cross-entropy \\
+Genuine probability & the track's genuine flag & cross-entropy \\
+Own-cluster score per cluster & cluster comes from the track's particle & cross-entropy, weight 0.3 \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+\textbf{Structure and size.} ``Multiplications'' are per track, at the average number of clusters, and in brackets at
+the maximum number of cluster slots, which is what hardware must provide.
+
+\begin{tabularx}{\textwidth}{L{3.6cm}L{1.8cm}XC{1.5cm}C{2.2cm}}
+\toprule
+Network (number = multiplications per track) & Earlier label & Layers & Parameters & Multiplications \\
+\midrule
+\textcolor{free}{fisherCondensate, 1.1 M} & ``full'', ``teacher'' & Track: 41$\to$128$\to$64. Each cluster (up to 52):
+  100$\to$96$\to$64. One transformer block over the clusters (4 heads, width 64, inner 128). Track attends to clusters
+  (4 heads). Two output networks 128$\to$128$\to$64$\to$5. & 130k & 1.1 M (3.4 M) \\
+\textcolor{free}{fisherCondensate, 116k} & ``Bm'' & Track: 41$\to$64$\to$32. Each cluster (up to 27): 64$\to$48$\to$32. One
+  round in which clusters see a pooled summary of the others. Outputs 64$\to$64$\to$5. & 22k & 116k (233k) \\
+\textcolor{free}{fisherCondensate, 56k} & ``Ce'' & Track: 41$\to$32$\to$16. Each cluster: 48$\to$24$\to$16. One transformer
+  block (2 heads, width 16). Outputs 32$\to$32$\to$5. & 8.4k & 56k (128k) \\
+\textcolor{free}{fisherCondensate, 25k} & ``C'' & As the 56k model without the transformer block: clusters do not see each
+  other. & 6.1k & 25k (49k) \\
+\textcolor{refit}{Network fed the refit's outputs} & ``refit network'' & 41 track + 27 refit numbers
+  $\to$128$\to$64, outputs 64$\to$128$\to$64$\to$5. No clusters. Stands in for the track MVAs; it is not the CMSSW
+  BDTs. & 51k & refit + 50k \\
+\textcolor{both}{Network fed the refit's outputs and the clusters} & ``refit and clusters'' & The 1.1 M network with the 27 refit
+  numbers added to the track inputs. & 134k & refit + 1.1 M \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+\textbf{Training.} AdamW, learning rate 2e-3 with a one-cycle schedule, batch 512, at most 30 epochs, early stopping.
+Four folds by file; every event is predicted by a model that never saw it. The 1.1 M networks and the two fed refit outputs had one training per
+fold. The three reduced ones had three, the best kept; they learn half from the labels and half from imitating the
+1.1 M network's outputs.
+
+\textbf{Correction to the earlier version.} I had named the reduced models ``2.5$\times$'', ``5.6$\times$'' and
+``12$\times$'' the refit's cost. That used an estimate of 10,000 multiplications per refit, which was 10 to 30 times
+too high. The track finder's Kalman firmware uses about 300--400 per track; a SmartPixels refit with 8 inner updates
+is about 800. The names here give the multiplication count instead. The folder's other documents still carry the old
+names, with this correction stated.
+
+\section*{3. Hardware fit (estimated)}
+
+\textbf{Requirement.} From your numbers: 2 links of up to 104 tracks per track-finding processor, one event every
+18 crossings (450~ns). At a 240~MHz clock that is 208 tracks in 108 clocks, or 1.93 tracks per clock. No arithmetic can
+be shared between tracks at that rate, so a network needs about 1.93 $\times$ its multiplications as multipliers.
+
+\textbf{Yardstick (looked up).} The track finder's Kalman filter on one VU13P uses 3\,\% of the DSPs (about 370), 1\,\%
+of the LUTs, 6\,\% of the block RAM. That figure is for the alternative Hough-transform chain; no figure was found for
+the baseline chain. A VU13P has 12,288 DSPs.
+
+\textbf{Newer device (assumption).} A Versal Premium VP1802 is taken as 14,352 DSPs and 3.36 million LUTs. The published
+maximum of the generation after it is smaller (7,616 DSPs), so ``two generations newer'' does not buy raw count. The
+VP1802 DSP figure comes from a search summary and was not confirmed on the manufacturer's page.
+
+\medskip
+\begin{tabularx}{\textwidth}{L{5.4cm}C{2.0cm}C{2.3cm}C{2.0cm}X}
+\toprule
+ & DSPs at full track rate & Ratio to the Kalman filter's 370 & One newer device & Four newer devices \\
+\midrule
+\textcolor{refit}{Window search + Kalman refit} & 2,900 & 8 & fits (0.2) & -- \\
+\textcolor{free}{fisherCondensate, 25k}  & 95,000  & 258   & misses by 6.6 & misses by 1.7 \\
+\textcolor{free}{fisherCondensate, 56k}  & 247,000 & 669   & misses by 17  & misses by 4.3 \\
+\textcolor{free}{fisherCondensate, 116k} & 448,000 & 1,216 & misses by 31  & misses by 7.8 \\
+\textcolor{free}{fisherCondensate, 1.1 M} & 6.5 million & 17,750 & misses by 456 & misses by 114 \\
+\textcolor{refit}{Network fed the refit's outputs, without the refit itself} & 97,000 & 264 & misses by 6.8 & misses by 1.7 \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+\begin{itemize}\tight
+\item \textbf{This is a first, pessimistic count:} one DSP per multiplication, full precision, every cluster slot
+      provided, no pruning. Low-precision arithmetic in LUTs (about 50 LUTs per 8-bit multiplication, an estimate)
+      would put the 25k model at about 1.4 devices.
+\item \textbf{Sizing for average occupancy changes the answer.} Events average 21 tracks per processor, not 208. With
+      buffering and truncation at that level the 25k model fits one device (0.66). That is a design choice outside
+      your stated numbers.
+\item \textbf{The network fed the refit's outputs does not fit either.} The real track MVAs are BDTs,
+      which use comparisons, not multiplications; they are not in this table.
+\item \textbf{Not hardware-friendly as written, all with standard replacements:} softmax attention, a variable number
+      of clusters, divisions, normalisation layers, the error outputs.
+\end{itemize}
+
+\section*{4. Results so far, and the flaw in them}
+
+\fcolorbox{warn}{warnbg}{\parbox{0.97\textwidth}{
+\textbf{Flaw found today.} The ``vertex z'' given to every network came from the AAAA files, where the vertex finder
+already runs on refitted tracks. So the fisherCondensate networks saw one refit-derived number per event. It differs from
+the OT-only vertex by more than 1~mm in 30\,\% of events. The OT-only vertex is worse: core 700~$\mu$m against
+456~$\mu$m in TTbar, 1,610 against 767~$\mu$m in H$\to\tau\tau$. Every number below for a network must be redone with
+the OT-only vertex (about 1 hour of CPU). Expect the fisherCondensate numbers to get worse, by an unknown amount.}}
+
+\medskip
+\textbf{Per jet: b efficiency at 10\,\% light-quark fake rate} (AAAA, 1,150 events)
+
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{L{7.2cm}l}
+OT-only tracks, nothing added                                & \hb{base}{35.2}\ 0.352 \\
+\textcolor{refit}{Refit, no per-track probabilities}         & \hb{refit!45}{74.0}\ 0.740 \\
+\textcolor{refit}{Network fed the refit's outputs}                & \hb{refit}{80.1}\ \textbf{0.801} \\
+\textcolor{free}{fisherCondensate, 1.1 M}                        & \hb{free}{81.3}\ \textbf{0.813} \\
+\textcolor{free}{fisherCondensate, 116k}                             & \hb{free!60}{74.8}\ 0.748 \\
+\textcolor{free}{fisherCondensate, 56k}                              & \hb{free!60}{77.7}\ 0.777 \\
+\textcolor{free}{fisherCondensate, 25k}                              & \hb{free!60}{69.9}\ 0.699 \\
+\textcolor{both}{Network fed the refit's outputs and the clusters}         & \hb{both}{83.4}\ \textbf{0.834} \\
+\end{tabular}
+\renewcommand{\arraystretch}{1.0}
+
+\smallskip
+Event-sampling error about $\pm$0.013 per bar. Retraining the same model moves a bar by about 0.03, so smaller
+differences are ties; the 116k model below the 56k one is that effect. In the fisherCondensate bars the jets and PUPPI are built
+from OT-only tracks and the network's outputs are attached only at the tagger.
+
+\medskip
+\textbf{Per track}
+
+\begin{tabularx}{\textwidth}{L{4.3cm}C{1.3cm}C{1.3cm}C{1.5cm}C{1.5cm}C{1.3cm}C{1.3cm}C{1.3cm}}
+\toprule
+ & OT only & \textcolor{refit}{Refit} & \textcolor{refit}{Network on refit outputs} & \textcolor{free}{1.1 M} & \textcolor{free}{116k} & \textcolor{free}{56k} & \textcolor{free}{25k} \\
+\midrule
+d0 core, b/c daughters ($\mu$m)        & 333  & 21 & 24 & 32  & 46  & 62  & 106 \\
+z0 core, prompt tracks ($\mu$m)        & 2329 & 91 & 92 & 112 & 140 & 166 & 213 \\
+b/c daughter efficiency at 10\,\%      & --   & -- & 0.601 & 0.637 & 0.545 & 0.528 & 0.429 \\
+Beyond first layer, efficiency at 10\,\% & -- & -- & 0.815 & 0.782 & 0.722 & 0.674 & 0.607 \\
+Hard interaction vs pileup, AUC        & --   & -- & 0.976 & 0.971 & 0.969 & 0.964 & 0.964 \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+\textbf{Other limits.} The cluster angles are placeholders and the cluster network is a stand-in for the sensor;
+switching the angle inputs off changed nothing, so these results come from cluster positions. 1,150 events, about
+1,350 b jets and 1,800 light-quark jets.
+
+\section*{5. Your three cases, and what the study says about each}
+
+In all three, today's track-finding processors send finished tracks to the SmartPixels system and never see clusters.
+(A joint processor that sees stubs and clusters together is the separate \texttt{jointFit} design, which replaces the
+track-finding processors. It is not covered here.)
+
+\begin{tabularx}{\textwidth}{L{3.9cm}L{3.4cm}X}
+\toprule
+Case & Output and destination & What exists \\
+\midrule
+1. Tracks + vertex $\to$ tracks & Modified tracks, most likely to Correlator Layer 2; jets may be clustered from
+   OT-only tracks and the update arrives by the tagging stage &
+   This is the arrangement the fisherCondensate jet numbers used: OT-only jets, per-track outputs attached at the tagger.
+   The closest case to what was trained. Needs the vertex fix. \\
+2. Tracks + vertex + SC4 jets $\to$ jets & Jets, straight to the Global Trigger, partly in parallel with Layer 2 &
+   Only loosely touched: the study's jet tagger is a separate small network reading the per-track outputs. A model
+   that reads clusters per jet was not built. \\
+3. Tracks + vertex + L1 PF $\to$ general-purpose outputs & Event-level tags, e.g. b-jet multiplicity, SUEPs &
+   Nothing built. Needs samples with cluster tables for each signature. \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+\textbf{Open questions the agent raised} (in \texttt{cases.md}; none needs an answer now):
+\begin{itemize}\tight
+\item Size the logic for the full link rate (208 tracks per event), for a truncation, or for average occupancy?
+\item Case 1: may the network wait for the vertex, or should it be trained without one?
+\item Case 2: does Layer 2 hand over jet axes only, or the constituent lists? The study used constituents.
+\item Case 3: which signature first?
+\end{itemize}
+
+\section*{6. My reading}
+
+\begin{itemize}\tight
+\item The fit is cheap in hardware and the networks are not. A Kalman refit is about 800 multiplications per track; the
+      smallest network that still trained is 30 to 60 times that, and it was clearly worse.
+\item The network form has to change before its size is argued over: fixed cluster slots, a small shared per-cluster
+      network, simple pooling, low-precision arithmetic. Those forms have not been trained.
+\item The one result that pointed upward, the network fed the refit's outputs and the clusters, was at the largest size.
+      It says the clusters hold information the refit's outputs do not pass on. It does not say a hardware-sized model
+      can extract it.
+\item Nothing here should be quoted until the networks are retrained with the OT-only vertex.
+\end{itemize}
+
+\end{document}
