@@ -1,63 +1,169 @@
-# Output track word of the SmartPixels board: initial, sufficient and recommended bits
+# Output track word of the SmartPixels board: three allocations (128, 160, 192 bits), one identical word for every destination
 
-2026-11-24, 19:05 CST (clock read with `date`). Desk work plus cheap measurements on stored per-track arrays; nothing
-trained, no CMSSW change, nothing pushed. Detector scenario AAAA, 200 pileup, study tier, placeholder angles and the
-stand-in cluster network: **no statement here is about the real detector.**
+2026-11-24, 19:30 CST (clock read with `date`; the measurements of 18:40-19:05 are unchanged, the allocation is new).
+Desk work plus cheap measurements on stored per-track arrays; nothing trained, no CMSSW change, nothing pushed.
+Detector scenario AAAA, 200 pileup, study tier, placeholder angles and the stand-in cluster network: **no statement
+here is about the real detector.**
 
 Labels: **[M]** measured here on stored test outputs; **[W]** from `TTTrack_TrackWord.h` (the present 96-bit word);
 **[L]** looked up, source given; **[E]** estimated (arithmetic or rough, said which); **[given]** by the physicist or by
 the two studies this builds on.
 
+**Rulings applied (physicist, 2026-11-24, after the first version of this note):**
+1. No track-parameter field goes below today's width (1/R 15, φ0 12, tan λ 16, z0 12, d0 13). A field grows where
+   the measurement says so.
+2. Three complete allocations at 128 bits (2 link words), 160 bits (2.5 words: two tracks packed in 5 words, as
+   today's 96-bit word packs two tracks in 3) and 192 bits (3 words). Each sums exactly to its total; any leftover
+   is an explicit reserved field.
+3. **One identical word for Correlator Layer 1, the GTT and the GMT.** The per-destination subsets of the first
+   version are dropped.
+
 ## Answer first
 
-1. **The word.** Today 96 bits [W]. **Sufficient: 122 bits** (118 with a nonuniform d0 code); **recommended: 137
-   bits** (133 with the nonuniform d0 code); **with the optional covariance as the fit's bin-averaged model
-   covariance (a 13-bit set number): 150; with the covariance written out: about 227 [E]**. The valid bit and the
-   five track parameters grow from 69 to 75 bits (1/R needs 4 bits fewer, φ0 2, z0 4 and d0 4 more, tan λ the same);
-   the OT χ², hit-pattern and trkMVA fields (27 bits) go to 0; the new fields (surface pattern, clean-track MVA, five
-   predicted widths, three start-radius logits) take 62.
+1. **The three words** (section 1, full table):
+   - **128 bits.** The track parameters at the measured need: 1/R 15, φ0 14, tan λ 16, z0 16, and d0 13 with a
+     nonuniform code that matches a uniform 17-bit d0 in quality. Every MVA output at its measured sufficient width
+     (information loss 0.06-0.93 % each), and the 8-bit surface pattern. No reserve.
+   - **160 bits.** d0 17 bits uniform; every MVA output one bit above sufficient (losses 0.03-0.48 %); the OT χ² and
+     hit-pattern fields as today (18 bits) for consumers that keep today's cuts; 1 bit reserved.
+   - **192 bits.** As 160, plus tan λ 17, the chain's fit χ² (4), the covariance set number (13; it gives the fit's
+     bin-averaged model covariance, not the per-track covariance) and the empty-surface reasons (10); 5 bits reserved.
 2. **Links per destination** (208 tracks per 450 ns, both eta sectors in one stream; in brackets one eta sector per
-   link): 137 bits need **3 [4] links at 25 Gb/s, 2 [2] at 56 Gb/s, 1 [2] at 112 Gb/s**; the earlier budget's 256-bit
-   word needed 6 [6], 3 [4], 2 [2] [E: payload arithmetic]. Proposed subsets (section 2, a proposal, not a decision):
-   Correlator Layer 1 111 bits, GTT 137 (150 with the covariance number), GMT 103: **3 + 3 + 1 = 7 output links per
-   unit at the ruled rates (Correlator Layer 1 and GTT at 25 Gb/s, GMT at 56 or 112 Gb/s)**, against 14-15 for three
-   256-bit sets.
-3. **trkMVA1 latency** [L]: the track-quality boosted decision tree (60 trees of depth 3) runs in the track finder's
-   track-quality stage after the Kalman filter: **33 ns in firmware** (Brown, CTD 2022), 13 clock cycles (Brown, Fast
-   ML 2023; 54 ns at 240 MHz, 36 ns at 360 MHz, the clock is not stated), 3 clock cycles estimated by conifer (Savard,
-   ICHEP 2022). **Removing it saves about 35-55 ns of the track finder's 4 µs [E].** The SmartPixels track MVAs read
-   trkMVA1 as an input; the SmartPixels board can recompute it from the input word in parallel with its ranking and
-   fit, so no latency is added there [E].
-4. **Stubs instead of fitted tracks** [L + E]: the Kalman filter takes **about 0.9-1.0 µs** (hybrid Kalman filter
-   "complete within 1 µs", Brown CTD 2022; 894 ns at 360 MHz in Schuh's alternative chain); with the track-quality
-   stage and the output formatting about **0.95-1.1 µs would leave the track finder**. The SmartPixels board would
-   add a fixed-coefficient OT fit before step 1 (about 15-18 clocks at 360 MHz, 45-50 ns) and a slightly deeper final
-   fit (+1-2 clocks): **net about 0.85-1.0 µs saved** [E]. It fits the 3 input links per eta sector only **instead
-   of** the fitted parameters, with a compact stub word (≤ 36 bits including a 3-bit layer number) and ≤ 6 stubs per
-   track: 61 + 6 × 36 = 277 of the 288 bits per track available [E]. The duplicate removal comes before the Kalman
-   filter in the chain coded in this CMSSW area and would stay on the Apollo. It is an architecture change: the track
-   finder would no longer deliver fitted tracks (section 4).
+   link) [E: payload arithmetic]:
 
-## 1. The table
+   | word | 25 Gb/s | 56 Gb/s | 112 Gb/s |
+   |---|---|---|---|
+   | 128 | 3 [4] | 2 [2] | 1 [2] |
+   | 160 | 4 [4] | 2 [2] | 1 [2] |
+   | 192 | 4 [4] | 2 [2] | 1 [2] |
+
+   Output links per unit for the three destinations at the ruled rates (Correlator Layer 1 and the GTT at 25 Gb/s,
+   the GMT at 56 / 112 Gb/s): **128: 8 / 7 [10]; 160: 10 / 9 [10]; 192: 10 / 9 [10].**
+3. **Which total I would choose (for the physicist to decide): 192.**
+   - With one eta sector per link (the Apollo's convention) all three totals take the same links.
+   - With both sectors packed, 160 and 192 take the same links, and 128 saves one 25 Gb/s link per destination
+     (2 per unit).
+   - So 160 never saves a link over 192. 192 adds the legacy quality fields, the fit χ², the covariance set number,
+     the empty-surface reasons, one more tan λ bit and a 5-bit reserve, in plain 3-word alignment.
+   - 128 is the choice if those 2 links per unit matter more than all that. It needs the nonuniform d0 decoder and
+     keeps no reserve.
+   - Caveat for 192: 52 tracks of 3 words fill the 156-word packet of a 25 Gb/s link exactly; nothing is left for
+     framing.
+4. **1/R stays at 15 bits; the range is widened to ±0.0072 cm⁻¹.**
+   - The LSB becomes 4.39 × 10⁻⁷ cm⁻¹ against today's 3.66 × 10⁻⁷ (1.2 times coarser, still about 30 times finer than
+     the measured need), with ≤ 0.03 % change in any class [M].
+   - What it buys: today's clamp at ±0.006 cuts 0.73-0.77 % of improved tracks and narrows the prompt 95 % width by
+     1.2-1.3 % [M].
+   - Keeping today's LSB exactly needs 16 bits at ±0.012.
+5. **trkMVA1 latency** [L]: 33 ns in firmware (Brown, CTD 2022), 13 clock cycles (Brown, Fast ML 2023), 3 clock
+   cycles estimated by conifer (Savard, ICHEP 2022); **removing it saves about 35-55 ns [E]** (section 4a).
+6. **Stubs instead of fitted tracks** [L + E]: about 0.95-1.1 µs leaves the track finder (the Kalman filter, about
+   1 µs, the track-quality stage and the output formatting); the SmartPixels board adds about 50 ns; **net about
+   0.85-1.0 µs saved**. It fits 3 input links per eta sector only instead of the fitted parameters; it is an
+   architecture change (section 4b).
+
+## 1. The three allocations
+
+Allocation rule: track parameters at max(today's width, the measured need = sufficient + 1 bit); then the clean-track
+MVA, the five predicted widths, the start-radius logits and the surface pattern; then, as room allows, the OT χ² and
+hit-pattern fields, the fit χ², the covariance set number, the empty-surface reasons, reserve.
+
+"Sufficient" and "need" are the measurements of section 1a (definitions in section 3). The cost column gives the
+measured change at the allocated width [M], offset-averaged over 8 grid shifts. Track parameters show the core / 95 %
+width change of (estimate − truth) on the test tracks (TTbar 9, 10 and H→ττ 5) for prompt / b/c-hadron daughters /
+displaced, over the three stored estimates (seedlessRefit, the recommended chain, the 50 trees × depth 4 chain).
+MVA outputs show the information loss in the prompt / displaced window, on the shared-network study's test events.
+"High-pT central" = prompt tracks with pT ≥ 10 GeV at |η| < 0.8 (361 tracks; noise ±1-5 %).
+
+| field | today [W] | sufficient [M] | need [M] | **128** | **160** | **192** | measured cost at the allocated width |
+|---|---|---|---|---|---|---|---|
+| valid | 1 | 1 | 1 | 1 | 1 | 1 | — |
+| 1/R | 15 (±0.006) | 10 (±0.0072) | 11 | **15 (±0.0072)** | **15 (±0.0072)** | **15 (±0.0072)** | ≤ 0.03 % in every class and the high-pT central subset. Today's ±0.006 clamp: prompt 95 % −1.2 to −1.3 %, displaced core −0.4 to −1.0 % |
+| φ0 | 12 | 13 | 14 | 14 | 14 | 14 | ≤ 0.1 % (core, every class; b/c within ±0.7 noise); high-pT central −0.2 to +0.5 ± 1.5-2.3 %. Today's 12: b/c core +2.7 to +3.4 %, high-pT central +17 to +21 % |
+| tan λ | 16 | 15 | 16 | 16 | 16 | **17** | At 16: prompt ≤ 0.1 %, b/c −0.6 to +1.2 ± 0.9-1.3 %, high-pT central +5.6 to +8.0 ± 3.7-5.6 %. At 17: +0.6 % for that subset [E: analytic] |
+| z0 | 12 | 15 | 16 | 16 | 16 | 16 | prompt ≤ 0.1 %, b/c +0.2 to +0.8 ± 0.7-1.0 %, displaced core ≤ 0.1 % (95 % −0.4 %: the ±20.47 cm clamp, as today). Today's 12: prompt +8 %, b/c +25 to +26 %, high-pT central +70 to +75 % |
+| d0 | 13 uniform | 16 uniform / 12 nonuniform | 17 / 13 | **13 nonuniform** | 17 uniform | 17 uniform | 13 nonuniform (steps 1.25 µm to 1 mm, 5 to 3 mm, 20 to 1 cm, 80 to 3 cm, 320 to 16 cm): prompt −0.05 to +0.12 %, b/c +0.02 to +0.44 %, displaced ≤ 0.14 %, high-pT central +0.3 to +1.5 ± 1.3 %. 17 uniform: b/c −0.16 to +0.26 %, high-pT central +2.1 to +3.7 ± 2-3 %. Today's 13 uniform: prompt +5.5 to +5.9 %, b/c +20 to +23 % |
+| clean-track MVA (logit) | 0 | 5 | 6 | 5 | 6 | 6 | 5: −0.31 % / −0.10 %; clean efficiency at 10 % non-clean kept 0.686 against 0.696 unquantized. 6: −0.22 % / −0.06 %, 0.693 |
+| predicted d0 width (log σ̂) | 0 | 6 | 7 | 6 | 7 | 7 | 6: −0.93 % / −0.14 %. 7: −0.37 % / −0.08 % |
+| predicted z0 width | 0 | 5 | 6 | 5 | 6 | 6 | 5: −0.88 % / −0.91 %. 6: −0.24 % / −0.03 % |
+| predicted tan λ width | 0 | 5 | 6 | 5 | 6 | 6 | 5: −0.45 % / +0.27 %. 6: −0.48 % / +0.23 % (both within ±0.4 % errors) |
+| predicted 1/R width | 0 | 6 | 7 | 6 | 7 | 7 | 6: −0.06 % / −0.66 %. 7: −0.06 % / −0.23 % |
+| predicted φ0 width | 0 | 6 | 7 | 6 | 7 | 7 | 6: −0.65 % / −0.29 %. 7: −0.35 % / +0.55 % (displaced within error) |
+| start radius beyond 0.01 cm (logit) | 0 | 4 | 5 | 4 | 5 | 5 | 4: −0.47 %. 5: −0.19 % |
+| start radius beyond 0.1 cm (logit) | 0 | 4 | 5 | 4 | 5 | 5 | 4: −0.69 %. 5: −0.18 % |
+| start radius beyond the first crossing (logit) | 0 | 4 | 5 | 4 | 5 | 5 | 4: −0.51 %. 5: −0.17 % |
+| inner surface pattern (IL1-IL4, ID1-ID4 attached) | 0 | 7 (code) | 8 | 8 | 8 | 8 | plain bits, lossless |
+| OT χ² r-φ, χ² r-z, bend χ² | 4 + 4 + 3 | 0 | 0 | 0 | 4 + 4 + 3 | 4 + 4 + 3 | as today; only for consumers that keep today's cut-based selections (the clean-track MVA already reads them) |
+| OT hit pattern | 7 | 0 | 0 | 0 | 7 | 7 | as today, same reason |
+| track-quality MVA (trkMVA1) | 3 | 0 | 0 | 0 | 0 | 0 | replaced by the clean-track MVA |
+| other MVAs | 6 | 0 | 0 | 0 | 0 | 0 | replaced by the clean-track MVA (displaced window) and the start-radius logits |
+| fit χ² of the chain (binned χ²/dof) | 0 | 0 | 0 | 0 | 0 | 4 | not stored per track; bins to be set on the chain's χ² |
+| covariance set number: **the fit's bin-averaged model covariance** | 0 | — | 13 | 0 | 0 | 13 | not the per-track covariance; limits in section 1g |
+| empty-surface reasons (8 "crossed" bits + 2 "left empty by the price rule") | 0 | — | 10 | 0 | 0 | 10 | |
+| reserved | — | — | — | 0 | 1 | 5 | |
+| **total** | **96** | | | **128** | **160** | **192** | |
+
+- **Bit sums:**
+  - 128 = 75 (valid and track parameters) + 33 (clean-track MVA and the five widths) + 12 (start radius)
+    + 8 (pattern);
+  - 160 = 79 + 39 + 15 + 8 + 18 (OT fields) + 1;
+  - 192 = 80 + 39 + 15 + 8 + 18 + 4 + 13 + 10 + 5.
+- **The nonuniform d0 code beats today's 13 bits at the same width**: b/c core +0.02 to +0.44 % against +20 to +23 %
+  for today's uniform 13. It equals a uniform 17-bit d0 in quality (section 1c). The receiver needs a five-segment
+  decoder (comparators and shifts) [E]. In 160 and 192 the uniform 17 is used because room allows; swapping in the
+  nonuniform 13 frees 4 bits there (160: room for the fit χ²; 192: reserve 9).
+- **128 with a uniform d0 instead** (17 bits) must take 4 bits from the MVA outputs. For example, the start-radius
+  logits at 3 bits (losses 2.0 %, 1.7 %, 1.9 % [M]) and the surface pattern as a 7-bit code (lossless on the test
+  tracks, 79 patterns).
+- **Today's widths alone** (1/R 15, tan λ 16 and the rest at sufficient) with the MVA outputs at sufficient would
+  also total 128: φ0 13, z0 15, d0 16 uniform, pattern as a 7-bit code. The 128 above gives φ0 and z0 one more bit
+  each and the plain pattern instead, by using the nonuniform d0.
+- **Not in any of the three:** the covariance written out (about 75-90 bits [E]), or its 10 correlations alone
+  (about 50-60 [E]).
+
+### Links per destination and per unit
+
+| word | per destination, both eta sectors in one stream: 25 / 56 / 112 Gb/s | one eta sector per link: 25 / 56 / 112 Gb/s | per unit, three destinations, ruled rates (Correlator Layer 1, GTT at 25 Gb/s; GMT at 56 / 112 Gb/s) | per unit, all at 25 / 56 / 112 Gb/s |
+|---|---|---|---|---|
+| today, 96 | 2 / 1 / 1 | 2 / 2 / 2 | 5 / 5 [6] | 6 / 3 / 3 [6 / 6 / 6] |
+| **128** | **3 / 2 / 1** | **4 / 2 / 2** | **8 / 7 [10]** | 9 / 6 / 3 [12 / 6 / 6] |
+| **160** | **4 / 2 / 1** | **4 / 2 / 2** | **10 / 9 [10]** | 12 / 6 / 3 [12 / 6 / 6] |
+| **192** | **4 / 2 / 1** | **4 / 2 / 2** | **10 / 9 [10]** | 12 / 6 / 3 [12 / 6 / 6] |
+| earlier 256-bit word | 6 / 3 / 2 | 6 / 4 / 2 | 15 / 14 [16 / 14] | 18 / 9 / 6 [18 / 12 / 6] |
+
+- [E: arithmetic] links = ⌈208 × bits / payload⌉ packed, 2 × ⌈104 × bits / payload⌉ per eta sector. The payload is
+  9,984 bits per 450 ns per 25 Gb/s link (156 words of 64 bits) [given], scaled linearly to 22,364 at 56 Gb/s and
+  44,728 at 112 Gb/s.
+- The word-aligned counts are the same: 78 tracks of 2 words, 62 of 2.5 words (31 pairs) or 52 of 3 words per
+  25 Gb/s link.
+- **192 bits fill the 25 Gb/s packet exactly** (52 × 3 = 156 words per link, 104 per eta sector on 2 links), as the
+  input links already do under the I/O ruling [given]; no word is left for framing.
+- Links per unit: clusters 9 / 12 at 112 Gb/s + 4 track inputs + the outputs above: 128: 20-26; 160 and 192: 22-26
+  (the earlier 256-bit budget: 27-32) [E].
+- The earlier per-destination subsets (different words for Correlator Layer 1, the GTT and the GMT) are dropped by
+  the physicist's ruling: the word must be identical for all destinations.
+
+### 1a. Measured need per field (the measurements behind the allocations)
 
 Definitions (section 3): **sufficient** = the smallest width at which quantization changes the core width and the
 95 % width of (estimate − truth) by less than 1 % for the most precise class (b/c-hadron daughters for every track
 parameter), keeping the stated range; for an MVA output, the smallest width at which the test information drops by
 less than 1 % of the output's information (or by less than the paired error of the drop) in both windows.
-**Recommended** = sufficient + 1 bit (the LSB halved; quantization then adds at most about 0.25 % to that class's
-core) plus the range changes named. "Resolution" gives core / 95 % half-widths of (estimate − truth) on the test tracks
+**Need** = sufficient + 1 bit (the LSB halved; quantization then adds at most about 0.25 % to that class's core),
+called "recommended" in the first version; the allocations of section 1 take max(today's width, need) for the track
+parameters. "Resolution" gives core / 95 % half-widths of (estimate − truth) on the test tracks
 (TTbar 9, 10 and H→ττ 5 combined; 40,936 prompt, 1,454 b/c-hadron daughters, 4,780 displaced) [M]: OT track as stored;
 seedlessRefit as stored; the rank-then-fit chain's recommended selection (50 trees × depth 3 ranker, inner 3 × 3,
 price 100; the stored per-track estimate of that ranker has the regression-fitted step 1). Units per field.
 
-| field | meaning, units | initial bits [W] (range, LSB) | resolution it must carry [M]: prompt / b/c / displaced, core (95 %) | sufficient bits | recommended bits | notes |
+| field | meaning, units | initial bits [W] (range, LSB) | resolution it must carry [M]: prompt / b/c / displaced, core (95 %) | sufficient bits | need (sufficient + 1) | notes |
 |---|---|---|---|---|---|---|
 | valid | track present | 1 | — | 1 | 1 | |
-| 1/R (`rInv`) | signed curvature, cm⁻¹ (pT [GeV] = 0.0114 / \|1/R\|) | 15 (±0.006, LSB 3.66 × 10⁻⁷) | 10⁻⁵ cm⁻¹. OT 8.2 (26) / 3.8 (19) / 14 (118); seedlessRefit 8.0 (29) / 5.0 (21) / 15 (125); recommended 6.9 (26) / 3.8 (18) / 15 (136). \|η\| < 0.8: 4.3 / 2.7; prompt pT ≥ 10 GeV at \|η\| < 0.8: 1.4 | **10** at ±0.0072 (LSB 1.4 × 10⁻⁵) [M at ±0.006 and ±0.012, analytic at ±0.0072] | **11 at ±0.0072** (LSB 7.0 × 10⁻⁶) | **Range change proposed:** 0.73-0.77 % of improved tracks have \|1/R\| > 0.006 (fitted pT below 1.9 GeV; OT tracks 0 %); the clamp alone narrows the prompt 95 % width by 1.3 % [M]; at ±0.0064 0.09-0.10 % remain, at ±0.0072 0.02 %. Today's LSB is 5 bits finer than needed |
+| 1/R (`rInv`) | signed curvature, cm⁻¹ (pT [GeV] = 0.0114 / \|1/R\|) | 15 (±0.006, LSB 3.66 × 10⁻⁷) | 10⁻⁵ cm⁻¹. OT 8.2 (26) / 3.8 (19) / 14 (118); seedlessRefit 8.0 (29) / 5.0 (21) / 15 (125); recommended 6.9 (26) / 3.8 (18) / 15 (136). \|η\| < 0.8: 4.3 / 2.7; prompt pT ≥ 10 GeV at \|η\| < 0.8: 1.4 | **10** at ±0.0072 (LSB 1.4 × 10⁻⁵) [M at ±0.006 and ±0.012, analytic at ±0.0072] | 11 at ±0.0072 (LSB 7.0 × 10⁻⁶); **allocated 15 at ±0.0072** (ruling: not below today's 15; LSB 4.39 × 10⁻⁷) | **Range change proposed:** 0.73-0.77 % of improved tracks have \|1/R\| > 0.006 (fitted pT below 1.9 GeV; OT tracks 0 %); the clamp alone narrows the prompt 95 % width by 1.3 % [M]; at ±0.0064 0.09-0.10 % remain, at ±0.0072 0.02 %. Today's LSB is 5 bits finer than the measured need; it is kept (ruling) |
 | φ0 (`phi`) | azimuth at closest approach, relative to the phi-sector centre, rad | 12 (±π/4, LSB 0.383 mrad) | mrad. OT 3.8 (11) / 1.9 (7.4) / 5.7 (43); seedlessRefit 1.19 (5.4) / 0.62 (5.1) / 3.5 (45); recommended 1.22 (5.6) / 0.62 (5.3) / 4.6 (55). \|η\| < 0.8: 0.78 / 0.49; prompt pT ≥ 10 GeV at \|η\| < 0.8: 0.19 | **13** (LSB 0.19 mrad) [M, analytic 13] | **14** (LSB 0.096 mrad) | Today: b/c core +3 % [M]. Range kept; the sector-local range actually used was not checked (one bit less if it stays within ±0.39 rad) |
 | tan λ (`tanL`) | cot θ | 16 (±8, LSB 2.44 × 10⁻⁴) | 10⁻³. OT 8.2 (36) / 4.8 (18) / 9.5 (47); seedlessRefit 2.6 (19) / 1.1 (12) / 6.9 (62); recommended 2.7 (20) / 1.3 (18) / 8.5 (111). \|η\| < 0.8: 0.97 / 0.60; prompt pT ≥ 10 GeV at \|η\| < 0.8: 0.31 | **15** (LSB 4.9 × 10⁻⁴) [M, analytic 15] | **16** (unchanged) | Range kept (\|tan λ\| > 6: 0.02-0.03 %). The central high-pT subset (under 1 % of tracks) sees +2.5 % at 16 bits [E: analytic]; 17 bits would keep it under 1 % |
 | z0 | longitudinal impact parameter, cm | 12 (±20.47, LSB 99.9 µm) | µm. OT 2,305 (8,390) / 1,705 (5,950) / 3,170 (15,700); seedlessRefit 90 (1,490) / 48 (1,450) / 997 (19,900); recommended 92 (1,180) / 54 (2,550) / 1,550 (27,100). \|η\| < 0.8: 41 / 33; \|η\| 1.6-2.4: 239 / 109; prompt pT ≥ 10 GeV at \|η\| < 0.8: 25 | **15** (LSB 12.5 µm) [M; prompt alone 14; analytic 14-15] | **16** (LSB 6.2 µm) | **Today's 12 bits widen the prompt core by 8 % and the b/c core by 26 %** [M, recommended chain]. Range kept (0.07 % beyond, saturated as today). A value-dependent code saves nothing (the width does not depend on \|z0\|) |
-| d0 | signed transverse impact parameter, cm | 13 (±16, LSB 39.1 µm) | µm. OT 609 (1,640) / 344 (1,150) / 976 (8,580); seedlessRefit 36 (434) / 20 (656) / 418 (9,130); recommended 38 (330) / 22 (612) / 568 (10,240). \|η\| < 0.8: 25 / 18; prompt pT ≥ 10 GeV at \|η\| < 0.8: 8 | **16** uniform (LSB 4.9 µm) [M: b/c +0.7 to +1.0 %, noise ±0.4-0.7 %]; **12** with the nonuniform code below [M] | **17** uniform (LSB 2.4 µm); **13** nonuniform | **Today's 13 bits widen the b/c core by 21 % and the prompt core by 6 %** [M]. Judgement: at 16 bits the recommended chain's b/c core changes +1.04 ± 0.66 % (strictly above 1 %, within its noise); seedlessRefit (+0.66 %) and the 50 trees × depth 4 chain (+0.99 %) pass, so 16 is taken; the strict reading gives 17, which is the recommended width anyway. Range kept at ±16 cm for the displaced (extended) collection; in these prompt-collection test files \|d0\| < 3 cm (0.01 % above 2 cm) |
+| d0 | signed transverse impact parameter, cm | 13 (±16, LSB 39.1 µm) | µm. OT 609 (1,640) / 344 (1,150) / 976 (8,580); seedlessRefit 36 (434) / 20 (656) / 418 (9,130); recommended 38 (330) / 22 (612) / 568 (10,240). \|η\| < 0.8: 25 / 18; prompt pT ≥ 10 GeV at \|η\| < 0.8: 8 | **16** uniform (LSB 4.9 µm) [M: b/c +0.7 to +1.0 %, noise ±0.4-0.7 %]; **12** with the nonuniform code below [M] | **17** uniform (LSB 2.4 µm); **13** nonuniform | **Today's 13 bits widen the b/c core by 21 % and the prompt core by 6 %** [M]. Judgement: at 16 bits the recommended chain's b/c core changes +1.04 ± 0.66 % (strictly above 1 %, within its noise); seedlessRefit (+0.66 %) and the 50 trees × depth 4 chain (+0.99 %) pass, so 16 is taken; the strict reading gives 17, which is the need anyway. Range kept at ±16 cm for the displaced (extended) collection; in these prompt-collection test files \|d0\| < 3 cm (0.01 % above 2 cm) |
 | χ² r-φ | OT fit χ²/dof, 16 bins | 4 | — | 0 | 0 | The three OT χ² values, the stub count, the missing interior layers (hit pattern) and trkMVA1 are inputs of the clean-track MVA (the common input list), so their quality information reaches consumers through it; the fit they describe is not the fit whose parameters are sent. Keep (18 bits) only if a consumer keeps its present cut-based selection unretuned |
 | χ² r-z | OT fit χ²/dof, 16 bins | 4 | — | 0 | 0 | as above |
 | bend χ² | OT stub-bend χ²/dof, 8 bins | 3 | — | 0 | 0 | as above |
@@ -75,49 +181,30 @@ price 100; the stored per-track estimate of that ranker has the regression-fitte
 | **new:** start radius beyond 0.01 cm | logit of P(produced beyond 0.01 cm) | 0 | 0.169 ± 0.005 nats [M] | **4** (−5.54 to 4.75) | **5** | probability domain 5 bits |
 | **new:** start radius beyond 0.1 cm | logit of P(produced beyond 0.1 cm) | 0 | 0.188 ± 0.004 | **4** (−6.81 to 3.52) | **5** | probability domain 6 bits |
 | **new:** start radius beyond the first crossing | logit of P(produced beyond the track's first inner-surface crossing; 16.2 cm without a crossing) | 0 | 0.135 ± 0.004 | **4** (−8.77 to 1.57) | **5** | probability domain 8 bits |
-| *optional:* covariance written out | 5 log variances + 10 correlations of the fitted parameters | 0 | — | about 75 [E: 5 bits each] | about 90 [E: 6 bits each] | The variances repeat what the five predicted widths carry better (section 1f); the 10 correlations alone: about 50 / 60 [E] |
-| *optional:* the fit's bin-averaged model covariance | number of the fixed-coefficient set the track was fitted with | 0 | — | 13 (7,139 sets used) [given: set count] | 13 | **Not the per-track covariance**: constant per bin of the fit; limits in section 1f. With the receiver recomputing the \|η\| and pT bins from the sent tan λ and 1/R, 4 ladder bits + the surface pattern suffice, wrong at bin edges [E] |
+| *optional:* covariance written out | 5 log variances + 10 correlations of the fitted parameters | 0 | — | about 75 [E: 5 bits each] | about 90 [E: 6 bits each] | The variances repeat what the five predicted widths carry better (section 1g); the 10 correlations alone: about 50 / 60 [E] |
+| *optional:* the fit's bin-averaged model covariance | number of the fixed-coefficient set the track was fitted with | 0 | — | 13 (7,139 sets used) [given: set count] | 13 | **Not the per-track covariance**: constant per bin of the fit; limits in section 1g. With the receiver recomputing the \|η\| and pT bins from the sent tan λ and 1/R, 4 ladder bits + the surface pattern suffice, wrong at bin edges [E] |
 
 All "[M]" sufficiency numbers are from quantizing the stored estimates or outputs on test tracks; the code and outputs
-are listed at the end.
+are listed at the end. The totals of this first version (122 bits sufficient, 137 with one bit of margin) are
+superseded by the allocations of section 1; with today's widths as a floor the same content is 141 bits.
 
-### Totals and links
-
-| word | bits | 25 Gb/s | 56 Gb/s | 112 Gb/s |
-|---|---|---|---|---|
-| initial (`TTTrack_TrackWord.h`) | 96 | 2 [2] | 1 [2] | 1 [2] |
-| sufficient, no covariance | 122 (118 nonuniform d0) | 3 [4] | 2 [2] | 1 [2] |
-| recommended, no covariance | **137** (133 nonuniform d0) | **3 [4]** | **2 [2]** | **1 [2]** |
-| sufficient + covariance set number | 135 | 3 [4] | 2 [2] | 1 [2] |
-| recommended + covariance set number | 150 | 4 [4] | 2 [2] | 1 [2] |
-| sufficient + covariance written out | about 197 [E] | 5 [6] | 2 [2] | 1 [2] |
-| recommended + covariance written out | about 227 [E] | 5 [6] | 3 [4] | 2 [2] |
-| recommended + every optional field in the set-number form (+10 empty-surface reasons, +4 fit χ², +18 OT quality fields) | 182 | 4 [4] | 2 [2] | 1 [2] |
-| for comparison: the 256-bit word of the earlier budget | 256 | 6 [6] | 3 [4] | 2 [2] |
-
-Links per destination [E: arithmetic] = ⌈208 × bits / payload⌉ with 9,984 payload bits per 450 ns per 25 Gb/s link (156
-words of 64 bits) [given], scaled linearly to 22,364 at 56 Gb/s and 44,728 at 112 Gb/s; in brackets 2 × ⌈104 × bits /
-payload⌉ (each link carries one eta sector, as the Apollo's links do). Tracks are taken as bit-packed across 64-bit
-words (as today: 2 tracks of 96 bits in 3 words). Rounded up to whole 64-bit words, 122-137 bits become 192 (4 [4],
-2 [2], 1 [2]). Break points at 25 Gb/s: up to 144 bits per track fit 3 links, up to 192 bits 4 links.
-
-### 1a. How the resolution varies, and why the margin is one bit
+### 1b. How the resolution varies, and why the need has one bit of margin
 
 - **|η| changes the answer by about one bit** [M, recommended chain]: z0 prompt core 41 µm at |η| < 0.8, 70 µm at
   0.8-1.6, 239 µm at 1.6-2.4; tan λ 0.97, 2.1, 7.2 × 10⁻³; d0 25, 35, 61 µm; φ0 0.78, 1.12, 2.0 mrad; 1/R 4.3, 5.4,
   13.5 × 10⁻⁵ cm⁻¹. The central (|η| < 0.8) b/c-hadron daughters are 1.2-2.2 times more precise than the class as a
   whole (d0 1.2, φ0 1.3, 1/R 1.4, z0 1.6, tan λ 2.2).
 - **pT changes it by one or two bits**: prompt tracks above 10 GeV at |η| < 0.8 (361 of 40,936) have d0 8 µm, z0
-  25 µm, φ0 0.19 mrad, 1/R 1.4 × 10⁻⁵ cm⁻¹, tan λ 0.31 × 10⁻³. At the recommended widths quantization adds, by the
+  25 µm, φ0 0.19 mrad, 1/R 1.4 × 10⁻⁵ cm⁻¹, tan λ 0.31 × 10⁻³. At the need widths quantization adds, by the
   analytic rule, 0.4 % (d0), 0.3 % (z0), 1.1 % (1/R), 1.05 % (φ0) and 2.5 % (tan λ) to their cores [E].
-- So the one-bit margin covers central |η| for every parameter and the central high-pT subset to within about 1 %,
+- So the one-bit margin of the need covers central |η| for every parameter and the central high-pT subset to within about 1 %,
   except tan λ (2.5 %; 17 bits would cover it). It also leaves room for a better real-sensor resolution (a factor 2
   in width costs one bit).
 - **The rank-then-fit chain's resolution is close to seedlessRefit's**, so the widths do not depend on which of the
   two is sent. 1/R is better than both stored fits (prompt 6.9 against 8.0 × 10⁻⁵ cm⁻¹).
 - The 50 trees × depth 4 inner 3 × 3 selection (broken-line chain) gives the same widths within 0.5 bit [M].
 
-### 1b. Nonuniform codes for d0 and z0 (measured; not chosen)
+### 1c. Nonuniform codes for d0 and z0 (measured; not chosen)
 
 **d0:** the precision needed falls with |d0|: tracks with |d0| < 0.01 cm (82 % of matched tracks) have cores of 10-31
 µm, 0.01-0.1 cm 11-36 µm for b/c daughters and displaced, 0.1-0.3 cm about 0.5-1.5 mm, 0.3-1 cm 4-5 mm, 1-3 cm 10-16 mm
@@ -131,17 +218,20 @@ recommended chain:
 | uniform, LSB 2.4 µm | 65,536 | 17 | 0.0 % | −0.2 % | 0.0 % |
 | 5 µm to 1 mm, 10 to 3 mm, 20 to 1 cm, 80 to 3 cm, 160 to 16 cm | 1,812 | 12 | +0.1 % | +1.3 % | +0.2 % |
 | **2.5 µm to 1 mm, 10 to 3 mm, 40 to 1 cm, 160 to 3 cm, 640 to 16 cm** | 1,103 | **12** | 0.0 % | +0.7 % | +0.4 % |
+| **1.25 µm to 1 mm, 5 to 3 mm, 20 to 1 cm, 80 to 3 cm, 320 to 16 cm** (the 128-bit allocation) | 2,206 | **13** | −0.05 % | +0.02 % | +0.14 % |
 | 5 µm to 1 mm, 20 to 3 mm, 80 to 1 cm, 320 to 3 cm, 1,280 to 16 cm | 552 | 11 | +0.1 % | +1.9 % | +0.2 % |
 
-- **A nonuniform d0 code saves 4 bits at the sufficient level (12 against 16) and at the recommended level (13
-  against 17)**, at the same quality. Cost: a five-segment decoder at each receiver (comparators and shifts) [E].
+- **A nonuniform d0 code saves 4 bits at the sufficient level (12 against 16) and at the need (13 against 17)**, at
+  the same quality. The 13-bit code (measured, params3.py) changes the b/c core by +0.02 to +0.44 % over the three
+  estimates and the high-pT central subset by +0.3 to +1.5 ± 1.3 %: as good as a uniform 17-bit d0, and far better
+  than today's uniform 13 bits (+20 to +23 %). Cost: a five-segment decoder at each receiver (comparators and shifts) [E].
 - Caveat: these prompt-collection files have no track beyond |d0| = 3 cm, so the steps above 3 cm are untested.
 - **z0: no saving.** The width does not depend on |z0| (prompt core 87, 92, 98 µm at |z0| < 2, 2-5, 5-10 cm; 167 µm
   at 10-15 cm, 2 % of tracks) [M]. It depends on |η| instead, which in a fixed-width field saves nothing.
 - Not measured: a tan λ code with steps growing with |tan λ| (its width grows about 7-fold from |η| < 0.8 to 1.6-2.4)
   might save 1-2 bits in the same way.
 
-### 1c. MVA outputs: logit or probability
+### 1d. MVA outputs: logit or probability
 
 - Uniform steps between the 0.1 % and 99.9 % points of the **training** tracks' values (one range for both windows,
   since one field carries the track's own window), clamped outside, decoded at the step centre [M].
@@ -157,7 +247,7 @@ recommended chain:
   TTbar 1, 2, 3, 5, 7, 8, 9, 10 and H→ττ 1, 2, 3; TTbar 9 and 10 also hold its training events. No track of TTbar 4,
   6 or H→ττ 7, 8 is in its files.
 
-### 1d. The surface pattern
+### 1e. The surface pattern
 
 - On the test tracks [M], recommended chain (top choice after the score threshold 0.1):
   - 3.9 surfaces attached on average (4.2 crossed);
@@ -169,13 +259,16 @@ recommended chain:
 - Plain bits need no table: 8 (attached) or 16 (two per surface).
 - Recommended: the plain 8 bits; the empty-surface reasons optional.
 
-### 1e. Ranges proposed
+### 1f. Ranges proposed
 
-- **Only one: 1/R from ±0.006 to ±0.0072 cm⁻¹.**
+- **Only one: 1/R from ±0.006 to ±0.0072 cm⁻¹, at today's 15 bits.** The LSB becomes 4.39 × 10⁻⁷ cm⁻¹ (today
+  3.66 × 10⁻⁷, 1.2 times coarser); measured change ≤ 0.03 % in every class, against the clamp's −1.2 to −1.3 % on the
+  prompt 95 % width and −0.4 to −1.0 % on the displaced core today [M]. Today's LSB exactly would need 16 bits at
+  ±0.012 (also ≤ 0.03 %).
 - Kept: d0 at ±16 cm (the displaced collection; ±4 cm would save 2 bits for prompt tracks only), z0 at ±20.47 cm,
   tan λ at ±8, φ0 at ±π/4.
 
-### 1f. Covariance (optional): what the set number carries, and which width predictor matches the residuals
+### 1g. Covariance (optional): what the set number carries, and which width predictor matches the residuals
 
 **What the set number is.** The fixed-coefficient broken-line fit uses one coefficient set per bin:
 - |η| of 0.1, 4 pT bins, the pattern of surfaces with a cluster, the ladder bits;
@@ -239,38 +332,16 @@ predictor's σ:
   - for the hardware the network would be retrained on the chain's own residuals [given: the track MVAs were not
     trained on the fit's outputs].
 - **Consequence for the table:**
-  - the five predicted widths stay in the recommended word;
-  - the covariance stays optional;
+  - the five predicted widths are in all three allocations;
+  - the covariance stays optional: its set number is only in the 192-bit allocation;
   - its useful part is the 10 correlations (for a vertex fit in the GTT, for example), either written out (about
     50-60 bits [E]) or as the bin-averaged model through the 13-bit set number, with the limits above.
 
-## 2. Per-destination subsets (a proposal for the physicist, not a decision)
+## 2. Per-destination subsets: dropped
 
-| field (recommended bits) | Correlator Layer 1 | GTT | GMT | reasoning |
-|---|---|---|---|---|
-| valid, 1/R, φ0, tan λ, z0, d0 (75) | yes | yes | yes | Every consumer needs the helix. d0 in Correlator Layer 1: its particle-flow candidates feed jet and tau taggers, for which impact parameters are plausibly discriminating; in the GMT: displaced muons |
-| clean-track MVA (6) | yes | yes | yes | replaces the χ² and stub cuts and trkMVA1 in every selection |
-| predicted d0, z0, 1/R widths (20) | yes | yes | 1/R only (7) | Correlator Layer 1: track–calorimeter linking uses the pT error, vertex association uses σ(z0), impact-parameter significance uses σ(d0). GMT: pT assignment |
-| predicted tan λ, φ0 widths (13) | no | yes | no | negligible against calorimeter granularity and the muon system's multiple scattering; useful for a vertex fit |
-| start radius 0.01 cm, 0.1 cm (10) | yes | yes | yes | displaced-jet, long-lived-particle and displaced-muon selections |
-| start radius beyond the first crossing (5) | no | yes | yes | displaced vertexing; muons produced inside the tracker |
-| surface pattern (8) | no | yes | no | track selection by inner hits, displaced-vertex studies |
-| covariance set number (13, optional) | no | optional | no | correlations for a vertex fit |
-| **bits** | **111** | **137 (150)** | **103** | |
-| links at 25 / 56 / 112 Gb/s, packed [one eta sector per link] | 3 / 2 / 1 [4 / 2 / 2] | 3 / 2 / 1 [4 / 2 / 2]; with the set number 4 / 2 / 1 [4 / 2 / 2] | 3 / 1 / 1 [4 / 2 / 2] | |
-
-- **Output links per unit at the ruled rates:**
-  - this proposal: Correlator Layer 1 3 + GTT 3 + GMT 1 = 7 (one eta sector per link: 4 + 4 + 2 = 10);
-  - all three destinations at the full 137 bits: also 7 [10];
-  - three 256-bit sets, as in the earlier budget: 14-15.
-- Per unit the links fall from 27-32 to about 20-26 [E]: clusters 9 / 12 at 112 Gb/s + 4 track inputs + 7 outputs
-  (10 with one eta sector per link).
-- The GMT's 103 bits on one 56 Gb/s link fill it to 96 % (21,424 of 22,364 bits) [E]: no headroom; at 112 Gb/s it
-  is half full.
-- Correlator Layer 1 at 107 bits (start radius at the sufficient 4 + 4 bits) would fit one 56 Gb/s link instead of
-  two; the ruling puts it on 25 Gb/s.
-- What each consumer actually reads is the consumers' own design; the reasoning column says why a field is plausibly
-  useful, from what the fields mean, not from their code.
+The first version proposed different words for Correlator Layer 1, the GTT and the GMT. **They are dropped by the
+physicist's ruling: the word is identical for all three destinations**; its links per destination and per unit are in
+section 1.
 
 ## 3. "Sufficient": definition and measurement
 
@@ -294,7 +365,7 @@ predictor's σ:
   - For subsets below about 1,500 tracks the measurement cannot resolve 1 % (noise ±1-2 %), so the analytic rule is
     quoted for them.
 - The 95 % width never binds: the tails are 4-30 times wider than the core.
-- Exception, 1/R: the 95 % width changed by −1.2 to −1.3 % at every width, from the clamp at ±0.006 (section 1e);
+- Exception, 1/R: the 95 % width changed by −1.2 to −1.3 % at every width, from the clamp at ±0.006 (section 1f);
   with the range widened it behaves like the others.
 
 **MVA outputs.**
@@ -306,7 +377,7 @@ predictor's σ:
   are clamped.
 - The "or" made no difference anywhere: at each sufficient width the 1 % condition already held, and one bit below it
   the drop exceeded its paired error.
-- Probabilities are measured in both domains (section 1c); the logit domain is cheaper every time.
+- Probabilities are measured in both domains (section 1d); the logit domain is cheaper every time.
 
 ## 4. Latency
 
@@ -430,31 +501,42 @@ duplicates over the links (more than 104 candidates per sector at times): not pr
 
 ## Choices made, and what each traded away
 
-1. **Margin of one bit, everywhere.** Gained: one rule. Traded: tan λ for the central high-pT subset (+2.5 %), and
-   1/R and φ0 there (+1.1 %). Alternative: the analytic width for that subset (1/R 12, φ0 15, tan λ 17: +3 bits).
-2. **The recommended chain's stored estimate has the regression-fitted step 1** (the only per-track estimate of the
-   50 trees × depth 3 ranker); the broken-line chain is the reported one. The 50 trees × depth 4 broken-line
-   estimates give the same widths within 0.5 bit, so nothing hangs on it.
-3. **Uniform d0 in the totals**, the nonuniform code as the stated alternative (−4 bits), as asked: not chosen.
-4. **The MVA ranges pooled over both windows** (one field). Per-window ranges would save up to a bit for d0 and z0
-   (their prompt-window outputs span half the range), at the price of the receiver knowing the window from |d0|.
-5. **Surface pattern as plain 8 bits** rather than a 7-bit code: one bit for no decoding table.
-6. **The OT χ², hit pattern and trkMVA fields at 0.** This rests on the consumers retuning their selections to the
-   clean-track MVA. If a consumer keeps today's cuts, 18 bits come back.
-7. **The covariance comparison on seedlessRefit residuals**, because the chain stores no per-track covariance or
-   network outputs. Computing the chain's own bin model covariance per track would need the rank-then-fit table
-   builder (about a 1 GB job): not run, not cheap.
-8. **d0 sufficient taken as 16 bits** although the recommended chain's b/c core changes +1.04 ± 0.66 % there (the
-   other two estimates pass). The strict reading gives 17; the recommended 17 is the same either way.
-9. **The MVA test tracks are the shared-network study's own test events**, not TTbar 9, 10 and H→ττ 5, because those
-   files hold its training events. The parameter measurements use TTbar 9, 10 and H→ττ 5 as asked.
+1. **Track parameters at max(today, need) in all three words**, need = sufficient + 1 bit (the ruling). Traded: the
+   high-pT central subset keeps +5.6 to +8.0 ± 4-6 % on tan λ at 16 bits in the 128 and 160 words; 192 gives tan λ
+   17 bits for it.
+2. **1/R at 15 bits on ±0.0072** rather than 16 bits on ±0.012 (today's LSB exactly) or ±0.006 (today's range). The
+   LSB is 1.2 times coarser than today's, measured as no change; it saves 1 bit against keeping the LSB and removes
+   the clamp.
+3. **d0: the nonuniform 13-bit code in the 128 word, uniform 17 in 160 and 192.** The nonuniform code is what lets
+   128 hold every field at its sufficient width with φ0 and z0 at the need. In 160 and 192 the uniform code avoids a
+   decoder at every receiver; the swap would free 4 bits in each.
+4. **Fill order after the MVA outputs** (as suggested by the coordinator): OT χ² and hit pattern first (for
+   consumers that keep today's cuts), then the fit χ², the covariance set number, the empty-surface reasons, the
+   reserve. Another order (for example the covariance number before the OT fields in 160) is equally defensible;
+   the bits are listed per field so they can be moved.
+5. **My preference for 192** rests on the link counts (it costs the same links as 160 in every configuration and as
+   128 when each link carries one eta sector). It is the physicist's choice; 128 saves 2 links per unit at 25 Gb/s
+   with both eta sectors packed.
+6. **The chain's stored estimate for the recommended ranker has the regression-fitted step 1** (the only per-track
+   estimate of the 50 trees × depth 3 ranker); the 50 trees × depth 4 broken-line estimates give the same widths
+   within 0.5 bit.
+7. **The MVA ranges pooled over both windows** (one field). Per-window ranges would save up to a bit for d0 and z0,
+   at the price of the receiver knowing the window from |d0|.
+8. **Surface pattern as plain 8 bits** rather than a 7-bit code: one bit for no decoding table.
+9. **The covariance comparison on seedlessRefit residuals**, because the chain stores no per-track covariance or
+   network outputs; the chain's own bin model per track would need the rank-then-fit table builder (about a 1 GB
+   job): not run.
+10. **d0 sufficient taken as 16 bits uniform** although the recommended chain's b/c core changes +1.04 ± 0.66 % there;
+    the allocations use 17 uniform or the nonuniform 13, so nothing depends on it.
+11. **The MVA test tracks are the shared-network study's own test events**, not TTbar 9, 10 and H→ττ 5, because those
+    files hold its training events. The parameter measurements use TTbar 9, 10 and H→ττ 5 as asked.
 
 ## Not done
 
 - The chain's fit χ² and the 3 × 3 ejection flags are not stored per track: their bits are desk numbers.
 - The explicit covariance widths (5-6 bits per entry) are estimates; no covariance is stored per track for the chain.
 - The sector-local φ0 range actually used, and a tan λ code with growing steps: not checked.
-- Whether a consumer really uses each field (section 2 is reasoning from what the fields mean).
+- Whether each consumer uses each field: not checked (the word is identical for all destinations by ruling).
 - Firmware: nothing synthesised; all latencies are looked up or estimated.
 
 ## Code, outputs, resources
@@ -462,16 +544,19 @@ duplicates over the links (more than 104 candidates per sector at times): not pr
 - Code: `~/smartpixels/scratch_local/output_format/`:
   - `params.py` (resolution and the fixed-grid scan);
   - `params2.py` (the offset-averaged scan, ranges, nonuniform d0 codes);
+  - `params3.py` (the track-parameter fields at the allocated widths: 1/R 15 bits at ±0.0072, the 13-bit nonuniform
+    d0, today's widths);
   - `mva.py` (MVA outputs);
   - `pattern.py` (surface pattern);
   - `cov.py` (width predictors);
   - `report_params.py`, `report_params2.py` (printouts);
   - `RESUME.md`.
-- Outputs: `/Volumes/WDMac/smartpixels_scratch/output_format/` (`params.json`, `params2.json`, `mva.json`,
-  `pattern.json`, `cov.json`, `logs/`), 2.7 MB.
+- Outputs: `/Volumes/WDMac/smartpixels_scratch/output_format/` (`params.json`, `params2.json`, `params3.json`,
+  `mva.json`, `pattern.json`, `cov.json`, `logs/`; the first version of this note as
+  `OUTPUT_FORMAT.before-allocations-2026-11-24.md`), 2.8 MB.
 - **Read only:** the direct-regression study's `tables/` and `eval/` arrays; the shared-network study's code (imported
   with byte-code writing off), its `cache/` and the tree study's stored clean-tree test outputs. Nothing was written
   in either study's folders.
-- **Resources:** six jobs, one at a time, 3 threads, peak resident memory 0.04-0.36 GB under `/usr/bin/time -l`, each
-  a few seconds to under a minute. Internal disk free 17,529 MB at the first job, 14,815 MB at the last; this study
+- **Resources:** seven jobs, one at a time, 3 threads, peak resident memory 0.04-0.36 GB under `/usr/bin/time -l`, each
+  a few seconds to under a minute. Internal disk free 17,529 MB at the first job, 14,888 MB at the last; this study
   writes only to WDMac, so the drop is not from it.
