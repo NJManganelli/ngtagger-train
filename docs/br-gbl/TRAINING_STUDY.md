@@ -7,7 +7,14 @@ by stage, consolidated for the VP1802 and the VU13P side by side at 360 MHz, wit
 GTT and the GMT (rulings of 2026-11-24).** The present work is the ranking form: boosted decision trees choose the
 clusters (Parts C and B) and a fixed-coefficient broken-line fit gives the parameters. **Part A, regressing the track
 parameters directly with trees, was the earlier attempt and is abandoned; it is kept for the record.**
-**Newest (2026-11-24, 23:15-23:46 CST): the inner 2 × 2 plus the displaced ranker's top choice, and plus a displaced
+**Newest (2026-11-25, 07:13-08:14 CST): the full matrix of outer × inner choices, and what the inner 3 × 3 catches** (section
+"Outer × inner combinatorics, and what the inner 3 × 3 catches"). Keep today's cell (outer top-only × inner 3 × 3): the only
+cells better beyond 2 paired errors (outer 3 × 3 rows: prompt z0 −0.8 ± 0.4, prompt d0 −0.3 ± 0.1 µm) need about 9 × the
+step-2 hardware and fit on neither device; the outer top choice costs 3.3 µm of prompt z0 and 191 µm of displaced d0 against
+perfect outer clusters, which combinatorics does not recover. The 3 × 3's gain over the 2 × 2 is its empty option on
+far-displaced tracks. **It also corrects the two sections below**: their displaced ranker used the regression chain's
+candidates; the measured effect is inside the errors and their verdicts stand.
+**Before it (2026-11-24, 23:15-23:46 CST): the inner 2 × 2 plus the displaced ranker's top choice, and plus a displaced
 2 × 2** (section "The inner 2 × 2 with the displaced ranker", before the next one). Verdict by the pre-declared
 criterion (protected columns and a displaced gain against the 3 × 3): **not met on any of 8 lines**: with the
 tighter validation bound every pick took the common price 100, and the displaced gain is gone (−7 to +24 µm). On the
@@ -2690,7 +2697,649 @@ Same TTbar test tracks; "previous chain" = forests trained on TTbar only, coeffi
 - **H→ττ 7 and 8 remain untouched** and are the only clean files left; TTbar 9 and 10 and now H→ττ 5 have been
   looked at.
 
+## Outer × inner combinatorics, and what the inner 3 × 3 catches (2026-11-25, 07:13-08:14 CST)
+
+The physicist's question (2026-11-25): "What is the 3x3 catching that the 2x2 and displaced 2x2 is missing? Also, how
+much loss are we taking from using the top-best in the outer layer pairs, for both prompt and displaced? Please study
+these by considering more of the combinatorics, including (3x3, 2x2, top-only) x (3x3, 2x2, top-only) also in the
+outer-2 layers. Please fill in the entire matrix of options for those and the same set on inner-2 layers."
+
+- **Plan:** written before any number of this study (`COMBINATORICS_PLAN.md` in this folder; frozen copy
+  `logs/COMBINATORICS_PLAN_as_declared_2026-11-25_0716.md` on WDMac).
+- **Configuration:** scenario AAAA, input tracks `_OT`, output tracks `_BRGBL`. Prompt rankers 50 trees × depth 3;
+  displaced inner ranker 20 trees × depth 3 (seed 1). Nothing retrained.
+- **Files:** test TTbar 9, 10 + H→ττ 5; validation TTbar 8 + H→ττ 4 for the secondary price only. TTbar 4, 6 and
+  H→ττ 7, 8 never read.
+- **Code and outputs:** `combi.py` (next to `dranker.py`), `lane_run.sh`, `run_combi.sh`; numbers in
+  `eval/cmb_AAAA_OT_BRGBL_*` and `logs/cmb_AAAA_OT_BRGBL_*` on WDMac. All results [M] unless marked.
+
+### A correction to the two previous sections (found in this study)
+
+- **What happened:** `partb.load2` chooses its files through a module setting (`partb.SUF`) that only
+  `pricecond.choice` set to the broken-line chain ("_g"); `dranker.py` never set it. So **the displaced ranker of the
+  two 2026-11-24 studies was trained, and drew its candidates, on the regression-fitted step-1 chain's candidate
+  tables** (`cand2_<ranker>_*`, `step1_<ranker>_*`), not on the reported broken-line chain's (`..._g_*`). Its window
+  centre, step-1 class and step-1 inputs came from the other step-1 fit. The prompt side of both studies (chains 1, 2,
+  the prompt 2 × 2) used the right files.
+- **Fixed** in `dranker.py` and `combi.py` (`partb.SUF = SUF` at import).
+- **Its effect, measured** on the same tracks (combined test; prompt 50 trees × depth 3, displaced 20 trees × depth 3;
+  the same forests, now applied to the broken-line chain's candidates). Core b/c-daughter d0 / prompt z0 (95 %) /
+  displaced d0, µm:
+
+  | chain | as reported | displaced candidates on the broken-line chain's candidates |
+  |---|---|---|
+  | A (2 × 2 + displaced top, t_d 0.3, P_d 100) | 22.3 / 92.0 (1155) / 560 | 22.4 / 92.0 (1163) / 557 |
+  | B (2 × 2 + displaced 2 × 2) | 22.2 / 92.1 (1142) / 558 | 22.4 / 92.1 (1160) / 557 |
+  | 4 (top + displaced top, t_d 0.3, P_d 30) | 23.6 / 94.9 (1568) / 543 | 23.7 / 95.0 (1649) / 537 |
+
+  The changes are inside the errors except chain 4's 95 % width (+81 µm). **The earlier verdicts stand**: chain A
+  equivalent to the 3 × 3; chain 4 not a replacement (its 95 % width ratio becomes 1.38 instead of 1.31).
+- **Not redone:**
+  - the forests themselves (they learned from the regression chain's candidates; retraining them on the broken-line
+    chain's is a choice below);
+  - chain 3 (its pick used t_d 0.2, not computed here);
+  - the other pairings of those studies.
+
+### Answer first
+
+1. **What the inner 3 × 3 catches that the 2 × 2 forms miss: only its empty options, and mostly on far-displaced
+   tracks.**
+   - Against the prompt 2 × 2, the 3 × 3 differs only by leaving a surface empty, which it does for 21.6 % of the
+     displaced (not b/c) tracks (27.9 % beyond 5 cm, 2.9 % at 1-5 mm). On 85 % of the surfaces it leaves empty there,
+     the track has no own cluster at all. That is its −281 µm of displaced d0.
+   - The same option also fires on 3.9 % of prompt tracks. On 46 % of those surfaces the own cluster was the
+     top-ranked one, and only 10 % had no own cluster. Those prompt tracks make the 3 × 3's prompt z0 95 % width larger:
+     the tracks it makes worse add +683 µm, the ones it makes better take −324, net +42 µm.
+   - Against chains A and B, the 3 × 3 catches nothing robust:
+     - test: b/c-daughter d0 −0.5 µm, prompt z0 core +0.0-0.1 µm;
+     - displaced not b/c: A and B are 41-48 µm better;
+     - validation: the b/c sign reverses (+0.3-0.4 µm), and the 3 × 3's 95 % width there is narrower.
+2. **The loss from the outer top choice** (inner 3 × 3 column, combined test):
+   - **against the TRUTH-ONLY outer ceiling:** prompt z0 +3.3 ± 0.4 µm, 95 % width +509 ± 71 µm, prompt d0 +1.0 ± 0.1,
+     b/c-daughter d0 +1.6 ± 0.5, displaced d0 +191 ± 34 µm (displaced not b/c +496 ± 71). Today 3.9 % of the kept
+     outer clusters are not the track's own; that is where the loss is.
+   - **against the best buildable outer row (outer 3 × 3):** prompt z0 only +0.8 ± 0.4, 95 % +94 ± 66, prompt d0
+     +0.3 ± 0.1, b/c +0.9 ± 0.6, displaced d0 −20 ± 25 (the top choice is better).
+   - **Outer 2 × 2 is worse than top-only** (prompt z0 +0.5, 95 % width +175 ± 81, displaced +34 ± 22).
+   - So outer combinatorics recovers about a quarter of the prompt loss and none of the displaced loss.
+3. **The matrix against the declared rule:** three cells pass the rule (better beyond 2 paired errors on one column, not
+   worse beyond 2 on any), all with the outer 3 × 3 row:
+   - **outer 3 × 3 × inner 3 × 3:** prompt z0 −0.8 ± 0.4, prompt d0 −0.3 ± 0.1 µm (also b/c −0.9 ± 0.6, 95 %
+     −94 ± 66, displaced +20 ± 25);
+   - **outer 3 × 3 × A and × B:** prompt d0 −0.3 ± 0.1.
+
+   They sit at the 2-error edge among 70 tests (14 cells × 5 columns).
+4. **Costs decide it [E]:** outer 3 × 3 × inner 3 × 3 needs 81 fits, about 21,000 DSPs and 2.4M LUTs per unit, and 9
+   read copies of the cluster store. That is more DSPs than a whole VP1802 (14,352) and the whole device's 70 % LUT
+   guide (2.35M). Outer 3 × 3 × A needs 45 fits, about 13,700 DSPs and 3.1M LUTs.
+5. **Recommendation: keep today's cell (outer top-only × inner 3 × 3 at price 100).** No buildable cell beats it
+   beyond the errors. The big remaining loss is the outer choice itself (3.3 µm of prompt z0 and 191 µm of displaced
+   d0 to the TRUTH-ONLY ceiling), and combinatorics does not recover it.
+
+### Part 1. What the inner 3 × 3 catches (outer top-only; test, combined; diagnosis, no choice made)
+
+Chain 2 (inner 3 × 3, price 100) against the prompt 2 × 2, chain A and chain B (t_d 0.3, P_d 100), the displaced side
+on the broken-line chain's candidates (see the correction above). Truth for evaluation only.
+
+**Tracks on which the kept combination differs from the 3 × 3's** (test; validation in brackets):
+
+| class | tracks | against the prompt 2 × 2 | against chain A | against chain B |
+|---|---|---|---|---|
+| prompt | 40,936 | 1,609 (3.9 %) [3.9 %] | 2,800 (6.8 %) [6.9 %] | 3,148 (7.7 %) [7.6 %] |
+| b/c daughters | 1,454 | 94 (6.5 %) [5.6 %] | 104 (7.2 %) [8.2 %] | 114 (7.8 %) [9.0 %] |
+| displaced, not b/c | 3,573 | 773 (21.6 %) [21.2 %] | 462 (12.9 %) [13.7 %] | 465 (13.0 %) [13.8 %] |
+| — production radius 1-5 mm | 374 | 11 (2.9 %) | 20 (5.3 %) | 23 (6.1 %) |
+| — 5-20 mm | 287 | 20 (7.0 %) | 28 (9.8 %) | 31 (10.8 %) |
+| — 2-5 cm | 699 | 124 (17.7 %) | 85 (12.2 %) | 80 (11.4 %) |
+| — beyond 5 cm | 2,213 | 618 (27.9 %) | 329 (14.9 %) | 331 (15.0 %) |
+
+**What the 3 × 3 kept on those tracks:**
+- Against the prompt 2 × 2 it always kept a combination with an empty surface (it contains the 2 × 2; it differs only
+  there):
+  - prompt tracks: best / empty 357, second / empty 160, empty / best 650, empty / second 61, empty / empty 381;
+  - displaced not b/c: 117, 75, 412, 48, 121.
+- Against chain A, on prompt tracks the 3 × 3 kept the top for 1,413 tracks (chain A's displaced top won there),
+  a second for 292 and an empty surface for 1,095.
+- Against chain A, on displaced (not b/c) tracks it kept an empty surface for 410 of 462.
+
+**Truth on the surfaces the 3 × 3 left empty** (against the prompt 2 × 2; own-cluster rank by the prompt ranker's score):
+
+| class (surfaces left empty) | own 1st | own 2nd | own 3rd or lower | own in the window, not in a slot | own outside the window | no own cluster |
+|---|---|---|---|---|---|---|
+| prompt (1,990) | 909 (46 %) | 220 (11 %) | 196 (10 %) | 209 (11 %) | 260 (13 %) | 196 (10 %) |
+| b/c daughters (118) | 42 | 14 | 16 | 9 | 11 | 26 |
+| displaced, not b/c (894) | 61 (7 %) | 13 | 13 | 6 | 38 | 763 (85 %) |
+
+Where it used a second (prompt, 221 surfaces): own 1st 101, own 2nd 40, own 3rd or lower 19, in the window not in a
+slot 31, outside the window 28, no own cluster 2.
+
+**Fixes and breaks** (differing tracks whose residual the 3 × 3 makes smaller or larger; prompt z0 for prompt tracks,
+d0 otherwise). Each group's contribution = the other chain's width recomputed with that group's estimates swapped to
+the 3 × 3's. µm:
+
+| against | column | differing (fixes / breaks) | 3 × 3 minus the other: core | from fixes / breaks | 95 % width | from fixes / breaks |
+|---|---|---|---|---|---|---|
+| prompt 2 × 2 | prompt z0 | 1,609 (761 / 848) | +0.22 | −1.54 / +1.84 | +42 | −324 / +683 |
+| prompt 2 × 2 | b/c d0 | 94 (54 / 40) | −0.78 | −1.18 / +0.73 | | |
+| prompt 2 × 2 | displaced d0 | 858 (552 / 306) | −281 | −344 / +81 | | |
+| prompt 2 × 2 | displaced not b/c d0 | 773 (501 / 272) | −329 | −482 / +147 | | |
+| chain A | prompt z0 | 2,800 (1,409 / 1,391) | +0.12 | −1.49 / +1.58 | +31 | −212 / +335 |
+| chain A | b/c d0 | 104 (54 / 50) | −0.55 | −1.01 / +0.45 | | |
+| chain A | displaced d0 | 551 (267 / 284) | −2.6 | −52 / +69 | | |
+| chain A | displaced not b/c d0 | 462 (218 / 244) | +48 | −76 / +141 | | |
+| chain B | prompt z0 | 3,148 (1,595 / 1,553) | +0.02 | −1.59 / +1.56 | +34 | −219 / +355 |
+| chain B | b/c d0 | 114 (56 / 58) | −0.52 | −1.03 / +0.38 | | |
+| chain B | displaced not b/c d0 | 465 (213 / 252) | +41 | −83 / +143 | | |
+
+**Why the 3 × 3's prompt z0 95 % width is larger** (1,194 against 1,153 / 1,163 / 1,160 µm, test):
+- The 95 % width comes from its empty choices on prompt tracks. Split by what the 3 × 3 kept, its excess over chain A
+  is +48 µm from tracks where it left a surface empty (1,095), −4 µm where it kept the top and −6 µm where it kept a
+  second. Against chain B: +49 / −3 / −5.
+- **Mechanism:** a fit without its innermost inner cluster has a much wider z0 error. The empty option is taken on the
+  χ² alone, so it also drops correct clusters (46 % of its prompt drops were the own cluster ranked first).
+- Chains A and B leave a surface empty only through the displaced candidate. Its decision comes from a ranker that
+  scores own clusters high, so it drops fewer correct clusters on prompt tracks.
+- **Caution:** on validation the 3 × 3's 95 % width is the narrower one (−83 µm against A). The test difference
+  (+31 ± 38 µm) is within its error.
+
+### Part 2. What was built
+
+- **Rows, the outer choice:**
+  - on the two innermost used outer surfaces of the step-1 top choice (score ≥ 0.1; order IL3, IL4, ID3, ID4), the
+    step-1 ranker's best, its second (whatever its score) or empty: top-only, 2 × 2 (4 combinations), 3 × 3 (9);
+  - TRUTH-ONLY: the own cluster in the step-1 outer slots on every outer surface, else empty;
+  - tracks with one used outer surface get the options on that surface only; tracks with none get only top-only.
+- **For each outer combination:**
+  - step 1 refitted (the broken-line step-1 table);
+  - inner candidates rebuilt from the nano clusters exactly as `partb.cands` does (the same narrowed-window table by
+    step-1 class, centred on the new step-1 track; slots 8 / 4 / 8 / 4);
+  - scored with the prompt step-2 ranker and the displaced ranker as trained;
+  - 14 inner fits: the 9 of the inner 3 × 3 (which hold the 2 × 2 and the top choice), the TRUTH-ONLY inner (own
+    cluster among the slots), the displaced top and 3 more displaced 2 × 2 combinations (t_d 0.3).
+- **Pick per cell:** over all its outer × inner combinations (81 for 3 × 3 × 3 × 3), lowest χ² + 100 × (outer + inner
+  surfaces left empty by choice). Each side is counted against its own top choice; TRUTH-ONLY sides carry no price.
+- **Checks [M]:**
+  - the rebuilt candidates equal the stored broken-line candidates for the top-only step 1 on every validation and test
+    file (slot lists, window counts and crossings 100 % identical);
+  - the refitted top-only step 1 equals the stored one (largest difference 0.0);
+  - the nine inner combinations equal the stored ones (test: every track; validation: all but 1 of 27,269);
+  - today's cell therefore equals the reported chain (combined test 21.9 / 92.1 (1194) / 554 µm).
+- **Run time [M]:** 20 variant jobs (10 outer combinations × 2 sets) of 47-132 s each, peaks 0.85-1.30 GB; the two
+  cell jobs 45-56 s. About 40 minutes of jobs from 07:32 to 08:10, against the declared 1.5-2 hours.
+
+### The matrix, combined test [M]
+
+**prompt z0 core, combined test: value, and change against today's cell (outer top-only × inner 3 × 3) ± paired error, µm**
+
+| outer \ inner | top | 2 × 2 | 3 × 3 | TRUTH | A | B |
+|---|---|---|---|---|---|---|
+| top | 94.7 (+2.5 ± 0.4) | 91.9 (-0.2 ± 0.2) | 92.1 | 89.5 (-2.6 ± 0.4) | 92.0 (-0.1 ± 0.2) | 92.1 (-0.0 ± 0.2) |
+| 2 × 2 | 95.1 (+3.0 ± 0.5) | 92.4 (+0.3 ± 0.3) | 92.7 (+0.5 ± 0.3) | 90.8 (-1.3 ± 0.5) | 92.6 (+0.5 ± 0.3) | 92.7 (+0.6 ± 0.3) |
+| 3 × 3 | 94.2 (+2.1 ± 0.5) | 91.6 (-0.6 ± 0.4) | 91.3 (-0.8 ± 0.4) | 90.4 (-1.7 ± 0.5) | 91.7 (-0.5 ± 0.4) | 91.7 (-0.4 ± 0.4) |
+| TRUTH | 91.5 (-0.6 ± 0.5) | 88.7 (-3.5 ± 0.4) | 88.8 (-3.3 ± 0.4) | 86.7 (-5.5 ± 0.5) | 88.7 (-3.4 ± 0.4) | 88.9 (-3.3 ± 0.4) |
+
+**prompt z0 95 % width, combined test: value, and change against today's cell (outer top-only × inner 3 × 3) ± paired error, µm**
+
+| outer \ inner | top | 2 × 2 | 3 × 3 | TRUTH | A | B |
+|---|---|---|---|---|---|---|
+| top | 1675 (+480 ± 83) | 1153 (-42 ± 46) | 1194 | 736 (-458 ± 68) | 1163 (-31 ± 38) | 1160 (-34 ± 37) |
+| 2 × 2 | 1961 (+767 ± 135) | 1409 (+215 ± 94) | 1369 (+175 ± 81) | 945 (-249 ± 66) | 1389 (+195 ± 92) | 1382 (+188 ± 92) |
+| 3 × 3 | 1769 (+574 ± 138) | 1251 (+57 ± 82) | 1100 (-94 ± 66) | 919 (-275 ± 67) | 1142 (-52 ± 73) | 1122 (-72 ± 71) |
+| TRUTH | 882 (-313 ± 69) | 697 (-497 ± 73) | 685 (-509 ± 71) | 572 (-622 ± 76) | 680 (-514 ± 73) | 680 (-514 ± 73) |
+
+**b/c-daughter d0 core, combined test: value, and change against today's cell (outer top-only × inner 3 × 3) ± paired error, µm**
+
+| outer \ inner | top | 2 × 2 | 3 × 3 | TRUTH | A | B |
+|---|---|---|---|---|---|---|
+| top | 23.6 (+1.8 ± 0.7) | 22.6 (+0.8 ± 0.5) | 21.9 | 20.8 (-1.0 ± 0.5) | 22.4 (+0.6 ± 0.5) | 22.4 (+0.5 ± 0.5) |
+| 2 × 2 | 23.5 (+1.6 ± 0.9) | 22.3 (+0.5 ± 0.6) | 21.4 (-0.5 ± 0.5) | 20.5 (-1.3 ± 0.6) | 21.9 (+0.0 ± 0.5) | 21.8 (-0.1 ± 0.5) |
+| 3 × 3 | 23.0 (+1.1 ± 0.8) | 21.8 (-0.0 ± 0.6) | 21.0 (-0.9 ± 0.6) | 20.0 (-1.8 ± 0.6) | 21.5 (-0.3 ± 0.6) | 21.3 (-0.5 ± 0.6) |
+| TRUTH | 21.7 (-0.1 ± 0.6) | 21.0 (-0.9 ± 0.6) | 20.2 (-1.6 ± 0.5) | 19.5 (-2.3 ± 0.7) | 20.8 (-1.0 ± 0.6) | 20.7 (-1.1 ± 0.6) |
+
+**displaced d0 core, combined test: value, and change against today's cell (outer top-only × inner 3 × 3) ± paired error, µm**
+
+| outer \ inner | top | 2 × 2 | 3 × 3 | TRUTH | A | B |
+|---|---|---|---|---|---|---|
+| top | 866 (+312 ± 39) | 836 (+281 ± 33) | 554 | 343 (-212 ± 33) | 557 (+3 ± 18) | 557 (+3 ± 18) |
+| 2 × 2 | 894 (+340 ± 50) | 860 (+305 ± 43) | 589 (+34 ± 22) | 354 (-201 ± 32) | 601 (+47 ± 26) | 594 (+40 ± 26) |
+| 3 × 3 | 826 (+271 ± 49) | 783 (+229 ± 38) | 575 (+20 ± 25) | 329 (-226 ± 34) | 587 (+32 ± 28) | 588 (+34 ± 28) |
+| TRUTH | 626 (+72 ± 39) | 553 (-1 ± 35) | 363 (-191 ± 34) | 241 (-314 ± 42) | 352 (-202 ± 35) | 352 (-202 ± 35) |
+
+**prompt d0 core, combined test: value, and change against today's cell (outer top-only × inner 3 × 3) ± paired error, µm**
+
+| outer \ inner | top | 2 × 2 | 3 × 3 | TRUTH | A | B |
+|---|---|---|---|---|---|---|
+| top | 39.0 (+0.8 ± 0.1) | 38.1 (-0.1 ± 0.1) | 38.2 | 37.5 (-0.7 ± 0.1) | 38.1 (-0.1 ± 0.1) | 38.2 (-0.0 ± 0.1) |
+| 2 × 2 | 39.2 (+1.0 ± 0.1) | 38.3 (+0.1 ± 0.1) | 38.3 (+0.1 ± 0.1) | 38.1 (-0.1 ± 0.1) | 38.3 (+0.1 ± 0.1) | 38.3 (+0.1 ± 0.1) |
+| 3 × 3 | 38.8 (+0.6 ± 0.1) | 37.9 (-0.3 ± 0.1) | 37.9 (-0.3 ± 0.1) | 37.9 (-0.3 ± 0.1) | 37.9 (-0.3 ± 0.1) | 37.9 (-0.3 ± 0.1) |
+| TRUTH | 38.1 (-0.1 ± 0.1) | 37.2 (-1.0 ± 0.1) | 37.2 (-1.0 ± 0.1) | 36.7 (-1.5 ± 0.1) | 37.1 (-1.1 ± 0.1) | 37.1 (-1.1 ± 0.1) |
+
+**displaced, not b/c, d0 core, combined test: value, and change against today's cell (outer top-only × inner 3 × 3) ± paired error, µm**
+
+| outer \ inner | top | 2 × 2 | 3 × 3 | TRUTH | A | B |
+|---|---|---|---|---|---|---|
+| top | 1899 (+528 ± 69) | 1701 (+329 ± 55) | 1372 | 939 (-433 ± 64) | 1324 (-48 ± 37) | 1331 (-41 ± 39) |
+| 2 × 2 | 1955 (+584 ± 74) | 1822 (+450 ± 63) | 1452 (+80 ± 46) | 988 (-384 ± 67) | 1412 (+41 ± 54) | 1420 (+48 ± 55) |
+| 3 × 3 | 1783 (+412 ± 71) | 1636 (+265 ± 59) | 1389 (+17 ± 52) | 953 (-419 ± 71) | 1351 (-20 ± 56) | 1358 (-14 ± 57) |
+| TRUTH | 1394 (+23 ± 83) | 1217 (-155 ± 74) | 876 (-496 ± 71) | 534 (-838 ± 78) | 856 (-516 ± 75) | 858 (-513 ± 76) |
+
+### All cells per sample [M]
+
+**All cells, TTbar test** (core ± error, µm; 1/R in 1e-5 /cm, φ0 in mrad, tan λ in 1e-3; prompt tracks for 1/R, φ0, tan λ)
+
+| cell (outer \| inner) | b/c d0 | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced not b/c d0 | 1/R | φ0 | tan λ | own kept outer / inner | kept not own outer / inner | χ² tail |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| seedlessRefit | 19.8 ± 0.7 | 89.4 ± 1.1 (1502) | 365 ± 49 | 36.3 ± 0.2 | 1127 ± 86 | 8.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
+| top-only \| top-only | 23.9 ± 1.4 | 94.1 ± 1.1 (1667) | 800 ± 72 | 39.0 ± 0.3 | 2029 ± 137 | 7.2 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.947 | 0.039 / 0.045 | 21.8 % |
+| top-only \| 2 x 2 | 22.8 ± 1.2 | 91.6 ± 1.1 (1169) | 780 ± 73 | 38.0 ± 0.3 | 1847 ± 132 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.949 | 0.039 / 0.042 | 20.0 % |
+| top-only \| 3 x 3 | 21.9 ± 1.1 | 91.6 ± 1.1 (1217) | 499 ± 54 | 38.1 ± 0.3 | 1490 ± 127 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.964 / 0.940 | 0.039 / 0.026 | 17.4 % |
+| top-only \| TRUTH-ONLY | 20.9 ± 0.9 | 89.1 ± 1.0 (732) | 311 ± 30 | 37.4 ± 0.3 | 1075 ± 130 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.964 / 0.965 | 0.039 / 0.000 | 18.7 % |
+| top-only \| A: 2 x 2 + displaced top | 22.5 ± 1.3 | 91.6 ± 1.0 (1193) | 514 ± 54 | 38.0 ± 0.3 | 1411 ± 124 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.964 / 0.941 | 0.039 / 0.024 | 17.6 % |
+| top-only \| B: 2 x 2 + displaced 2 x 2 | 22.5 ± 1.3 | 91.8 ± 1.0 (1203) | 513 ± 54 | 38.1 ± 0.3 | 1414 ± 124 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.940 | 0.039 / 0.024 | 17.4 % |
+| 2 x 2 \| top-only | 23.6 ± 1.4 | 94.6 ± 1.1 (1950) | 837 ± 80 | 39.1 ± 0.3 | 2084 ± 148 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.0 | 0.962 / 0.940 | 0.041 / 0.040 | 20.0 % |
+| 2 x 2 \| 2 x 2 | 22.4 ± 1.2 | 92.1 ± 1.1 (1444) | 800 ± 80 | 38.2 ± 0.3 | 1915 ± 131 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.942 | 0.041 / 0.038 | 18.4 % |
+| 2 x 2 \| 3 x 3 | 21.5 ± 1.0 | 92.3 ± 1.1 (1403) | 534 ± 57 | 38.3 ± 0.3 | 1556 ± 128 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.935 | 0.041 / 0.026 | 16.2 % |
+| 2 x 2 \| TRUTH-ONLY | 20.6 ± 0.9 | 90.2 ± 1.0 (956) | 327 ± 32 | 37.9 ± 0.3 | 1129 ± 123 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.961 / 0.950 | 0.042 / 0.000 | 17.0 % |
+| 2 x 2 \| A: 2 x 2 + displaced top | 21.9 ± 1.0 | 92.3 ± 1.0 (1435) | 545 ± 59 | 38.2 ± 0.3 | 1521 ± 131 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.935 | 0.041 / 0.024 | 16.3 % |
+| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | 21.8 ± 1.0 | 92.4 ± 1.0 (1424) | 541 ± 59 | 38.3 ± 0.3 | 1526 ± 133 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.935 | 0.041 / 0.024 | 16.1 % |
+| 3 x 3 \| top-only | 23.2 ± 1.4 | 93.6 ± 1.1 (1774) | 759 ± 75 | 38.8 ± 0.3 | 1863 ± 116 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.949 / 0.939 | 0.033 / 0.037 | 18.3 % |
+| 3 x 3 \| 2 x 2 | 21.9 ± 1.1 | 91.2 ± 1.1 (1291) | 702 ± 69 | 37.9 ± 0.3 | 1763 ± 118 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.951 / 0.941 | 0.033 / 0.035 | 16.7 % |
+| 3 x 3 \| 3 x 3 | 21.1 ± 1.0 | 90.9 ± 1.1 (1131) | 503 ± 48 | 37.8 ± 0.3 | 1486 ± 124 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.955 / 0.938 | 0.033 / 0.026 | 14.9 % |
+| 3 x 3 \| TRUTH-ONLY | 20.2 ± 0.8 | 89.6 ± 1.0 (920) | 299 ± 32 | 37.8 ± 0.3 | 1053 ± 112 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.953 / 0.949 | 0.036 / 0.000 | 15.8 % |
+| 3 x 3 \| A: 2 x 2 + displaced top | 21.7 ± 1.0 | 91.2 ± 1.0 (1172) | 525 ± 50 | 37.8 ± 0.3 | 1443 ± 125 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.953 / 0.937 | 0.033 / 0.025 | 15.0 % |
+| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | 21.5 ± 1.0 | 91.4 ± 1.0 (1148) | 527 ± 50 | 37.9 ± 0.3 | 1447 ± 124 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.954 / 0.937 | 0.033 / 0.025 | 14.8 % |
+| TRUTH-ONLY \| top-only | 21.9 ± 1.2 | 91.0 ± 1.0 (881) | 550 ± 54 | 38.0 ± 0.3 | 1508 ± 130 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.981 / 0.961 | 0.000 / 0.042 | 20.0 % |
+| TRUTH-ONLY \| 2 x 2 | 21.0 ± 1.0 | 88.2 ± 1.0 (698) | 524 ± 41 | 37.2 ± 0.3 | 1310 ± 115 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.981 / 0.963 | 0.000 / 0.039 | 18.1 % |
+| TRUTH-ONLY \| 3 x 3 | 20.4 ± 0.9 | 88.1 ± 1.0 (677) | 330 ± 33 | 37.2 ± 0.3 | 972 ± 96 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.981 / 0.956 | 0.000 / 0.027 | 15.6 % |
+| TRUTH-ONLY \| TRUTH-ONLY | 19.6 ± 0.7 | 86.2 ± 0.9 (572) | 217 ± 20 | 36.6 ± 0.3 | 581 ± 67 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.981 / 0.975 | 0.000 / 0.000 | 16.5 % |
+| TRUTH-ONLY \| A: 2 x 2 + displaced top | 20.9 ± 1.0 | 88.1 ± 1.0 (679) | 328 ± 30 | 37.1 ± 0.3 | 924 ± 86 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.981 / 0.957 | 0.000 / 0.025 | 15.7 % |
+| TRUTH-ONLY \| B: 2 x 2 + displaced 2 x 2 | 20.7 ± 1.0 | 88.4 ± 1.0 (681) | 327 ± 30 | 37.1 ± 0.3 | 928 ± 87 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.981 / 0.957 | 0.000 / 0.025 | 15.6 % |
+| today, stored candidates | 21.9 ± 1.1 | 91.6 ± 1.1 (1217) | 499 ± 54 | 38.1 ± 0.3 | 1490 ± 127 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
+| A as reported earlier | 22.4 ± 1.3 | 91.6 ± 1.0 (1177) | 518 ± 51 | 37.9 ± 0.3 | 1418 ± 128 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
+| B as reported earlier | 22.5 ± 1.3 | 91.6 ± 1.0 (1160) | 516 ± 51 | 38.0 ± 0.3 | 1417 ± 127 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
+| chain 4 (t_d 0.3, P_d 30) as reported earlier | 23.7 ± 1.4 | 94.1 ± 1.0 (1572) | 494 ± 52 | 39.0 ± 0.3 | 1345 ± 128 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| chain 4 (t_d 0.3, P_d 30), displaced on the broken-line candidates | 23.8 ± 1.4 | 94.3 ± 1.0 (1632) | 486 ± 55 | 39.1 ± 0.3 | 1349 ± 126 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| top-only \| A: 2 x 2 + displaced top \| price 200 (secondary) | 22.5 ± 1.2 | 91.5 ± 1.0 (1126) | 541 ± 60 | 37.9 ± 0.3 | 1465 ± 128 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| top-only \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | 22.5 ± 1.2 | 91.7 ± 1.0 (1119) | 540 ± 60 | 38.0 ± 0.3 | 1468 ± 129 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| 2 x 2 \| A: 2 x 2 + displaced top \| price 200 (secondary) | 22.1 ± 1.0 | 91.9 ± 1.0 (1367) | 586 ± 66 | 38.2 ± 0.3 | 1598 ± 137 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | 22.1 ± 1.1 | 92.1 ± 1.0 (1356) | 579 ± 66 | 38.2 ± 0.3 | 1600 ± 138 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| 3 x 3 \| 2 x 2 \| price 200 (secondary) | 22.0 ± 1.1 | 91.3 ± 1.1 (1256) | 737 ± 71 | 38.0 ± 0.3 | 1782 ± 121 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+
+**Changes against today's cell, TTbar test, paired errors** (b/c d0 / prompt z0 core / prompt z0 95 % / displaced d0 / prompt d0 / 1/R / φ0 / tan λ)
+
+| cell | change |
+|---|---|
+| top-only \| top-only | +2.0 ± 0.7 / +2.5 ± 0.5 / +450 ± 80 / +301 ± 39 / +0.9 ± 0.1 / +0.3 ± 0.0 / +0.04 ± 0.00 / +0.10 ± 0.01 |
+| top-only \| 2 x 2 | +0.9 ± 0.5 / -0.0 ± 0.3 / -48 ± 53 / +282 ± 39 / -0.1 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / +0.02 ± 0.01 |
+| top-only \| TRUTH-ONLY | -1.0 ± 0.5 / -2.5 ± 0.4 / -485 ± 78 / -188 ± 34 / -0.6 ± 0.1 / +0.1 ± 0.0 / -0.01 ± 0.00 / -0.05 ± 0.01 |
+| top-only \| A: 2 x 2 + displaced top | +0.6 ± 0.6 / -0.0 ± 0.2 / -24 ± 46 / +15 ± 16 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.01 ± 0.01 |
+| top-only \| B: 2 x 2 + displaced 2 x 2 | +0.6 ± 0.6 / +0.2 ± 0.3 / -14 ± 46 / +14 ± 16 / +0.0 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.01 ± 0.01 |
+| 2 x 2 \| top-only | +1.7 ± 0.9 / +3.0 ± 0.5 / +732 ± 159 / +339 ± 48 / +1.1 ± 0.2 / +0.3 ± 0.0 / +0.04 ± 0.00 / +0.11 ± 0.01 |
+| 2 x 2 \| 2 x 2 | +0.5 ± 0.6 / +0.5 ± 0.4 / +227 ± 114 / +301 ± 46 / +0.2 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / +0.04 ± 0.01 |
+| 2 x 2 \| 3 x 3 | -0.4 ± 0.5 / +0.7 ± 0.3 / +186 ± 93 / +35 ± 22 / +0.2 ± 0.1 / +0.0 ± 0.0 / +0.01 ± 0.00 / +0.03 ± 0.01 |
+| 2 x 2 \| TRUTH-ONLY | -1.3 ± 0.6 / -1.4 ± 0.5 / -261 ± 71 / -172 ± 35 / -0.2 ± 0.2 / +0.1 ± 0.0 / +0.00 ± 0.00 / -0.02 ± 0.02 |
+| 2 x 2 \| A: 2 x 2 + displaced top | +0.1 ± 0.5 / +0.7 ± 0.4 / +218 ± 105 / +46 ± 26 / +0.2 ± 0.1 / +0.0 ± 0.0 / +0.01 ± 0.00 / +0.04 ± 0.01 |
+| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | -0.1 ± 0.5 / +0.8 ± 0.4 / +207 ± 106 / +42 ± 26 / +0.2 ± 0.1 / +0.0 ± 0.0 / +0.00 ± 0.00 / +0.04 ± 0.01 |
+| 3 x 3 \| top-only | +1.3 ± 0.9 / +2.0 ± 0.5 / +556 ± 151 / +260 ± 47 / +0.7 ± 0.2 / +0.2 ± 0.0 / +0.02 ± 0.00 / +0.08 ± 0.01 |
+| 3 x 3 \| 2 x 2 | +0.0 ± 0.6 / -0.4 ± 0.4 / +74 ± 95 / +204 ± 41 / -0.2 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / +0.01 ± 0.01 |
+| 3 x 3 \| 3 x 3 | -0.7 ± 0.5 / -0.7 ± 0.4 / -86 ± 73 / +5 ± 27 / -0.2 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / -0.01 ± 0.01 |
+| 3 x 3 \| TRUTH-ONLY | -1.7 ± 0.6 / -2.0 ± 0.5 / -297 ± 71 / -199 ± 36 / -0.3 ± 0.2 / +0.1 ± 0.0 / -0.00 ± 0.00 / -0.04 ± 0.02 |
+| 3 x 3 \| A: 2 x 2 + displaced top | -0.2 ± 0.5 / -0.4 ± 0.4 / -45 ± 80 / +27 ± 30 / -0.2 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / +0.00 ± 0.01 |
+| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | -0.3 ± 0.5 / -0.2 ± 0.4 / -69 ± 77 / +28 ± 30 / -0.2 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / +0.00 ± 0.01 |
+| TRUTH-ONLY \| top-only | -0.0 ± 0.6 / -0.6 ± 0.5 / -336 ± 75 / +51 ± 38 / -0.1 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / -0.01 ± 0.01 |
+| TRUTH-ONLY \| 2 x 2 | -0.9 ± 0.5 / -3.4 ± 0.5 / -519 ± 85 / +25 ± 34 / -0.9 ± 0.1 / +0.1 ± 0.0 / -0.02 ± 0.00 / -0.09 ± 0.01 |
+| TRUTH-ONLY \| 3 x 3 | -1.4 ± 0.5 / -3.5 ± 0.4 / -541 ± 86 / -169 ± 34 / -0.9 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.11 ± 0.01 |
+| TRUTH-ONLY \| TRUTH-ONLY | -2.3 ± 0.7 / -5.4 ± 0.5 / -645 ± 88 / -282 ± 41 / -1.5 ± 0.2 / +0.0 ± 0.0 / -0.04 ± 0.01 / -0.15 ± 0.02 |
+| TRUTH-ONLY \| A: 2 x 2 + displaced top | -1.0 ± 0.6 / -3.5 ± 0.5 / -538 ± 85 / -170 ± 36 / -1.0 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.10 ± 0.01 |
+| TRUTH-ONLY \| B: 2 x 2 + displaced 2 x 2 | -1.1 ± 0.6 / -3.2 ± 0.5 / -536 ± 84 / -172 ± 36 / -1.0 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.09 ± 0.01 |
+| today, stored candidates | -0.0 ± 0.0 / +0.0 ± 0.0 / -0 ± 0 / +0 ± 0 / -0.0 ± 0.0 / +0.0 ± 0.0 / +0.00 ± 0.00 / +0.00 ± 0.00 |
+| A as reported earlier | +0.5 ± 0.6 / -0.0 ± 0.2 / -40 ± 45 / +20 ± 16 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
+| B as reported earlier | +0.6 ± 0.6 / +0.0 ± 0.3 / -57 ± 44 / +17 ± 16 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
+| chain 4 (t_d 0.3, P_d 30) as reported earlier | +1.8 ± 0.7 / +2.5 ± 0.4 / +355 ± 64 / -5 ± 24 / +0.9 ± 0.1 / +0.0 ± 0.0 / +0.02 ± 0.00 / +0.06 ± 0.01 |
+| chain 4 (t_d 0.3, P_d 30), displaced on the broken-line candidates | +1.9 ± 0.7 / +2.7 ± 0.4 / +415 ± 70 / -13 ± 23 / +1.0 ± 0.1 / +0.0 ± 0.0 / +0.02 ± 0.00 / +0.08 ± 0.01 |
+| top-only \| A: 2 x 2 + displaced top \| price 200 (secondary) | +0.6 ± 0.6 / -0.1 ± 0.3 / -91 ± 47 / +43 ± 23 / -0.1 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / +0.01 ± 0.01 |
+| top-only \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | +0.6 ± 0.6 / +0.1 ± 0.3 / -98 ± 45 / +42 ± 23 / -0.1 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / +0.01 ± 0.01 |
+| 2 x 2 \| A: 2 x 2 + displaced top \| price 200 (secondary) | +0.2 ± 0.5 / +0.3 ± 0.4 / +149 ± 111 / +87 ± 33 / +0.1 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.03 ± 0.01 |
+| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | +0.2 ± 0.5 / +0.5 ± 0.4 / +139 ± 107 / +80 ± 33 / +0.2 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.03 ± 0.01 |
+| 3 x 3 \| 2 x 2 \| price 200 (secondary) | +0.1 ± 0.6 / -0.3 ± 0.4 / +39 ± 92 / +238 ± 42 / -0.1 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.01 ± 0.01 |
+
+**All cells, H→ττ test** (the b/c-daughter column is empty: 25 b/c daughters, fewer than the 40 a width needs; prompt d0 has its own column) (core ± error, µm; 1/R in 1e-5 /cm, φ0 in mrad, tan λ in 1e-3; prompt tracks for 1/R, φ0, tan λ)
+
+| cell (outer \| inner) | b/c d0 | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced not b/c d0 | 1/R | φ0 | tan λ | own kept outer / inner | kept not own outer / inner | χ² tail |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| seedlessRefit | nan ± 2.3 | 92.0 ± 2.4 (1477) | 741 ± 132 | 37.3 ± 0.6 | 772 ± 131 | 8.0 ± 0.2 | 1.2 ± 0.0 | 2.6 ± 0.1 |  | |  |
+| top-only \| top-only | — | 97.8 ± 2.7 (1747) | 1291 ± 263 | 39.4 ± 0.6 | 1449 ± 261 | 7.3 ± 0.1 | 1.3 ± 0.0 | 2.9 ± 0.1 | 0.965 / 0.950 | 0.036 / 0.043 | 21.4 % |
+| top-only \| 2 x 2 | — | 93.9 ± 2.6 (1101) | 1167 ± 252 | 38.3 ± 0.6 | 1218 ± 252 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.965 / 0.953 | 0.036 / 0.040 | 19.5 % |
+| top-only \| 3 x 3 | — | 95.1 ± 2.6 (1243) | 855 ± 225 | 38.6 ± 0.5 | 914 ± 237 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.965 / 0.941 | 0.036 / 0.026 | 16.7 % |
+| top-only \| TRUTH-ONLY | nan ± 1.9 | 92.2 ± 2.6 (750) | 570 ± 167 | 38.0 ± 0.6 | 642 ± 175 | 7.2 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.965 / 0.967 | 0.036 / 0.000 | 18.2 % |
+| top-only \| A: 2 x 2 + displaced top | — | 94.1 ± 2.6 (1101) | 834 ± 227 | 38.5 ± 0.6 | 918 ± 244 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.965 / 0.944 | 0.036 / 0.023 | 17.1 % |
+| top-only \| B: 2 x 2 + displaced 2 x 2 | — | 93.8 ± 2.5 (1063) | 882 ± 237 | 38.4 ± 0.6 | 946 ± 248 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.965 / 0.944 | 0.036 / 0.023 | 17.0 % |
+| 2 x 2 \| top-only | — | 97.7 ± 2.7 (1991) | 1362 ± 252 | 39.4 ± 0.6 | 1473 ± 256 | 7.3 ± 0.1 | 1.3 ± 0.0 | 2.9 ± 0.1 | 0.965 / 0.944 | 0.036 / 0.039 | 19.6 % |
+| 2 x 2 \| 2 x 2 | — | 94.3 ± 2.8 (1227) | 1222 ± 245 | 38.5 ± 0.6 | 1244 ± 247 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.966 / 0.947 | 0.035 / 0.036 | 17.8 % |
+| 2 x 2 \| 3 x 3 | — | 94.9 ± 2.8 (1284) | 879 ± 215 | 38.7 ± 0.6 | 999 ± 223 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.966 / 0.938 | 0.035 / 0.026 | 15.5 % |
+| 2 x 2 \| TRUTH-ONLY | nan ± 1.9 | 93.9 ± 2.6 (990) | 595 ± 187 | 38.9 ± 0.6 | 676 ± 201 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.963 / 0.951 | 0.037 / 0.000 | 16.4 % |
+| 2 x 2 \| A: 2 x 2 + displaced top | — | 94.4 ± 2.7 (1286) | 879 ± 233 | 38.7 ± 0.6 | 1000 ± 245 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.966 / 0.940 | 0.035 / 0.023 | 15.7 % |
+| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | — | 94.4 ± 2.7 (1296) | 879 ± 233 | 38.7 ± 0.6 | 1000 ± 245 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.966 / 0.940 | 0.035 / 0.023 | 15.6 % |
+| 3 x 3 \| top-only | — | 97.3 ± 2.7 (1685) | 1262 ± 234 | 39.1 ± 0.6 | 1356 ± 240 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.951 / 0.944 | 0.028 / 0.037 | 18.2 % |
+| 3 x 3 \| 2 x 2 | — | 94.1 ± 2.7 (1081) | 1180 ± 211 | 38.2 ± 0.6 | 1234 ± 214 | 7.0 ± 0.2 | 1.2 ± 0.0 | 2.8 ± 0.1 | 0.955 / 0.947 | 0.027 / 0.034 | 16.5 % |
+| 3 x 3 \| 3 x 3 | — | 93.9 ± 2.8 (1023) | 913 ± 177 | 38.2 ± 0.6 | 967 ± 183 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.961 / 0.941 | 0.028 / 0.026 | 14.5 % |
+| 3 x 3 \| TRUTH-ONLY | nan ± 1.8 | 93.5 ± 2.7 (971) | 517 ± 175 | 38.7 ± 0.6 | 569 ± 184 | 7.1 ± 0.2 | 1.3 ± 0.0 | 2.7 ± 0.1 | 0.954 / 0.950 | 0.032 / 0.000 | 15.3 % |
+| 3 x 3 \| A: 2 x 2 + displaced top | nan ± 1.9 | 93.7 ± 2.7 (1061) | 971 ± 191 | 38.3 ± 0.6 | 1005 ± 203 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.8 ± 0.1 | 0.958 / 0.942 | 0.028 / 0.024 | 14.7 % |
+| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | nan ± 1.9 | 93.6 ± 2.6 (1038) | 971 ± 191 | 38.2 ± 0.6 | 1005 ± 203 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.958 / 0.942 | 0.028 / 0.024 | 14.6 % |
+| TRUTH-ONLY \| top-only | — | 94.5 ± 2.8 (887) | 1110 ± 192 | 38.6 ± 0.6 | 1131 ± 192 | 7.3 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 | 0.984 / 0.962 | 0.000 / 0.041 | 19.9 % |
+| TRUTH-ONLY \| 2 x 2 | — | 91.1 ± 2.5 (697) | 961 ± 189 | 37.6 ± 0.6 | 1002 ± 190 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.984 / 0.965 | 0.000 / 0.038 | 18.1 % |
+| TRUTH-ONLY \| 3 x 3 | — | 91.9 ± 2.6 (718) | 647 ± 140 | 37.8 ± 0.6 | 688 ± 146 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.984 / 0.956 | 0.000 / 0.026 | 15.2 % |
+| TRUTH-ONLY \| TRUTH-ONLY | nan ± 1.8 | 89.2 ± 2.5 (574) | 320 ± 61 | 37.6 ± 0.6 | 336 ± 65 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.1 | 0.984 / 0.975 | 0.000 / 0.000 | 16.3 % |
+| TRUTH-ONLY \| A: 2 x 2 + displaced top | nan ± 1.9 | 91.2 ± 2.5 (699) | 616 ± 122 | 37.7 ± 0.6 | 658 ± 127 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.984 / 0.959 | 0.000 / 0.023 | 15.6 % |
+| TRUTH-ONLY \| B: 2 x 2 + displaced 2 x 2 | nan ± 1.9 | 90.8 ± 2.5 (678) | 615 ± 118 | 37.6 ± 0.6 | 671 ± 125 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.1 | 0.984 / 0.959 | 0.000 / 0.023 | 15.5 % |
+| today, stored candidates | — | 95.1 ± 2.6 (1243) | 855 ± 225 | 38.6 ± 0.5 | 914 ± 237 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 |  | |  |
+| A as reported earlier | — | 94.4 ± 2.6 (1101) | 823 ± 235 | 38.4 ± 0.6 | 905 ± 251 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 |  | |  |
+| B as reported earlier | — | 93.9 ± 2.5 (1080) | 866 ± 242 | 38.4 ± 0.6 | 927 ± 255 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.8 ± 0.1 |  | |  |
+| chain 4 (t_d 0.3, P_d 30) as reported earlier | — | 99.0 ± 2.7 (1493) | 803 ± 202 | 39.6 ± 0.5 | 846 ± 218 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.9 ± 0.1 |  | |  |
+| chain 4 (t_d 0.3, P_d 30), displaced on the broken-line candidates | — | 98.8 ± 2.6 (1516) | 813 ± 206 | 39.6 ± 0.5 | 875 ± 216 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.9 ± 0.1 |  | |  |
+| top-only \| A: 2 x 2 + displaced top \| price 200 (secondary) | — | 93.8 ± 2.5 (1046) | 858 ± 220 | 38.4 ± 0.6 | 913 ± 230 | 7.1 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 |  | |  |
+| top-only \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | — | 93.7 ± 2.5 (1046) | 883 ± 230 | 38.2 ± 0.6 | 943 ± 237 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.8 ± 0.1 |  | |  |
+| 2 x 2 \| A: 2 x 2 + displaced top \| price 200 (secondary) | — | 93.9 ± 2.7 (1229) | 878 ± 223 | 38.6 ± 0.6 | 1011 ± 232 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 |  | |  |
+| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | — | 94.0 ± 2.7 (1232) | 878 ± 223 | 38.6 ± 0.7 | 1011 ± 232 | 7.0 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.1 |  | |  |
+| 3 x 3 \| 2 x 2 \| price 200 (secondary) | — | 93.8 ± 2.8 (1066) | 1173 ± 216 | 38.3 ± 0.6 | 1225 ± 222 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.8 ± 0.1 |  | |  |
+
+**Changes against today's cell, H→ττ test, paired errors** (b/c d0 / prompt z0 core / prompt z0 95 % / displaced d0 / prompt d0 / 1/R / φ0 / tan λ)
+
+| cell | change |
+|---|---|
+| top-only \| top-only | +nan ± 0.0 / +2.7 ± 1.0 / +504 ± 182 / +435 ± 138 / +0.8 ± 0.3 / +0.3 ± 0.1 / +0.03 ± 0.01 / +0.07 ± 0.03 |
+| top-only \| 2 x 2 | +nan ± 0.0 / -1.1 ± 0.6 / -142 ± 136 / +312 ± 114 / -0.3 ± 0.2 / +0.2 ± 0.1 / +0.00 ± 0.01 / -0.02 ± 0.02 |
+| top-only \| TRUTH-ONLY | +nan ± 0.6 / -2.9 ± 1.1 / -493 ± 172 / -286 ± 112 / -0.6 ± 0.3 / +0.2 ± 0.1 / -0.01 ± 0.01 / -0.09 ± 0.02 |
+| top-only \| A: 2 x 2 + displaced top | — / -0.9 ± 0.5 / -143 ± 97 / -21 ± 68 / -0.1 ± 0.2 / +0.0 ± 0.0 / +0.00 ± 0.01 / -0.02 ± 0.02 |
+| top-only \| B: 2 x 2 + displaced 2 x 2 | — / -1.3 ± 0.5 / -181 ± 93 / +27 ± 81 / -0.2 ± 0.2 / +0.0 ± 0.0 / -0.00 ± 0.01 / -0.04 ± 0.02 |
+| 2 x 2 \| top-only | +nan ± 0.0 / +2.6 ± 1.0 / +748 ± 277 / +507 ± 136 / +0.8 ± 0.3 / +0.3 ± 0.1 / +0.03 ± 0.01 / +0.07 ± 0.04 |
+| 2 x 2 \| 2 x 2 | +nan ± 0.0 / -0.7 ± 0.9 / -16 ± 190 / +367 ± 106 / -0.1 ± 0.3 / +0.1 ± 0.1 / +0.00 ± 0.01 / -0.03 ± 0.03 |
+| 2 x 2 \| 3 x 3 | +nan ± 0.0 / -0.2 ± 0.9 / +41 ± 158 / +24 ± 78 / +0.1 ± 0.2 / -0.0 ± 0.0 / +0.00 ± 0.01 / -0.02 ± 0.02 |
+| 2 x 2 \| TRUTH-ONLY | +nan ± 0.6 / -1.2 ± 1.2 / -253 ± 172 / -260 ± 104 / +0.3 ± 0.3 / +0.1 ± 0.1 / +0.01 ± 0.01 / -0.04 ± 0.03 |
+| 2 x 2 \| A: 2 x 2 + displaced top | — / -0.7 ± 0.8 / +43 ± 164 / +24 ± 78 / +0.1 ± 0.2 / +0.0 ± 0.0 / +0.00 ± 0.01 / -0.01 ± 0.03 |
+| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | — / -0.7 ± 0.9 / +52 ± 167 / +24 ± 78 / +0.1 ± 0.3 / -0.0 ± 0.1 / +0.00 ± 0.01 / -0.02 ± 0.03 |
+| 3 x 3 \| top-only | — / +2.2 ± 1.1 / +442 ± 251 / +407 ± 146 / +0.5 ± 0.3 / +0.2 ± 0.1 / +0.02 ± 0.01 / +0.03 ± 0.04 |
+| 3 x 3 \| 2 x 2 | — / -1.0 ± 0.9 / -162 ± 175 / +325 ± 108 / -0.4 ± 0.3 / +0.0 ± 0.1 / -0.01 ± 0.01 / -0.04 ± 0.03 |
+| 3 x 3 \| 3 x 3 | — / -1.2 ± 1.0 / -221 ± 145 / +58 ± 103 / -0.4 ± 0.2 / -0.1 ± 0.0 / -0.01 ± 0.01 / -0.05 ± 0.03 |
+| 3 x 3 \| TRUTH-ONLY | +nan ± 0.6 / -1.5 ± 1.2 / -272 ± 186 / -338 ± 114 / +0.1 ± 0.3 / +0.1 ± 0.1 / +0.00 ± 0.01 / -0.07 ± 0.03 |
+| 3 x 3 \| A: 2 x 2 + displaced top | +nan ± 0.3 / -1.4 ± 0.9 / -182 ± 159 / +116 ± 98 / -0.3 ± 0.3 / -0.1 ± 0.1 / -0.00 ± 0.01 / -0.04 ± 0.03 |
+| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | +nan ± 0.3 / -1.5 ± 1.0 / -205 ± 159 / +116 ± 98 / -0.4 ± 0.3 / -0.1 ± 0.1 / -0.01 ± 0.01 / -0.05 ± 0.03 |
+| TRUTH-ONLY \| top-only | — / -0.6 ± 1.2 / -356 ± 179 / +255 ± 177 / +0.0 ± 0.3 / +0.3 ± 0.1 / +0.01 ± 0.01 / -0.01 ± 0.03 |
+| TRUTH-ONLY \| 2 x 2 | — / -3.9 ± 0.8 / -546 ± 180 / +105 ± 167 / -1.0 ± 0.2 / +0.1 ± 0.1 / -0.02 ± 0.01 / -0.12 ± 0.03 |
+| TRUTH-ONLY \| 3 x 3 | — / -3.2 ± 0.8 / -525 ± 178 / -208 ± 150 / -0.8 ± 0.2 / -0.1 ± 0.0 / -0.02 ± 0.01 / -0.10 ± 0.02 |
+| TRUTH-ONLY \| TRUTH-ONLY | +nan ± 0.6 / -5.8 ± 1.3 / -669 ± 194 / -535 ± 184 / -1.0 ± 0.3 / +0.1 ± 0.0 / -0.02 ± 0.01 / -0.16 ± 0.03 |
+| TRUTH-ONLY \| A: 2 x 2 + displaced top | +nan ± 0.3 / -3.9 ± 0.9 / -544 ± 183 / -239 ± 154 / -0.9 ± 0.2 / -0.0 ± 0.0 / -0.02 ± 0.01 / -0.13 ± 0.03 |
+| TRUTH-ONLY \| B: 2 x 2 + displaced 2 x 2 | +nan ± 0.3 / -4.3 ± 0.9 / -566 ± 184 / -240 ± 153 / -1.0 ± 0.2 / -0.0 ± 0.0 / -0.02 ± 0.01 / -0.13 ± 0.03 |
+| today, stored candidates | +nan ± 0.0 / -0.0 ± 0.0 / +0 ± 0 / +0 ± 0 / +0.0 ± 0.0 / -0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.00 |
+| A as reported earlier | — / -0.7 ± 0.5 / -143 ± 100 / -32 ± 69 / -0.2 ± 0.2 / +0.0 ± 0.0 / -0.00 ± 0.00 / -0.00 ± 0.02 |
+| B as reported earlier | — / -1.1 ± 0.5 / -163 ± 94 / +11 ± 81 / -0.2 ± 0.2 / +0.0 ± 0.0 / -0.00 ± 0.01 / -0.01 ± 0.02 |
+| chain 4 (t_d 0.3, P_d 30) as reported earlier | — / +4.0 ± 1.2 / +249 ± 128 / -52 ± 95 / +1.0 ± 0.2 / +0.1 ± 0.0 / +0.01 ± 0.01 / +0.07 ± 0.03 |
+| chain 4 (t_d 0.3, P_d 30), displaced on the broken-line candidates | — / +3.8 ± 1.2 / +273 ± 129 / -42 ± 96 / +1.0 ± 0.2 / +0.1 ± 0.0 / +0.02 ± 0.01 / +0.06 ± 0.03 |
+| top-only \| A: 2 x 2 + displaced top \| price 200 (secondary) | — / -1.2 ± 0.5 / -198 ± 98 / +3 ± 60 / -0.2 ± 0.2 / +0.1 ± 0.0 / -0.00 ± 0.01 / -0.03 ± 0.02 |
+| top-only \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | — / -1.3 ± 0.6 / -198 ± 96 / +28 ± 76 / -0.4 ± 0.2 / +0.0 ± 0.0 / -0.00 ± 0.01 / -0.04 ± 0.02 |
+| 2 x 2 \| A: 2 x 2 + displaced top \| price 200 (secondary) | — / -1.1 ± 0.8 / -14 ± 151 / +23 ± 77 / -0.0 ± 0.3 / +0.0 ± 0.0 / +0.00 ± 0.01 / -0.02 ± 0.03 |
+| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | — / -1.1 ± 0.9 / -12 ± 153 / +23 ± 77 / -0.0 ± 0.3 / +0.0 ± 0.1 / +0.00 ± 0.01 / -0.03 ± 0.03 |
+| 3 x 3 \| 2 x 2 \| price 200 (secondary) | — / -1.3 ± 0.9 / -177 ± 170 / +318 ± 107 / -0.3 ± 0.3 / +0.1 ± 0.1 / -0.01 ± 0.01 / -0.04 ± 0.03 |
+
+**All cells, combined test** (core ± error, µm; 1/R in 1e-5 /cm, φ0 in mrad, tan λ in 1e-3; prompt tracks for 1/R, φ0, tan λ)
+
+| cell (outer \| inner) | b/c d0 | prompt z0 (95 %) | displaced d0 | prompt d0 | displaced not b/c d0 | 1/R | φ0 | tan λ | own kept outer / inner | kept not own outer / inner | χ² tail |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| seedlessRefit | 19.8 ± 0.8 | 89.8 ± 1.1 (1492) | 418 ± 54 | 36.4 ± 0.2 | 1040 ± 72 | 8.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 |  | |  |
+| top-only \| top-only | 23.6 ± 1.3 | 94.7 ± 1.2 (1675) | 866 ± 72 | 39.0 ± 0.3 | 1899 ± 125 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.0 | 0.964 / 0.947 | 0.039 / 0.044 | 21.7 % |
+| top-only \| 2 x 2 | 22.6 ± 1.2 | 91.9 ± 1.2 (1153) | 836 ± 68 | 38.1 ± 0.3 | 1701 ± 115 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.950 | 0.039 / 0.042 | 19.9 % |
+| top-only \| 3 x 3 | 21.9 ± 1.0 | 92.1 ± 1.2 (1194) | 554 ± 54 | 38.2 ± 0.3 | 1372 ± 106 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.940 | 0.039 / 0.026 | 17.3 % |
+| top-only \| TRUTH-ONLY | 20.8 ± 0.8 | 89.5 ± 1.1 (736) | 343 ± 31 | 37.5 ± 0.3 | 939 ± 104 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.964 / 0.965 | 0.039 / 0.000 | 18.6 % |
+| top-only \| A: 2 x 2 + displaced top | 22.4 ± 1.1 | 92.0 ± 1.1 (1163) | 557 ± 51 | 38.1 ± 0.3 | 1324 ± 108 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.941 | 0.039 / 0.024 | 17.5 % |
+| top-only \| B: 2 x 2 + displaced 2 x 2 | 22.4 ± 1.1 | 92.1 ± 1.1 (1160) | 557 ± 51 | 38.2 ± 0.3 | 1331 ± 111 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.964 / 0.941 | 0.039 / 0.024 | 17.3 % |
+| 2 x 2 \| top-only | 23.5 ± 1.3 | 95.1 ± 1.2 (1961) | 894 ± 83 | 39.2 ± 0.3 | 1955 ± 122 | 7.2 ± 0.1 | 1.3 ± 0.0 | 2.8 ± 0.0 | 0.962 / 0.940 | 0.040 / 0.039 | 19.9 % |
+| 2 x 2 \| 2 x 2 | 22.3 ± 1.1 | 92.4 ± 1.1 (1409) | 860 ± 75 | 38.3 ± 0.3 | 1822 ± 112 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.963 / 0.943 | 0.040 / 0.038 | 18.3 % |
+| 2 x 2 \| 3 x 3 | 21.4 ± 0.9 | 92.7 ± 1.2 (1369) | 589 ± 59 | 38.3 ± 0.3 | 1452 ± 106 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.963 / 0.935 | 0.040 / 0.026 | 16.1 % |
+| 2 x 2 \| TRUTH-ONLY | 20.5 ± 0.8 | 90.8 ± 1.1 (945) | 354 ± 34 | 38.1 ± 0.3 | 988 ± 105 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.961 / 0.951 | 0.041 / 0.000 | 16.9 % |
+| 2 x 2 \| A: 2 x 2 + displaced top | 21.9 ± 0.9 | 92.6 ± 1.1 (1389) | 601 ± 60 | 38.3 ± 0.3 | 1412 ± 109 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.962 / 0.936 | 0.040 / 0.024 | 16.2 % |
+| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | 21.8 ± 0.9 | 92.7 ± 1.1 (1382) | 594 ± 60 | 38.3 ± 0.3 | 1420 ± 110 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.963 / 0.936 | 0.040 / 0.024 | 16.0 % |
+| 3 x 3 \| top-only | 23.0 ± 1.2 | 94.2 ± 1.2 (1769) | 826 ± 80 | 38.8 ± 0.3 | 1783 ± 104 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.949 / 0.940 | 0.032 / 0.037 | 18.3 % |
+| 3 x 3 \| 2 x 2 | 21.8 ± 1.0 | 91.6 ± 1.2 (1251) | 783 ± 71 | 37.9 ± 0.3 | 1636 ± 107 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.951 / 0.942 | 0.032 / 0.035 | 16.7 % |
+| 3 x 3 \| 3 x 3 | 21.0 ± 0.9 | 91.3 ± 1.2 (1100) | 575 ± 54 | 37.9 ± 0.3 | 1389 ± 100 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.956 / 0.938 | 0.032 / 0.026 | 14.9 % |
+| 3 x 3 \| TRUTH-ONLY | 20.0 ± 0.8 | 90.4 ± 1.1 (919) | 329 ± 31 | 37.9 ± 0.3 | 953 ± 96 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.953 / 0.949 | 0.035 / 0.000 | 15.7 % |
+| 3 x 3 \| A: 2 x 2 + displaced top | 21.5 ± 0.9 | 91.7 ± 1.1 (1142) | 587 ± 54 | 37.9 ± 0.3 | 1351 ± 103 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.954 / 0.938 | 0.032 / 0.025 | 14.9 % |
+| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | 21.3 ± 0.9 | 91.7 ± 1.1 (1122) | 588 ± 55 | 37.9 ± 0.3 | 1358 ± 103 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.954 / 0.938 | 0.032 / 0.025 | 14.8 % |
+| TRUTH-ONLY \| top-only | 21.7 ± 1.1 | 91.5 ± 1.1 (882) | 626 ± 60 | 38.1 ± 0.3 | 1394 ± 106 | 7.1 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 | 0.982 / 0.961 | 0.000 / 0.042 | 20.0 % |
+| TRUTH-ONLY \| 2 x 2 | 21.0 ± 0.9 | 88.7 ± 1.1 (697) | 553 ± 49 | 37.2 ± 0.3 | 1217 ± 93 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.982 / 0.964 | 0.000 / 0.039 | 18.1 % |
+| TRUTH-ONLY \| 3 x 3 | 20.2 ± 0.8 | 88.8 ± 1.1 (685) | 363 ± 33 | 37.2 ± 0.3 | 876 ± 76 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.982 / 0.956 | 0.000 / 0.027 | 15.5 % |
+| TRUTH-ONLY \| TRUTH-ONLY | 19.5 ± 0.6 | 86.7 ± 1.0 (572) | 241 ± 18 | 36.7 ± 0.3 | 534 ± 48 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.5 ± 0.0 | 0.982 / 0.975 | 0.000 / 0.000 | 16.5 % |
+| TRUTH-ONLY \| A: 2 x 2 + displaced top | 20.8 ± 0.9 | 88.7 ± 1.1 (680) | 352 ± 31 | 37.1 ± 0.3 | 856 ± 67 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.982 / 0.957 | 0.000 / 0.025 | 15.7 % |
+| TRUTH-ONLY \| B: 2 x 2 + displaced 2 x 2 | 20.7 ± 0.8 | 88.9 ± 1.1 (680) | 352 ± 31 | 37.1 ± 0.3 | 858 ± 68 | 6.8 ± 0.1 | 1.2 ± 0.0 | 2.6 ± 0.0 | 0.982 / 0.957 | 0.000 / 0.024 | 15.6 % |
+| today, stored candidates | 21.9 ± 1.0 | 92.1 ± 1.2 (1194) | 554 ± 54 | 38.2 ± 0.3 | 1372 ± 106 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| A as reported earlier | 22.3 ± 1.2 | 92.0 ± 1.1 (1155) | 560 ± 52 | 38.1 ± 0.3 | 1317 ± 113 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| B as reported earlier | 22.2 ± 1.2 | 92.1 ± 1.1 (1142) | 558 ± 51 | 38.1 ± 0.3 | 1324 ± 114 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| chain 4 (t_d 0.3, P_d 30) as reported earlier | 23.6 ± 1.2 | 94.9 ± 1.2 (1568) | 543 ± 49 | 39.1 ± 0.3 | 1259 ± 103 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| chain 4 (t_d 0.3, P_d 30), displaced on the broken-line candidates | 23.7 ± 1.2 | 95.0 ± 1.2 (1649) | 537 ± 51 | 39.2 ± 0.3 | 1268 ± 103 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| top-only \| A: 2 x 2 + displaced top \| price 200 (secondary) | 22.4 ± 1.2 | 91.8 ± 1.1 (1112) | 588 ± 58 | 38.1 ± 0.3 | 1357 ± 113 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| top-only \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | 22.4 ± 1.2 | 92.0 ± 1.1 (1105) | 588 ± 59 | 38.1 ± 0.3 | 1358 ± 115 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| 2 x 2 \| A: 2 x 2 + displaced top \| price 200 (secondary) | 22.0 ± 0.9 | 92.3 ± 1.1 (1309) | 656 ± 68 | 38.2 ± 0.3 | 1482 ± 115 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | 22.0 ± 0.9 | 92.4 ± 1.1 (1296) | 655 ± 68 | 38.3 ± 0.3 | 1486 ± 116 | 6.9 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+| 3 x 3 \| 2 x 2 \| price 200 (secondary) | 21.9 ± 1.0 | 91.6 ± 1.2 (1225) | 791 ± 70 | 38.0 ± 0.3 | 1643 ± 108 | 7.0 ± 0.1 | 1.2 ± 0.0 | 2.7 ± 0.0 |  | |  |
+
+**Changes against today's cell, combined test, paired errors** (b/c d0 / prompt z0 core / prompt z0 95 % / displaced d0 / prompt d0 / 1/R / φ0 / tan λ)
+
+| cell | change |
+|---|---|
+| top-only \| top-only | +1.8 ± 0.7 / +2.5 ± 0.4 / +480 ± 83 / +312 ± 39 / +0.8 ± 0.1 / +0.3 ± 0.0 / +0.04 ± 0.00 / +0.09 ± 0.01 |
+| top-only \| 2 x 2 | +0.8 ± 0.5 / -0.2 ± 0.2 / -42 ± 46 / +281 ± 33 / -0.1 ± 0.1 / +0.2 ± 0.0 / +0.00 ± 0.00 / +0.01 ± 0.01 |
+| top-only \| TRUTH-ONLY | -1.0 ± 0.5 / -2.6 ± 0.4 / -458 ± 68 / -212 ± 33 / -0.7 ± 0.1 / +0.1 ± 0.0 / -0.01 ± 0.00 / -0.06 ± 0.01 |
+| top-only \| A: 2 x 2 + displaced top | +0.6 ± 0.5 / -0.1 ± 0.2 / -31 ± 38 / +3 ± 18 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
+| top-only \| B: 2 x 2 + displaced 2 x 2 | +0.5 ± 0.5 / -0.0 ± 0.2 / -34 ± 37 / +3 ± 18 / -0.0 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
+| 2 x 2 \| top-only | +1.6 ± 0.9 / +3.0 ± 0.5 / +767 ± 135 / +340 ± 50 / +1.0 ± 0.1 / +0.3 ± 0.0 / +0.04 ± 0.00 / +0.10 ± 0.01 |
+| 2 x 2 \| 2 x 2 | +0.5 ± 0.6 / +0.3 ± 0.3 / +215 ± 94 / +305 ± 43 / +0.1 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / +0.03 ± 0.01 |
+| 2 x 2 \| 3 x 3 | -0.5 ± 0.5 / +0.5 ± 0.3 / +175 ± 81 / +34 ± 22 / +0.1 ± 0.1 / +0.0 ± 0.0 / +0.00 ± 0.00 / +0.02 ± 0.01 |
+| 2 x 2 \| TRUTH-ONLY | -1.3 ± 0.6 / -1.3 ± 0.5 / -249 ± 66 / -201 ± 32 / -0.1 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / -0.02 ± 0.01 |
+| 2 x 2 \| A: 2 x 2 + displaced top | +0.0 ± 0.5 / +0.5 ± 0.3 / +195 ± 92 / +47 ± 26 / +0.1 ± 0.1 / +0.0 ± 0.0 / +0.00 ± 0.00 / +0.02 ± 0.01 |
+| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | -0.1 ± 0.5 / +0.6 ± 0.3 / +188 ± 92 / +40 ± 26 / +0.1 ± 0.1 / +0.0 ± 0.0 / +0.00 ± 0.00 / +0.03 ± 0.01 |
+| 3 x 3 \| top-only | +1.1 ± 0.8 / +2.1 ± 0.5 / +574 ± 138 / +271 ± 49 / +0.6 ± 0.1 / +0.2 ± 0.0 / +0.02 ± 0.00 / +0.06 ± 0.01 |
+| 3 x 3 \| 2 x 2 | -0.0 ± 0.6 / -0.6 ± 0.4 / +57 ± 82 / +229 ± 38 / -0.3 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / -0.00 ± 0.01 |
+| 3 x 3 \| 3 x 3 | -0.9 ± 0.6 / -0.8 ± 0.4 / -94 ± 66 / +20 ± 25 / -0.3 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / -0.02 ± 0.01 |
+| 3 x 3 \| TRUTH-ONLY | -1.8 ± 0.6 / -1.7 ± 0.5 / -275 ± 67 / -226 ± 34 / -0.3 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / -0.04 ± 0.01 |
+| 3 x 3 \| A: 2 x 2 + displaced top | -0.3 ± 0.6 / -0.5 ± 0.4 / -52 ± 73 / +32 ± 28 / -0.3 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / -0.01 ± 0.01 |
+| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | -0.5 ± 0.6 / -0.4 ± 0.4 / -72 ± 71 / +34 ± 28 / -0.3 ± 0.1 / -0.0 ± 0.0 / -0.01 ± 0.00 / -0.01 ± 0.01 |
+| TRUTH-ONLY \| top-only | -0.1 ± 0.6 / -0.6 ± 0.5 / -313 ± 69 / +72 ± 39 / -0.1 ± 0.1 / +0.2 ± 0.0 / +0.01 ± 0.00 / -0.01 ± 0.01 |
+| TRUTH-ONLY \| 2 x 2 | -0.9 ± 0.6 / -3.5 ± 0.4 / -497 ± 73 / -1 ± 35 / -1.0 ± 0.1 / +0.1 ± 0.0 / -0.02 ± 0.00 / -0.10 ± 0.01 |
+| TRUTH-ONLY \| 3 x 3 | -1.6 ± 0.5 / -3.3 ± 0.4 / -509 ± 71 / -191 ± 34 / -1.0 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.11 ± 0.01 |
+| TRUTH-ONLY \| TRUTH-ONLY | -2.3 ± 0.7 / -5.5 ± 0.5 / -622 ± 76 / -314 ± 42 / -1.5 ± 0.1 / +0.0 ± 0.0 / -0.03 ± 0.00 / -0.15 ± 0.01 |
+| TRUTH-ONLY \| A: 2 x 2 + displaced top | -1.0 ± 0.6 / -3.4 ± 0.4 / -514 ± 73 / -202 ± 35 / -1.1 ± 0.1 / -0.0 ± 0.0 / -0.03 ± 0.00 / -0.11 ± 0.01 |
+| TRUTH-ONLY \| B: 2 x 2 + displaced 2 x 2 | -1.1 ± 0.6 / -3.3 ± 0.4 / -514 ± 73 / -202 ± 35 / -1.1 ± 0.1 / -0.1 ± 0.0 / -0.03 ± 0.00 / -0.10 ± 0.01 |
+| today, stored candidates | -0.0 ± 0.0 / +0.0 ± 0.0 / +0 ± 0 / +0 ± 0 / +0.0 ± 0.0 / +0.0 ± 0.0 / +0.00 ± 0.00 / -0.00 ± 0.00 |
+| A as reported earlier | +0.5 ± 0.5 / -0.1 ± 0.2 / -39 ± 40 / +5 ± 19 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / -0.00 ± 0.01 |
+| B as reported earlier | +0.4 ± 0.5 / -0.1 ± 0.2 / -52 ± 37 / +4 ± 19 / -0.1 ± 0.1 / +0.0 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
+| chain 4 (t_d 0.3, P_d 30) as reported earlier | +1.8 ± 0.7 / +2.7 ± 0.4 / +374 ± 60 / -12 ± 23 / +0.9 ± 0.1 / +0.0 ± 0.0 / +0.02 ± 0.00 / +0.06 ± 0.01 |
+| chain 4 (t_d 0.3, P_d 30), displaced on the broken-line candidates | +1.8 ± 0.6 / +2.9 ± 0.4 / +455 ± 65 / -17 ± 24 / +1.0 ± 0.1 / +0.1 ± 0.0 / +0.02 ± 0.00 / +0.06 ± 0.01 |
+| top-only \| A: 2 x 2 + displaced top \| price 200 (secondary) | +0.6 ± 0.5 / -0.3 ± 0.2 / -82 ± 41 / +33 ± 24 / -0.1 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / -0.00 ± 0.01 |
+| top-only \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | +0.5 ± 0.5 / -0.2 ± 0.2 / -89 ± 40 / +34 ± 24 / -0.1 ± 0.1 / +0.1 ± 0.0 / -0.00 ± 0.00 / +0.00 ± 0.01 |
+| 2 x 2 \| A: 2 x 2 + displaced top \| price 200 (secondary) | +0.2 ± 0.6 / +0.2 ± 0.3 / +114 ± 93 / +102 ± 31 / +0.0 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.02 ± 0.01 |
+| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 \| price 200 (secondary) | +0.1 ± 0.6 / +0.2 ± 0.4 / +101 ± 93 / +100 ± 31 / +0.1 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.02 ± 0.01 |
+| 3 x 3 \| 2 x 2 \| price 200 (secondary) | +0.1 ± 0.6 / -0.5 ± 0.4 / +31 ± 80 / +237 ± 39 / -0.2 ± 0.1 / +0.1 ± 0.0 / +0.00 ± 0.00 / +0.00 ± 0.01 |
+
+### The loss from the outer top choice [M]
+
+**The loss from the outer top choice, combined test** (outer top-only minus the other row, same inner column; ± paired error; positive = the top choice is worse), µm
+
+| inner column | against | prompt z0 core | prompt z0 95 % | prompt d0 | b/c d0 | displaced d0 | displaced not b/c d0 |
+|---|---|---|---|---|---|---|---|
+| top | outer TRUTH | +3.2 ± 0.4 | +793 ± 96 | +1.0 ± 0.1 | +1.9 ± 0.6 | +240 ± 41 | +505 ± 76 |
+| top | outer 2 × 2 | -0.4 ± 0.3 | -287 ± 97 | -0.1 ± 0.1 | +0.1 ± 0.7 | -28 ± 33 | -56 ± 51 |
+| top | outer 3 × 3 | +0.5 ± 0.4 | -94 ± 109 | +0.3 ± 0.1 | +0.6 ± 0.8 | +40 ± 36 | +116 ± 64 |
+| 2 × 2 | outer TRUTH | +3.3 ± 0.3 | +455 ± 55 | +0.9 ± 0.1 | +1.7 ± 0.6 | +283 ± 39 | +484 ± 73 |
+| 2 × 2 | outer 2 × 2 | -0.5 ± 0.3 | -256 ± 79 | -0.2 ± 0.1 | +0.3 ± 0.6 | -24 ± 30 | -121 ± 50 |
+| 2 × 2 | outer 3 × 3 | +0.3 ± 0.3 | -99 ± 69 | +0.2 ± 0.1 | +0.8 ± 0.6 | +52 ± 36 | +64 ± 58 |
+| 3 × 3 | outer TRUTH | +3.3 ± 0.4 | +509 ± 71 | +1.0 ± 0.1 | +1.6 ± 0.5 | +191 ± 34 | +496 ± 71 |
+| 3 × 3 | outer 2 × 2 | -0.5 ± 0.3 | -175 ± 81 | -0.1 ± 0.1 | +0.5 ± 0.5 | -34 ± 22 | -80 ± 46 |
+| 3 × 3 | outer 3 × 3 | +0.8 ± 0.4 | +94 ± 66 | +0.3 ± 0.1 | +0.9 ± 0.6 | -20 ± 25 | -17 ± 52 |
+| TRUTH | outer TRUTH | +2.9 ± 0.3 | +164 ± 16 | +0.8 ± 0.1 | +1.3 ± 0.4 | +102 ± 19 | +405 ± 72 |
+| TRUTH | outer 2 × 2 | -1.3 ± 0.3 | -209 ± 40 | -0.5 ± 0.1 | +0.3 ± 0.4 | -11 ± 12 | -49 ± 33 |
+| TRUTH | outer 3 × 3 | -0.9 ± 0.3 | -183 ± 37 | -0.4 ± 0.1 | +0.8 ± 0.4 | +14 ± 14 | -14 ± 41 |
+| A | outer TRUTH | +3.3 ± 0.3 | +483 ± 61 | +1.0 ± 0.1 | +1.6 ± 0.6 | +205 ± 33 | +468 ± 73 |
+| A | outer 2 × 2 | -0.6 ± 0.3 | -226 ± 83 | -0.2 ± 0.1 | +0.5 ± 0.6 | -44 ± 24 | -89 ± 45 |
+| A | outer 3 × 3 | +0.4 ± 0.3 | +21 ± 62 | +0.2 ± 0.1 | +0.9 ± 0.7 | -30 ± 27 | -27 ± 52 |
+| B | outer TRUTH | +3.3 ± 0.3 | +480 ± 64 | +1.0 ± 0.1 | +1.7 ± 0.6 | +205 ± 32 | +473 ± 76 |
+| B | outer 2 × 2 | -0.6 ± 0.3 | -222 ± 84 | -0.2 ± 0.1 | +0.6 ± 0.6 | -37 ± 23 | -89 ± 47 |
+| B | outer 3 × 3 | +0.4 ± 0.4 | +38 ± 61 | +0.3 ± 0.1 | +1.0 ± 0.7 | -31 ± 27 | -27 ± 53 |
+
+### Against the declared rule [M]
+
+**The declared rule** (combined test): better than today's on one of b/c d0, prompt z0 core, prompt z0 95 %, displaced d0, prompt d0 by more than 2 paired errors, and not worse by more than 2 on any of them (ceiling rows and columns excluded)
+
+| cell | better beyond 2 errors | worse beyond 2 errors | changes the recommendation |
+|---|---|---|---|
+| top-only \| top-only | — | b/c d0 core, prompt z0 core, prompt z0 w95, displaced d0 core, prompt d0 core | no |
+| top-only \| 2 x 2 | — | displaced d0 core | no |
+| top-only \| A: 2 x 2 + displaced top | — | — | no |
+| top-only \| B: 2 x 2 + displaced 2 x 2 | — | — | no |
+| 2 x 2 \| top-only | — | prompt z0 core, prompt z0 w95, displaced d0 core, prompt d0 core | no |
+| 2 x 2 \| 2 x 2 | — | prompt z0 w95, displaced d0 core | no |
+| 2 x 2 \| 3 x 3 | — | prompt z0 w95 | no |
+| 2 x 2 \| A: 2 x 2 + displaced top | — | prompt z0 w95 | no |
+| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | — | prompt z0 w95 | no |
+| 3 x 3 \| top-only | — | prompt z0 core, prompt z0 w95, displaced d0 core, prompt d0 core | no |
+| 3 x 3 \| 2 x 2 | prompt d0 core | displaced d0 core | no |
+| 3 x 3 \| 3 x 3 | prompt z0 core, prompt d0 core | — | **yes** |
+| 3 x 3 \| A: 2 x 2 + displaced top | prompt d0 core | — | **yes** |
+| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | prompt d0 core | — | **yes** |
+
+### Secondary: one price per cell, tuned on validation [M]
+
+**Secondary (declared): one price per cell tuned on validation** (grid 30 / 50 / 100 / 200; admissible within +0.1 µm and 1.05 × of the cell at 100)
+
+| cell | picked price (admissible) | test: change against the same cell at 100: b/c d0 / prompt z0 / 95 % / displaced d0 |
+|---|---|---|
+| top-only \| 3 x 3 | 100 (100, 200) | (the primary) |
+| top-only \| A: 2 x 2 + displaced top | 200 (100, 200) | +0.0 / -0.2 / -51 / +31 |
+| top-only \| B: 2 x 2 + displaced 2 x 2 | 200 (100, 200) | +0.0 / -0.2 / -55 / +30 |
+| 2 x 2 \| 3 x 3 | 100 (100, 200) | (the primary) |
+| 2 x 2 \| A: 2 x 2 + displaced top | 200 (100, 200) | +0.1 / -0.3 / -81 / +55 |
+| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | 200 (100, 200) | +0.2 / -0.3 / -87 / +60 |
+| 3 x 3 \| top-only | 100 (100) | (the primary) |
+| 3 x 3 \| 2 x 2 | 200 (100, 200) | +0.1 / +0.0 / -26 / +8 |
+| 3 x 3 \| 3 x 3 | 100 (100, 200) | (the primary) |
+| 3 x 3 \| TRUTH-ONLY | 100 (100) | (the primary) |
+| 3 x 3 \| A: 2 x 2 + displaced top | 100 (100, 200) | (the primary) |
+| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | 100 (100, 200) | (the primary) |
+| TRUTH-ONLY \| 3 x 3 | 100 (100, 200) | (the primary) |
+| TRUTH-ONLY \| A: 2 x 2 + displaced top | 100 (100, 200) | (the primary) |
+| TRUTH-ONLY \| B: 2 x 2 + displaced 2 x 2 | 100 (100, 200) | (the primary) |
+
+### Cost per cell [E]
+
+**Cost per unit (2 pipelines) [E]** (largest pattern k = 8; every outer combination its own step-1 fit, projection, fetch, step-2 forests and inner fits)
+
+| cell (outer \| inner) | fits per track | DSPs (step-1 + projection + final fits and χ²) | LUTs (fetch + forests + fit logic) | final-choice levels | cluster-store read copies |
+|---|---|---|---|---|---|
+| top-only \| top-only | 1 | 280 | 261k | 0 | 1 |
+| top-only \| 2 x 2 | 4 | 816 | 264k | 2 | 1 |
+| top-only \| 3 x 3 | 9 | 2,340 | 266k | 4 | 1 |
+| top-only \| A: 2 x 2 + displaced top | 5 | 1,520 | 340k | 3 | 1 |
+| top-only \| B: 2 x 2 + displaced 2 x 2 | 8 | 1,512 | 340k | 3 | 1 |
+| 2 x 2 \| top-only | 4 | 3,296 | 1,044k | 2 | 4 |
+| 2 x 2 \| 2 x 2 | 16 | 3,264 | 1,056k | 4 | 4 |
+| 2 x 2 \| 3 x 3 | 36 | 9,360 | 1,064k | 6 | 4 |
+| 2 x 2 \| A: 2 x 2 + displaced top | 20 | 6,080 | 1,360k | 5 | 4 |
+| 2 x 2 \| B: 2 x 2 + displaced 2 x 2 | 32 | 6,048 | 1,360k | 5 | 4 |
+| 3 x 3 \| top-only | 9 | 7,416 | 2,349k | 4 | 9 |
+| 3 x 3 \| 2 x 2 | 36 | 7,344 | 2,376k | 6 | 9 |
+| 3 x 3 \| 3 x 3 | 81 | 21,060 | 2,394k | 7 | 9 |
+| 3 x 3 \| A: 2 x 2 + displaced top | 45 | 13,680 | 3,060k | 6 | 9 |
+| 3 x 3 \| B: 2 x 2 + displaced 2 x 2 | 72 | 13,608 | 3,060k | 7 | 9 |
+
+- The DSPs count every outer combination's step-1 fit (20 per pipeline), projection update (40) and its own inner fits and χ² (the inner 3 × 3's 1,110 per pipeline; 2 × 2 348; A 700; B 696; a lone fit 80), nothing shared across outer combinations (different step-1 tracks, different candidates). The LUTs count the fetch (60k per unit) and the step-2 forests (196k; +72k displaced) per outer combination, plus fit logic. Today's cell: 2,340 DSPs here because the step-1 fit and projection are included (the final tables' 2,220 is the final stage alone).
+
+### Units per board [E, against the final tables]
+
+- **Outer 2 × 2 rows:** the step-2 forests, the fetch and the cluster-store read copies grow 4 ×. The recommended unit
+  goes from 745-887k LUTs and 3,361-3,733 DSPs to about 1.5-1.7M LUTs and 10-11k DSPs (outer 2 × 2 × inner 3 × 3):
+  - VP1802: 1 unit per board instead of 3;
+  - VU13P: none (its 70 % LUT guide is 1.21M).
+- **Outer 3 × 3 rows:** 9 ×. About 2.9-3.0M LUTs and 22k DSPs per unit: neither device holds one unit.
+- **Inner-only cells** (outer top-only row): as in the previous sections; A and B save about 820 DSPs and add 72k LUTs
+  against the 3 × 3, and units per board do not change.
+- **Not counted:** the 4 or 9 read copies of the cluster store (UltraRAM) and the timing of 9 parallel step-2
+  instances. The final choice over 81 candidates needs 7 comparison levels instead of 4: about +5 clocks at 360 MHz.
+
+### Choices for the physicist (each with the alternative)
+
+1. **Keep today's cell** (recommended), or take an outer 3 × 3 cell for its −0.8 ± 0.4 µm prompt z0 and −0.3 ± 0.1 µm
+   prompt d0. That cell needs about 9 × the step-2 hardware (no unit fits on either device) and sits at the 2-error edge
+   among 70 tests.
+2. **The remaining loss is the outer choice itself.** 3.3 µm of prompt z0 and 191 µm of displaced d0 separate today
+   from perfect outer clusters, and 3.9 % of the kept outer clusters are wrong. Options that attack it directly (not
+   studied here):
+   - a better step-1 ranker (it is 50 trees × depth 3 on 8 / 4 / 8 / 4 slots);
+   - outer slot counts;
+   - an outer leave-out decided by a ranker, as the displaced ranker does inside.
+3. **Why outer 2 × 2 hurts:**
+   - its second-choice outer cluster is rarely the own one when the top is wrong, yet it moves the step-1 track, and the
+     inner candidates are rebuilt around it;
+   - a wrong but self-consistent outer + inner combination can win on χ² (95 % width +175 µm);
+   - outer 3 × 3 is better because it can drop the outer cluster instead.
+
+   This is a mechanism reading, not measured track by track.
+4. **The displaced forests were trained on the regression chain's candidates** (the correction above). Retraining them
+   on the broken-line chain's candidates (as the 2026-11-24 plans declared) would take about 1 minute of training plus
+   the re-tuning and test of those two studies (about 30 minutes). The measured effect of the slip on chains A and B is
+   inside the errors. Your decision.
+5. **The secondary price** (one per cell, tuned on validation): it took 200 for A and B. That gives −51 to −55 µm of
+   95 % width and −0.2 µm prompt z0 for +30 µm of displaced d0. Otherwise it kept 100.
+6. **The TRUTH-ONLY ceilings** use the own cluster only where it is among the candidates (outer slots; inner slots of
+   that outer combination). They are selection ceilings, not detector ceilings; the earlier per-track fit with all own
+   clusters (193 µm displaced d0) is a different reference.
+
+### Deviations from the plan
+
+- **Minor, documented:**
+  - **The candidate rebuild.** The plan said the candidates would be rebuilt from the stored superset tables (OT-only
+    window). That missed about 2 % of the candidates (clusters inside the narrowed window but outside the OT-only
+    window), so it was replaced, before any matrix number, by the exact `partb.cands` logic reading the nano files
+    (5-8 s for all files). The plan lists rebuild details as minor.
+  - **The superseded Part 1 outputs.** Part 1 was first computed with truth categories from the regression chain's
+    candidates (the slip above) and chains A and B with their earlier displaced candidates. It was redone on the
+    variant fits; the first outputs are kept, renamed `..._superseded_regression-chain-truth.json`.
+  - **The plan's time span** was first written as 07:13-07:30 and corrected to 07:13-07:16 before any job ran; the
+    frozen copy was refreshed.
+  - **Sample for the declared rule:** the plan named no sample; it was applied to the combined test sample (TTbar
+    alone gives the same flags at slightly smaller margins).
+  - **A missing "displaced" entry** in the per-class kept-combination shares (a filter dropped it); the own-cluster
+    fractions cover all classes.
+- **Material: none.** No ranker or table was retrained; no test number entered a choice; the options, empty count,
+  price and rule are as declared.
+
+### Resources [M]
+
+- 27 guarded `combi.py` jobs on the shared lane (`lane_run.sh` waits for the sweep agent's lock), none killed: the
+  tables, 2 + 2 checks, 20 variants, 2 + 2 Part 1 runs, 2 cell jobs and the report, plus 2 debugging scripts.
+  Peaks below 1.31 GB; 3 threads.
+- Internal disk free 22.5 GB throughout. WDMac outputs: `eval/cmb_AAAA_OT_BRGBL_*` (20 variant files, tables pickle,
+  checks, Part 1, cells, report).
+
+### Files
+
+- Plan: `doc-archive/br-gbl/COMBINATORICS_PLAN.md`; frozen copy `logs/COMBINATORICS_PLAN_as_declared_2026-11-25_0716.md`.
+- Code (`scratch_local/direct_regression_bdt/`): `combi.py` (`diag`, `tables`, `recheck`, `variant`, `cells`,
+  `report`), `lane_run.sh`, `run_combi.sh`; `dranker.py` and `combi.py` carry the `partb.SUF` fix.
+- WDMac `eval/`:
+  - `cmb_AAAA_OT_BRGBL_{val,test}_o<outer>.npz` (outer 00-22, T);
+  - `..._tables.pkl`;
+  - `..._recheck_{val,test}.json`;
+  - `..._diag_{val,test}.json`;
+  - `..._cells_{val,test}.json`;
+  - `..._secondary_picks.json`;
+  - `..._report.md`.
+- WDMac `logs/`: `cmb_AAAA_OT_BRGBL_*`.
+
 ## The inner 2 × 2 with the displaced ranker (2026-11-24, 23:15-23:46 CST)
+
+> **Correction (2026-11-25):** the displaced ranker in this section was trained on, and drew its candidates from, the
+> regression-fitted step-1 chain's candidate tables, not the broken-line chain's (a file-selection slip in `dranker.py`).
+> On the broken-line chain's candidates the same forests give, for 50 trees × depth 3 with the 20 trees × depth 3 displaced
+> ranker (combined test): chain A 22.4 / 92.0 (1163) / 557 µm, chain B 22.4 / 92.1 (1160) / 557, chain 4 23.7 / 95.0 (1649) / 537.
+> The verdicts stand. See "Outer × inner combinatorics, and what the inner 3 × 3 catches".
 
 The physicist's follow-up of 2026-11-24: "Inner 2x2 with displaced top, and inner 2x2 with displaced 2x2 can both be
 studied" (this lifts, for this study, the ruling that kept the 2 × 2 out). Two chains beside the references:
@@ -3024,6 +3673,12 @@ measurable here). Chain B is not worth its extra logic.
   `dr22_AAAA_OT_BRGBL_run.log`, `dr22_AAAA_OT_BRGBL_{val,test}.done`.
 
 ## A second inner-surface ranker trained on displaced tracks (2026-11-24, 22:16-22:46 CST)
+
+> **Correction (2026-11-25):** the displaced ranker in this section was trained on, and drew its candidates from, the
+> regression-fitted step-1 chain's candidate tables, not the broken-line chain's (a file-selection slip in `dranker.py`).
+> On the broken-line chain's candidates the same forests give, for 50 trees × depth 3 with the 20 trees × depth 3 displaced
+> ranker (combined test): chain A 22.4 / 92.0 (1163) / 557 µm, chain B 22.4 / 92.1 (1160) / 557, chain 4 23.7 / 95.0 (1649) / 537.
+> The verdicts stand. See "Outer × inner combinatorics, and what the inner 3 × 3 catches".
 
 The physicist's go of 2026-11-24: train a second step-2 (inner-surface) ranker on displaced tracks, running beside the
 prompt step-2 ranker on the same fetched candidates, and give its top choice to the final choice as one more

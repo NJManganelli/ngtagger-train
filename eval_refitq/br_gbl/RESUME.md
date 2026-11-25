@@ -381,3 +381,35 @@ The headline tables then are in `logs/fu5_rkmx_out_d4_n50c.log` and `logs/fu5_rk
   within errors at about 1,400 DSPs per unit (-820), 5 fits, -3 clocks, +72k LUTs (20 x 3 displaced); units per board
   unchanged (LUT-bound); VU13P best-resolution unit goes over the 70 % LUT guide. Recommendation: keep the 3 x 3;
   record A for a DSP-bound design.
+
+## Update 2026-11-25 07:38 CST: combinatorics study (outer x inner matrix; what the inner 3 x 3 catches) RUNNING
+
+- Plan (pre-declared 07:13-07:16, before any number): doc-archive/br-gbl/COMBINATORICS_PLAN.md; frozen copy
+  logs/COMBINATORICS_PLAN_as_declared_2026-11-25_0716.md on WDMac.
+- Code: combi.py (diag, tables, recheck, variant, cells, report), lane_run.sh (one guarded job on the shared lane,
+  waits for a free lock), run_combi.sh (skips finished steps; order: outer 00, 01, 10, 11, 02, 12, 20, 21, 22, T, each
+  val + test; Part 1 diag after 00; then cells val, cells test). Outputs eval/cmb_AAAA_OT_BRGBL_*, logs/... on WDMac.
+  After the runner: `bash lane_run.sh $L/cmb_AAAA_OT_BRGBL_report.log combi.py report` -> eval/cmb_AAAA_OT_BRGBL_report.md.
+- FOUND 2026-11-25: partb.load2 reads partb.SUF, which only pricecond.choice set to "_g". dranker.py never set it, so
+  the displaced ranker of the two 2026-11-24 studies was TRAINED and APPLIED on the REGRESSION-fitted step-1 chain's
+  candidates (cand2_<R>_*, step1_<R>_*), not the broken-line chain's (_g). Prompt side unaffected. Fixed in dranker.py
+  and combi.py (partb.SUF = SUF at import). The matrix's top-only row gives chains A and B with displaced candidates on
+  the broken-line candidates (forests unchanged); cells also carry "A/B as reported earlier" and chain 4 both ways.
+- Candidate rebuild: exact (combi.recand = partb.cands logic in memory, nano re-read, ~5-8 s for all files); 100 %
+  identical to the stored _g candidates (eval/cmb_AAAA_OT_BRGBL_recheck_*.json). A first superset-based rebuild (OT-only
+  window tables) missed about 2 % of candidates and was replaced (minor deviation, documented).
+
+## Update 2026-11-25 08:14 CST: combinatorics study DONE
+
+- Write-up: TRAINING_STUDY.md section "Outer × inner combinatorics, and what the inner 3 × 3 catches" (newest, before
+  "The inner 2 × 2 with the displaced ranker"); correction notes added at the top of the two 2026-11-24 sections.
+- Result: keep outer top-only x inner 3 x 3 at price 100. Cells passing the declared rule: outer 3 x 3 x inner 3 x 3
+  (prompt z0 -0.8 +- 0.4, prompt d0 -0.3 +- 0.1 um) and outer 3 x 3 x A / B (prompt d0 -0.3), at the 2-error edge,
+  about 9 x the step-2 hardware (21k DSPs, 2.4M LUTs per unit for 3x3 x 3x3: fits neither device). Loss from the outer top
+  choice vs TRUTH-ONLY outer (inner 3 x 3): prompt z0 +3.3 +- 0.4, displaced d0 +191 +- 34 um; vs outer 3 x 3 only
+  +0.8 / -20. Outer 2 x 2 is worse than top-only. The 3 x 3's gain over the 2 x 2 = empty options on far-displaced
+  tracks (85 % of its displaced drops have no own cluster); on prompt tracks 46 % of its drops were the own top cluster.
+- The partb.SUF slip: effect on chains A, B, 4 inside the errors (A 22.4 / 92.0 (1163) / 557 vs 22.3 / 92.0 (1155) /
+  560); verdicts stand. Not redone: retraining the displaced forests on the broken-line candidates (choice for the
+  physicist), chain 3 at t_d 0.2, the other pairings.
+- Nothing running. Outputs: eval/cmb_AAAA_OT_BRGBL_* (report.md = all tables), logs/cmb_AAAA_OT_BRGBL_*.

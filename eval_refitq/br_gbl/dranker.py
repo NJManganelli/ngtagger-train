@@ -34,6 +34,8 @@ from partb import INNER, THR
 from pricecond import (DI, EV, HF, PHI, PR, SETS, SLOTS, SUF, choose_general, evaluate, extras, heavy_lane_free,
                        load_combos, part, rows_for)
 
+partb.SUF = SUF        # the reported broken-line chain's files (cand2_*_g, step1_*_g) for partb.load2; without this
+                        # load2 reads the regression-fitted step-1 chain (found 2026-11-25; see TRAINING_STUDY.md)
 MOD = os.path.join(drb.OUT, "models")
 SLOTD = dict(zip(INNER, [int(x) for x in SLOTS.split("-")]))
 PLAN = os.path.join(drb.DOC, "DISPLACED_RANKER_PLAN.md")
