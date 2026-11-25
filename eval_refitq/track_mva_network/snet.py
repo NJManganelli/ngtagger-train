@@ -1,6 +1,6 @@
 """Shared definitions of the shared-network study (one network with shared layers for the seven track MVAs).
 
-The tree study is imported, never modified (ngtagger-train-twolayer, eval_refitq/tagger_sp: standard_retrain,
+The tree study is imported, never modified (ngtagger-train-brgbl on BR-GBLv1, which contains twolayer-heads; eval_refitq/tagger_sp: standard_retrain,
 standard_retrain_start, standard_retrain_report, joint_heads, common; spixbits: displacement). Its environment is set
 here, before those modules are imported: the prompt collection and the tagger study's split reference, exactly as
 standard_retrain.sh exports them.
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-TWOLAYER = Path("/Users/nmangane/smartpixels/ngtagger-train-twolayer")
+TWOLAYER = Path("/Users/nmangane/smartpixels/ngtagger-train-brgbl")
 os.environ.setdefault("TAGGER_SP_COLLECTION", "prompt")
 os.environ.setdefault("TAGGER_SP_SPLIT_REFERENCE", "/Volumes/WDMac/smartpixels_scratch/two_layer_heads/split_reference_canon_v5.json")
 assert os.environ["TAGGER_SP_COLLECTION"] == "prompt"
