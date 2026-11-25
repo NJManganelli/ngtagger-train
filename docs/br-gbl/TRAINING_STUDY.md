@@ -1,5 +1,7 @@
 # Boosted cluster ranking with a broken-line fit for the SmartPixels refit: training study, board budget and final resource tables
 
+**The authoritative algorithm description is `doc-archive/br-gbl/ALGORITHM.md`.**
+
 2026-11-24, 19:12 CST (clock read with `date`; earlier parts written 2026-11-21 23:13 to 2026-11-24 18:44). Python
 only; detector scenario AAAA; prompt OT tracks (`L1TTrack`); 200 pileup, study tier; TTbar and H→ττ. **All parts,
 follow-ups and the board budget are complete; the final resource tables (directly below) collect the board numbers
@@ -49,7 +51,16 @@ File and code names that still carry an old handle (kept, so that logs and froze
 - **Model directory:** `models_sep/brgbl_sep_*_inner3x3_*` (`SHARED_NETWORK.md`): networks trained on the tracks of
   inner top, second or skip.
 
-**Newest (2026-11-25, 09:45-10:30 CST): the outer skip in the final fit only, and which clusters get dropped** (section
+**Newest (2026-11-25, 13:55-14:10 CST): where the own cluster ends up on the outer surfaces under today's step 1**
+(section of that name; descriptive, tables in `tables_outer_own_cluster.md`):
+- **Barrel layers (IL3, IL4):** the own cluster is kept on 91-92 % of crossings. The largest recoverable loss is the
+  window (own cluster outside it, 1.5-1.6 %), not the ranking (0.4-0.6 %).
+- **Discs (ID3, ID4):** kept on 87-89 %. The ranking order loses 2.5 % and 4.1 %, then the window 1.8 %.
+- **The slots and the 0.1 threshold** hardly matter.
+- **A pair ranker over top 4 × top 4** could lift ID3 + ID4 from 91.8 % to at most 97.0 %, and IL3 + IL4 by at most
+  0.7 points. At |η| 1.2-2.0 most tracks cross only one outer surface.
+
+**Before it (2026-11-25, 09:45-10:30 CST): the outer skip in the final fit only, and which clusters get dropped** (section
 "The outer skip in the final fit only, and which clusters get dropped"):
 - **Outer "top or skip, never both" in the final fit only × inner "top, second or skip"** (27 final fits; step 1 and
   the inner candidates as today) beats today's pairing beyond 2 paired errors on four columns and is worse on none:
@@ -2762,6 +2773,181 @@ Same TTbar test tracks; "previous chain" = forests trained on TTbar only, coeffi
   tracks).
 - **H→ττ 7 and 8 remain untouched** and are the only clean files left; TTbar 9 and 10 and now H→ττ 5 have been
   looked at.
+
+## Where the track's own cluster ends up on the outer surfaces under today's step 1 (2026-11-25, 13:55-14:10 CST)
+
+The physicist: "With the fit capable of dropping hits, now a priority is getting the right hits into the fit most
+frequently in the outer layer". On a proposal to rank cluster pairs on adjacent outer layers, with the top 4 per
+surface pre-selected by today's score: "Let's get those numbers first".
+
+### Declaration (written 13:57 CST, before any number)
+
+- **Descriptive only:** no training, no new fits, no selection. Truth is used for evaluation only.
+- **Today's step 1:**
+  - the outer ranker of 50 trees × depth 3 scores the slot candidates of the 98 % OT-only window;
+  - the chain uses the nearest 8 / 4 / 8 / 4 candidates on IL3 / IL4 / ID3 / ID4 (a re-selection with caps; the
+    candidate tables hold up to 16 / 4 / 16 / 8);
+  - the top choice is kept when its score is at least 0.1.
+- **Tracks:** matched OT tracks; per outer surface, the crossings (the track crosses the surface within the window's
+  acceptance).
+- **Where the own cluster ends up**, exclusive shares of crossings. "The own cluster" is the nearest own one when
+  there are several. "Ranked" means by today's score among the slot candidates.
+  - (a) the track has no own cluster on the surface;
+  - (b) own cluster outside the OT-only window;
+  - (c) own in the window, beyond the slots;
+  - (d) own ranked 1st, score ≥ 0.1 (kept);
+  - (e) own ranked 1st, score below 0.1 (the surface is left empty);
+  - (f) own ranked 2nd;
+  - (g) own ranked 3rd or 4th;
+  - (h) own ranked 5th or lower (possible only with 8 slots).
+  Also the share where the kept top cluster belongs to another particle, split by where the own one sits.
+- **Coverage of a pre-selection**, per surface, among crossings with an own cluster on the surface: the own cluster
+  is within the top 2 by score, the top 4 by score, the nearest 4 slots, or all slots.
+- **The pair:**
+  - the two innermost outer surfaces the track crosses, in the order IL3, IL4, ID3, ID4;
+  - tracks with an own cluster on both;
+  - the share where both own clusters are within top 4 × top 4 by score, nearest 4 × nearest 4, and all slots × all
+    slots;
+  - for reference, today's kept top × kept top and top 2 × top 2.
+  A pre-selection of 4 is trivial where a surface has only 4 slots (IL4, ID4).
+- **Slot counts and overflow:**
+  - per surface, the slots of the OT-only window (candidate tables and the chain's step 1) and of the narrowed inner
+    window of today's chain (step 2);
+  - the share of crossings with more clusters in the window than slots.
+- **Splits:**
+  - |η| of the OT track in bins of 0.4, as in the dropped-cluster study;
+  - pT of the OT track: below 3, 3-5, above 5 GeV;
+  - class: prompt, b/c daughters, displaced (not b/c) produced beyond 5 cm.
+- **Samples:** combined test (TTbar 9, 10 and H→ττ 5) with binomial standard errors; validation (TTbar 8, H→ττ 4) only
+  as an agreement check.
+- **Not done here:** no investigation of IL3 at |η| 1.6-2.0. That waits for the physicist.
+- **Outputs:**
+  - tables in `tables_outer_own_cluster.md`;
+  - per-crossing arrays in `eval/cmb_AAAA_OT_BRGBL_outerown_{val,test}.npz`;
+  - code: `combi.py` commands `outerown` and `ooreport`.
+
+**One definition changed after the first numbers (14:00 CST).** "The own cluster" was declared as the nearest own
+cluster. The first numbers showed that on the discs a track often has two or more own clusters among the slots (ID3
+44 %, ID4 35 %; IL3 and IL4 3-4 %), and the nearest of them is often not the best-ranked one (ID3 18 %, ID4 14 %).
+With the declared definition, a disc crossing whose top choice was the other own cluster counted as "own ranked
+2nd": 15 % of ID3 crossings, which mostly meant the right answer.
+- Now "the own cluster" is the best-ranked own cluster among the slots. Where no own cluster is among the slots, the
+  nearest own one decides between (b) and (c).
+- The declared-definition outputs are kept in `eval/superseded_outerown_nearest/`; the shares above are in the
+  tables file.
+
+### Answer first [M]
+
+**Where the own cluster ends up** (combined test, matched crossings, % ± binomial error):
+
+| surface | crossings | (a) no own cluster | (b) own outside the window | (c) beyond the slots | (d) ranked 1st, kept | (e) ranked 1st, below 0.1 | (f) 2nd | (g) 3rd-4th | (h) 5th or lower | kept top is another particle's |
+|---|---|---|---|---|---|---|---|---|---|---|
+| IL3 | 26,523 | 6.7 ± 0.2 | 1.6 ± 0.1 | 0.0 | **90.9 ± 0.2** | 0.2 | 0.5 | 0.1 | 0.0 | 2.6 ± 0.1 |
+| IL4 | 21,038 | 6.0 ± 0.2 | 1.5 ± 0.1 | 0.0 | **92.0 ± 0.2** | 0.0 | 0.4 | 0.0 | 0.0 | 1.3 ± 0.1 |
+| ID3 | 14,319 | 5.7 ± 0.2 | 1.8 ± 0.1 | 0.1 | **89.2 ± 0.3** | 0.6 | 1.7 | 0.6 | 0.2 | 5.8 ± 0.2 |
+| ID4 | 9,762 | 6.0 ± 0.2 | 1.8 ± 0.1 | 0.3 | **87.2 ± 0.3** | 0.5 | 3.0 | 1.1 | — | 8.5 ± 0.3 |
+
+- **Prompt tracks:** kept own 93.0 / 93.3 / 95.2 / 94.1 % (IL3 / IL4 / ID3 / ID4).
+  - No own cluster: 4.9 / 5.0 / 0.2 / 0.1 %, so the barrel layers miss 5 % of crossings and the discs almost none.
+  - Ranking order: 0.6 / 0.3 / 2.4 / 3.6 %.
+- **Displaced tracks produced beyond 5 cm:** no own cluster on 41-71 % of crossings. The kept top is another
+  particle's on 12-46 %. For them the lever is the skip, not the ranking.
+- **The kept top is another particle's** on 2.6 / 1.3 / 5.8 / 8.5 % of crossings. On every surface the largest part
+  is surfaces with no own cluster (1.5 / 0.6 / 2.7 / 3.4 %). Then the own cluster ranked lower (0.6 / 0.4 / 2.1 /
+  3.8 %), then the own cluster outside the window (0.5 / 0.2 / 0.9 / 0.9 %).
+- **By |η|:**
+  - the barrel layers lose their own cluster towards their ends: no own cluster on IL3 is 4 % centrally, 15 % at |η|
+    1.2-1.6 and 39 % at 1.6-2.0 (297 crossings); on IL4, 27 % at 1.2-1.6;
+  - the disc ranking loss grows with |η|: ID4 4.3 % at 2.0-2.4 and 6.8 % above 2.4.
+  IL3 at |η| 1.6-2.0 is listed, not investigated.
+- **By pT:** above 5 GeV slightly more crossings have no own cluster (IL3 9.2 against 6.5 % below 3 GeV). The other
+  shares hardly move.
+
+**Coverage of a pre-selection** (crossings with an own cluster on the surface):
+
+| surface | slots | top 2 by score | top 4 by score | nearest 4 | all slots |
+|---|---|---|---|---|---|
+| IL3 | 8 | 98.2 ± 0.1 | 98.3 ± 0.1 | 98.3 ± 0.1 | 98.3 ± 0.1 |
+| IL4 | 4 | 98.3 ± 0.1 | 98.4 (trivial: = all slots) | 98.4 (trivial) | 98.4 ± 0.1 |
+| ID3 | 8 | 97.1 ± 0.1 | 97.8 ± 0.1 | 97.2 ± 0.1 | 97.9 ± 0.1 |
+| ID4 | 4 | 96.5 ± 0.2 | 97.7 (trivial: = all slots) | 97.7 (trivial) | 97.7 ± 0.2 |
+
+The top 4 by score cover as much as all 8 slots on IL3 and ID3. On ID3 they beat the nearest 4 (97.8 against 97.2 %).
+
+**The pair** (the two innermost outer surfaces crossed; tracks with an own cluster on both):
+
+| pair | tracks | kept top × kept top (today) | top 2 × top 2 | top 4 × top 4 | nearest 4 × nearest 4 | all slots × all slots |
+|---|---|---|---|---|---|---|
+| IL3 + IL4 | 19,138 | 97.5 ± 0.1 | 98.2 ± 0.1 | 98.2 ± 0.1 | 98.2 ± 0.1 | 98.2 ± 0.1 |
+| ID3 + ID4 | 9,100 | 91.8 ± 0.3 | 95.6 ± 0.2 | 97.0 ± 0.2 | 96.4 ± 0.2 | 97.2 ± 0.2 |
+| all | 28,238 | 95.7 ± 0.1 | 97.4 ± 0.1 | 97.8 ± 0.1 | 97.6 ± 0.1 | 97.9 ± 0.1 |
+
+- **Only two pair types occur:** IL3 + IL4 and ID3 + ID4. No track crosses a barrel layer and a disc as its two
+  innermost outer surfaces.
+- **Most tracks at |η| 1.2-2.0 cross only one outer surface:** 83 % at 1.2-1.6, 72 % at 1.6-2.0, 22 % at 0.8-1.2.
+  There is no pair to rank there.
+- **By |η|:** the ID3 + ID4 room is largest forward. At |η| 2.0-2.4 today's 91.2 % compares with 96.9 % for top 4 ×
+  top 4; above 2.4, 89.3 % with 96.3 %.
+- On IL4 and ID4 a pre-selection of 4 is the whole slot list.
+
+**Slots and overflow.** I checked the code and logs for what the chain uses:
+- **Step 1:** the ranker's forests (`rkmx_out_d3_n50`) were re-selected to `rkmx_out_d3_n50c` with caps 64, 32, 8, 4,
+  64, 32, 8, 4 (`rank.py resel`; `logs/rankscan.log`).
+  - On the outer surfaces the chain uses the nearest 8 / 4 / 8 / 4 of the OT-only window.
+  - It does not use the candidate tables' 16 / 4 / 16 / 8 (`drb.SLOTS`). That count is the one-step form's, and IL1
+    64, IL2 32, ID1 64, ID2 32 there.
+  - The step-1 inner selection is not used by the chain.
+- **Step 2:** 8 / 4 / 8 / 4 on IL1 / IL2 / ID1 / ID2 in the narrowed window (`pricecond.SLOTS`; the model names carry
+  `slots8-4-8-4`).
+
+| surface | window | slots | overflow (more clusters in the window than slots) |
+|---|---|---|---|
+| IL3 / IL4 / ID3 / ID4 | OT-only, today's step 1 | 8 / 4 / 8 / 4 | 0.8 / 0.4 / 20.0 / 29.2 % |
+| IL3 / IL4 / ID3 / ID4 | OT-only, candidate tables | 16 / 4 / 16 / 8 | 0.1 / 0.4 / 3.0 / 6.6 % |
+| IL1 / IL2 / ID1 / ID2 | narrowed, today's step 2 | 8 / 4 / 8 / 4 | 49.0 / 25.1 / 20.3 / 27.7 % |
+| IL1 / IL2 / ID1 / ID2 | OT-only, candidate tables (not used by the chain) | 64 / 32 / 64 / 32 | 19.3 / 2.4 / 0.1 / 2.2 % |
+
+On ID3 and ID4 the window overflows 20-29 % of the time, yet the own cluster is beyond the slots on only 0.1-0.3 % of
+crossings. The slots fill nearest first, and the own cluster is near.
+
+### Which lever matters most, per surface (plain reading)
+
+The loss is the share of crossings where the own cluster exists but is not kept.
+
+| surface | ranking order (f + g + h) | the window (b) | the 0.1 threshold (e) | the slots (c) | no own cluster (a): no selection lever |
+|---|---|---|---|---|---|
+| IL3 | 0.6 % | **1.6 %** | 0.2 % | 0.0 % | 6.7 % (39 % at \|η\| 1.6-2.0) |
+| IL4 | 0.4 % | **1.5 %** | 0.0 % | 0.0 % | 6.0 % |
+| ID3 | **2.5 %** | 1.8 % | 0.6 % | 0.1 % | 5.7 % |
+| ID4 | **4.1 %** (6.8 % above \|η\| 2.4) | 1.8 % | 0.5 % | 0.3 % | 6.0 % |
+
+- **IL3 and IL4: the window.** The own cluster is outside the OT-only window 1.5-1.6 % of the time, about three times
+  the ranking loss. The threshold and the slots do not matter.
+- **ID3 and ID4: the ranking order,** then the window. A pair ranker over top 4 × top 4 could lift ID3 + ID4 from
+  91.8 % to at most 97.0 % (+5.2 points on 9,100 tracks; +5.7 at |η| 2.0-2.4). For IL3 + IL4 it could gain at most
+  +0.7 points. Top 2 × top 2 already reaches 95.6 % on the discs.
+- **What no ranker can recover:** about 2 % per surface is outside the window or the slots; only a wider window
+  reaches it. The 6 % without an own cluster is for the skip in the final fit to handle.
+- **These are upper bounds:** whether a pair ranker reaches them is not measured. On the discs, two own clusters are
+  common (44 % of ID3 crossings), so "right" often has two answers there.
+
+### Deviations, resources, files
+
+- **Deviations:**
+  - the own-cluster definition, changed after the first numbers (above; minor, documented);
+  - the errors are binomial, not event bootstrap, as declared.
+  - No training, fits or selection.
+- **Validation as the agreement check:** over 872 shares with at least 200 crossings in both sets, the median |test −
+  validation| is 0.77 combined errors and 6.9 % of the shares are beyond 2. The largest is 4.3, for the kept top
+  being another particle's on ID4 above 5 GeV. Agreement is within statistics, with slightly more tails than
+  Gaussian.
+- **The recomputed scores** reproduce the stored selection on 100 % of the outer entries.
+- **Resources:** 5 guarded jobs of 2-3 s each, under 0.4 GB; WDMac 7.6 GB free (the floor is 5 GB).
+- **Files:**
+  - tables: `doc-archive/br-gbl/tables_outer_own_cluster.md`;
+  - code: `scratch_local/direct_regression_bdt/combi.py` (`outerown`, `ooreport`) and `run_outerown.sh`;
+  - WDMac `eval/`: `cmb_AAAA_OT_BRGBL_outerown_{val,test}.npz`, `..._outerown_report.md`,
+    `..._outerown_counts_{val,test}.json`, and the superseded first outputs in `eval/superseded_outerown_nearest/`.
 
 ## The outer skip in the final fit only, and which clusters get dropped (2026-11-25, 09:45-10:30 CST)
 

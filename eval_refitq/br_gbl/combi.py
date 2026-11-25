@@ -14,6 +14,8 @@ outputs eval/cmb_AAAA_OT_BRGBL_*. Prompt rankers 50 trees x depth 3 (rkmx_out_d3
   DRB_SPLIT=mixed python -B combi.py dropfits --set test|val     # third addendum: top / true clusters without each surface
   DRB_SPLIT=mixed python -B combi.py dropped  --set test|val     # which clusters get dropped
   DRB_SPLIT=mixed python -B combi.py dropreport                  # its report
+  DRB_SPLIT=mixed python -B combi.py outerown --set test|val     # where the own outer cluster ends up (descriptive)
+  DRB_SPLIT=mixed python -B combi.py ooreport                    # its tables
 """
 from __future__ import annotations
 
@@ -1679,9 +1681,265 @@ def dropreport(a):
     print(txt[:3000])
 
 
+# ==================================================================================================== where the own outer cluster ends up
+# Section "Where the track's own cluster ends up on the outer surfaces under today's step 1" (2026-11-25 13:57 CST):
+# descriptive only, no training, fits or selection; truth for evaluation only.
+R0_MODEL = "rkmx_out_d3_n50"            # the forests of today's step-1 ranker; R0 is its re-selection with OCAP slots
+OO_CATS = ["(a) no own cluster on the surface", "(b) own outside the OT-only window", "(c) own in the window, beyond the slots",
+           "(d) own ranked 1st, score ≥ 0.1 (kept)", "(e) own ranked 1st, score below 0.1 (surface left empty)",
+           "(f) own ranked 2nd", "(g) own ranked 3rd or 4th", "(h) own ranked 5th or lower"]
+OO_PT = [("pT below 3 GeV", 0.0, 3.0), ("pT 3-5 GeV", 3.0, 5.0), ("pT above 5 GeV", 5.0, 1e9)]
+KT = "kept top is another particle's"
+
+
+def outerown(a):
+    """Per crossing of an outer surface: where the own cluster sits (window, slots, score rank), today's top choice and its
+    score; per surface the window and slot counts. Scores recomputed with today's step-1 forests on the OCAP slots and
+    checked against the stored selection."""
+    import xgboost as xgb
+    models = {}
+    for si in OUTER:
+        models[si] = xgb.Booster(model_file=os.path.join(drb.OUT, "models", f"{R0_MODEL}_{drb.NAME[drb.SURF[si]]}.ubj"))
+        models[si].set_param({"nthread": 3})
+    cap = np.zeros(8, np.int64)
+    for si, k in OCAP.items():
+        cap[si] = k
+    parts, info = [], {}
+    for sample, f in set_files(a.set):
+        c = rank.load_file(sample, f)
+        nt = len(c["t_ot"])
+        d = np.load(drb.table_path(sample, f))
+        score = np.full(len(c["trk"]), np.nan, np.float32)
+        for si in OUTER:
+            k = np.flatnonzero((c["sidx"] == si) & (c["rank"] < cap[si]))
+            for j in range(0, len(k), 200_000):
+                score[k[j:j + 200_000]] = models[si].inplace_predict(rank.features(c, "out", k[j:j + 200_000]))
+        sel = np.flatnonzero(np.isfinite(score))
+        key = c["trk"][sel].astype(np.int64) * 8 + c["sidx"][sel]
+        od = np.lexsort((-score[sel], key))
+        ko = key[od]
+        start = np.r_[0, np.flatnonzero(np.diff(ko)) + 1]
+        pos = np.arange(len(ko)) - np.repeat(start, np.diff(np.r_[start, len(ko)]))
+        srank = np.full(len(c["trk"]), -1, np.int32)
+        srank[sel[od]] = pos
+        own_srank = np.full((nt, 8), -1, np.int32)          # score rank of the nearest own cluster in the slots
+        o = np.flatnonzero(c["own"] & (srank >= 0))[::-1]
+        own_srank[c["trk"][o], c["sidx"][o]] = srank[o]
+        own_best = np.full((nt, 8), 10_000, np.int32)       # best score rank among the own clusters in the slots
+        np.minimum.at(own_best, (c["trk"][o], c["sidx"][o]), srank[o])
+        own_best[own_best == 10_000] = -1
+        n_own = np.zeros((nt, 8), np.int16)                 # own clusters in the slots
+        np.add.at(n_own, (c["trk"][o], c["sidx"][o]), 1)
+        top = np.full((nt, 8), -1, np.int64)
+        t = np.flatnonzero(srank == 0)
+        top[c["trk"][t], c["sidx"][t]] = t
+        s1 = np.where(top >= 0, score[np.maximum(top, 0)], np.nan)
+        top_own = (top >= 0) & c["own"][np.maximum(top, 0)]
+        S = np.load(os.path.join(EV, f"sel_{R0}_{sample}_f{f:02d}.npz"))
+        info[f"{sample}{f}: top choice equal to the stored selection (outer surfaces)"] = float((S["i1"][:, OUTER] == top[:, OUTER]).mean())
+        info[f"{sample}{f}: largest top-score difference from the stored selection"] = float(np.nanmax(np.abs(S["s1"][:, OUTER] - s1[:, OUTER])))
+        c2 = np.load(partb.p("cand2", sample, f, R0))
+        parts.append({"cross": d["cross"], "has_own": d["has_own"], "orn": d["own_rank_near"], "nwin": d["nwin"],
+                      "own_srank": own_srank, "own_best": own_best, "n_own": n_own, "top_own": top_own, "s1": s1.astype(np.float32), "cross2": c2["cross2"], "nwin2": c2["nwin2"],
+                      "truth": d["truth"], "ids": d["ids"]})
+        del c, c2
+        print(time.strftime("%H:%M:%S"), sample, f, "done", flush=True)
+    out = {k: np.concatenate([p_[k] for p_ in parts]) for k in parts[0]}
+    out["info"] = np.array(json.dumps(info))
+    np.savez_compressed(os.path.join(EV, f"{P}_outerown_{a.set}.npz"), **out)
+    print("outerown", a.set, json.dumps(info), flush=True)
+
+
+def oo_arrays(set_):
+    Z = dict(np.load(os.path.join(EV, f"{P}_outerown_{set_}.npz")))
+    tru = Z["truth"]
+    m = tru[:, 0] > 0
+    cap = np.zeros(8, np.int64)
+    for si, k in OCAP.items():
+        cap[si] = k
+    orn, osr = Z["orn"].astype(np.int64), Z["own_best"]
+    cat = np.select([~Z["has_own"], orn < 0, orn >= cap[None, :], (osr == 0) & (Z["s1"] >= THR), osr == 0, osr == 1, osr <= 3],
+                    [0, 1, 2, 3, 4, 5, 6], default=7)
+    cm = class_masks(tru)
+    cls = {"all matched tracks": m, "prompt": cm["prompt"], "b/c daughters": cm["b/c daughters"],
+           "displaced (not b/c), produced beyond 5 cm": cm[f"{DCLS}, beyond 5 cm"]}
+    ae, pt = np.abs(Z["ids"][:, 4]), Z["ids"][:, 3]
+    eta = {(f"|η| {lo:.1f}-{hi:.1f}" if hi < 9 else f"|η| above {lo:.1f}"): m & (ae >= lo) & (ae < hi) for lo, hi in ETAB}
+    ptb = {nm: m & (pt >= lo) & (pt < hi) for nm, lo, hi in OO_PT}
+    return Z, m, cap, cat, {"class": cls, "|η|": eta, "pT": ptb}
+
+
+def binom(k, n):
+    p_ = k / n if n else float("nan")
+    return p_, (np.sqrt(p_ * (1 - p_) / n) if n else float("nan"))
+
+
+def oo_stats(set_):
+    """All shares of the declaration, per surface and split bin: {key: (k, n)}."""
+    Z, m, cap, cat, SP = oo_arrays(set_)
+    cross = Z["cross"] & m[:, None]
+    hown = cross & Z["has_own"]
+    osr, orn = Z["own_best"], Z["orn"].astype(np.int64)
+    kept = Z["s1"] >= THR
+    other_top = kept & ~Z["top_own"]
+    insl = (orn >= 0) & (orn < cap[None, :])
+    cov = {"top 2 by score": insl & (osr >= 0) & (osr < 2), "top 4 by score": insl & (osr >= 0) & (osr < 4),
+           "nearest 4 slots": (orn >= 0) & (orn < 4) & (orn < cap[None, :]), "all slots": insl}
+    R = {}
+    for sv, bins in SP.items():
+        for bn, mb in bins.items():
+            for si in OUTER:
+                s = SNAME[si]
+                cr = cross[:, si] & mb
+                n = int(cr.sum())
+                for ci, cname in enumerate(OO_CATS):
+                    R[(sv, bn, s, "where", cname)] = (int((cr & (cat[:, si] == ci)).sum()), n)
+                for ci in (0, 1, 2, 5, 6, 7):
+                    R[(sv, bn, s, KT, OO_CATS[ci])] = (int((cr & other_top[:, si] & (cat[:, si] == ci)).sum()), n)
+                R[(sv, bn, s, KT, "all")] = (int((cr & other_top[:, si]).sum()), n)
+                h = hown[:, si] & mb
+                for k_, v_ in cov.items():
+                    R[(sv, bn, s, "coverage", k_)] = (int((h & v_[:, si]).sum()), int(h.sum()))
+                ins = cr & insl[:, si]
+                R[(sv, bn, s, "own clusters in the slots", "two or more")] = (int((ins & (Z["n_own"][:, si] >= 2)).sum()), int(ins.sum()))
+                R[(sv, bn, s, "own clusters in the slots", "nearest own not the best-ranked own")] = (int((ins & (Z["own_srank"][:, si] != osr[:, si])).sum()), int(ins.sum()))
+            # the pair: the two innermost outer surfaces crossed
+            crO = cross[:, OUTER]
+            order = np.argsort(~crO, axis=1, kind="stable")[:, :2]
+            two = np.take_along_axis(crO, order, 1).all(1)
+            surf = np.array(OUTER)[order]
+            rows_ = np.arange(len(m))
+            both = two & hown[rows_, surf[:, 0]] & hown[rows_, surf[:, 1]] & mb
+            ptype = np.array([f"{SNAME[x]} + {SNAME[y]}" for x, y in surf])
+            tests = {"kept top × kept top (today)": (osr == 0) & kept, "top 2 × top 2 by score": cov["top 2 by score"],
+                     "top 4 × top 4 by score": cov["top 4 by score"], "nearest 4 × nearest 4": cov["nearest 4 slots"],
+                     "all slots × all slots": cov["all slots"]}
+            if sv == "|η|":
+                nO = crO.sum(1)
+                R[(sv, bn, "outer surfaces crossed", "count", "exactly one")] = (int((mb & (nO == 1)).sum()), int((mb & (nO >= 1)).sum()))
+            for pt_ in ["all pairs"] + sorted(set(ptype[both].tolist())):
+                pm = both & ((ptype == pt_) if pt_ != "all pairs" else True)
+                n = int(pm.sum())
+                for tn, tv in tests.items():
+                    ok = tv[rows_, surf[:, 0]] & tv[rows_, surf[:, 1]]
+                    R[(sv, bn, pt_, "pair", tn)] = (int((pm & ok).sum()), n)
+                if sv == "class" and bn == "all matched tracks":
+                    R[(sv, bn, pt_, "pair", "tracks crossing the pair (any own)")] = (int((two & mb & ((ptype == pt_) if pt_ != "all pairs" else True)).sum()), 0)
+    # slot counts and overflow (all matched crossings)
+    for si in range(8):
+        s = SNAME[si]
+        cr = cross[:, si]
+        stored = drb.SLOTS[drb.SURF[si]]
+        R[("slots", s, "OT-only window, candidate tables", stored)] = (int((cr & (Z["nwin"][:, si] > stored)).sum()), int(cr.sum()))
+        if si in OUTER:
+            R[("slots", s, "OT-only window, today's step 1", int(cap[si]))] = (int((cr & (Z["nwin"][:, si] > cap[si])).sum()), int(cr.sum()))
+        else:
+            c2 = Z["cross2"][:, si] & m
+            k2 = SLOTD[si]
+            R[("slots", s, "narrowed window, today's step 2", k2)] = (int((c2 & (Z["nwin2"][:, si] > k2)).sum()), int(c2.sum()))
+    return R
+
+
+def ooreport(a):
+    T, V = oo_stats("test"), oo_stats("val")
+    info = json.loads(str(np.load(os.path.join(EV, f"{P}_outerown_test.npz"))["info"]))
+    info_v = json.loads(str(np.load(os.path.join(EV, f"{P}_outerown_val.npz"))["info"]))
+    L = []
+    f_ = lambda key, d=1: (lambda p_, e: f"{100 * p_:.{d}f} ± {100 * e:.{d}f}" if np.isfinite(p_) else "—")(*binom(*T[key]))  # noqa: E731
+    # agreement with validation: largest |test - val| in units of the combined error, over the per-surface shares
+    pulls = []
+    for key, (k, n) in T.items():
+        if key[0] == "slots" or key not in V or not n or not V[key][1] or n < 200 or V[key][1] < 200:
+            continue
+        p1, e1 = binom(k, n)
+        p2, e2 = binom(*V[key])
+        if e1 + e2 > 0:
+            pulls.append(((p1 - p2) / np.hypot(e1, e2), key))
+    pz = np.array([x for x, _ in pulls])
+    L.append(f"Agreement with validation (TTbar 8 + H→ττ 4), over {len(pz)} shares with at least 200 crossings in both: |test − validation| / combined error: "
+             f"median {np.median(np.abs(pz)):.2f}, {100 * (np.abs(pz) > 2).mean():.1f} % beyond 2, largest {np.abs(pz).max():.1f} ({max(pulls, key=lambda x: abs(x[0]))[1]}).")
+    L.append(f"Scores recomputed with today's step-1 forests: top choice equal to the stored selection on {min(v for k, v in info.items() if 'equal' in k) * 100:.3f} % or more of the outer (track, surface) entries per file (test), "
+             f"{min(v for k, v in info_v.items() if 'equal' in k) * 100:.3f} % (validation).")
+    sv0, bn0 = "class", "all matched tracks"
+    L += ["\n### 1. Where the own cluster ends up, per surface (combined test, all matched crossings; % ± binomial error)\n",
+          "| surface | crossings | " + " | ".join(OO_CATS) + " |", "|---|---|" + "---|" * len(OO_CATS)]
+    for si in OUTER:
+        s = SNAME[si]
+        L.append(f"| {s} | {T[(sv0, bn0, s, 'where', OO_CATS[0])][1]:,} | " + " | ".join(f_((sv0, bn0, s, "where", c)) for c in OO_CATS) + " |")
+    L += ["\n**The kept top cluster belongs to another particle** (share of all crossings, split by where the own cluster sits)\n",
+          "| surface | all | " + " | ".join(OO_CATS[i] for i in (0, 1, 2, 5, 6, 7)) + " |", "|---|---|" + "---|" * 6]
+    for si in OUTER:
+        s = SNAME[si]
+        L.append(f"| {s} | {f_((sv0, bn0, s, KT, 'all'))} | " + " | ".join(f_((sv0, bn0, s, KT, OO_CATS[i])) for i in (0, 1, 2, 5, 6, 7)) + " |")
+    L += ["\n**Several own clusters** (crossings with an own cluster in the slots; % ± error)\n",
+          "| surface | crossings with an own cluster in the slots | two or more own clusters in the slots | the nearest own cluster is not the best-ranked own one |", "|---|---|---|---|"]
+    for si in OUTER:
+        s = SNAME[si]
+        L.append(f"| {s} | {T[(sv0, bn0, s, 'own clusters in the slots', 'two or more')][1]:,} | {f_((sv0, bn0, s, 'own clusters in the slots', 'two or more'))} | "
+                 f"{f_((sv0, bn0, s, 'own clusters in the slots', 'nearest own not the best-ranked own'))} |")
+    for sv in ("|η|", "pT", "class"):
+        for si in OUTER:
+            s = SNAME[si]
+            L += [f"\n**{s}, by {sv}** (where the own cluster ends up; % ± error)\n", f"| {sv} | crossings | " + " | ".join(c.split(" ")[0] for c in OO_CATS) + " | kept top another particle's |",
+                  "|---|---|" + "---|" * (len(OO_CATS) + 1)]
+            bins = [k[1] for k in T if k[0] == sv and k[2] == s and k[3] == "where" and k[4] == OO_CATS[0]]
+            for bn in bins:
+                n = T[(sv, bn, s, "where", OO_CATS[0])][1]
+                if n < 50:
+                    continue
+                L.append(f"| {bn} | {n:,} | " + " | ".join(f_((sv, bn, s, "where", c)) for c in OO_CATS) + f" | {f_((sv, bn, s, KT, 'all'))} |")
+    L += ["\n### 2. Coverage of a pre-selection, per surface (combined test; crossings with an own cluster on the surface; % ± error)\n",
+          "| surface | crossings with an own cluster | top 2 by score | top 4 by score | nearest 4 slots | all slots | slots |", "|---|---|---|---|---|---|---|"]
+    for si in OUTER:
+        s = SNAME[si]
+        L.append(f"| {s} | {T[(sv0, bn0, s, 'coverage', 'all slots')][1]:,} | " + " | ".join(f_((sv0, bn0, s, "coverage", k_)) for k_ in ("top 2 by score", "top 4 by score", "nearest 4 slots", "all slots"))
+                 + f" | {OCAP[si]} |")
+    for sv in ("|η|", "pT", "class"):
+        bins = [k[1] for k in T if k[0] == sv and k[2] == "IL3" and k[3] == "coverage" and k[4] == "all slots"]
+        L += [f"\n**Coverage by {sv}** (per surface: top 2 / top 4 by score / nearest 4 / all slots, %; crossings with an own cluster in brackets)\n",
+              f"| {sv} | " + " | ".join(SNAME[si] for si in OUTER) + " |", "|---|" + "---|" * 4]
+        for bn in bins:
+            cells_ = []
+            for si in OUTER:
+                s = SNAME[si]
+                n = T[(sv, bn, s, "coverage", "all slots")][1]
+                cells_.append("—" if n < 50 else " / ".join(f"{100 * binom(*T[(sv, bn, s, 'coverage', k_)])[0]:.1f}" for k_ in ("top 2 by score", "top 4 by score", "nearest 4 slots", "all slots")) + f" ({n:,})")
+            L.append(f"| {bn} | " + " | ".join(cells_) + " |")
+    tests = ["kept top × kept top (today)", "top 2 × top 2 by score", "top 4 × top 4 by score", "nearest 4 × nearest 4", "all slots × all slots"]
+    L += ["\n### 3. The pair (the two innermost outer surfaces crossed; tracks with an own cluster on both; combined test; % ± error)\n",
+          "| pair | tracks crossing both | with an own cluster on both | " + " | ".join(tests) + " |", "|---|---|---|" + "---|" * len(tests)]
+    pts = [k[2] for k in T if k[0] == sv0 and k[1] == bn0 and k[3] == "pair" and k[4] == tests[0]]
+    for pt_ in pts:
+        n = T[(sv0, bn0, pt_, "pair", tests[0])][1]
+        if n < 50:
+            continue
+        L.append(f"| {pt_} | {T[(sv0, bn0, pt_, 'pair', 'tracks crossing the pair (any own)')][0]:,} | {n:,} | " + " | ".join(f_((sv0, bn0, pt_, "pair", tn)) for tn in tests) + " |")
+    L += ["\n**Tracks crossing only one outer surface** (matched tracks crossing at least one; no pair is possible)\n", "| |η| | tracks crossing an outer surface | exactly one |", "|---|---|---|"]
+    for key in [k for k in T if k[2] == "outer surfaces crossed"]:
+        L.append(f"| {key[1]} | {T[key][1]:,} | {f_(key)} |")
+    for sv in ("|η|", "pT", "class"):
+        bins = [k[1] for k in T if k[0] == sv and k[2] == "all pairs" and k[3] == "pair" and k[4] == tests[0]]
+        L += [f"\n**The pair by {sv}** (all pair types together)\n", f"| {sv} | tracks with an own cluster on both | " + " | ".join(tests) + " |", "|---|---|" + "---|" * len(tests)]
+        for bn in bins:
+            n = T[(sv, bn, "all pairs", "pair", tests[0])][1]
+            if n < 50:
+                continue
+            L.append(f"| {bn} | {n:,} | " + " | ".join(f_((sv, bn, "all pairs", "pair", tn)) for tn in tests) + " |")
+    L += ["\n### 4. Slot counts and overflow (combined test, all matched crossings: the share with more clusters in the window than slots)\n",
+          "| surface | window | slots | crossings | overflow |", "|---|---|---|---|---|"]
+    for key in [k for k in T if k[0] == "slots"]:
+        _, s, w, k_ = key
+        L.append(f"| {s} | {w} | {k_} | {T[key][1]:,} | {f_(key, 2)} |")
+    txt = "\n".join(L) + "\n"
+    open(os.path.join(EV, f"{P}_outerown_report.md"), "w").write(txt)
+    json.dump({" | ".join(map(str, k)): v for k, v in T.items()}, open(os.path.join(EV, f"{P}_outerown_counts_test.json"), "w"))
+    json.dump({" | ".join(map(str, k)): v for k, v in V.items()}, open(os.path.join(EV, f"{P}_outerown_counts_val.json"), "w"))
+    print(txt[:4000])
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["diag", "tables", "recheck", "variant", "cells", "report", "finalskip", "fscells", "fsreport", "dropfits", "dropped", "dropreport"])
+    ap.add_argument("cmd", choices=["diag", "tables", "recheck", "variant", "cells", "report", "finalskip", "fscells", "fsreport", "dropfits", "dropped", "dropreport", "outerown", "ooreport"])
     ap.add_argument("--set", default="test", choices=["val", "test"])
     ap.add_argument("--outer", default="00")
     ap.add_argument("--nboot", type=int, default=200)
