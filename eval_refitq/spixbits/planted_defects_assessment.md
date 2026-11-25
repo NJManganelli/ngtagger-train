@@ -1,0 +1,13 @@
+# Planted defects on file 4 (AAAA, 100 events): outcome against the pre-declared expectations
+
+Numbers: planted_defects.json, planted_defects_bending_followup.json. Expectations: docstring of
+eval_refitq/spixbits/defects.py (three statistics were re-specified after a 10-event smoke test, before the 100-event run).
+
+| defect | pre-declared reading | observed | verdict |
+|---|---|---|---|
+| x and y exchanged (registry mapping) | d0 68 % width ratio to network-float at 150 um: y scan > 1.3, x scan < 1.1; exchanged with the defect | correct: y 2.10, x 0.98; defect: x 2.10, y 0.98 | shows |
+| errors not following the quantization (y 150 um, x 600 um) | crossing-cluster localX pull RMS > 1.5 x the correct run's on barrel and on discs; prompt d0 pull RMS > 1.3 x | localX: barrel 1.28 vs 0.97 (x 1.32), discs 1.21 vs 0.92 (x 1.32); localY: barrel 1.47 vs 0.99, discs 1.40 vs 0.94; d0 pull 1.90 vs 1.13 (x 1.69) | shows by PLAN's own criterion (every pull RMS leaves 1 +- 0.15, barrel and discs; d0 pull x 1.7) but NOT by the pre-declared 1.5 x on the localX hit pulls (the stored hit pull is the innovation pull, clipped at 5, and without the added variance the window keeps only nearby clusters) |
+| one residual draw per event | distinct share of alpha residuals among an event's target clusters >= 0.95 -> < 0.01 | 0.988 -> 0.0008 | shows |
+| bending-only arm built with the code's "beta" | IL1 wrong-hit share moves to the no-angle arm's | like-for-like at 6-bit positions: no angle 6.06 %, correct (SmartPixels beta only) 5.90 %, defect (SmartPixels alpha only) 5.26 %, alpha-only reference 5.48 % | NOT as pre-declared: the defect arm does not move to the no-angle value; it moves below both, because on IL1 the SmartPixels alpha alone removes more wrong hits than the bending angle alone. The defect is visible (5.26 % against 5.90 %, and the accepted hits carry code-beta pulls and no code-alpha pulls: 99.98 % / 0 % against 0 % / 99.6 %), but the pre-declared signature assumed an r-phi gain that these placeholder angles barely have on IL1 (0.16 point). First run compared against float positions (not like-for-like); its "detected" flag is not meaningful |
+| facing bit flipped in the link key | median share of target clusters on a flag code per link > 1 % (correct 0.3-0.8 %) | flipped 15.2 %; correct 0.87 % | shows (15 % against 0.9 %); the band declared for the correct value was mis-stated: 0.5 % per angle gives about 1 % for either angle, so 0.87 % is the expected value |
+| network residual negated | mean residual along the table's mean: > +0.5 -> < -0.5 | +1.06 -> -1.06 | shows |
