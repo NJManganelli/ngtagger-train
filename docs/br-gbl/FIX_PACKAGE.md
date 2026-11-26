@@ -887,3 +887,281 @@ Per section of `ALGORITHM.md`, if the package is adopted as run (choices 1-5 cha
   - the IL3 barrel end after the error fix (choice 6);
   - the complete-table count (the estimate here is a lower bound);
   - the SLR boundary's line count, for the split placement.
+
+# Final run
+
+## Addendum, 2026-11-25 22:05 CST (before any number of the final run): the physicist's rulings and the final lines
+
+**The rulings (the physicist, 2026-11-25, through the coordinator):**
+- fixes 1-4 as built, with the mirror correction;
+- the z0 class at 3 bits on disc patterns only. The 2-bit forms run as cost comparisons;
+- the retune's pick: price 50, outer-check threshold 100 ("Displaced d0 improvement is generally a better win than
+  z0 for downstream algorithms");
+- the coefficient memory: one copy per SLR on the VP1802. The split copy is kept for the VU13P demonstrator;
+- ID3's read width: all 48;
+- outer slots IL3 5 and IL4 3;
+- the disc pair ranker on the nearest 4 × 4, replacing the ID3 / ID4 single scorers completely;
+- the nominal fit layout. The DSP-light one is kept for the VU13P demonstrator.
+
+**What runs:**
+- **Stage 1-2 inputs:**
+  - the refit 99 % window and the retrained forests `wide99new_IL3` and `wide99new_IL4`, re-selected with the caps
+    5 and 3. They were trained on the nearest 16 and 4, so no retraining is needed;
+  - the pair ranker on ID3 + ID4 at the nearest 4 × 4 (24 candidates):
+    - retrained on the new geometry with the matrix agent's recipe (`owslots.py train_pair`, as copied for 6 × 4);
+    - its threshold picked on validation by the same rule as for 6 × 4 (the best right-pair share over 0.1-0.5);
+    - `outer_windows_pair/slots_pair_disc_4x4.ubj` is the old-geometry reference, read only.
+- **On the discs:** every track's ID3 and ID4 choices come from the pair ranker or are empty, including tracks that
+  cross one disc only. There is no second choice on the discs. Tracks of the barrel pair type that also cross a disc
+  are counted; their disc choice is left empty.
+- **Lines:**
+  1. **final:** all of the above with the 3-bit class on disc patterns.
+  2. **final, 2 bits on disc patterns** (cost comparison).
+  3. **final, 2 bits on every set** (cost comparison).
+- **Comparisons (paired):**
+  - line 1 against today's chain (rebuilt), validation then test;
+  - line 1 against all seven steps with the 3-bit disc class (the extra line), which shows the effect of 5 / 3, the
+    4 × 4 and the stage-1 caps together;
+  - lines 2 and 3 against line 1.
+  - The same columns and errors as before.
+- **Ranking level (4 × 4):** the right disc pair on matched validation disc-pair tracks, against the single scorers
+  at 16 / 8 and the 6 × 4.
+- **Costs:**
+  - latency per stage against today, end to end, for line 1 with the nominal layout, and the total with the
+    DSP-light one [E];
+  - memory per SLR for lines 1-3: the VP1802 with one copy per SLR, the VU13P with the split copy and its boundary
+    bits per clock and clocks;
+  - one resource line each for the VU13P demonstrator (one unit) and the VP1802 nominal (3 units on 4 pipelines).
+- **ID3's read width of 48** is a hardware limit the Python chain does not model, since it reads every cluster in the
+  window. I count the crossings with more than 48 clusters.
+
+**Material** (a ruling first): any further retraining beyond the 4 × 4 forest; changing the threshold rule; using a
+test number in a choice.
+
+**Minor** (documented): job splitting, report lines, cost-estimate details, the count of barrel-pair tracks with a
+disc crossing.
+
+## Addendum, 2026-11-25 22:23 CST (after the final line's first numbers, before this line's): one split line
+
+The final line against the extra line moves the prompt z0 95 % width by about +20 µm. That difference holds two
+changes: the outer slots 5 / 3 instead of 8 / 4, and the 4 × 4 pair ranker instead of 6 × 4. The retune is the same
+in both.
+
+One minor report line separates them: the final configuration with IL3 and IL4 at 8 / 4 (and the 4 × 4 discs).
+- Final minus it is the effect of 5 / 3.
+- It minus the extra line is the effect of the 4 × 4 with its threshold 0.3.
+
+Nothing is chosen from it.
+
+## Final run results (2026-11-25, 22:05-22:55 CST)
+
+### Answer first
+
+1. **The final configuration holds up: on test it beats today's chain beyond 2 paired errors in all five decision
+   columns.** Paired, final minus today's chain (the adopted chain before the fixes, rebuilt), combined TTbar + H→ττ:
+   - test: b/c d0 −1.59 ± 0.53, prompt z0 core −4.52 ± 0.60, prompt z0 95 % −136 ± 18, prompt d0 −1.76 ± 0.17,
+     displaced d0 −102 ± 22; prompt 1/R at pT ≥ 10 GeV −0.40 ± 0.09;
+   - validation: −0.85 ± 1.24, −4.81 ± 0.83, −172 ± 30, −1.79 ± 0.23, −91 ± 47 (1.96 errors); 1/R −0.42 ± 0.11;
+   - IL3 left out at the barrel end on 17 % (validation) and 15 % (test) of those tracks, against 60 % and 55 % today.
+2. **Against the extra line, the final costs about 20 µm in the prompt z0 95 % width.** The extra line had 8 / 4 and
+   the 6 × 4 pair ranker; the retune is the same in both.
+   - validation +17 ± 9 and prompt d0 +0.12 ± 0.05; test +22 ± 7;
+   - the other columns within 1.4 errors.
+   - **The split line puts all of it on the 4 × 4:**
+     - 5 / 3 instead of 8 / 4 changes nothing (every column within ±0.02 µm, the 95 % width +0 ± 2 / +2 ± 2);
+     - 4 × 4 instead of 6 × 4: 95 % width +17 ± 9 (validation) and +20 ± 7 (test), prompt d0 +0.11 ± 0.05
+       (validation).
+     - That is the price of the 5 clocks the 4 × 4 saves against the 6 × 4 (+16 against +21 end to end).
+3. **The 2-bit forms cost resolution:**
+   - 2 bits on disc patterns against 3: validation b/c d0 +1.50 ± 0.63, 95 % width +16 ± 8; test prompt z0 core
+     +0.67 ± 0.28 and prompt d0 +0.18 ± 0.09;
+   - IL3 left out at the barrel end on 41 % instead of 17 % (test 39 % instead of 15 %);
+   - 2 bits on every set equals 2 bits on disc patterns within 0.15 µm in the cores and 1 µm in the widths.
+4. **The 4 × 4 pair ranker at the ranking level** (validation, 9,086 matched disc-pair tracks):
+   - right disc pair 92.35 ± 0.28 % at its threshold 0.3 (the rule's pick, as on today's geometry), against
+     92.69 ± 0.27 % for the 6 × 4 and 88.91 ± 0.33 % for the single scorers at 16 / 8;
+   - the matrix agent on today's geometry: 93.26 %, 0.22 points below its 6 × 4.
+5. **Latency [E]:**
+   - **+16 clocks end to end** with the nominal layout, plus 0-2 for the class-banked table reads.
+     - The baseline is `ALGORITHM.md` section 11's: the chain before the adoption, with 9 combinations and no outer
+       check.
+     - That is +8 on top of the adopted chain the gains are measured against.
+   - with the DSP-light layout +39, plus 2 more for the split copy's SLR crossing on the VU13P.
+6. **Memory [E on counted sets]:**
+   - **VP1802, one copy per SLR (4 copies, no crossing):** the final's 3-bit disc class needs 222 / 333 / 555
+     UltraRAM per copy on the three bases. That is 44-46 % / 61-64 % / 96-99 % of an SLR with the cluster buffer and
+     store.
+   - **VU13P, the copy split over two SLRs:** 40-44 % / 58-62 % / 92-96 % per SLR. Each pipeline reads 3,996 bits
+     per clock across the boundary, at about +2 clocks.
+
+### The numbers [M]
+
+**Final against today's chain and against the extra line** (paired; bold beyond 2 paired errors):
+
+| set | line or difference | b/c d0 | prompt z0 core | prompt z0 95 % | prompt d0 | displaced d0 | displaced, not b/c, d0 | prompt 1/R, pT ≥ 10 GeV | IL3 left out at the barrel end |
+|---|---|---|---|---|---|---|---|---|---|
+| validation | today's chain (values) | 21.39 ± 1.79 | 91.20 ± 1.47 | 793 ± 45 | 38.04 ± 0.34 | 455 ± 76 | 1,148 ± 168 | 1.92 ± 0.12 | 60 ± 5 % (96) |
+| | final (values) | 20.55 ± 1.83 | 86.39 ± 1.34 | 621 ± 29 | 36.25 ± 0.33 | 364 ± 64 | 952 ± 130 | 1.50 ± 0.14 | 17 ± 4 % (92) |
+| | final − today | −0.85 ± 1.24 | **−4.81 ± 0.83** | **−172 ± 30** | **−1.79 ± 0.23** | −91 ± 47 | **−196 ± 93** | **−0.42 ± 0.11** | |
+| | final − extra line | +0.12 ± 0.25 | +0.02 ± 0.18 | +17 ± 9 | **+0.12 ± 0.05** | +2 ± 13 | −13 ± 29 | +0.02 ± 0.02 | 17 → 17 % |
+| test | today's chain (values) | 20.80 ± 0.86 | 89.22 ± 1.15 | 783 ± 28 | 37.37 ± 0.28 | 497 ± 47 | 1,211 ± 99 | 1.80 ± 0.13 | 55 ± 4 % (192) |
+| | final (values) | 19.21 ± 0.66 | 84.70 ± 0.98 | 647 ± 25 | 35.61 ± 0.26 | 395 ± 48 | 1,076 ± 93 | 1.40 ± 0.10 | 15 ± 3 % (186) |
+| | final − today | **−1.59 ± 0.53** | **−4.52 ± 0.60** | **−136 ± 18** | **−1.76 ± 0.17** | **−102 ± 22** | **−136 ± 56** | **−0.40 ± 0.09** | |
+| | final − extra line | +0.00 ± 0.04 | +0.04 ± 0.13 | **+22 ± 7** | +0.01 ± 0.03 | +12 ± 9 | +35 ± 23 | +0.00 ± 0.00 | 15 → 15 % |
+
+- **Per sample, test, final − today:**
+  - TTbar: b/c d0 −1.60 ± 0.58, prompt z0 core −4.48 ± 0.59, 95 % −147 ± 22, prompt d0 −2.00 ± 0.17, displaced d0
+    −104 ± 27;
+  - H→ττ: prompt z0 core −5.62 ± 1.49, 95 % −109 ± 70, prompt d0 −1.37 ± 0.36, displaced d0 −93 ± 83.
+- **The own share of the IL3 clusters still left out at the barrel end:** 81 % (validation) and 74 % (test).
+
+**The cost comparisons against the final** (paired):
+
+| set | line | b/c d0 | prompt z0 core | prompt z0 95 % | prompt d0 | displaced d0 | prompt 1/R, pT ≥ 10 GeV | IL3 left out at the barrel end |
+|---|---|---|---|---|---|---|---|---|
+| validation | 2 bits on disc patterns − final | **+1.50 ± 0.63** | −0.01 ± 0.35 | **+16 ± 8** | +0.14 ± 0.12 | −10 ± 10 | −0.02 ± 0.05 | 41 % |
+| | 2 bits on every set − final | **+1.40 ± 0.64** | +0.13 ± 0.35 | +15 ± 8 | +0.15 ± 0.12 | −10 ± 10 | −0.02 ± 0.05 | 41 % |
+| test | 2 bits on disc patterns − final | +0.37 ± 0.26 | **+0.67 ± 0.28** | −1 ± 5 | **+0.18 ± 0.09** | +6 ± 8 | −0.03 ± 0.03 | 39 % |
+| | 2 bits on every set − final | +0.43 ± 0.29 | **+0.73 ± 0.29** | −1 ± 5 | +0.17 ± 0.09 | +6 ± 8 | −0.03 ± 0.03 | 39 % |
+
+**Fetch counts on the final geometry** (all 13 files):
+- 0 barrel-pair tracks cross a disc, so the 4 × 4 handles every disc crossing.
+- ID3 crossings with more than 48 clusters in the 99 % window: 214 of 63,358 (0.34 %).
+  - A 48-wide read drops clusters there. The Python chain reads them all, so these tracks are not degraded in its
+    numbers.
+  - The own cluster is lost only if it is among the clusters beyond the 48th read.
+
+### Memory per SLR [E on counted sets]
+
+Bases as before:
+- the sets the base fits address in validation and test;
+- the estimated complete table (Chao2 over the 5 files);
+- every set (today's 4,991 with the class multiplied in, barrel-only patterns not multiplied for the disc form).
+
+| line | sets: addressed / estimated / every set | UltraRAM per copy (depth) | VP1802, one copy per SLR: worst SLR with residents | VU13P, split over two SLRs: per SLR with residents | step-1 sets, addressed / estimated |
+|---|---|---|---|---|---|
+| final (3 bits, disc patterns) | 7,543 / 10,194 / 18,767 | 222 (2) / 333 (3) / 555 (5) | 279-296 (44-46 %) / 390-407 (61-64 %) / 612-629 (96-99 %) | 129-141 (40-44 %) / 185-197 (58-62 %) / 296-308 (92-96 %) | 855 / 894 |
+| 2 bits, disc patterns | 6,241 / 8,181 / 10,895 | 222 (2) / 222 (2) / 333 (3) | 44-46 % / 44-46 % / 61-64 % | 40-44 % / 40-44 % / 58-62 % | 709 / 740 |
+| 2 bits, every set | 9,799 / 13,992 / 19,964 | 333 (3) / 444 (4) / 555 (5) | 61-64 % / 79-81 % / 96-99 % | 58-62 % / 75-79 % / 92-96 % | 1,719 / 1,860 |
+
+- **Residents per SLR:**
+  - VP1802: 57-74 UltraRAM (3 units' cluster buffers and stores over 4 SLRs);
+  - VU13P: 18-30 (one unit over 3-4 SLRs).
+- **VP1802, one copy per SLR:**
+  - 4 copies, no SLR crossing;
+  - on the device at the final's every-set count: 4 × 555 = 2,220 of 2,548 UltraRAM.
+- **VU13P demonstrator, the split copy:**
+  - each pipeline reads 3,996 bits per clock from the other SLR (half of the 7,992-bit set word);
+  - about +2 clocks on stage 7 (address over, data back), since the address is complete only after the inner choice;
+  - the step-1 table: 22 words per set, 1-2 deep in block RAM36 at these counts (44 block RAM36 per copy).
+- **2 bits on disc patterns fits today's 222 UltraRAM** on the estimated complete table. It is the cheapest form, at
+  the resolution cost above.
+
+### Latency per stage, the final with the nominal layout [E]
+
+End to end, against the baseline of `ALGORITHM.md` section 11 (the chain before the adoption: 9 combinations, no outer
+check), so the nominal stage 4 and 7 layout's +8 is included. Basis: a compare or mux level 1 clock, a choice-tree
+level 2, a multiply stage 3.
+
+| stage | what changes | added clocks |
+|---|---|---|
+| 1. fetch, window, keep-nearest | IL3 nearest 5 of 32 read (14 compare levels); IL4 nearest 3 of 16 (9); ID3 nearest 4 of 48 (15); ID4 nearest 4 of 32 (12). The deepest is ID3's 15, against today's 14 (ID3 nearest 8 of 32). The z0 class comparisons, the crossing rule and the 99 % window values run in parallel | **+1** |
+| 2. outer ranking | IL3 and IL4 single scorers (choice over 5 and 3: 3 and 2 levels). Discs: the pair inputs (a subtraction and a multiplication by a stored 1 / (r₂ − r₁): one multiply stage), the same forest depth, a choice over 24 (5 levels against today's 3). The disc Δz is formed in parallel | **+7** (+3 inputs, +4 choice) |
+| 3. step-1 fit | the class bits in the address (banked by class); Δz already formed | **0** (read 0-1) |
+| 4. outer check | nominal arrangement (all three tracks projected) | **+1** |
+| 5. projection, narrowed window | unchanged | **0** |
+| 6. inner ranking | unchanged (inner disc Δz formed in parallel) | **0** |
+| 7. final fit | nominal layout (every combination's parameters in parallel); one copy per SLR, banked by class | **+7** (read 0-1) |
+| **total** | | **+16** (+16-18 with the reads) |
+
+- **The DSP-light layout** (serial subtraction, winner only): stage 4 +16 and stage 7 +15 instead of +1 and +7. That
+  is +39 end to end, +41 on the VU13P with the split copy's crossing, plus 0-2 for the reads.
+- **On the matrix agent's basis** (about 1 clock per choice level, +1-2 for the pair inputs), stage 2 is +3-4 and the
+  total +12-13.
+
+### Resources [E]
+
+- **VU13P demonstrator, one unit, DSP-light layout plus the split memory:**
+  - **DSPs:** about 28-30 % of the VU13P today with the DSP-light layout (`ALGORITHM.md` section 11, the
+    coordinator's scaling). The final adds 144 per unit:
+    - 96 for the 4 × 4 pair inputs (the matrix agent's count);
+    - 40 for Δz on the 20 disc slots per pipeline (4 + 4 outer, 8 + 4 inner);
+    - 8 for the barrel crossing at the second ladder radius.
+    - That is +1.2 % of 12,288, giving **29-31 %**.
+  - **LUTs:** 45-53 % today with either layout. The outer forests go from 24 to 32 instances per pipeline (+64k per
+    unit, +3.7 %, the matrix agent's table), and the wider keep-nearest networks add about +20k (+1.2 %). That gives
+    **50-58 %**.
+  - **UltraRAM per SLR:** 40-44 % (addressed), 58-62 % (estimated complete), 92-96 % (every set).
+  - All percentages are of one VU13P holding one unit.
+- **VP1802 nominal, 3 units on 4 pipelines:**
+  - **DSPs:** 53-59 % with the nominal layout today (`ALGORITHM.md` section 11). The final adds 72 per pipeline (48
+    pair inputs, 20 Δz, 4 crossing): 288 for 4 pipelines, +2.0 % of about 14,300. That gives **55-61 %**.
+  - **LUTs:** the matrix agent's board figure for this outer layout (singles 5 / 3, disc pair 4 × 4, with the adopted
+    fit layout) is 53-66 %. The keep-nearest networks add about 40k (+1.2 %), giving **54-67 %** against the 70 %
+    guide.
+  - **UltraRAM:** one copy per SLR, 44-46 % / 61-64 % / 96-99 % of each SLR on the three bases.
+  - All percentages are of one VP1802 holding 3 units.
+
+**The split line** (addendum 22:23; paired):
+
+| set | difference | b/c d0 | prompt z0 core | prompt z0 95 % | prompt d0 | displaced d0 | displaced, not b/c, d0 |
+|---|---|---|---|---|---|---|---|
+| validation | final (5 / 3) − the same with 8 / 4 | +0.00 ± 0.00 | −0.02 ± 0.04 | +0 ± 2 | +0.01 ± 0.01 | +0 ± 0 | +0 ± 0 |
+| | 8 / 4 with the 4 × 4 − the extra line (8 / 4 with the 6 × 4) | +0.12 ± 0.25 | +0.03 ± 0.18 | +17 ± 9 | **+0.11 ± 0.05** | +2 ± 13 | −13 ± 29 |
+| test | final (5 / 3) − the same with 8 / 4 | +0.00 ± 0.00 | +0.01 ± 0.03 | +2 ± 2 | +0.01 ± 0.01 | +0 ± 1 | +3 ± 6 |
+| | 8 / 4 with the 4 × 4 − the extra line | +0.00 ± 0.04 | +0.02 ± 0.13 | **+20 ± 7** | +0.00 ± 0.03 | +12 ± 8 | +32 ± 23 |
+
+### Lane waits (alternating, as asked)
+
+- 22:13:24-22:15:37: an OT-agent job held the lane before my second comparison line; it stopped at its guard.
+- 22:19:51-22:19:58: another OT-agent job went before my evaluations.
+- 22:27:35-22:27:42: and again before the split line's evaluation.
+- 22:33:07-22:37:29 and 22:41:20-22:50:04: OT-agent jobs went before my two training-file runs of the final line.
+- Between my jobs the OT agent's short window jobs ran when they were waiting; none of mine ran while one waited.
+
+### Deviations (final run)
+
+- **The extra split line** (addendum 22:23, minor) was added after the first final numbers. It only attributes the
+  difference to the extra line.
+- **The final minus the extra line holds no retune effect.** Both ran with price 50 and threshold 100, so the
+  comparison shows 5 / 3 and the 4 × 4. The retune's own effect is the "+ 5. retune" row of the cumulative tables.
+- **The 4 × 4 threshold is 0.3 by the rule** (0.2 for the 6 × 4); 0.2-0.4 are within one error.
+- **The scattering scale refitted on the final's training data is 1.072** (1.069 for the 98 % window lines). Its
+  measurement errors reach the regression's 2 µm guard at the lowest values.
+- **The final line also ran on the 8 training files** (minor: the plan's "all 13 role files" for the nominal line,
+  for a later MVA retraining; in-sample tables).
+  - Each such run rewrites the line's `model_constants.npz` with identical content.
+  - A first driver for it mistakenly started with the 4 × 4 training step again. That step stopped on its own guard
+    in 1.3 s ("trained already; nothing is overwritten"); the forest is unchanged (file time 22:06). The driver is
+    kept as `logs/run_final_train_mistaken.sh`.
+- **Disk:** the final run wrote about 330 MB (fetch caches, the lines, the training files), well under the 1 GB to ask
+  about.
+  Total outputs are now 1,717 MB. That passes the first task's 1.5 GB, but the coordinator's limit for this run was
+  per new output.
+
+### Files (final run)
+
+In `~/smartpixels/scratch_local/br_gbl_fixes/`:
+- `chain/AAAA_none_rkmx_out_d3_n50c_final/` (the final line, all 13 role files);
+- `chain/AAAA_none_rkmx_out_d3_n50c_final2r/` and `..._final2/` (the 2-bit comparisons);
+- `chain/AAAA_none_rkmx_out_d3_n50c_final84/` (the split line);
+- `cache/pairdisc_4x4_new.ubj` and `.json` (the 4 × 4 pair ranker, its threshold scan and ranking-level numbers);
+- `cache/fetch_new99qs53_*` (the final's stage 1) and `cache/fetch_new99q_*` (the split line's);
+- `eval/cmp_{val,test}_{final,final_cost,split}.json`;
+- the frozen plan, `logs/FIX_PACKAGE_final_plan_frozen.md`;
+- the drivers `logs/run_final.sh`, `logs/run_split.sh` and `logs/run_final_train2.sh`;
+- `logs/ALGORITHM_before_final.md`, a copy of `ALGORITHM.md` before this run's edits;
+- `logs/fixchain_before_final.py` (the module before the final run's options).
+
+### ALGORITHM.md, applied (2026-11-25, 22:30-22:55 CST)
+
+The "What ALGORITHM.md would need" list is applied to `ALGORITHM.md` with the final choices (the coordinator reviews
+and commits). The sections changed:
+- the header and status paragraphs;
+- 0, 1a, 2;
+- stages 1-5 and 7 (stages 1 and 2 rewritten);
+- sections 4, 5, 5a, 6a, 6b, 6d, 7, 8, 10 (rewritten) and 11 (new: "The final configuration, end to end",
+  "Coefficient memory", "Resources of the final configuration");
+- appendix A (new rows) and appendix C (rewritten, with the closed items).
+
+Sections 9, appendix B and appendix D are unchanged.

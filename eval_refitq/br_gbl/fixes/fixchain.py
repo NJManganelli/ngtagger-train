@@ -80,6 +80,13 @@ LINES = {
     "bits4r": dict(zbits=4, zfix=True, zrule="model", cross="new", dz=True, err=True, price="retune", thr="retune", disc_only=True),
     "win99": dict(zbits=2, zfix=True, zrule="model", cross="new", dz=True, err=True, price="retune", thr="retune", fetch="new99"),
     "pair99": dict(zbits=2, zfix=True, zrule="model", cross="new", dz=True, err=True, price="retune", thr="retune", fetch="new99p"),
+    "final": dict(zbits=3, zfix=True, zrule="model", cross="new", dz=True, err=True, price="retune", thr="retune", fetch="new99qs53",
+                  disc_only=True),
+    "final2r": dict(zbits=2, zfix=True, zrule="model", cross="new", dz=True, err=True, price="retune", thr="retune", fetch="new99qs53",
+                    disc_only=True),
+    "final2": dict(zbits=2, zfix=True, zrule="model", cross="new", dz=True, err=True, price="retune", thr="retune", fetch="new99qs53"),
+    "final84": dict(zbits=3, zfix=True, zrule="model", cross="new", dz=True, err=True, price="retune", thr="retune", fetch="new99q",
+                    disc_only=True),
     "pair99b3r": dict(zbits=3, zfix=True, zrule="model", cross="new", dz=True, err=True, price="retune", thr="retune", fetch="new99p",
                       disc_only=True),
 }
@@ -267,8 +274,8 @@ class ZCov(BC.CovTable, ZFull):
 def fetch_file(sample, f, models, W=None, ocap=None, target_out=0.98, keep_c=False, Wout=None, pair=None):
     """Stage 1 from the nano, as build_cand / build_table (the window, the 68 %-width distance, the stored slots), with
     the current crossing rule; then the outer forests on the outer slots (caps `ocap`), and with pair = (forest,
-    threshold) the disc pair ranker on ID3 + ID4 in place of their single scorers. Returns the per-track arrays (and
-    the candidate dict when keep_c)."""
+    threshold, nearest k per surface) the disc pair ranker on ID3 + ID4 in place of their single scorers. Returns the
+    per-track arrays (and the candidate dict when keep_c)."""
     W = W or json.load(open(drb.WINDOWS))
     ocap = ocap or OCAP98
     tab = np.load(drb.table_path(sample, f))
@@ -345,15 +352,16 @@ def fetch_file(sample, f, models, W=None, ocap=None, target_out=0.98, keep_c=Fal
     out = {"ids": tab["ids"], "ot_feat": tab["ot"].astype(np.float32), "truth": tab["truth"], "refit": tab["refit"],
            "cross": cross, "nwin": nwin, "has_own": has_own}
     if pair is not None:
-        # disc-pair tracks: the best-scored pair's members if its score reaches the threshold, else neither disc; no
-        # second choice on the discs (as the matrix agent's selections for the chain, owslots.layoutsel)
-        ptype, ba, bb, bs = pair_choice(c, pair[0])
+        # the discs from the pair ranker only: for disc-pair tracks the best-scored pair's members if its score reaches
+        # the threshold, else neither disc; no second choice on the discs (the matrix agent's selections for the chain,
+        # owslots.layoutsel). Any other track keeps no disc choice either.
+        ptype, ba, bb, bs = pair_choice(c, pair[0], pair[2])
         mp, take = ptype == 1, bs >= pair[1]
         for si, x in ((6, ba), (7, bb)):
-            i1[mp, si], s1[mp, si], i2[mp, si], s2[mp, si] = -1, np.nan, -1, np.nan
+            i1[:, si], s1[:, si], i2[:, si], s2[:, si] = -1, np.nan, -1, np.nan
             ch = mp & take & (x >= 0)
             i1[ch, si], s1[ch, si] = x[ch], 1.0
-        out["pair_score"] = bs
+        out["pair_score"], out["pair_type"] = bs, ptype.astype(np.int8)
     for pre, idx, sc in (("o", i1, s1), ("o2", i2, s2)):
         ok = idx >= 0
         j = np.maximum(idx, 0)
@@ -383,16 +391,20 @@ def fetch_file(sample, f, models, W=None, ocap=None, target_out=0.98, keep_c=Fal
     return (out, c) if keep_c else out
 
 
-PAIR_K = {2: 4, 3: 4, 6: 6, 7: 4}                   # nearest 6 on ID3 x nearest 4 on ID4 (the rule's pick)
+PAIR_KINDS = {"6x4": {2: 4, 3: 4, 6: 6, 7: 4},       # nearest 6 on ID3 x nearest 4 on ID4 (the matrix agent's rule pick)
+              "4x4": {2: 4, 3: 4, 6: 4, 7: 4}}       # nearest 4 x nearest 4 (the physicist's final choice)
 PAIR_TH = [0.1, 0.2, 0.3, 0.4, 0.5]
-PAIR_MODEL, PAIR_INFO = os.path.join(CACHE, "pairdisc_6x4_new.ubj"), os.path.join(CACHE, "pairdisc_6x4_new.json")
 PAIR_ROWS = 1_000_000
 
 
-def pair_choice(c, bst):
+def pair_files(kind):
+    return os.path.join(CACHE, f"pairdisc_{kind}_new.ubj"), os.path.join(CACHE, f"pairdisc_{kind}_new.json")
+
+
+def pair_choice(c, bst, kmap):
     """Per track: pair type, the best-scored candidate's members (index into c, -1 none, -2 not crossed; -3 not a
     disc-pair track) and its score."""
-    R, ptype, _ = FP.pair_rows_k(c, PAIR_K, (1,))
+    R, ptype, _ = FP.pair_rows_k(c, kmap, (1,))
     nt = len(c["t_ot"])
     ba, bb, bs = np.full(nt, -3), np.full(nt, -3), np.full(nt, np.nan, np.float32)
     if len(R["trk"]):
@@ -410,13 +422,13 @@ def _new99():
     return json.load(open(drb.WINDOWS)), json.load(open(WIN_NEW)), outer_models("wide99")
 
 
-def pair_rows_file(sample, f):
+def pair_rows_file(sample, f, kind):
     """Child process: the disc pair ranker's training rows of one file (matched tracks; inputs, label, track)."""
     threading.Thread(target=BC.watchdog, daemon=True).start()
     W0, Wn, models = _new99()
     _, c = fetch_file(sample, f, models, W0, OCAP99, 0.99, keep_c=True, Wout=Wn)
     tru = np.load(drb.table_path(sample, f))["truth"]
-    R, _, slots = FP.pair_rows_k(c, PAIR_K, (1,))
+    R, _, slots = FP.pair_rows_k(c, PAIR_KINDS[kind], (1,))
     n_all = len(R["trk"])
     k = np.flatnonzero(tru[R["trk"], 0] > 0)
     R = {kk: v[k] for kk, v in R.items()}
@@ -424,7 +436,7 @@ def pair_rows_file(sample, f):
     return FP.pair_features(c, R), (ra & rb), R["trk"], len(tru), n_all
 
 
-def pair_eval_file(sample, f, model_path):
+def pair_eval_file(sample, f, model_path, kind):
     """Child process: per track the pair choice, the chosen members' own flags, and the disc crossings and own-cluster
     flags (evaluation)."""
     threading.Thread(target=BC.watchdog, daemon=True).start()
@@ -432,7 +444,7 @@ def pair_eval_file(sample, f, model_path):
     bst = xgb.Booster(model_file=model_path)
     bst.set_param({"nthread": 3})
     out, c = fetch_file(sample, f, models, W0, OCAP99, 0.99, keep_c=True, Wout=Wn)
-    ptype, ba, bb, bs = pair_choice(c, bst)
+    ptype, ba, bb, bs = pair_choice(c, bst, PAIR_KINDS[kind])
     own = {si: (x >= 0) & c["own"][np.maximum(x, 0)] for si, x in ((6, ba), (7, bb))}
     # the rank of the first own cluster in the stored slots of each outer surface (-1: none stored), for the slot curve
     N = len(out["ids"])
@@ -460,12 +472,15 @@ def trainpair(a):
     disc-pair tracks over 0.1-0.5). One child process per file (memory)."""
     guard_disk()
     threading.Thread(target=BC.watchdog, daemon=True).start()
+    kind = a.pairk
+    model_path, info_path = pair_files(kind)
+    assert not os.path.exists(model_path), "trained already; nothing is overwritten"
     rng = np.random.default_rng(3)
     X, Y, keep = [], [], None
     ctx = mp.get_context("spawn")
     with ctx.Pool(1, maxtasksperchild=1) as pool:
         for s_, f in TRAIN:
-            x, y, trk, nt, n_all = pool.apply(pair_rows_file, (s_, f))
+            x, y, trk, nt, n_all = pool.apply(pair_rows_file, (s_, f, kind))
             if keep is None:                              # from the first file's candidate count, as owslots.train_pair
                 keep = min(1.0, PAIR_ROWS / max(n_all * len(TRAIN), 1))
             kt = rng.random(nt) < keep
@@ -478,13 +493,13 @@ def trainpair(a):
            "subsample": 0.8, "objective": "binary:logistic", "seed": 1}
     dm = xgb.QuantileDMatrix(x, label=y, max_bin=256, nthread=3)
     bst = xgb.train(par, dm, 50)
-    bst.save_model(PAIR_MODEL)
+    bst.save_model(model_path)
     df = bst.trees_to_dataframe()
     info = {"rows": int(len(y)), "track share used": keep, "right share": float(y.mean()), "split nodes": int((df.Feature != "Leaf").sum()),
-            "nearest k (ID3, ID4)": [PAIR_K[6], PAIR_K[7]]}
+            "nearest k (ID3, ID4)": [PAIR_KINDS[kind][6], PAIR_KINDS[kind][7]]}
     del dm, x, y
     with ctx.Pool(1, maxtasksperchild=1) as pool:
-        V = [pool.apply(pair_eval_file, (s_, f, PAIR_MODEL)) for s_, f in VAL]
+        V = [pool.apply(pair_eval_file, (s_, f, model_path, kind)) for s_, f in VAL]
     V = {k: np.concatenate([v[k] for v in V]) for k in V[0]}
     m = V["matched"] & (V["ptype"] == 1)
     scan = {}
@@ -509,8 +524,8 @@ def trainpair(a):
     rs = disc_right(V["single_any"], V["single_any"] & V["single_own"], V["cross"], V["has_own"])[m]
     info.update({"disc-pair tracks (validation, matched)": int(m.sum()), "threshold scan (validation, right pair)": scan,
                  "threshold": th, "single scorers at 16 / 8, the same tracks": [float(rs.mean()), float(np.sqrt(rs.mean() * (1 - rs.mean()) / len(rs)))]})
-    json.dump(info, open(PAIR_INFO, "w"), indent=1)
-    log("trainpair", json.dumps(info))
+    json.dump(info, open(info_path, "w"), indent=1)
+    log("trainpair", kind, json.dumps(info))
 
 
 def rows_w68(W, s, comp, pt, aeta):
@@ -533,6 +548,7 @@ def outer_models(kind="today"):
 
 WIN_NEW = os.path.join(CACHE, "windows_new.json")
 OCAP99 = {2: 8, 3: 4, 6: 16, 7: 8}
+OCAP_FINAL = {2: 5, 3: 3, 6: 16, 7: 8}              # the physicist's IL3 5 and IL4 3 (the discs go to the pair ranker)
 TCAP99 = {2: 16, 3: 4, 6: 16, 7: 8}                 # training rows, as the matrix agent's recipe at 99 %
 
 
@@ -654,17 +670,24 @@ def fetch(a):
     models = outer_models("wide99" if a.win99 else "today")
     W0 = json.load(open(drb.WINDOWS))
     Wn = json.load(open(WIN_NEW)) if a.win99 else None
-    tagc = a.cross + ("99" if a.win99 else "") + ("p" if a.pair else "")
+    tagc = a.cross + ("99" if a.win99 else "") + ({"6x4": "p", "4x4": "q"}[a.pairk] if a.pair else "") + ("s53" if a.slots53 else "")
     pair = None
     if a.pair:
         assert a.win99 and a.cross == "new"
-        pair = (xgb.Booster(model_file=PAIR_MODEL), json.load(open(PAIR_INFO))["threshold"])
+        mpath, ipath = pair_files(a.pairk)
+        pair = (xgb.Booster(model_file=mpath), json.load(open(ipath))["threshold"], PAIR_KINDS[a.pairk])
         pair[0].set_param({"nthread": 3})
+    ocap = OCAP_FINAL if a.slots53 else (OCAP99 if a.win99 else OCAP98)
     files = [(s, int(f)) for s, f in (x.split(":") for x in a.files.split(","))] if a.files else ALL
     for s, f in files:
         assert not BC.forbidden(s, f)
-        out = fetch_file(s, f, models, W0, OCAP99 if a.win99 else OCAP98, 0.99 if a.win99 else 0.98, Wout=Wn, pair=pair)
+        out = fetch_file(s, f, models, W0, ocap, 0.99 if a.win99 else 0.98, Wout=Wn, pair=pair)
         info = {"tracks": int(len(out["ids"]))}
+        if a.pair:
+            info["barrel-pair tracks with a disc crossing (no disc choice)"] = int(((out["pair_type"] == 0) & out["cross"][:, 6:8].any(1)).sum())
+            info["tracks of no pair type with a disc crossing"] = int(((out["pair_type"] < 0) & out["cross"][:, 6:8].any(1)).sum())
+            info["ID3 crossings with more than 48 clusters in the window"] = int((out["cross"][:, 6] & (out["nwin"][:, 6] > 48)).sum())
+            info["ID3 crossings"] = int(out["cross"][:, 6].sum())
         if a.cross == "old" and not a.win99:           # checks against today's stored tables and selection
             tab = np.load(drb.table_path(s, f))
             info["cross equal to the stored table"] = float((out["cross"] == tab["cross"]).mean())
@@ -996,6 +1019,8 @@ def main():
     ap.add_argument("cmd", choices=["fetch", "line", "pairs99", "train99", "trainpair"])
     ap.add_argument("--win99", action="store_true")
     ap.add_argument("--pair", action="store_true")
+    ap.add_argument("--pairk", default="6x4", choices=["6x4", "4x4"])
+    ap.add_argument("--slots53", action="store_true")
     ap.add_argument("--check-old", action="store_true")
     ap.add_argument("--cross", default="old")
     ap.add_argument("--line", default="rebuild")
