@@ -29,6 +29,25 @@ description still documents the chain as it is):
 The fix package (defects 1-7, then the price and the outer-check threshold retuned) was accepted by the physicist on
 2026-11-25, with the z0 class studied at 2, 3 and 4 bits against the fit's local memory.
 
+**Status, 2026-11-25 evening.** The package is built and measured step by step in `FIX_PACKAGE.md`.
+- **Gains:** all seven steps against today's chain, on test: prompt z0 core −3.8 µm, z0 95 % width −161 µm,
+  prompt d0 −1.6 µm, displaced d0 −109 µm.
+- **Latency:** the five fixes cost 0 clocks.
+- **The z0 class:** the gains stop at 3 bits.
+- **Physicist's decisions (2026-11-25):**
+  - 0 covariance bits in the fit;
+  - outer slots IL3 5 and IL4 3;
+  - on the discs, the pair ranker over the nearest 4 clusters on each of ID3 and ID4. It replaces the ID3 and ID4
+    single scorers. ID3 16 and ID4 9 are the counts to use if it is ever dropped.
+- **Still open:**
+  - the class form (2 or 3 bits, every set or disc patterns only);
+  - the retune;
+  - the coefficient memory's placement;
+  - ID3's read width.
+- **Next:** once those are settled, the sections below are updated per `FIX_PACKAGE.md` "What ALGORITHM.md would
+  need", and one final re-validation line is run on the chosen configuration. Until then sections 1-11 describe
+  today's chain.
+
 ---
 
 ## 0. Terms (each in one sentence)
@@ -793,8 +812,8 @@ Paths are relative to `~/smartpixels/scratch_local/`. Line numbers are as of 202
    all within 2 paired errors); its information saturates at about 4 bits per term (a joint 2-bit code carries
    76 %). The one real effect, prompt 1/R at pT ≥ 10 GeV, is mostly a defect of the binned prior (defect 7):
    re-levelling those bins at 0 bits gives −0.26 ± 0.10 × 1e-5/cm, and the covariance adds −0.05 ± 0.08 on top.
-   The study recommends 0 bits in the fit (physicist's decision pending). The rankers and track MVAs still use the
-   covariance.
+   The study recommended 0 bits in the fit. **Physicist's decision, 2026-11-25: 0 bits.** The rankers and track MVAs
+   still use the covariance.
 
 Closed on 2026-11-25 by the build:
 - the open check: the subtraction is equivalent to the explicit step-1 refit;

@@ -1,0 +1,15 @@
+line --line fix12345
+line --line win99
+trainpair
+fetch --cross new --win99 --pair
+line --line pair99
+line --line bits0
+line --line bits3
+line --line bits4
+line --line bits2r
+line --line bits3r
+line --line bits4r
+line --line bits2c
+line --line bits3c
+line --line bits4c
+line --line fix12345 --files ttbar:1,ttbar:2,ttbar:3,ttbar:5

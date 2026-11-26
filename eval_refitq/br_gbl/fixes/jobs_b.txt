@@ -1,0 +1,3 @@
+pairs99
+train99
+fetch --cross new --win99
