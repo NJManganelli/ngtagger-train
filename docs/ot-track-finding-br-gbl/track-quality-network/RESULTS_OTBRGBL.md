@@ -98,7 +98,7 @@ validation, against trees_OTBRGBL of the same layout.
 - **Both layouts:** keep the clean forest as is. Do not apply the displaced d0 correction after selection until it is
   retrained on selected tracks.
 
-## Checked by the coordinator (15:20-15:35 CST)
+## Checked by the coordinator (15:17-15:19 CST)
 
 - **Verdicts:** read from `summary_otb.md`; they match the report.
 - **Track rates:** read from `cost_all_OTBRGBL.json` (`rate`, `rate_per_chain`); they match. The interim's "about
