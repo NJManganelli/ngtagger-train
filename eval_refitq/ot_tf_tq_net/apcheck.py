@@ -36,7 +36,24 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("prefix")
     ap.add_argument("--stage", default="qat8")
+    ap.add_argument("--phase", default="all", help="write | compile | all (two steps keep the compile apart from the data)")
     a = ap.parse_args()
+    if a.phase == "compile":
+        out = os.path.join(C.OUT, f"apcheck_{a.prefix}")
+        meta = json.load(open(os.path.join(out, "meta.json")))
+        r = subprocess.run(["clang++", "-std=c++14", "-O1", "-I", AP, "-o", os.path.join(out, "net_check"),
+                            os.path.join(out, "net.cpp")], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError(r.stderr[:3000])
+        subprocess.run([os.path.join(out, "net_check")], check=True)
+        py = np.load(os.path.join(out, "py_out.npy"))
+        cpp = np.fromfile(os.path.join(out, "cpp_out.f64"), dtype=np.float64).reshape(py.shape)
+        diff = np.abs(cpp - py)
+        res = dict(meta, max_abs_diff=float(diff.max()), tracks_with_any_difference=int((diff > 0).any(1).sum()),
+                   criterion_0_LSB=bool((diff == 0).all()))
+        json.dump(res, open(os.path.join(out, "agreement.json"), "w"), indent=1)
+        C.log(json.dumps(res))
+        return
     ch = E.choose(a.prefix, a.stage)
     rec = ch["rec"]
     bits = int(a.stage[3:])
@@ -134,6 +151,12 @@ def main():
         body.append(f"    for (int k = 0; k < {n}; k++) {{ double v = {o}[k].to_double(); fwrite(&v, 8, 1, fo); }}\n")
     body.append("  }\n  fclose(fo);\n  return 0;\n}\n")
     open(os.path.join(out, "net.cpp"), "w").write("".join(src + body))
+    if a.phase == "write":
+        np.save(os.path.join(out, "py_out.npy"), py)
+        json.dump({"run": os.path.basename(ch["run"]), "stage": a.stage, "tracks": int(len(te)), "outputs": int(py.shape[1])},
+                  open(os.path.join(out, "meta.json"), "w"))
+        C.log("written", out)
+        return
     exe = os.path.join(out, "net_check")
     r = subprocess.run(["clang++", "-std=c++14", "-O1", "-I", AP, "-o", exe, os.path.join(out, "net.cpp")], capture_output=True, text=True)
     if r.returncode:

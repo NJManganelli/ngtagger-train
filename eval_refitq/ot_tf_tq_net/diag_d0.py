@@ -30,14 +30,14 @@ def main():
     a = ap.parse_args()
     import xgboost as xgb
     import evaluate as E
-    z = np.load(os.path.join(C.OUT, "features_OT.npz"))
+    z = np.load(os.path.join(C.OUT, C.FEAT))
     Z = {k: z[k] for k in z.files}
     names = list(Z["names"])
     role = Z["role"]
     tr, va, te = role == 0, role == 1, role == 2
     out = {}
     b = xgb.Booster()
-    b.load_model(os.path.join(C.OUT, "trees", "corr_d0_d3_n100_OT", "best.json"))
+    b.load_model(os.path.join(C.OUT, "trees", f"corr_d0_d3_n100_{C.TAG}", "best.json"))
     g = b.get_score(importance_type="total_gain")
     tot = sum(g.values())
     out["corr_d0_forest_gain_share_top20"] = sorted(((names[int(k[1:])], v / tot) for k, v in g.items()),
@@ -62,7 +62,7 @@ def main():
     ch = E.choose(a.net, a.stage)
     pr = E.net_preds(ch, a.stage, len(role))
     corr_net = pr["CORR"][:, ch["rec"]["corrections"].index("d0")]
-    corr_tree = np.load(os.path.join(C.OUT, "trees", "corr_d0_d3_n100_OT", "pred.npz"))["F"]
+    corr_tree = np.load(os.path.join(C.OUT, "trees", f"corr_d0_d3_n100_{C.TAG}", "pred.npz"))["F"]
     true = Z["truth"][:, 0] * 1e4
     cls = {"prompt": Z["cls_reg"][:, 0], "b/c daughters": Z["cls_reg"][:, 1], "displaced": Z["cls_reg"][:, 2]}
     out["test"] = {}

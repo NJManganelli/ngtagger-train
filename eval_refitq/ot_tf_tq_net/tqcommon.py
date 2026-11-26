@@ -16,7 +16,10 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 V5 = "/Volumes/WDMac/smartpixels_scratch/canon_v5"
-OUT = os.path.join(HERE, "out")
+# study parameters (defaults = the finished _OT study; the _OTBRGBL study sets TQ_OUT=out_OTBRGBL, TQ_FEAT, TQ_TAG)
+OUT = os.path.join(HERE, os.environ.get("TQ_OUT", "out"))
+FEAT = os.environ.get("TQ_FEAT", "features_OT.npz")
+TAG = os.environ.get("TQ_TAG", "OT")            # the model-name postfix, e.g. "prompt_OTBRGBL"
 LOGS = os.path.join(HERE, "logs")
 DOC = os.path.expanduser("~/smartpixels/doc-archive/ot-track-finding-br-gbl/track-quality-network")
 PY = "/Users/nmangane/smartpixels/ngtagger-train/.pixi/envs/default/bin/python"

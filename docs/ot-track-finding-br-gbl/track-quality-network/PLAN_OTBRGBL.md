@@ -224,3 +224,56 @@ beyond R in bins of predicted probability (deciles), per threshold group.
 ## 9. Deviations from this plan
 
 Recorded as they happen, each before the numbers it affects were seen (times CST, from `date`).
+
+1. **The clean label's emulation (minor; 12:05 CST, before any study number).** Section 3 declares TTTrackAssociationMap's
+   "genuine", emulated from the stub truth, and in brackets "both clusters from one particle". A construction check on
+   validation TTbar 8 against the nano's own `L1TTrack_genuine` (18,809 L1TTrack tracks): the both-clusters forms agree
+   on 92.5 % (`L1TOTStub_tpIdx`) and 97.2 % (inner = outer = particle) of the tracks, the either-cluster form on
+   **99.1 %** (it never calls a non-genuine track clean). So the emulation used is: matched, and every stub (seed stubs
+   included) has the particle on its inner or outer cluster; it equals the records' `label_clean`. The same rule is
+   applied to the hybrid's tracks wherever they are compared. Probe: `probe_clean.py`.
+2. **Bend residual (minor):** the records' `bendres` (the chain's own, from the seed's 1/R and the chain's bend table)
+   is forwarded instead of recomputing it with the `_OT` table: it is the quantity the chain's hardware has.
+3. **Residual form (declared choice):** `u_fit`, `v_fit` (against the fitted helix; they include the
+   multiple-scattering displacement), as section 2 says ("post-fit residuals"); `u_seed`, `v_seed` are not forwarded.
+   `v` is 0 for 2S stubs (not measured). `best_score` is not forwarded (a best-of quantity; the chosen stub's score is).
+4. **In-sample (accepted by the physicist):** the training files are in-sample for the chain's forests, seed filter,
+   tables and field correction.
+5. **The displaced records' duplicate removal ran against the 62-slot phase-2 prompt chain** (point (a)), not the
+   prompt end state whose records are used here as the prompt side (the OT agent: minor, small). The displaced
+   selection comparison therefore uses prompt end-state tracks ∪ displaced records, without a second duplicate
+   removal between them; the point-(a) numbers are not reproduced exactly (reported).
+6. **Operations (minor; 12:02-12:19, before any network number).** The per-file builder first held every `L1TTP`
+   particle (about 130,000 per event) and was stopped by the guard at 1.49-1.70 GB; it now keeps the denominators'
+   particles only and reads the nano 10 events at a time. The shared layout's start-radius forest computes its
+   validation loss one threshold at a time (`trees2.py`; the same trials and settings; peak 1.38 GB). The network's
+   fixed-point calibration sample is min(50,000, training tracks) (the displaced chain has 36,850). Counts: prompt
+   209,484 and displaced 75,095 tracks (the README's per-file counts; its totals carry a typo).
+7. **Two flaws in the declared correction recipe, fixed under new names (written 12:35 CST, after the first low-target
+   numbers, before any number of the fixed runs; flagged to the coordinator).**
+   (a) On the prompt chain the fit's d0 is 0, so section 3's loss unit "the training spread per seed type and |η| bin"
+   is the spread of the true d0 itself: about 10 µm (the beam spot; 90 % of the bins 9.8-13.3 µm). With the declared
+   clip of t / σ at ±20, the prompt chain's d0 target was clipped at about ±200 µm, for trees and networks alike: such an
+   output cannot be the "real d0 estimate" section 3 asks for. **Fix:** on prompt-chain tracks the d0 loss unit is a
+   constant 500 µm, the scale of an OT-only d0 measurement (the 5-parameter KF's prompt core in `_OT`: 607 µm), so the
+   clip covers ±1 cm. Forests `*_s500_*`.
+   (b) The network's corrections were linear outputs in physical units starting at 0; on the displaced chain they
+   stayed near 0 (−2 to −7 µm in the displaced chain's prompt-class d0 core) where the forest moved 2.1 mm: the weights
+   cannot grow to millimetre-scale outputs within the recipe's steps. **Fix:** each correction output is multiplied
+   by the same loss unit (a constant table per seed type and |η| bin, one table multiply per corrected parameter in
+   hardware), so the network learns t / σ, the loss's own unit. Networks `*_cs_*` (they also use (a)).
+   The first low-target runs (unscaled, 10 µm unit) stay on disk and in the tables as the declared form; the ideal
+   target has no corrections and is unaffected.
+8. **Disk and formats (minor; 12:57).** The ideal and stretch runs store their 8-bit predictions only (float16), to
+   stay within the 1.0 GB budget; their verdicts are at 8 bits (the declared headline format); float and 6 bits are
+   reported for the low target. The next and stretch targets are run in the deviation-7 form only (`_cs`); the
+   declared form exists for the low target. Trials: 3 seeds per network configuration, 10 per tree (declared).
+9. **Additions at the coordinator's request (13:00, before their numbers):** (i) the d0 (and other parameters')
+   resolution after selection, both sides cut at the matched points of section 6.1 (`resolution_after_selection` in
+   `cmp_*.json`); (ii) the track rate per chain for the separate layout (`rate_per_chain` in `cost_all_OTBRGBL.json`).
+10. **Finding, not re-run (15:15):** the separate prompt-chain ideal networks (no d0 output) took their validation-best
+    pass at 1-11 of 80: on the prompt chain the d0 width without a d0 estimate is the spread of the true d0 (heavy
+    tails), which dominates the early-stopping objective, so the other heads are under-trained (the 7,144 network is
+    worse than its trees on four widths and the start radius). The shared ideal network, whose objective is diluted
+    by the displaced tracks, trains normally. A remedy (a lower d0 weight on the prompt chain, or early stopping on
+    the other heads) is a recipe choice for the physicist; not done.

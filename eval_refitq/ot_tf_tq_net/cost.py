@@ -129,8 +129,10 @@ def da4ml_cost(export):
     return out
 
 
-def tracks_per_nonant(Z):
+def tracks_per_nonant(Z, extra=None):
     m = np.isin(Z["role"], (0, 1)) & (Z["sample"] == 0)
+    if extra is not None:
+        m &= extra
     key = Z["evkey"][m] * 10 + Z["phiSector"][m].astype(np.int64)
     _, cnt = np.unique(key, return_counts=True)
     nev = len(np.unique(Z["evkey"][m]))
@@ -138,7 +140,8 @@ def tracks_per_nonant(Z):
     full[:len(cnt)] = cnt                       # nonant-events without tracks count as 0
     q = np.quantile(full, [0.5, 0.99, 0.999])
     return {"nonant_events": int(len(full)), "mean": float(full.mean()), "median": float(q[0]), "q99": float(q[1]),
-            "q999": float(q[2]), "max": int(full.max())}
+            "q999": float(q[2]), "max": int(full.max()), "n_over_162": int((full > CLOCKS_PER_EVENT).sum()),
+            "share_over_162": float((full > CLOCKS_PER_EVENT).mean())}
 
 
 def pct(x, k):
@@ -151,12 +154,15 @@ def main():
     ap.add_argument("--da4ml", action="store_true", help="also run da4ml's solver on each 8-bit network (memory-heavy)")
     ap.add_argument("--out", default="cost")
     a = ap.parse_args()
-    z = np.load(os.path.join(C.OUT, "features_OT.npz"))
-    Z = {k: z[k] for k in ("role", "sample", "evkey", "phiSector")}
+    z = np.load(os.path.join(C.OUT, C.FEAT))
+    Z = {k: z[k] for k in ("role", "sample", "evkey", "phiSector") + (("chain",) if "chain" in z.files else ())}
     names = list(z["names"]) + ["abs_d0"]
     rate = tracks_per_nonant(Z)
     copies = max(1, math.ceil(rate["q999"] / CLOCKS_PER_EVENT))
     res = {"rate": rate, "copies_per_apollo": copies, "nets": {}, "forests": {}}
+    if "chain" in Z:                       # _OTBRGBL: the separate layout's networks see one chain each
+        res["rate_per_chain"] = {nm: tracks_per_nonant(Z, Z["chain"] == ch) for ch, nm in ((0, "prompt"), (1, "displaced"))}
+        C.log("rate per chain", json.dumps(res["rate_per_chain"]))
     for pre in a.nets:
         runs = sorted(r for r in glob.glob(os.path.join(C.OUT, "models", pre + "_seed*")) if os.path.exists(os.path.join(r, "record.json")))
         if not runs:
@@ -179,7 +185,7 @@ def main():
                 c["da4ml_measured"] = da4ml_cost(json.load(open(exp)))
             e[f"b{bits}"] = c
         res["nets"][pre] = e
-    for t in sorted(glob.glob(os.path.join(C.OUT, "trees", "clean_*_OT"))):
+    for t in sorted(glob.glob(os.path.join(C.OUT, "trees", f"clean_*{C.TAG}"))):
         rec = json.load(open(os.path.join(t, "record.json")))
         nodes = rec["split_nodes"]
         clk = 12 if rec["depth"] == 3 else 13

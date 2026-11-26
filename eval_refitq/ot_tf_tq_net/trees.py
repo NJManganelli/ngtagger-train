@@ -30,10 +30,11 @@ import tqcommon as C  # noqa: E402
 
 PARAMS = ("d0", "z0", "tanl", "rinv", "phi")
 WINSOR = 99.5
+SIGD0_PROMPT = 0.0         # _OTBRGBL deviation 7(a); set by --sigd0-prompt
 
 
 def load():
-    z = np.load(os.path.join(C.OUT, "features_OT.npz"))
+    z = np.load(os.path.join(C.OUT, C.FEAT))
     return {k: z[k] for k in z.files}
 
 
@@ -49,10 +50,21 @@ def problem(Z, head):
         Rw = np.clip(Rk, -cap, cap)
         base = float(np.log(np.nanstd(Rw[tr & np.isfinite(Rw)])))
         return {"kind": "width", "r": Rw, "cap": cap, "base": base, "m": np.isfinite(Rk)}
+    if head == "widthc_d0":                 # the d0 width around the d0 correction forest's estimate (fit + output)
+        Rk = Z["R"][:, 0]
+        Fc = np.load(os.path.join(C.OUT, "trees", "corr_d0_d3_n100" + ("_s500" if SIGD0_PROMPT else "") + "_" + C.TAG,
+                                  "pred.npz"))["F"]
+        Rc = Rk + Fc
+        cap = float(np.nanpercentile(np.abs(Rc[tr]), WINSOR))
+        Rw = np.clip(Rc, -cap, cap)
+        base = float(np.log(np.nanstd(Rw[tr & np.isfinite(Rw)])))
+        return {"kind": "width", "r": Rw, "cap": cap, "base": base, "m": np.isfinite(Rk)}
     if head.startswith("corr_"):
         k = PARAMS.index(head[5:])
         t = -Z["R"][:, k]                              # truth - fit
         s = Z["sig"][:, k]
+        if SIGD0_PROMPT and k == 0:                    # _OTBRGBL deviation 7(a): the prompt chain's d0 unit
+            s = np.where(Z["chain"] == 0, SIGD0_PROMPT, s)
         ok = np.isfinite(t) & (s > 0)
         tn = np.clip(np.where(ok, t / np.where(ok, s, 1), 0.0), -20, 20)
         return {"kind": "corr", "t": np.where(ok, tn * np.where(ok, s, 1), 0.0), "s": np.where(ok, s, 1.0), "m": ok}
@@ -124,8 +136,11 @@ def main():
     ap.add_argument("--trial-range", default="", help="a:b -- train only trials a..b-1, save each (memory: one process "
                     "per chunk of trials)")
     ap.add_argument("--collect", action="store_true", help="choose the best of the saved trials, predict, write the record")
+    ap.add_argument("--sigd0-prompt", type=float, default=0.0, help="_OTBRGBL deviation 7(a): prompt-chain d0 unit [um]")
     ap.add_argument("--flat", action="store_true", help="diagnostic (corr heads): loss weighted flat in |true d0| (0-1 mm)")
     a = ap.parse_args()
+    global SIGD0_PROMPT
+    SIGD0_PROMPT = a.sigd0_prompt
     import xgboost as xgb
     Z = load()
     names = list(Z["names"])
@@ -141,7 +156,7 @@ def main():
         C.refuse_truth_inputs(extra)
     depth = a.depth or (4 if kind == "start" else 3)
     rounds = a.rounds or (150 if kind == "start" else 100)
-    name = a.tag or f"{a.head}_d{depth}_n{rounds}{'' if a.inputs == 'all' else '_' + a.inputs}{'_flat' if a.flat else ''}_OT"
+    name = a.tag or f"{a.head}_d{depth}_n{rounds}{'' if a.inputs == 'all' else '_' + a.inputs}{'_flat' if a.flat else ''}{'_s500' if a.sigd0_prompt else ''}_{C.TAG}"
     if a.dry:
         name += "_dry"
         a.trials = 2

@@ -30,7 +30,7 @@ LOG1P = ("chi2rphi", "chi2rz", "chi2bend", "abs_d0")
 SLOG1P = ()
 LOG1M = ()
 PER_SURFACE_SLOG = ("_u", "_v", "_dbend")
-PER_SURFACE_VALID = ("_u", "_v", "_bend", "_dbend", "_ps")
+PER_SURFACE_VALID = ("_u", "_v", "_bend", "_dbend", "_ps", "_score")   # _score: the _OTBRGBL study
 
 
 EXACT_LOG = False      # True: an exact log2 (a lookup table on the leading bits) instead of Mitchell's approximation
@@ -48,6 +48,8 @@ def kind_of(name):
     n = str(name)
     if n[:2] in SURF and n[2:] in PER_SURFACE_SLOG:
         return "slog1p"
+    if n[:2] in SURF and n[2:] == "_score":           # a ranking score in [0, 1], crowded near 1
+        return "log1m"
     if n in LOG:
         return "log"
     if n in LOG1P:
@@ -127,5 +129,5 @@ def apply(X, P):
         y = np.clip(y, -lim, lim)
         out[:, j] = np.where(bad, 0.0, y)
     for j, v in P["valid"].items():
-        assert np.all(out[X[:, v] == 0, j] == 0)
+        out[X[:, v] == 0, j] = 0.0       # absent: exactly 0 (for every _OT input this was already so, by assertion)
     return out

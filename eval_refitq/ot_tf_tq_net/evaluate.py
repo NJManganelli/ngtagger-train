@@ -32,7 +32,7 @@ CLS = ("prompt", "b/c daughters", "displaced", "all matched")
 
 
 def load():
-    z = np.load(os.path.join(C.OUT, "features_OT.npz"))
+    z = np.load(os.path.join(C.OUT, C.FEAT))
     return {k: z[k] for k in z.files}
 
 
@@ -178,10 +178,10 @@ def main():
     caps = np.nanpercentile(np.abs(R[tr]), 99.5, axis=0)
     Rw = np.clip(R, -caps, caps)
     base = np.log(np.nanstd(np.where(tr[:, None], Rw, np.nan), axis=0))
-    trees = {p: tree_pred(f"width_{p}_d3_n100_OT") for p in PARAMS}
-    tstart = tree_pred("start_d4_n150_OT")
-    tcorr = {p: tree_pred(f"corr_{p}_d3_n100_OT") for p in PARAMS}
-    tcorr_flat = {p: tree_pred(f"corr_{p}_d3_n100_flat_OT") for p in PARAMS}
+    trees = {p: tree_pred(f"width_{p}_d3_n100_{C.TAG}") for p in PARAMS}
+    tstart = tree_pred(f"start_d4_n150_{C.TAG}")
+    tcorr = {p: tree_pred(f"corr_{p}_d3_n100_{C.TAG}") for p in PARAMS}
+    tcorr_flat = {p: tree_pred(f"corr_{p}_d3_n100_flat_{C.TAG}") for p in PARAMS}
     thr = Z["thresholds"]
     rp = Z["r_prod"]
     has = np.isfinite(rp)
@@ -204,7 +204,7 @@ def main():
     mva_cal = iso.predict(Z["trkMVA1"])
     cleans = {}
     if not a.no_clean:
-        for nm in ("clean_d3_n100_OT", "clean_d4_n100_OT", "clean_d3_n100_hw7_OT"):
+        for nm in (f"clean_d3_n100_{C.TAG}", f"clean_d4_n100_{C.TAG}", f"clean_d3_n100_hw7_{C.TAG}"):
             t = tree_pred(nm)
             if t is not None:
                 F = t[0]["F"]
