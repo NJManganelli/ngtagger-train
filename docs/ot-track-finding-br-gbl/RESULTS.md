@@ -1341,7 +1341,7 @@ labels, particle properties). The README lists every column.
 | second test | H→ττ 3 | 9,518; 9,406; 9,098 | 3,322; 1,618; 836 |
 | second test | H→ττ 4 | 9,176; 9,105; 8,789 | 2,964; 1,478; 737 |
 | second test | H→ττ 5 | 8,986; 8,897; 8,591 | 2,802; 1,456; 773 |
-| **total** | | **219,484** | **74,095** |
+| **total** | | **209,484** | **75,095** |
 
 **Closure: exact** (declared; `p4closure.py`, `out/rec_OTBRGBL/closure.json`, Thu Nov 26 11:57 CST).
 
