@@ -67,7 +67,10 @@ TRK_TRUTH = ["tpIdx", "looselyGenuine", "genuine"]
 TP_COLS = ["pt", "eta", "phi0", "d0", "z0", "vx", "vy", "vz", "charge", "bx", "evt", "pdgId"]
 
 
-def read_events(sample, fnum, start=0, stop=None, truth=True, tp_table=True):
+EXT_COLS = ["seedType", "phiSector", "rInv", "phi", "tanL", "z0", "d0", "nStubs"]
+
+
+def read_events(sample, fnum, start=0, stop=None, truth=True, tp_table=True, ext=False):
     """Per-event dicts of numpy arrays: stub, dtc, trk, trkstub (track index, stub index), tp, and the id."""
     import uproot
     t = uproot.open(nano_path(sample, fnum))["Events"]
@@ -76,6 +79,8 @@ def read_events(sample, fnum, start=0, stop=None, truth=True, tp_table=True):
           + ["L1TTrackStub_trackIdx", "L1TTrackStub_otStubIdx"])
     if truth:
         br += [f"L1TOTStub_{c}" for c in STUB_TRUTH] + [f"L1TTrack_{c}" for c in TRK_TRUTH]
+    if ext:
+        br += [f"L1TExtTrack_{c}" for c in EXT_COLS] + ["L1TExtTrackStub_trackIdx", "L1TExtTrackStub_otStubIdx"]
     a = t.arrays(br, entry_start=start, entry_stop=stop, library="np")
     n = len(a["event"])
     tp = None
@@ -88,6 +93,10 @@ def read_events(sample, fnum, start=0, stop=None, truth=True, tp_table=True):
         ev["dtc"] = {c: a[f"L1TOTStubDTC_{c}"][i] for c in DTC_COLS}
         ev["trk"] = {c: a[f"L1TTrack_{c}"][i] for c in TRK_COLS + (TRK_TRUTH if truth else [])}
         ev["trkstub"] = (a["L1TTrackStub_trackIdx"][i], a["L1TTrackStub_otStubIdx"][i])
+        if ext:
+            ev["ext"] = {c: a[f"L1TExtTrack_{c}"][i] for c in EXT_COLS}
+            ev["ext"]["stub"] = (np.asarray(a["L1TExtTrackStub_trackIdx"][i], np.int64),
+                                 np.asarray(a["L1TExtTrackStub_otStubIdx"][i], np.int64))
         if tp is not None:
             ev["tp"] = {c: tp[f"L1TTP_{c}"][i] for c in TP_COLS}
         out.append(ev)
@@ -157,10 +166,15 @@ def w95(x):
 # candidate-file name (v2: compact dtypes, rank cap 12; the first-format files cands_*.npz are kept, not read)
 # variant "caps": the hybrid's own input caps applied to the seeding and to the stubs offered to the projections
 VAR = os.environ.get("OTF_VARIANT", "")
+# phase tag for every derived output (phase 2: "_p2"); phase-1 files keep their names
+T = os.environ.get("OTF_TAG", "")
 SEEDS = "seeds" + VAR
-CANDS = "cands3" + VAR
-SCORE = "score" + VAR
-FINAL = "final" + VAR
+CANDS = os.environ.get("OTF_CANDS", "cands3") + VAR
+SCORE = "score" + VAR + T
+# an alternative operating point's final runs (phase 2, deviation 11): OTF_FINALTAG, e.g. "_price50"
+FINALTAG = os.environ.get("OTF_FINALTAG", "")
+FINAL = "final" + VAR + T + FINALTAG
 # own-residual files and window tables of deviation 2 (prompt particles, 99 %); the first versions are kept, not read
-OWN = "own2"
-WIN = "2"
+OWN = os.environ.get("OTF_OWN", "own2")
+OWN_ALL = os.environ.get("OTF_OWN_ALL", "") == "1"   # phase 2: all genuine seeds, not only position-genuine
+WIN = os.environ.get("OTF_WIN", "2")

@@ -18,6 +18,11 @@ PT_BINS = [2, 3, 5, 10, 20, 50, 1e9]
 ETA_BINS = [0, 0.4, 0.8, 1.2, 1.6, 2.0, 2.4]
 NBOOT = 200
 PAR = ["rinv", "phi0", "tanl", "z0"]
+# phase 2 (coordinator, 23:00): emulated hybrid references from hyb4.py, OTF_EMU_REFS="hyb4" (the 4-parameter
+# Kalman filter, the production default: the headline reference) or "hyb5" (the 5-parameter port, closure);
+# "hyb" stays the nano's L1TTrack (5-parameter fit, canon_v5 posture)
+EMU = [x for x in os.environ.get("OTF_EMU_REFS", "").split(",") if x]
+REFS = ["hyb"] + EMU
 
 
 def load_group(group, nts):
@@ -43,6 +48,12 @@ def load_group(group, nts):
                             "nstub": d[f"{k}_nstub"], "chi": d[f"{k}_chi2ndf"]})
         recs["hyb"].append({"ev": d["h_ev"].astype(np.int64) + nev_tot, "tp": d["h_tp"], "par": d["h_params"],
                             "nstub": np.zeros(len(d["h_ev"])), "chi": np.zeros(len(d["h_ev"]))})
+        for name in EMU:
+            h4 = np.load(os.path.join(C.OUT, f"{name}_{sample}_f{f:02d}.npz"))
+            assert int(h4["nev"][0]) == nev
+            recs.setdefault(name, []).append({"ev": h4["ev"].astype(np.int64) + nev_tot, "tp": h4["tp"].astype(np.int64),
+                                              "par": h4["par"].astype(float), "nstub": h4["nstub"].astype(float),
+                                              "chi": np.zeros(len(h4["ev"]))})
         nev_tot += nev
     cat = lambda L: {k: np.concatenate([x[k] for x in L]) for k in L[0]}
     return cat(P), {k: cat(v) for k, v in recs.items()}, nev_tot
@@ -156,18 +167,23 @@ def main():
     def derr(k, f, ref="hyb"):
         return float(np.std([f(a) - f(b) for a, b in zip(boot[k], boot[ref])]))
     table = {}
+    # "_minus_hybrid": against the nano's L1TTrack (5-parameter fit); "_minus_hyb4": against the emulated
+    # 4-parameter hybrid (the headline reference when present)
+    sfx = {"hyb": "_minus_hybrid", **{name: "_minus_" + name for name in EMU}}
     for k in keys:
         t = {}
         for m in ("eff", "eff_nostub_rule", "fakes_per_event", "dups_per_event", "tracks_per_event"):
             t[m] = [base[k][m], err(k, lambda s: s[m])]
-            if k != "hyb":
-                t[m + "_minus_hybrid"] = [base[k][m] - base["hyb"][m], derr(k, lambda s: s[m])]
+            for ref in REFS:
+                if k != ref and not (k == "hyb" and ref in EMU):
+                    t[m + sfx[ref]] = [base[k][m] - base[ref][m], derr(k, lambda s: s[m], ref)]
         for i, pn in enumerate(PAR):
             for j, wn in enumerate(("core", "w95")):
                 t[f"{pn}_{wn}_both"] = [base[k]["res_both"][i][j], err(k, lambda s: s["res_both"][i][j])]
-                if k != "hyb":
-                    t[f"{pn}_{wn}_both_minus_hybrid"] = [base[k]["res_both"][i][j] - base["hyb"]["res_both"][i][j],
-                                                         derr(k, lambda s: s["res_both"][i][j])]
+                for ref in REFS:
+                    if k != ref and not (k == "hyb" and ref in EMU):
+                        t[f"{pn}_{wn}_both{sfx[ref]}"] = [base[k]["res_both"][i][j] - base[ref]["res_both"][i][j],
+                                                          derr(k, lambda s: s["res_both"][i][j], ref)]
                 t[f"{pn}_{wn}_own"] = base[k]["res_own"][i][j]
         t["eff_vs_pt"] = base[k]["eff_vs_pt"]
         t["eff_vs_abseta"] = base[k]["eff_vs_abseta"]
@@ -179,7 +195,7 @@ def main():
     res["rinv_sign"] = sgn
     res["prompt_particles"] = int(P["prompt"].sum())
     res["found_by_all"] = int(both.sum())
-    json.dump(res, open(os.path.join(C.OUT, f"eval{C.VAR}_{group}.json"), "w"), indent=1)
+    json.dump(res, open(os.path.join(C.OUT, f"eval{C.VAR}{C.T}{C.FINALTAG}{''.join('_' + x for x in EMU)}_{group}.json"), "w"), indent=1)
     print(json.dumps(res, indent=1)[:6000])
 
 

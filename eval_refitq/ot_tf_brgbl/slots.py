@@ -73,7 +73,7 @@ def main():
     rep["containment_val_by_seed"] = {s: float(np.mean(va["x_own_rank"][mv & (va["seed"] == s)] >= 0))
                                       for s in range(8)}
     # fit size: coordinates of the crossed surfaces with a nonempty window (PS discs below the PS radius: 2)
-    json.dump(rep, open(os.path.join(C.OUT, "slots.json"), "w"), indent=1)
+    json.dump(rep, open(os.path.join(C.OUT, f"slots{C.T}.json"), "w"), indent=1)
     print(json.dumps(rep, indent=1))
 
 

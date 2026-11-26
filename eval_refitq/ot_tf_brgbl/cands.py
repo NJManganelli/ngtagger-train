@@ -23,7 +23,7 @@ import windows as W
 from own_resid import stub_arrays, build_rtable
 
 CHUNK = 10
-CAP = 12
+CAP = int(os.environ.get("OTF_CANDCAP", 12))
 SEED_SURF = np.array([[1, 2], [2, 3], [3, 4], [5, 6], [7, 8], [9, 10], [1, 7], [2, 7]])
 PHI_MARGIN = 0.015
 

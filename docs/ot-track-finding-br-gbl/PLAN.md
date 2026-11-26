@@ -258,3 +258,227 @@ Recorded as they happen, each before the numbers it affects were seen (times CST
 8. **Forest-size rule outcome.** On validation 50 × 3 minus 20 × 3 is +0.15 ± 0.05 points of efficiency
    (2.8 paired errors) and −0.59 ± 0.12 fake tracks per event, so by the declared rule 50 × 3 is the recommended size;
    20 × 3 is reported as the cheaper alternative.
+
+---
+
+## Phase 2 addendum (written Wed Nov 25 22:10 CST 2026 by `date`, before any phase-2 number)
+
+The physicist, on reading the phase-1 results: "push it further": windows fixed to reach 99 % and the effect on the
+efficiency; how the approach handles displaced seeds (the hybrid's extended tracking, the part hardest to put in
+firmware); a preliminary resource comparison with the hybrid stage by stage, each stage at the clock it runs at today,
+common parts on the same clock. Order: A, then C, then B. File roles, the lane rules and the truth rule are unchanged.
+Every line below is marked **material** (goes back to the coordinator before continuing) or **minor** (documented,
+work continues).
+
+### A. Windows at 99 % containment
+
+**A1. Diagnosis first** (validation TTbar 8, the phase-1 windows, no change to anything). Own-stub containment of
+prompt particles split by:
+- seed class: position-genuine seeds (both seed stubs' inner clusters from the particle, the population the windows
+  were sized on) against the other genuine seeds (credited through an outer cluster only);
+- which direction fails: r-φ only, the second coordinate only (z for PS, the coarse z or r for 2S), both;
+- surface × |η| group of 0.4 × pT class; seed type;
+- the candidate search itself: whether any own stub inside the window rectangle was not offered (the φ
+  pre-selection, the disc side, the crossing rule);
+- the per-direction 99 % construction (two independent 1 % losses give about 98 % jointly).
+
+**A2. The rule (declared now).** Per (seed type, surface, |η| bin of 0.2, pT class < 3, 3-5, 5-10, ≥ 10 GeV of the
+seed):
+- σ_u, σ_v = the bin's 68 % half-widths of the own-stub residuals (second coordinate: z for PS, the coarse z or r for
+  2S, as in phase 1);
+- W_d = s × σ_d with s = the bin's 99.5 % point of max(|u| / σ_u, |v| / σ_v), i.e. a joint containment of 99.5 %
+  by construction on training;
+- sizing population = the population the containment is checked on: own stubs (inner cluster from the particle) of
+  ALL genuine seeds (either-cluster, CMSSW's rule) of prompt particles (the denominator's particle cuts), training
+  files; bins merged with neighbours (pT first, then |η|) until they hold ≥ 400 own stubs;
+- if A1 finds a cause in the candidate search (a stub inside the rectangle not offered), the search is fixed too.
+
+**A3. The containment line.** On validation, own-stub containment ≥ 99 % on every surface; and in every (surface,
+|η| group of 0.4) and (surface, pT class) group with ≥ 300 own stubs, a group passes if its value + 2 binomial errors
+≥ 99 %. If the line fails: the training target is raised to 99.7 %, then 99.9 % (at most two iterations, always sized
+on training, checked on validation). **Material:** the line still failing after the second iteration (the chain is
+then run with the last iteration, labelled). **Minor:** groups with < 300 own stubs below 99 % (reported).
+
+**A4. The rerun.** New candidate files (the phase-1 ones are kept); slots by the same rule (at most 0.1 % of own stubs
+lost to overflow, training); both forest sizes retrained if any surface's slot count changes; coefficient tables
+rebuilt (the own-stub sets change); the operating point by the same rule (highest validation efficiency at fake
+tracks per event ≤ the hybrid's on that file; ties to fewer duplicates) on a **widened validation grid**: score
+threshold {0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9}, price {5, 10, 15, 25, 50, 100}, χ² / ndf cut {6, 10, 15, 20, 30, 50,
+none}. If the pick is on an edge again it is reported, not widened again (**minor**). Then test TTbar 9, 10 and
+H→ττ 1-5 with the same metrics, against phase 1 and the hybrid; the new slot total and its LUT cost.
+
+### C. Preliminary resource comparison, stage by stage at the real clock
+
+- The hybrid's firmware stages in order (input router, VM router, TrackletProcessor = tracklet engine + calculator,
+  projection calculator, MatchProcessor, track builder, track multiplexer, duplicate removal, Kalman filter in / KF /
+  out, track quality, output), each with its clock today and its source (CMSSW `TrackFindingTracklet` / `TrackerDTC`
+  configs and code, firmware papers, public talks).
+- Per stage: LUTs, block RAM, UltraRAM, DSPs (absolute and % of the dual-VU13P Apollo; flip-flops if published),
+  clocks and ns, each marked [L] with citation, [E], or "not published".
+- This chain in the same table: every common part (seeding and anything upstream, and the output) at the hybrid's
+  clock with the hybrid's numbers; the replacement stages at the clock of the stages they replace, both clocks shown
+  where the replaced stages run at different clocks.
+- Totals: prompt only; prompt plus displaced for the hybrid's extended chain where numbers exist.
+- Web searches use physics terms only.
+- **Minor:** a stage with no published number (marked as such).
+
+**Side check before the table:** the hybrid's φ0 core (3.46 mrad against this chain's 1.48): the nano's L1TTrack_phi
+convention (sector-local or global, reference radius, track-word quantization) and the truth φ used, from the nano
+producer's code and a residual breakdown against pT, charge and φ sector. **Material:** a convention error found (the
+φ0 line of the phase-1 table is then withdrawn and replaced).
+
+### B. Displaced seeds (the hybrid's extended tracking)
+
+- **B1.** From the local CMSSW source (read only): the extended chain's seed types, cuts, fit and d0 range; whether
+  the AAAA nano has the extended tracks and their stub links (checked: `L1TExtTrack_*`, `L1TExtTrackStub_*`, seed
+  types 0-11, d0 present).
+- **B2. Samples.** No displaced sample is on the local disks (checked: TTbar and H→ττ nanos; the CMSSW test inputs are
+  TTbar, HH→4b, MinBias, T1tttt). First look = the displaced particles of the TTbar files. EOS / DAS pointers and a
+  small extraction script for a proper displaced sample are handed to the physicist; EOS is never reached from here.
+- **Displaced particle (declared):** in time, charged, pT > 2 GeV, |η| < 2.4, |z0| < 30 cm, 0.1 cm ≤ |d0| < 10 cm,
+  production radius √(vx² + vy²) < 20 cm, credited on ≥ 4 OT stubs on ≥ 4 surfaces. Efficiency reported against |d0|
+  in [0, 0.1, 0.5, 1, 2, 5, 10] cm (the first bin = prompt-like, for continuity).
+- **B3. Displaced seeds:** the four triplet seed types, emulated from the source in float (no LUT dump exists for
+  the triplet tables; the phase-1 emulation covers the 8 prompt seeds only): the pair and third-stub windows and the
+  calculator's cuts as read from `TrackletProcessorDisplaced`, `TripletEngineUnit` and
+  `TrackletCalculatorDisplaced`. Validated against `L1TExtTrack` tracks of seed types 8-11 (their seed-layer stubs).
+  **Material:** fewer than 80 % of those reproduced (then reported, and the chain is run on the emulated seeds
+  labelled approximate). Seeds per nonant-event: mean, 99 %, 99.9 %, largest.
+- **B4. The chain on displaced seeds:** windows by the A2 rule on displaced particles' own stubs; **new forests**
+  (same inputs plus the seed's d0, both sizes) trained on the displaced seeds of the training files (reusing the
+  prompt forests is reported as the alternative only if time allows); the 5-parameter broken-line fit with d0 free
+  (the seed's error modelled from its three stubs, as in phase 1), skips by subtraction, the same options;
+  acceptance ≥ 1 projected stub (4 stubs with the triplet, as the hybrid's extended rule) and a χ² / ndf cut; operating
+  point by the A4 rule on validation, against the fake rate of `L1TExtTrack` on validation.
+- **B5. Metrics** against `L1TExtTrack` (which carries the 8 prompt and the 4 displaced seed types, 5-parameter fit) on
+  the same events: this chain's output = phase-2 prompt tracks ∪ displaced-seed tracks, duplicate removal across both
+  (prompt seed types ranked first). Efficiency for displaced particles, and against |d0|; fakes and duplicates per
+  event; d0, z0, 1/R resolutions of the displaced particles' tracks.
+- **B6.** Extra cost and latency of the displaced seeds [E].
+
+**Deviation log:** phase-2 deviations are appended to section 10, numbered on from 9.
+9. **Phase 2, A1 finding and the A2 rule changed (22:22, before any chain number).** The 96.2 % had two causes:
+   (a) the per-direction 99 % construction (position-genuine seeds, 96.3 % of crossings, were contained at 98.0 %:
+   0.95 % lost in r-φ only, 0.87 % in the second coordinate only, 0.20 % in both); (b) genuine seeds credited through
+   an outer cluster only (3.7 % of crossings: a seed stub carries another particle's position) were contained at
+   43.6 %, failing mostly in the second coordinate (48 %). The candidate search lost nothing (0.006 %). The declared
+   max-norm rule (one scale s for both directions) met the containment line (99.5 % overall; every surface 99.4-99.8
+   %) but inflated the r-φ windows with the z tail of (b): L1L2 → D2 r-φ half-width 2.3 → 21.7 cm, L1L2 → L3
+   4.6 → 10.0 mm with z 0.74 → 8.3 cm. Replaced by the smallest-area rectangle at the same joint target (99.5 % on
+   training, the same population and binning; SmartPixels' form), checked by the same line. The max-norm tables
+   (`windows3*.npz`, `containment_3.json`) are kept.
+10. **Phase 2, A4: the two-step trigger was reached and the two-step was not built (minor by the phase-1 list, "a
+    fit option dropped for time"; 22:52, written after the A numbers).** The slot rule now asks for 15 slots on D2
+    and 11 on D4 (74 in all, against 46), above the declared 8-slot trigger of section 4. The chain was run with one
+    step and the 74 slots, now applied as hard caps in the choice (phase 1 searched every rank below 12 and did not
+    apply its 46-slot caps in the chain, so its efficiency was slightly optimistic for its sizing). The two-step, and
+    the cheaper alternative of sizing the windows on position-genuine seeds only, are reported as the levers on the
+    LUT cost and go back to the coordinator.
+11. **Phase 2, A4: the operating point (minor; 22:52).** By the declared rule on the widened grid: 50 × 3 τ 0.6,
+    price 15, χ² / ndf < 50; 20 × 3 τ 0.6, price 5 (a grid edge, reported, not widened), χ² / ndf < 30. The rule
+    does not weigh duplicates beyond ties: cheap skips raise them (50 × 3 on validation: price 5 / 15 / 50 / 100 give
+    22.5 / 14.4 / 11.5 / 10.3 duplicates per event at 96.07 / 96.04 / 95.97 / 95.95 % efficiency). The declared pick
+    is used for every number; the price-50 point (duplicates below the hybrid's) is reported as the alternative.
+    Coordinator (22:55): keep price 15 as the reported line, price 50 beside it on test. Price 50 (50 × 3, τ 0.6,
+    χ² / ndf < 50), run 22:54-22:57: test TTbar 96.28 ± 0.11 % (hybrid +3.47 ± 0.11), 3.17 fakes, 11.12 duplicates
+    per event (hybrid −0.79 ± 0.38); H→ττ 96.43 %, 2.55 fakes, 9.84 duplicates (hybrid 9.85); resolution cores
+    within 0.1 of price 15.
+12. **Side check outcome (material; 22:59).** The nano's L1TTrack is not the production-default prompt fit: canon_v5
+    was produced with `smartPixelsNanoParams(..., promptHnpar=5)` (the stub-rebuild posture of
+    `L1Trigger/Phase3SmartPixels/python/customizeSmartPixels_cff.py`, `attachStubRebuildChain`), so the prompt
+    hybrid's Kalman filter fits 5 parameters with d0 free (the shipped default is Hnpar = 4, d0 fixed to 0). This
+    chain fits 4. The φ0 convention itself is right (global, at r = 0, truth from L1TTP_phi0), but the φ0 and 1/R
+    lines compare a 5-parameter hybrid with a 4-parameter chain; the hybrid's efficiency and fakes are also those of
+    its 5-parameter configuration. Reported to the coordinator; the resolution lines are labelled from here on.
+    Coordinator (23:00): option (a), a 4-parameter mode in the ported Kalman filter (d0 dropped from the state as
+    KFParamsComb does for nHelixPar = 4: no d0 in the state, seed covariance and H; no d0 term in the residual; the
+    4-parameter z0 cut of 15 cm; no d0 cut; d0 = 0 at the output), after a closure check of the 5-parameter path
+    against the nano. Every comparison table shows both references; the headline is the 4-parameter one.
+13. **Part B, the displaced chain as built (minor; written 23:11 by `date`, before any B4 number).** (i) Seeds: the float
+    emulation of B3, no truncation. (ii) Windows: the A2 rectangle rule (99.5 % joint on training) on the own stubs of
+    genuine triplet seeds of all in-time particles with |d0| < 10 cm (prompt-like ones included: the extended chain
+    seeds them too), binned as A2 plus a |d0| class of the seed (< 1, 1-3, ≥ 3 cm). (iii) Forests: new, per surface,
+    both sizes, the prompt inputs plus the seed's d0 and its three stubs' bend residuals; trained on all genuine
+    seeds and 20 % of the fake seeds of the training files, at most 1.2M candidates per file (features stored as
+    float16). (iv) Slots: the phase-2 rule (≤ 0.1 % of own stubs lost), capped at 20. (v) Fit: the 5-parameter
+    broken line, coefficient sets computed by the model at the key centre (seed type, pattern, |η| 0.1, pT class,
+    z0 class, signed |d0| class), no training-track sets. (vi) Grid reduced for time: τ {0.6, 0.8, 0.9}, price 25,
+    χ² / ndf {6, 10, 20}, picked on validation at fakes ≤ L1TExtTrack's. (vii) Acceptance ≥ 1 projected stub.
+14. **The operating point against the headline reference (minor; written Thu Nov 26 00:00 CST by `date`, after the
+    4-parameter hybrid's validation numbers, before any test number of these points).** The declared rule (highest
+    validation efficiency at fake tracks per event ≤ the hybrid's on that file; ties within 0.0005 to fewer
+    duplicates) was applied against the nano's 5-parameter hybrid (2.86 fakes on TTbar 8). The emulated 4-parameter
+    hybrid has 2.57 on the same file. The same rule against 2.57, from the existing validation scan: 50 × 3 τ 0.6,
+    price 5, χ² / ndf < 30 (95.63 %, 2.22 fakes, 21.6 duplicates); with price 50 (the coordinator's alternative):
+    τ 0.6, price 50, χ² / ndf < 30 (95.55 %, 2.31 fakes, 10.7 duplicates). Both are run on test and H→ττ beside the
+    declared price-15 and the price-50 lines, labelled "picked at the 4-parameter hybrid's fake rate".
+
+### Phase 2, the physicist's answers (written Thu Nov 26 00:02 CST by `date`, before any number they govern)
+
+The answers, relayed by the coordinator: "1. (c) 2. 50 3. try it".
+
+**(c) Prompt windows.** The A2 smallest-area rectangle at 99.5 % joint containment on training, sized on the own stubs
+of **position-genuine** seeds only (both seed stubs' inner clusters from the particle), prompt particles, the same
+binning and merging (tag 5). Reported: validation containment for position-genuine seeds and for all genuine seeds,
+the slots per surface by the A4 rule, and whether any surface still needs more than 8 (reported; no two-step without
+the coordinator's word). Then the rerun as A4 (new candidates, slots, both forest sizes retrained if a slot count
+changes, coefficient tables, the widened validation scan), with test TTbar 9, 10 and H→ττ 1-5 against both hybrid
+references.
+
+**Working point (material choice made by the physicist).** Price 50 in every headline. τ and the χ² / ndf cut by the
+declared rule restricted to price 50: the highest validation efficiency at fake tracks per event ≤ the headline
+reference's on TTbar 8 (the emulated 4-parameter hybrid, 2.57), ties within 0.0005 to fewer duplicates. The
+unrestricted declared rule's pick is reported once, for the record.
+
+**Displaced seed filter (before projection).**
+- One forest per forest size (50 trees × depth 3; 20 × 3 as the cheaper alternative), all four triplet types, the
+  seed type as an input. Inputs, all carried by the seed alone: the three stubs' r, z, φ relative to the nonant
+  centre, bend, PS and tilt flags; the triplet's 1/R, φ0 relative to the nonant centre, d0, tan λ, z0; each stub's bend
+  residual against the bend the triplet's helix predicts at that stub (1/R and d0); the internal r-z consistency: the
+  residual (z in the barrel, r on a disc) of the stub not used for the triplet's r-z line. No truth input (names
+  screened by `refuse_truth_inputs`).
+- Label: a genuine triplet (one particle credited on all three stubs, either cluster), as B3.
+- Training: the triplet seeds of TTbar 1, 2, 3, 5, 7 (all genuine seeds, 5 % of the fake seeds sampled uniformly,
+  the fakes weighted by 20). Operating point picked on validation TTbar 8 only.
+- **Rule (declared):** the score threshold with the smallest mean seed rate per nonant-event that keeps at least 98 %
+  of the genuine seeds of the declared displaced particles (B2 definition). Reported beside it: the rate against that
+  retention from 95 to 99.5 %, and the share of displaced particles keeping at least one genuine seed.
+- Reported: seeds per nonant-event after the filter (mean, 99 %, 99.9 %, largest) on validation and test, the pipeline
+  count at 240 and 360 MHz, and the filter's own cost: it sees every raw seed, so instances = ⌈raw 99.9 % point /
+  clocks per event⌉ at 360 MHz, × LUTs per forest (12 per trained split node, low-cost case beside it), and its
+  clocks [E].
+
+**Part B chain on the surviving seeds** (as deviation 13, with two changes): the displaced windows sized on
+position-genuine triplet seeds only (all three seed stubs' inner clusters from the particle), the same rectangle rule
+at 99.5 % joint; the forests retrained on the surviving seeds. Metrics against L1TExtTrack on the same events:
+efficiency for displaced particles against |d0| and against production radius, fakes and duplicates per event,
+d0 / z0 / 1/R resolutions; validation TTbar 8 for the choices, test TTbar 9, 10, H→ττ 1-5 as the second test (its
+triplet seeds built as in B3). Statistics stated with the particle counts per bin.
+15. **(c) windows: the containment line (minor; written Thu Nov 26 00:08 CST by `date`, before any chain number of
+    the rerun).** Validation containment of the tag-5 windows: position-genuine seeds 99.36 % (every surface
+    99.07-99.49 %), all genuine seeds 98.06 %. Two (surface, pT) groups of position-genuine seeds miss the A3 group
+    line: L5 at pT 5-10 GeV (98.27 ± 0.32 %, 1,619 own stubs) and D4 at pT 5-10 GeV (98.17 ± 0.35 %, 1,479). The A3
+    iteration (raise the training target to 99.7 %) is not run: the physicist fixed the rule at 99.5 % joint
+    containment. The rerun uses tag 5 as it is.
+16. **Part B, the hybrid's displaced seeding front end ported to Python (the physicist: "Try (ii) because it would
+    be needed anyway"; written Thu Nov 26 00:11 CST by `date`, before any number of the port).** Ported from the
+    CMSSW_20_1_0_pre1 source, read only: `TrackletLUT::initVMRTable` for the inner and innerthird tables (the older
+    LUTs that TrackletProcessorDisplaced uses), the extended `TrackletConfigBuilder` wiring (which VM memories each
+    TrackletProcessorDisplaced reads), the VM-bin assignment of the stubs those memories hold, and the processor's
+    VM-bin logic (`TrackletProcessorDisplaced` and `TripletEngineUnit`), followed by the calculator cuts as in B3.
+    No truncation (the extended chain runs untruncated). **Closure rule (material):** per seed type, the ported
+    front end keeps at least 99 % of the emulated (B3) triplets behind L1TExtTrack's tracks of types 8-11 (the
+    triplets whose three stubs are seed-layer stubs of such a track), and the seed-stub reproduction of those tracks
+    stays at or above B3's 98.1 % overall. Reported per seed type. If the rule fails, the rate is reported labelled
+    approximate and the coordinator is told before the filter trains on it. Then the seed rate per nonant-event
+    (mean, 99 %, 99.9 %, largest), the genuine fraction, the share of displaced particles with a genuine seed, and the
+    B6 desk cost on that rate. The seed filter trains on the ported seeds.
+17. **Disk overrun (minor; written Thu Nov 26 00:28 CST by `date`).** The ported front end's seed files (0.21 GB)
+    took phase-2 output to 2.39 GB against the 2.3 GB approved; the size was not checked before that job. Reported at
+    00:28; the coordinator approved 2.75 GB in total (the last raise without the physicist) and set the rule: before
+    every job, free space on the internal disk (df /) at least 12.5 GB, otherwise stop and ask; ask before any job
+    that takes phase 2 past 2.75 GB.
+18. **Part B chain grid (minor; written Thu Nov 26 00:32 CST by `date`, before any B4 number).** The displaced chain's
+    price is the physicist's working price 50 (deviation 13 had 25); τ {0.6, 0.8, 0.9} and χ² / ndf {6, 10, 20} as
+    declared. Seeds: the ported front end's, after the seed filter (50 × 3, the validation threshold at 98 % retention
+    of the displaced particles' genuine seeds); the prompt side: the (c) working point, 78 slots.

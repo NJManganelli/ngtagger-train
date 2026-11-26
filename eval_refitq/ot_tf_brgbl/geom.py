@@ -131,3 +131,78 @@ def residuals(surf, ps, x, y, z, r, phi, strip, flipped, rinv, phi0, t, z0, alph
         v = np.where(ps, z - zh, np.nan)
         w = np.where(disc, r - rT, z - zh)
     return u, v, w
+
+
+# ---- displaced helix (d0 free), for the triplet seeds (phase 2 B) -------------------------------------------------
+def phi_at_r_d0(r, phi0, rinv, d0):
+    """Azimuth of the helix at radius r with impact parameter d0 (TMTT / CMSSW sign: phi(r) = phi0 - asin(...))."""
+    arg = (d0 + rinv * (r * r + d0 * d0) / 2) / (r * (1 + rinv * d0))
+    return phi0 - np.arcsin(np.clip(arg, -1, 1))
+
+
+def s_at_r_d0(r, rinv, d0):
+    """Transverse arc length from the point of closest approach to radius r (chord from the PCA, then the arc)."""
+    L = np.sqrt(np.maximum((r * r - d0 * d0) / np.maximum(1 + rinv * d0, 1e-6), 0.0))
+    x = np.clip(rinv * L / 2, -1, 1)
+    small = np.abs(rinv) < 1e-9
+    return np.where(small, L, 2 * np.arcsin(x) / np.where(small, 1, rinv))
+
+
+def z_at_r_d0(r, z0, t, rinv, d0):
+    return z0 + t * s_at_r_d0(r, rinv, d0)
+
+
+def r_at_z_d0(z, z0, t, rinv, d0, iters=3):
+    """Helix radius at global z, d0 free (iterated from the d0 = 0 solution)."""
+    r = r_at_z(z, z0, t, rinv)
+    for _ in range(iters):
+        zz = z_at_r_d0(np.nan_to_num(r, nan=50.0), z0, t, rinv, d0)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            dzdr = t * np.where(np.abs(r) > 1, r / np.sqrt(np.maximum(r * r - d0 * d0, 1e-6)), 1.0)
+            r = r + (z - zz) / np.where(np.abs(dzdr) < 1e-6, np.nan, dzdr)
+    return r
+
+
+def residuals_d0(surf, ps, x, y, z, r, phi, strip, flipped, rinv, phi0, t, z0, d0, alpha_sign=-1.0):
+    """residuals() for a helix with d0 (same coordinate definitions)."""
+    disc = surf >= 7
+    with np.errstate(invalid="ignore"):
+        zh = z_at_r_d0(r, z0, t, rinv, d0)
+        rT = r_at_z_d0(z, z0, t, rinv, d0)
+        ph_s = phi_at_r_d0(r, phi0, rinv, d0)
+        u = r * wrap(phi - ph_s)
+        d2s = disc & ~ps
+        if np.any(d2s):
+            ph_T = phi_at_r_d0(np.nan_to_num(rT, nan=1.0), phi0, rinv, d0)
+            a = strip_alpha(strip, flipped, x, y, z)
+            u2 = r * wrap(phi - ph_T) + alpha_sign * a * (np.nan_to_num(rT, nan=r) - r)
+            u = np.where(d2s, u2, u)
+        v = np.where(ps, z - zh, np.nan)
+        w = np.where(disc, r - rT, z - zh)
+    return u, v, w
+
+
+def crossings_d0(rt, rinv, phi0, t, z0, d0):
+    """crossings() for helices with d0."""
+    n = len(rinv)
+    cr = np.zeros((n, NSURF + 1), bool)
+    R = np.full((n, NSURF + 1), np.nan)
+    Z = np.full((n, NSURF + 1), np.nan)
+    for L in BARREL:
+        r = np.full(n, BARREL_RREF[L])
+        for _ in range(2):
+            z = z_at_r_d0(r, z0, t, rinv, d0)
+            r = rt.r(L, np.abs(z))
+        z = z_at_r_d0(r, z0, t, rinv, d0)
+        arg = (d0 + rinv * (r * r + d0 * d0) / 2) / (r * (1 + rinv * d0))
+        cr[:, L] = (np.abs(arg) < 1) & (np.abs(z) <= ZMAX[L]) & (r > np.abs(d0))
+        R[:, L], Z[:, L] = r, z
+    side = np.sign(t)
+    for D in DISCS:
+        z = side * DISC_Z[D]
+        r = r_at_z_d0(z, z0, t, rinv, d0)
+        lo, hi = DISC_R[D]
+        cr[:, D] = np.isfinite(r) & (r >= lo) & (r <= hi)
+        R[:, D], Z[:, D] = r, z
+    P = phi_at_r_d0(np.nan_to_num(R, nan=1.0), phi0[:, None], rinv[:, None], d0[:, None])
+    return cr, R, Z, P

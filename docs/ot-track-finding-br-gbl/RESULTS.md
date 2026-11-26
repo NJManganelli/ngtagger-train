@@ -332,3 +332,520 @@ reference on the test files.
   `eval_val.json`, `eval_test.json`, `eval_test_htt.json`, `evalcaps_test.json`, `evalcaps_test_htt.json`,
   `hybemul_ttbar_f09.json`, `hybemul_ttbar_f10.json`, `size_cmp_val.json`, `cost.json`; per-file seeds, candidates,
   scores and final records; the forests `rk_n50_S*.json`, `rk_n20_S*.json`; the coefficient tables `fittab.pkl`.
+
+---
+
+# Phase 2 (2026-11-25, from 22:10 CST)
+
+Plan: `PLAN.md`, "Phase 2 addendum" and "the physicist's answers" (each written before the numbers it governs),
+deviations 9-18. Marks as above. Written Thu Nov 26 00:41 CST.
+
+## Phase-2 answer
+
+1. **Windows at 99 %.** The phase-1 96.2 % came from sizing each direction at 99 % separately (98 % jointly) and from
+   genuine seeds credited through an outer cluster only (contained at 44 %). Sized as smallest-area rectangles at
+   99.5 % joint containment on position-genuine seeds (the physicist's (c)), validation containment is 99.36 %
+   (every surface ≥ 99.07 %). **Headline, test TTbar 9, 10, price 50, fake-matched on validation to the 4-parameter
+   hybrid: 95.98 ± 0.12 % against 92.83 % (+3.15 ± 0.11 points), 2.48 against 2.65 fake and 9.97 against 11.90
+   duplicate tracks per event**; H→ττ +2.87 ± 0.10 points with fewer fakes and duplicates. Resolutions against the
+   like-for-like (4-parameter) hybrid: φ0 8 % better, 1/R 13 %, tan λ 12 %, z0 8 % worse.
+2. **The price of 99 %:** 78 slots (46 in phase 1): L2L3 → D2 and L1L2 → D4 each need 16. Capping those two at 8
+   costs nothing measurable (95.98 % again, 2.47 fakes) and saves 0.43M LUTs.
+3. **The hybrid reference had a 5-parameter fit:** canon_v5's L1TTrack was produced with `promptHnpar=5` (d0 free);
+   that, not a convention error, made its φ0 core 3.45 mrad. The emulated 4-parameter hybrid (1.59 mrad) is the
+   headline reference; both are shown.
+4. **Resources, stage by stage at the real clock (part C):** the hybrid runs VM router to track builder at 240 MHz
+   and the input router plus everything from the track multiplexer on at 360 MHz. Published per-stage numbers exist
+   only for the Kalman filter (stand-in) and the track-quality BDT; the tracklet full sector is published as a whole.
+   This chain's replacement of stages 5-11 at 360 MHz: 2.32M LUTs (67 %) with 50 × 3 forests and 78 slots, 1.89M (55 %)
+   with D2 / D4 at 8, 1.35M (39 %) with 20 × 3; with the seeding upper bound, 79 % / 66 % / 51 % of the Apollo
+   (70 % guide). The replaced span is ≈ 1.2-1.3 µs against ≈ 2.5-3.0 µs on the same step model.
+5. **Displaced seeds:** the hybrid's front end ported to Python (all 15 dumped VM tables bit-identical; closure 99.96 %
+   of the triplets behind L1TExtTrack kept, 99.2 % of its triplet tracks reproduced) gives the real rate: 595 seeds per
+   nonant-event on average, 2,588 at 99.9 %, 6 % genuine. A seed filter (50 × 3) keeps 98 % of the displaced
+   particles' genuine seeds at 73 per nonant-event (349 at 99.9 %): **3 pipelines at 360 MHz instead of 16-21**.
+   Prompt + displaced seeds find **86.0 ± 0.9 % of the TTbar displaced particles against L1TExtTrack's 82.6 ± 0.9 %,
+   with 15.2 against 60.4 fake tracks per event** (H→ττ 86.4 against 82.3 %), but the displaced-seed fit's d0, z0 and
+   1/R are 30-70 % wider than the hybrid's 5-parameter Kalman filter. The displaced add-on costs ≈ 0.97M LUTs (28 %)
+   with 50 × 3 forests, ≈ 0.56M (16 %) with 20 × 3; prompt + displaced fits the Apollo only with 20 × 3 forests
+   (≈ 60-67 %).
+
+## A. Windows at 99 % containment
+
+### A1. Why phase 1 gave 96.2 % [M, validation TTbar 8, the phase-1 windows]
+
+Two causes, nothing lost in the search itself (0.006 %):
+- **The per-direction rule.** Each direction was sized at 99 % on its own, so the joint containment of seeds whose
+  two stubs carry the particle's position ("position-genuine", 96.3 % of the crossings) was 98.0 %: 0.95 % lost in
+  r-φ only, 0.87 % in the second coordinate only, 0.20 % in both.
+- **Genuine seeds credited through an outer cluster only** (3.7 % of the crossings: a seed stub carries another
+  particle's position, CMSSW's either-cluster rule still calls the seed genuine): contained at 43.6 %, failing mostly
+  in the second coordinate (48 %).
+- The other candidates do not explain it: by pT the containment falls slightly at high pT (96.3 % below 3 GeV,
+  94.5 % above 10 GeV), so not a low-pT φ tail; by |η| it is flat (95.1-96.4 %); by seed type L1L2 is lowest (94.1 %
+  against 96.0-97.9 %), through its larger share of outer-cluster-only seeds; the windows already use the inner
+  cluster's position.
+
+The declared max-norm rule met the containment line but inflated the r-φ windows with the z tail of the second class
+(L1L2 → D2 2.3 → 21.7 cm); replaced before any chain number by the smallest-area rectangle at 99.5 % joint
+containment on training (deviation 9).
+
+### A2. The window versions [M]
+
+| windows | sized on | validation containment: position-genuine / all genuine | per surface (the sized population) | slots per surface L1 L2 L3 L4 L5 L6 D1 D2 D3 D4 D5 = total | candidates per file |
+|---|---|---|---|---|---|---|
+| phase 1 | per direction 99 %, position-genuine | 98.0 % / 96.2 % | 94.4-97.5 % (all genuine) | 7 5 3 3 4 5 3 4 4 5 3 = 46 | ≈ 1.0M |
+| phase 2, tag 4 | rectangle 99.5 %, all genuine seeds | — / 99.37 % | 99.04-99.52 %; every group passes | 8 6 4 4 6 8 4 15 4 11 4 = 74 | ≈ 3.1M |
+| phase 2 (c), tag 5 | rectangle 99.5 %, position-genuine seeds | 99.36 % / 98.06 % | 99.07-99.49 %; L5 and D4 at pT 5-10 GeV miss the group line (98.3 ± 0.3, 98.2 ± 0.4 %) | 8 6 4 4 6 7 3 16 4 16 4 = 78 | ≈ 2.1M |
+
+- The slot rule (≤ 0.1 % of own stubs lost to overflow on training) stops at its 16-slot ceiling on D2 and D4 with the
+  (c) windows: validation overflow 0.39 % (D2) and 0.51 % (D4). The deep candidates are not the outer-cluster seeds
+  (255 of 269 and 338 of 373 own stubs beyond rank 8 belong to position-genuine seeds): they are the long two-stub
+  extrapolations, L2L3 → D2 (98 % of them; 31.6 candidates per crossing) and L1L2 → D4 (94 %; 23.8 per crossing),
+  surfaces the hybrid also projects to. No two-step was built (coordinator).
+
+### A3. The prompt chain against both hybrid references [M]
+
+**Terms.** The same events (test TTbar 9, 10: 200 events; H→ττ 1-5: 250 events), the same prompt-particle definition
+and track-to-particle rule as phase 1 (section 5). Two hybrid references:
+- **hybrid, 4-parameter Kalman filter (production default, emulated)**: the copied hybrid emulation with all its caps
+  on and the ported Kalman filter in its 4-parameter mode (d0 dropped from the state as KFParamsComb does for
+  nHelixPar = 4). Closure of the port's 5-parameter mode against the nano's L1TTrack: efficiency within 0.05-0.08
+  points on validation, test and H→ττ, fakes within 0.06 per event, the same resolutions; 98.5 % of the production
+  tracks have the identical stub set (94 % of those identical parameters); the 5-parameter path is bit-identical to
+  the port before the change. **The headline reference.**
+- **hybrid, 5-parameter Kalman filter (canon_v5 nano)**: the nano's L1TTrack, produced with `promptHnpar=5` (side
+  check below).
+**Working point (the physicist's price 50):** 50 × 3, τ 0.6, price 50, χ² / ndf < 30, picked on validation only at the
+4-parameter hybrid's fake rate there (2.57 per event); 20 × 3: τ 0.6, χ² / ndf < 20. The forest-size rule keeps 50 × 3
+(20 × 3 is −0.69 ± 0.08 points on validation). Errors: paired event bootstrap.
+
+| sample | chain | efficiency | fake tracks per event | duplicate tracks per event | tracks per event |
+|---|---|---|---|---|---|
+| validation TTbar 8 | hybrid, 4-parameter Kalman filter | 92.22 ± 0.32 % | 2.57 | 11.98 | 186.7 |
+| | hybrid, 5-parameter Kalman filter | 92.23 ± 0.30 % | 2.86 | 12.05 | 188.1 |
+| | this chain, 50 × 3 | 95.53 ± 0.17 % | 2.29 | 10.22 | 203.2 |
+| **test TTbar 9, 10** | **hybrid, 4-parameter Kalman filter** | **92.83 ± 0.13 %** | **2.65** | **11.90** | 189.4 |
+| | hybrid, 5-parameter Kalman filter | 92.81 ± 0.14 % | 3.08 | 11.91 | 190.9 |
+| | **this chain, 50 × 3** | **95.98 ± 0.12 %** | **2.48** | **9.97** | 206.6 |
+| | this chain, 20 × 3 | 95.29 ± 0.13 % | 2.31 | 11.29 | 204.7 |
+| **H→ττ 1-5** | **hybrid, 4-parameter Kalman filter** | **93.37 ± 0.14 %** | **2.22** | **9.71** | 172.0 |
+| | hybrid, 5-parameter Kalman filter | 93.30 ± 0.14 % | 2.52 | 9.85 | 173.5 |
+| | **this chain, 50 × 3** | **96.23 ± 0.09 %** | **1.96** | **8.95** | 188.3 |
+| | this chain, 20 × 3 | 95.49 ± 0.11 % | 1.80 | 10.08 | 186.4 |
+
+Paired differences, this chain 50 × 3 minus the 4-parameter hybrid: test efficiency **+3.15 ± 0.11** points, fakes
+**−0.17 ± 0.13**, duplicates **−1.93 ± 0.37** per event; H→ττ +2.87 ± 0.10, −0.26 ± 0.10, −0.76 ± 0.28. Against the
+5-parameter hybrid: test +3.17 ± 0.11, −0.60 ± 0.14, −1.94 ± 0.36.
+
+Efficiency against pT on test (4-parameter hybrid / this chain): 2-3 GeV 92.3 / 96.1; 3-5 93.9 / 96.0; 5-10 93.6 / 95.1;
+10-20 93.9 / 94.6; 20-50 94.6 / 97.3; ≥ 50 94.3 / 96.6 %. Against |η|: 0-0.4 92.3 / 96.8; 0.4-0.8 92.1 / 96.5;
+0.8-1.2 91.1 / 94.6; 1.2-1.6 92.7 / 93.8; 1.6-2.0 94.5 / 96.7; 2.0-2.4 94.8 / 97.6 %.
+
+**Resolutions** (test, the prompt particles every chain finds; core = half the 16-84 % interval, 95 % = half the
+2.5-97.5 % interval):
+
+| parameter | hybrid, 4-parameter: core / 95 % | hybrid, 5-parameter: core / 95 % | this chain 50 × 3: core / 95 % | this chain − 4-parameter hybrid, core |
+|---|---|---|---|---|
+| 1/R [1e-5 / cm] | 6.09 / 20.7 | 7.33 / 23.0 | 6.89 / 21.4 | +0.80 ± 0.05 (+13 %) |
+| φ0 [mrad] | 1.59 / 5.60 | 3.45 / 9.82 | 1.47 / 5.56 | −0.12 ± 0.01 (−8 %) |
+| tan λ [1e-3] | 7.11 / 29.3 | 7.12 / 29.4 | 7.97 / 31.6 | +0.86 ± 0.06 (+12 %) |
+| z0 [mm] | 2.10 / 7.03 | 2.10 / 7.06 | 2.27 / 7.64 | +0.17 ± 0.02 (+8 %) |
+
+H→ττ: the same pattern (+0.82, −0.13 mrad, +1.03e-3, +0.20 mm in the core). Phase 1's "better 1/R and φ0" came
+largely from comparing with the 5-parameter fit.
+
+**The other lines, for the record** (test TTbar, 50 × 3):
+
+| line | windows | efficiency | fakes | duplicates | against the 4-parameter hybrid: efficiency / fakes / duplicates |
+|---|---|---|---|---|---|
+| phase 1 (declared grid, price 25) | phase 1 | 95.85 % | 2.45 | 9.09 | (phase 1 compared with the 5-parameter hybrid only) |
+| the declared rule's pick (price 15, against the 5-parameter hybrid's validation fakes) | tag 4 | 96.32 % | 3.17 | 14.16 | +3.49 ± 0.11 / +0.52 ± 0.16 / +2.26 ± 0.42 |
+| price 50, at the 5-parameter hybrid's fakes (χ² / ndf < 50) | tag 4 | 96.28 % | 3.17 | 11.12 | +3.44 ± 0.11 / +0.52 ± 0.15 / −0.79 ± 0.40 |
+| price 50, at the 4-parameter hybrid's fakes (χ² / ndf < 30) | tag 4 | 96.01 % | 2.65 | 10.12 | +3.18 ± 0.11 / 0.00 ± 0.14 / −1.79 ± 0.40 |
+| **working point (as above)** | **(c), tag 5** | **95.98 %** | **2.48** | **9.97** | **+3.15 ± 0.11 / −0.17 ± 0.13 / −1.93 ± 0.37** |
+
+On the (c) windows the unrestricted declared rule would pick price 5 (validation 96.04 %, 2.62 fakes, 21.5 duplicates);
+not run on test.
+
+### A4. Side check: the hybrid's φ0 core
+
+- The convention is right: L1TTrack_phi is global (local + 2πs/9) at r = 0; the truth φ0 (L1TTrack_tp_phi0) agrees
+  with L1TTP_phi0; the core falls with pT (4.22 / 2.85 / 1.84 / 0.97 mrad at 2-3 / 3-5 / 5-10 / 10-30 GeV), with
+  charge-odd medians of ±0.8 mrad at low pT.
+- **The comparison was not like for like (material, deviation 12):** canon_v5 was produced with
+  `smartPixelsNanoParams(..., promptHnpar=5)` (`attachStubRebuildChain`, `L1Trigger/Phase3SmartPixels/python/
+  customizeSmartPixels_cff.py`), so the nano's prompt L1TTrack is a 5-parameter Kalman filter fit with d0 free; the
+  shipped default is Hnpar = 4. The free d0 is the 3.45 mrad: the 4-parameter hybrid has 1.59 mrad (and 1/R 6.09
+  against 7.33e-5 / cm). Its efficiency is the same (+0.03 ± 0.04 points), with 0.44 fewer fakes per event on test.
+
+
+## C. Preliminary resource comparison with the hybrid, stage by stage at its real clock
+
+Device unit: the dual-VU13P Apollo = 3,456,000 LUTs, 6,912,000 flip-flops, 5,376 block RAM (36 kb), 2,560 UltraRAM,
+24,576 DSPs, 96.6 Mb distributed RAM (AMD DS890, VU13P column, via `doc-archive/br-gbl/HARDWARE_ESTIMATE.md`).
+Talk slides are cited by their footer number. "n.p." = not published in the sources found.
+
+### C1. The hybrid's stages in order, with their clock today
+
+| # | stage | FPGA (dual split) | clock today | source |
+|---|---|---|---|---|
+| 0 | DTC → TFP links, 48 × 25 Gb/s | in | 360 MHz payload, 9 words per bunch crossing | Schuh, DESY 2023, footer 6 [L]; `L1Trigger/TrackerDTC/python/Setup_cfi.py` DTC `Freq = 360` |
+| 1 | InputRouter | 1 | 360 MHz (156 steps per 450 ns event) | `L1Trigger/TrackFindingTracklet/interface/Settings.h` `maxstep_` IR 156, "IR will run at a higher clock speed to handle input links running at 25 Gbits/s" (the same file: the 2023 "summer chain" firmware ran it at 108 steps, i.e. 240 MHz) |
+| 2 | VMRouterCM | 1 | 240 MHz (108 steps) | `Settings.h` "Set to 108 to match firmware project 240 MHz clock"; arXiv:1910.09970 §3 (one common 240 MHz clock); Schuh footer 8 ("targeting 240 MHz") |
+| 3 | TrackletProcessor (tracklet engine + calculator) | 1 | 240 MHz (TP 108) | `Settings.h` |
+| 3d | TrackletProcessorDisplaced (extended chain only; triplets in one pass in CMSSW 20_1) | 1 | 240 MHz nominal (TPD 108), truncation off in the emulation (`maxstepoffset_extended_ = 10000`, "not implemented properly for displaced seeding") | `Settings.h` |
+| 4 | tracklet parameters FPGA 1 → FPGA 2 | link | n.p. | PoS(LHCP2024)278 (tracklets in FPGA 1; projection, matching, fit, quality in FPGA 2) |
+| 5 | ProjectionCalculator | 2 | 240 MHz (PC 108) | `Settings.h`; `src/TrackletEventProcessor.cc` step order |
+| 6 | VMStubMERouter (stubs to the match engines) | 2 | 240 MHz [E: same domain, no cap of its own] | `src/TrackletEventProcessor.cc` |
+| 7 | MatchProcessor (projection router + match engine + match calculator) | 2 | 240 MHz (MP 108) | `Settings.h` |
+| 8 | TrackBuilder | 2 | 240 MHz (`TB.Freq = 240.0`, TB 108) | `L1Trigger/TrackFindingTracklet/python/Setup_cfi.py` |
+| 9 | TrackMultiplexer: the 240 → 360 MHz crossing | 2 | 360 MHz out (2 tracks per 3 ticks in; ≤ 161 frames out) | `src/TrackMultiplexer.cc` ("emulate clock domain crossing"); `src/Setup.cc` `numFrames_` = 156 + 6 − 1 |
+| 10 | DuplicateRemoval (32 comparison modules, ≥ 3 shared stubs) | 2 | 360 MHz | `python/Setup_cfi.py` DR; truncation at `numFrames` |
+| 11 | KalmanFilter: in, workers (≤ 63 tracks each, 7 layers), out | 2 | 360 MHz | `src/KalmanFilter.cc` (truncation at `numFrames`); `python/Setup_cfi.py` KF |
+| 12 | TrackQuality: BDT 60 trees × depth 3, two copies | 2 | 360 MHz | `plugins/ProducerTQ.cc`; PoS(VERTEX2023)022 §3.3 |
+| 13 | TFP output: 2 channels on 3 × 2 links at 25 Gb/s | out | 360 MHz | `python/Setup_cfi.py` TFP `NumChannel = 2`; Schuh footer 6 |
+
+So stages 2-8 (VM router to track builder) run at 240 MHz; the input router and everything from the track multiplexer
+on run at 360 MHz.
+
+### C2. The hybrid's numbers per stage
+
+| # | stage | latency [ns] | LUTs | flip-flops | block RAM | UltraRAM | DSPs |
+|---|---|---|---|---|---|---|---|
+| 0 | input links | 154 [L: arXiv:1910.09970 Table 2] | transceivers | | | | |
+| 1 | InputRouter | ≈ 450-470 [E: one 450 ns period, as every memory-to-memory step] | n.p. | n.p. | n.p. | n.p. | n.p. |
+| 2 | VMRouterCM | 467 [L: Table 2] | see 2-8 | | | | |
+| 3 | TrackletProcessor | ≈ 550 [E: Table 2 engine 471 + calculator 529, less the 450 ns a merged module saves, PoS(VERTEX2023)022 §3.1] | see 2-8 | | | | |
+| 4 | FPGA 1 → 2 link | ≈ 150 [E: Table 2's link delay] | n.p. | | | | |
+| 5 | ProjectionCalculator | ≈ 470 [E: one period] | see 2-8 | | | | |
+| 6 | VMStubMERouter | off the seed path [E] | see 2-8 | | | | |
+| 7 | MatchProcessor | ≈ 563 [E: Table 2 router 471 + engine 475 + calculator 517, less 2 × 450] | see 2-8 | | | | |
+| 8 | TrackBuilder | ≈ 558 [E: Table 2's track-fit step as the stand-in] | see 2-8 | | | | |
+| **2-8** | **VM router to track builder (the tracklet 2.0 full sector, VMR → duplicate removal)** | | **≈ 398k, 11.5 %** [E from L: twice the half-sector post-synthesis, 46 % of a Virtex-7 690T, arXiv:1910.09970 Table 3]; tracklet 1.0 full sector 430,924 (279,733 logic + 151,191 memory) [L: arXiv:1706.09225 Table 2] | **≈ 676k, 9.8 %** [E from L: Table 3, 39 %, twice] | **554 (1,108 × 18 kb), 10.3 %** [L: arXiv:1910.09970 Table 4, VU7P] | **200, 7.8 %** [L: Table 4] | **1,696, 6.9 %** [L: Table 4] |
+| | (distributed RAM of 2-8) | | 4.55 Mb, 4.7 % [L: Table 4] | | | | |
+| 9 | TrackMultiplexer | ≈ 30 [E: ~10 clocks] | n.p. | n.p. | n.p. | n.p. | n.p. |
+| 10 | DuplicateRemoval | 25 (streaming) to 475 (a full period) [E: Table 2's purge-duplicate step] | n.p. | n.p. | n.p. | n.p. | n.p. |
+| 11 | KalmanFilter | 894 [L, stand-in: Schuh footer 19, the Hough chain's Kalman filter on a VU13P at 360 MHz; the hybrid runs the same VHDL design fed by the track builder, footer 8]; "within 1 µs" [L: Brown, CTD 2022, slide 12] | 17.3k, 0.5 % [L stand-in: 1 % of a VU13P] | 34.6k, 0.5 % [L stand-in: 1 %] | 161, 3.0 % [L stand-in: 6 %] | 0 | 369, 1.5 % [L stand-in: 3 %] |
+| 12 | TrackQuality | 3 clocks at 240 MHz = 12.5 ns [L: Brown 2022, slide 50]; 13 clocks in Brown, Fast ML 2023 = 36 ns at 360 MHz [E] | 3.3k, 0.1 % [L: 0.140 % of a VU9P per copy = 1,655, × 2 copies] | 1.3k [L: 0.027 % of a VU9P per copy] | 0 | 0 | 0 [L] |
+| 13 | output links | 154 [L: Table 2] | transceivers | | | | |
+| | **hybrid, prompt, published and estimated parts** | **measured 3.4 µs** for the first full-chain demonstrator (one seed type, one narrow slice, no merged modules, VU7P) [L: PoS(VERTEX2023)022 §4]; budget 4 µs [L: PoS(LHCP2024)278]; the step model above sums to 4.5-4.9 µs [E], so it overestimates (steps overlap in the firmware) | **≈ 0.42M, 12 %** | **≈ 0.71M, 10 %** | **715, 13.3 %** | **200, 7.8 %** | **2,065, 8.4 %** |
+| | hybrid, prompt plus displaced (extended chain) | n.p. | n.p. | n.p. | n.p. | n.p. | n.p. |
+
+Not published anywhere I found: the input router, the projection calculator, the VM-stub ME router, the track
+multiplexer, the duplicate removal and the output, separately; the split of the tracklet full sector between seeding
+(2-3) and matching to building (5-8); any number for the extended (displaced) chain.
+
+### C3. This chain on the same table
+
+Common parts keep the hybrid's clock and numbers: links, input router, VM router, TrackletProcessor (the seeds this
+chain takes), the FPGA 1 → 2 link, track quality and output. This chain replaces stages 5-11 (projection calculator,
+VM-stub ME router, MatchProcessor, track builder, track multiplexer, duplicate removal, Kalman filter). The pipelines
+replace 240 MHz stages (5-8) and 360 MHz stages (9, 11), so both clocks are shown; this chain's duplicate removal
+replaces the 360 MHz one and runs at 360 MHz. Seeds read at the 99.9 % point (780 per nonant-event [M]): 8 pipelines at
+240 MHz, 5 at 360 MHz. Per pipeline [E, the phase-1 basis; nodes measured]:
+
+| replacement stage (replaces) | clocks at 240 / 360 MHz | LUTs per pipeline, 46 / 74 slots | DSPs per pipeline, 46 / 74 | memory per pipeline |
+|---|---|---|---|---|
+| R1. seed read, projection to 11 surfaces, stub fetch, differences, bend, nearest k per surface (5, 6 and the matching part of 7) | 22-30 / 32-44 (46 slots); +1 / +2 at 74 (up to 15 per surface) | 57.5k / 92.5k (1.25k per slot) | 248 / 332 | 54 block RAM (stub stores, two events, neighbour cells; window and bend tables) |
+| R2. ranking forests, one per slot (the match choice of 7) | 13-15 / 20-23 (50 × 3); 11-14 / 17-21 (20 × 3) | 50 × 3: 190k / 308k; 20 × 3: 77k / 124k (12 LUTs per trained split node) | 0 | 0 |
+| R3. top and second per surface, coefficient-set read, two base fits, skips by subtraction, choice, output (8, 9, 11) | 36-41 / 52-60 (+1 at 74) | 10k | 316 | 61 / 75 UltraRAM (coefficient sets: 7,900 / 9,800 addressed sets, 2.2 kb each) |
+| **pipeline** | **71-86 / 104-127 clocks (46 slots); 73-88 / 107-130 (74): 0.30-0.37 µs either clock** | | | |
+| R4. duplicate removal, one per board, two tracks per clock (10) | 360 MHz: one period + 10 clocks = 478 ns | 160k per board (175-178 cells × 0.8k + 20k) | 0 | — |
+
+Replacement totals per Apollo (LUTs: high-cost case; low-cost case in brackets):
+
+| slots | forests | pipelines at | LUTs | DSPs | block RAM | UltraRAM | replaced span on the step model |
+|---|---|---|---|---|---|---|---|
+| 46 (phase 1) | 50 × 3 | 240 MHz (8) | 2.22M, 64 % (1.26M, 36 %) | 4,512, 18.4 % | 432, 8.0 % | 488, 19.1 % | 0.75-0.81 + 0.48 = 1.22-1.29 µs |
+| 46 | 50 × 3 | 360 MHz (5) | 1.45M, 42 % (0.85M, 24 %) | 2,820, 11.5 % | 270, 5.0 % | 305, 11.9 % | 1.22-1.28 µs |
+| 46 | 20 × 3 | 240 MHz (8) | 1.32M, 38 % (0.93M, 27 %) | 4,512, 18.4 % | 432, 8.0 % | 488, 19.1 % | 1.22-1.29 µs |
+| 46 | 20 × 3 | 360 MHz (5) | 0.88M, 26 % (0.64M, 19 %) | 2,820, 11.5 % | 270, 5.0 % | 305, 11.9 % | 1.22-1.28 µs |
+| 74 (phase 2) | 50 × 3 | 240 MHz (8) | 3.44M, 100 % (1.88M, 54 %) | 5,184, 21.1 % | 432, 8.0 % | 600, 23.4 % | 1.23-1.30 µs |
+| 74 | 50 × 3 | 360 MHz (5) | 2.21M, 64 % (1.24M, 36 %) | 3,240, 13.2 % | 270, 5.0 % | 375, 14.6 % | 1.23-1.29 µs |
+| 74 | 20 × 3 | 240 MHz (8) | 1.98M, 57 % (1.34M, 39 %) | 5,184, 21.1 % | 432, 8.0 % | 600, 23.4 % | 1.23-1.30 µs |
+| 74 | 20 × 3 | 360 MHz (5) | 1.30M, 37 % (0.90M, 26 %) | 3,240, 13.2 % | 270, 5.0 % | 375, 14.6 % | 1.23-1.29 µs |
+| **78 ((c), the working point)** | **50 × 3** | **360 MHz (5)** | **2.32M, 67 % (1.29M, 37 %)** | **3,300, 13.4 %** | **270, 5.0 %** | **520, 20.3 %** | **1.23-1.29 µs** |
+| 78 | 50 × 3 | 240 MHz (8) | 3.61M, 104 % (1.97M, 57 %) | 5,280, 21.5 % | 432, 8.0 % | 832, 32.5 % | 1.23-1.30 µs |
+| 78 | 20 × 3 | 360 MHz (5) | 1.35M, 39 % (0.93M, 27 %) | 3,300, 13.4 % | 270, 5.0 % | 520, 20.3 % | 1.23-1.29 µs |
+| 78 | 20 × 3 | 240 MHz (8) | 2.06M, 60 % (1.40M, 40 %) | 5,280, 21.5 % | 432, 8.0 % | 832, 32.5 % | 1.23-1.30 µs |
+
+At 78 slots: R1 97.5k LUTs and 344 DSPs per pipeline; R2 324k (50 × 3) or 131k (20 × 3); coefficient sets 13,600
+addressed (1,793 from training tracks, 11,791 computed at bin centres): 104 UltraRAM per pipeline [E].
+
+The hybrid's replaced span (stages 5-11) on the same step model: 470 + 563 + 558 + 30 + (25-475) + 894 =
+2.54-2.99 µs [E]. Its published resources are only the Kalman filter's (17.3k LUTs, 161 block RAM, 369 DSPs); stages
+5-8 are inside the full-sector total and 9-10 are not published.
+
+**Totals per Apollo, prompt only.** The hybrid's published parts (C2) against this chain = the hybrid's total less its
+Kalman filter plus the replacement, an **upper bound**, since it keeps the whole tracklet full sector (stages 2-8) as
+if it were all seeding:
+
+| chain | LUTs | DSPs | block RAM | UltraRAM |
+|---|---|---|---|---|
+| hybrid (stages 2-8, 11, 12) | ≈ 0.42M, 12 % | 2,065, 8.4 % | 715, 13.3 % | 200, 7.8 % |
+| this chain, 74 slots, 50 × 3, 360 MHz | ≤ 2.61M, 76 % (1.64M, 47 %) | ≤ 4,936, 20.1 % | ≤ 824, 15.3 % | ≤ 575, 22.5 % |
+| this chain, 74 slots, 20 × 3, 360 MHz | ≤ 1.70M, 49 % (1.30M, 38 %) | ≤ 4,936, 20.1 % | ≤ 824, 15.3 % | ≤ 575, 22.5 % |
+| this chain, 74 slots, 50 × 3, 240 MHz | ≤ 3.85M, 111 % (2.28M, 66 %) | ≤ 6,880, 28.0 % | ≤ 986, 18.3 % | ≤ 800, 31.3 % |
+| this chain, 74 slots, 20 × 3, 240 MHz | ≤ 2.38M, 69 % (1.74M, 50 %) | ≤ 6,880, 28.0 % | ≤ 986, 18.3 % | ≤ 800, 31.3 % |
+| this chain, 46 slots, 50 × 3, 360 MHz | ≤ 1.85M, 54 % (1.25M, 36 %) | ≤ 4,516, 18.4 % | ≤ 824, 15.3 % | ≤ 505, 19.7 % |
+| this chain, 46 slots, 20 × 3, 360 MHz | ≤ 1.29M, 37 % (1.04M, 30 %) | ≤ 4,516, 18.4 % | ≤ 824, 15.3 % | ≤ 505, 19.7 % |
+| this chain, 46 slots, 50 × 3, 240 MHz | ≤ 2.62M, 76 % (1.66M, 48 %) | ≤ 6,208, 25.3 % | ≤ 986, 18.3 % | ≤ 688, 26.9 % |
+| **this chain, 78 slots ((c)), 50 × 3, 360 MHz** | **≤ 2.72M, 79 % (1.69M, 49 %)** | **≤ 4,996, 20.3 %** | **≤ 824, 15.3 %** | **≤ 720, 28.1 %** |
+| this chain, 78 slots, 20 × 3, 360 MHz | ≤ 1.75M, 51 % (1.33M, 39 %) | ≤ 4,996, 20.3 % | ≤ 824, 15.3 % | ≤ 720, 28.1 % |
+| this chain, 78 slots, 50 × 3, 240 MHz | ≤ 4.01M, 116 % (2.37M, 69 %) | ≤ 6,976, 28.4 % | ≤ 986, 18.3 % | ≤ 1,032, 40.3 % |
+| this chain, 78 slots, 20 × 3, 240 MHz | ≤ 2.47M, 71 % (1.80M, 52 %) | ≤ 6,976, 28.4 % | ≤ 986, 18.3 % | ≤ 1,032, 40.3 % |
+
+- What binds: LUTs of the forest instances (pipelines × slots × nodes). The working point's 78 slots put the 50 × 3
+  high-cost case at 79 % of the Apollo at 360 MHz (over the 70 % guide) and out of the device at 240 MHz; 20 × 3, or
+  46 slots, or the low-cost LUT case stay inside (37-69 %). DSPs (≤ 28 %) and block RAM (≤ 18 %) do not bind;
+  UltraRAM reaches 40 % at 240 MHz with 78 slots.
+- Latency: this chain's replaced span is 1.2-1.3 µs against the hybrid's 2.5-3.0 µs on the same step model, so about
+  1.2-1.8 µs shorter there; the model is pessimistic for the hybrid as a whole (4.5-4.9 µs against the measured
+  3.4 µs), so only the difference is meaningful, and it is an estimate.
+- Prompt plus displaced: no published number exists for the hybrid's extended chain. This chain's displaced add-on
+  is in part B (B6).
+
+## B. Displaced seeds (the hybrid's extended tracking)
+
+### B1. The extended chain today (CMSSW 20_1 source, read only)
+
+- **Seeds:** four triplet types, `L2L3L4` (8), `L4L5L6` (9), `L2L3D1` (10), `D1D2L2` (11), formed in one pass by
+  `TrackletProcessorDisplaced` + `TripletEngineUnit` (20_1 removed the separate triplet engine of 15_0). The pairing
+  uses only the inner / inner-third VM r-z tables and the φ reach of the wired VM memories; no bend table.
+- **Cuts** (`TrackletCalculatorDisplaced`, `Settings.h`): |1/R| below the value at pT 1.91 GeV; |z0| < 27 cm
+  (`disp_z0cut`); |d0| < 10 cm (`maxd0`, approximate and exact); the φcrit window at 55 cm with the d0 term
+  (φcrit = φ0 − asin(0.5 r 1/R + d0 / r)). The exact helix is the three-point circle; r-z from points 1-2, or 1-3
+  for L4L5L6, L2L3D1, D1D2L2.
+- **Projections** (calculator's lists): L2L3L4 → L1, L5, L6, D1, D2; L4L5L6 → L1-L3; L2L3D1 → L1, D2-D4;
+  D1D2L2 → L1, D3-D5. Matching by the same MatchProcessor.
+- **Fit:** 5 parameters (`Hnpar = 5`): the TMTT Kalman filter with d0 free (prior σ 1 cm, |d0| < 10 cm from 4 stubs
+  on, |z0| < 25.5 cm); the track word carries d0 in 13 bits over ±10 cm.
+- **Truncation:** off in the emulation (`maxstepoffset_extended_ = 10000`).
+- **In the canon_v5 AAAA nano:** `L1TExtTrack_*` (seed types 0-11, 1/R, φ, tan λ, z0, d0, φ sector) with
+  `L1TExtTrackStub_trackIdx` / `otStubIdx`.
+
+### B2. Samples [M]
+
+No displaced sample is local. First look: the displaced particles of the TTbar files (`out/b2_counts.json`), the
+declared definition (in time, charged, pT > 2 GeV, |η| < 2.4, |z0| < 30 cm, 0.1 ≤ |d0| < 10 cm, production radius
+< 20 cm, ≥ 4 OT stubs on ≥ 4 surfaces):
+
+| files | events | displaced particles | by \|d0\| [cm] 0.1-0.5 / 0.5-1 / 1-2 / 2-5 / 5-10 | by production radius [cm] < 0.5 / 0.5-1 / 1-2 / 2-5 / 5-10 / 10-20 |
+|---|---|---|---|---|
+| TTbar 1, 2, 3, 5, 7-10 | 800 | 6,370 | 3,877 / 1,579 / 651 / 239 / 24 | 8 / 49 / 129 / 979 / 1,633 / 3,572 |
+| H→ττ 1-5 | 250 | 1,658 | 996 / 419 / 175 / 65 / 3 | 0 / 0 / 13 / 269 / 455 / 921 |
+
+Median |d0| 3.8 mm (90 % below 1.3 cm), median production radius 10.7 cm: mostly material interactions and long-lived
+hadron daughters; only 186 TTbar ones are produced below 2 cm. Test TTbar 9, 10 holds 1,619 of them. Proper samples
+(D121 PU200 RelVals: displaced muon and electron guns, displaced SUSY), their EOS paths, a fetch script with a
+stub-tier check and the canon_v5 nano command: `displaced_samples/` beside this file.
+
+### B3. Displaced seeds: the hybrid's front end ported, and its rate [M]
+
+Two emulations, per nonant on every stub copy the DTCs deliver, followed by the same calculator (exact three-point
+helix and the cuts of B1, in float):
+- **Upper side** (`dispseeds.py`): pairs within a φ reach of 1.3 × (0.5 Δr / R_min + 10 cm × |1/r1 − 1/r2| + 0.02) and an
+  r-z line window to |z0| < 27 cm; no VM binning, no wiring.
+- **The hybrid's front end, ported** (`dispfront.py`, deviation 16; the physicist: "Try (ii) because it would be
+  needed anyway"; CMSSW read only): `TrackletLUT::initVMRTable` / `getVMRLookup` (the older, non-combined inner and
+  innerthird tables, and the VM binning of the second / third stubs), the VM φ bins and the extended wiring of
+  `data/seedWiring.json` (which second / third VM memories each TrackletProcessorDisplaced instance reads),
+  VMStubsTEMemory's 15 stubs per bin, and TrackletProcessorDisplaced / TripletEngineUnit's bin logic. **The table
+  builder reproduces all 15 VM tables in the CMSSW dump bit for bit** (inner, outer, disk and overlap encodings).
+  The r-z windows are drawn through |z0| < 15 cm (the prompt `z0cut` that `getVMRLookup` uses), the main tightening.
+
+**Closure (declared rule, TTbar 1, 2, 3, 5, 7, 8, 9, 10): passes.**
+
+| seed type | B3 triplets behind L1TExtTrack tracks of the type, kept by the port (rule ≥ 99 %) | seed-stub reproduction of those tracks: port (B3) |
+|---|---|---|
+| L2L3L4 | 100.0 % of 33,821 | 99.73 % (99.73 %) |
+| L4L5L6 | 99.91 % of 13,447 | 98.80 % (98.81 %) |
+| L2L3D1 | 99.81 % of 6,765 | 97.27 % (90.54 %) |
+| D1D2L2 | 100.0 % of 2,693 | 99.18 % (96.25 %) |
+| all | 99.96 % | 99.17 % (98.16 %; rule ≥ 98.1 %) |
+
+The processor's step budget (108 + 10,000 steps): 7 of 288,000 processor-events would exceed it (99.9 % point 3,396
+triplets per processor and event, largest 28,173); not emulated.
+
+| seeds per nonant-event | front end | mean | 99 % | 99.9 % | largest | genuine |
+|---|---|---|---|---|---|---|
+| sizing: TTbar 1, 2, 3, 5, 7, 8 (5,400 nonant-events) | upper side | 1,331 | 3,666 | 6,009 | 9,875 | 3.2 % |
+| | **ported (the real rate)** | **595** | **1,662** | **2,588** | **5,210** | **6.1 % (36 per nonant-event)** |
+| test: TTbar 9, 10 (1,800) | upper side | 1,394 | 3,774 | 6,451 | 7,018 | 3.2 % |
+| | ported | 620 | 1,706 | 3,265 | 3,364 | 6.0 % |
+| H→ττ 1-5 (2,250) | ported | 546 | 1,456 | 1,842 | 6,795 | 6.1 % |
+
+- By type, ported, sizing (mean / 99.9 %): L2L3L4 454 / 2,148; L2L3D1 92 / 1,034; L4L5L6 37 / 303; D1D2L2 12 / 154.
+- Displaced particles (declared definition) with a genuine triplet seed, ported: 67 % (|d0| 0.1-0.5 cm), 60 %
+  (0.5-1), 65 % (1-2), 67 % (2-5), 60 % (5-10; 15 particles); prompt-like ones 72 % (the triplet layer combinations
+  cover part of the acceptance). The upper side: 62-74 %.
+
+### B3b. The seed filter before projection [M; cost E]
+
+Declared before any number (PLAN.md, "the physicist's answers"). One forest for all four triplet types (seed type an
+input), 50 trees × depth 3 (350 split nodes; 20 × 3: 140), inputs carried by the seed alone: the three stubs' r, z,
+φ relative to the nonant, bend, PS and tilt flags; the triplet's 1/R, φ0, d0, tan λ, z0; each stub's bend residual
+against the helix (1/R and d0); the r-z residual of the stub off the triplet's r-z line. Label: a genuine triplet.
+Trained on the ported seeds of TTbar 1, 2, 3, 5, 7 (289,233 seeds: all 163,420 genuine, 5 % of the fakes weighted × 20);
+threshold picked on validation TTbar 8 only by the declared rule (the smallest rate keeping ≥ 98 % of the genuine
+seeds of the declared displaced particles).
+
+| displaced particles' genuine seeds kept (validation) | threshold | seeds per nonant-event: mean / 99 % / 99.9 % / largest | all seeds kept | all genuine seeds kept | displaced particles keeping ≥ 1 genuine seed (of 498) |
+|---|---|---|---|---|---|
+| none (raw) | — | 594 / 1,623 / 3,387 / 5,210 | 100 % | 100 % | 100 % |
+| 95 % | 0.088 | 51 / 127 / 201 / 238 | 8.5 % | 96.0 % | 98.6 % |
+| 96 % | 0.064 | 55 / 147 / 232 / 277 | 9.3 % | 96.6 % | 99.2 % |
+| 97 % | 0.043 | 61 / 186 / 278 / 335 | 10.3 % | 97.3 % | 99.6 % |
+| **98 % (the rule)** | **0.024** | **73 / 245 / 349 / 447** | **12.4 %** | **98.0 %** | **99.8 %** |
+| 99 % | 0.012 | 95 / 312 / 495 / 660 | 15.9 % | 98.7 % | 100 % |
+| 99.5 % | 0.004 | 147 / 476 / 812 / 1,154 | 24.7 % | 99.3 % | 100 % |
+
+20 × 3 at the rule: 100 / 309 / 524 / 693. Test (threshold frozen, 50 × 3): TTbar 9: 76 / 229 / 383 / 551 per
+nonant-event, 98.1 % of 1,268 displaced genuine seeds kept, 99.6 % of 516 particles keep one; TTbar 10: 76 / 187 /
+294 / 296, 97.8 % of 1,286, 98.8 % of 562; H→ττ 1-5: mean 62-68, 99.9 % point 159-578 (578 in one busy event of
+file 3; largest 855), 94.0-98.9 % of the genuine seeds, 98.1-99.5 % of the particles.
+
+- **Pipelines after the filter:** 3 at 360 MHz, 4 at 240 MHz (the test 99.9 % point 383 keeps 3 at 360 MHz).
+- **Filter cost [E]:** it sees every raw seed: ⌈3,387 / 162⌉ = 21 instances at 360 MHz, one seed per clock each;
+  21 × 4.2k = 88k LUTs (2.6 % of the Apollo) at 12 LUTs per split node (32k in the low-cost case; 35k with 20 × 3);
+  about 8 DSPs per instance for the bend predictions and the r-z residual (≈ 170); latency 13-16 clocks (≈ 45 ns) plus
+  compacting the survivors into the pipelines.
+
+### B4. The chain on the surviving displaced seeds [M]
+
+As declared (deviations 13, 16, 18): the ported front end's seeds after the filter; windows by the A2 rectangle at
+99.5 % joint containment on training, sized on position-genuine triplet seeds (all three seed stubs' inner clusters
+from the particle), with a |d0| class of the seed (< 1, 1-3, ≥ 3 cm); **new forests** per surface (both sizes;
+the prompt inputs plus the seed's d0 and its three stubs' bend residuals), trained on the surviving seeds of TTbar 1,
+2, 3, 5, 7 (not the prompt forests reused); the **5-parameter broken-line fit with d0 free** (the seed's error from
+its three stubs, skips by subtraction, the prompt options), coefficient sets computed by the model at the key centre
+(13,467 sets addressed, no training-track sets); acceptance ≥ 1 projected stub; price 50; τ and χ² / ndf on validation
+at fakes ≤ L1TExtTrack's. Duplicate removal across both chains: a displaced-seed track sharing ≥ 3 stubs with a kept
+prompt track is dropped, then the displaced ones among themselves (seed rank, more stubs, lower χ² / ndf).
+
+- **Slots** (the phase-2 rule, cap 20): L1 7, L2 5, L3 3, L4 2, L5 2, L6 3, D1 3, D2 7, D3 3, D4 17, D5 3 = 55.
+  Training containment of the surviving genuine seeds' own stubs: 96.6 % (L1) to 99.4 % (D2); L1, L6, L5, D5 below
+  98 % (minor; the sizing population is the position-genuine seeds only).
+- **Forests:** 50 × 3 with 268-348 split nodes per surface; 20 × 3 with 116-140.
+- **Pick (validation TTbar 8, 795 displaced particles):** both sizes τ 0.6, χ² / ndf < 20 (the grid's loosest corner:
+  the rule's fake limit, L1TExtTrack's 59.6 per event, does not bind). The validation frontier (50 × 3, this chain's
+  prompt + displaced output): 82.6 % at 5.1 fakes per event (τ 0.9, < 6), 83.9 % at 7.3 (τ 0.8, < 6), 84.4 % at 11.4
+  (τ 0.6, < 6), 85.4 % at 15.0 (the pick); L1TExtTrack 81.5 % at 59.6.
+
+### B5. Against L1TExtTrack on the same events [M]
+
+**Terms.** Displaced particle as declared (in time, charged, pT > 2 GeV, |η| < 2.4, |z0| < 30 cm, 0.1 ≤ |d0| < 10 cm,
+production radius < 20 cm, ≥ 4 OT stubs on ≥ 4 surfaces); the study's track-to-particle rule on both chains' stub
+lists. This chain's output = the prompt chain at its working point ∪ the displaced-seed tracks; L1TExtTrack = the
+hybrid's extended chain as the canon_v5 nano stores it (all 12 seed types, 5-parameter fit, no track quality, no
+truncation). Test TTbar 9, 10: **1,619 displaced particles** (994 / 388 / 161 / 67 / 9 in the |d0| bins below);
+H→ττ 1-5: 1,658. The first |d0| bin (< 1 mm) is prompt-like and shown for continuity. Errors: binomial, per chain.
+
+| sample | chain | displaced efficiency | fake tracks per event | duplicate tracks per event | tracks per event |
+|---|---|---|---|---|---|
+| test TTbar 9, 10 | L1TExtTrack (hybrid, extended) | 82.6 ± 0.9 % | 60.4 | 20.4 | 265.9 |
+| | this chain, prompt tracks only | 72.1 ± 1.1 % | 2.48 | 9.97 | 206.6 |
+| | **this chain, prompt + displaced seeds (50 × 3)** | **86.0 ± 0.9 %** | **15.2** | **18.0** | 239.1 (32.5 from displaced seeds) |
+| | this chain, 20 × 3 displaced forests | 86.0 % | 20.7 | 18.2 | 245.0 |
+| H→ττ 1-5 | L1TExtTrack | 82.3 % | 48.0 | 18.1 | 234.6 |
+| | this chain, prompt only | 74.6 % | 1.96 | 8.95 | 188.3 |
+| | **this chain, prompt + displaced (50 × 3)** | **86.4 %** | **12.1** | **15.6** | 215.3 |
+
+**Efficiency against |d0|** (test TTbar; L1TExtTrack / this chain prompt + displaced / this chain prompt only):
+
+| \|d0\| [cm] | < 0.1 | 0.1-0.5 | 0.5-1 | 1-2 | 2-5 | 5-10 |
+|---|---|---|---|---|---|---|
+| particles | 32,296 | 994 | 388 | 161 | 67 | 9 |
+| L1TExtTrack | 96.1 | 88.3 ± 1.0 | 82.0 ± 2.0 | 67.7 ± 3.7 | 43.3 ± 6.1 | 44 ± 17 |
+| this chain | 97.7 | 91.3 ± 0.9 | 86.6 ± 1.7 | 75.2 ± 3.4 | 37.3 ± 5.9 | 33 ± 16 |
+| this chain, prompt only | 97.0 | 86.0 | 68.6 | 27.3 | 3.0 | 0 |
+
+H→ττ: 89.2 / 92.6 (0.1-0.5 cm), 77.8 / 83.5 (0.5-1), 66.9 / 72.0 (1-2), 50.8 / 53.8 (2-5; 65 particles).
+
+**Against production radius** (test TTbar, displaced particles; L1TExtTrack / this chain): 0.5-2 cm 95.2 / 95.2 (62);
+2-5 cm 88.7 / 90.8 (238); 5-10 cm 84.8 / 90.5 (409); 10-15 cm 82.9 / 86.0 (415); 15-20 cm 76.0 / 78.8 (491).
+
+**Resolutions** of the displaced particles both find, this chain's displaced-seed tracks against L1TExtTrack (test
+TTbar, 282 particles; core / 95 % half-widths):
+
+| parameter | L1TExtTrack | this chain (5-parameter broken line) |
+|---|---|---|
+| 1/R [1e-5 / cm] | 9 / 70 | 15 / 85 |
+| d0 [mm] | 1.02 / 7.6 | 1.32 / 8.3 |
+| z0 [mm] | 2.3 / 12.0 | 3.3 / 53 |
+
+H→ττ (254 particles): 1/R 7 / 70 against 12 / 69; d0 0.71 / 6.3 against 1.21 / 8.8 mm; z0 2.5 / 6.8 against 4.6 / 57 mm.
+
+- **Reading.** The union finds 3.4 points more displaced particles than L1TExtTrack on test TTbar (+4.2 on H→ττ) with a
+  quarter of its fake tracks, and gains most at 0.5-2 cm |d0| and at 5-15 cm production radius; above 2 cm |d0| the
+  samples are too small (76 particles) to rank the two. The prompt tracks already find 72 %: the displaced seeds add
+  14 points, mostly at |d0| ≥ 0.5 cm.
+- **The displaced-seed fit is the weak part:** 1/R, d0 and z0 cores are 30-70 % wider than the hybrid's 5-parameter
+  Kalman filter, and the z0 95 % width is 4-8 times wider (wrong r-z stubs kept or the bin-centre coefficient sets of
+  the d0 classes); no calibration was done for the 5-parameter model (the prompt scale fit was reused). Only 310 of
+  the displaced particles this chain finds carry a displaced-seed track (a d0 measurement); the rest are found by
+  prompt tracks with d0 fixed to 0.
+- **Statistics:** the TTbar displaced particles are mostly secondaries from material and long-lived hadrons (median
+  production radius 10.7 cm); a proper displaced sample (`displaced_samples/`) replaces them when the physicist
+  brings it.
+
+### B6. Extra cost and latency of the displaced seeds [E]
+
+Per Apollo, at 360 MHz, on the ported, filtered rate (99.9 % point 349 per nonant-event: **3 pipelines**):
+
+| part | LUTs (high-cost) | DSPs | block RAM | UltraRAM |
+|---|---|---|---|---|
+| seed filter, 21 instances (it sees the raw seeds), 50 × 3 | 88k (2.6 %) | ≈ 170 | 0 | 0 |
+| 3 displaced pipelines, 55 slots, 50 × 3 forests (R1 69k + R2 207k + R3 10k each) | 0.86M (24.8 %) | ≈ 1,850 (7.5 %) | 162 (3.0 %) | ≈ 380 (14.8 %; 13,467 five-parameter sets) |
+| duplicate-removal bank extended for the displaced tracks (≈ 30 cells) | 24k | 0 | 0 | 0 |
+| **displaced add-on, 50 × 3** | **≈ 0.97M (28 %)** | **≈ 2,020 (8.2 %)** | **162 (3.0 %)** | **≈ 380 (14.8 %)** |
+| displaced add-on, 20 × 3 (filter and forests) | ≈ 0.56M (16 %) | ≈ 2,020 | 162 | ≈ 380 |
+
+Without the filter (B3 ported rate, 99.9 % 2,588-3,387): 16-21 pipelines, ≈ 4.6-6.0M LUTs at the same per-pipeline
+cost. **Prompt + displaced, upper bound with the seeding (part C):** 50 × 3 everywhere, 78 prompt slots: ≈ 3.7M LUTs
+(107 %, does not fit); 50 × 3 with D2 / D4 capped at 8: ≈ 3.3M (94 %); **20 × 3 everywhere, 78 slots: ≈ 2.3M (67 %);
+20 × 3 with D2 / D4 at 8: ≈ 2.1M (60 %)**. DSPs ≤ 29 %, block RAM ≤ 19 %, UltraRAM ≤ 43 % in all of these.
+Latency: the displaced seeds come from the TrackletProcessorDisplaced step in parallel with the prompt
+TrackletProcessor; the filter adds ≈ 45 ns and the pipelines run beside the prompt ones, so the chain's latency grows
+by about 50 ns plus the larger duplicate-removal input. **The hybrid's extended chain has no published resource or
+latency number.**
+
+## Phase 2: deviations, guard stops, disk
+
+All in `PLAN.md`, written before the numbers they govern unless marked:
+- 9: the window rule changed to the smallest-area rectangle after the A1 diagnosis (the max-norm rule inflated r-φ).
+- 10: the two-step trigger (> 8 slots) reached and not built; slot caps now applied in the choice (phase 1 did not).
+- 11: the operating point and duplicates; price 50 beside the declared price 15 (the physicist then chose 50).
+- 12 (material): the nano's hybrid is a 5-parameter fit; the 4-parameter hybrid emulated as the headline reference.
+- 13, 16, 18: the displaced chain as built, the ported front end with its closure rule, price 50 for displaced.
+- 14: the operating point picked at the 4-parameter hybrid's fake rate.
+- 15: (c) containment: two (surface, pT) groups below the group line, the target kept at 99.5 % (the physicist).
+- 17: disk overrun to 2.39 GB of 2.3 approved (reported; 2.75 GB approved; the 12.5 GB free-space check per job).
+- **Guard stops and reruns:** 50-tree training killed at 1.616 GB (features rebuilt in float32 on index subsets);
+  20-tree training killed at 1.403 GB (trained three surfaces at a time); the validation scan killed at 1.419 GB
+  (options freed between thresholds, float32); each followed by a fix and a rerun of the step, no partial output used.
+  The final part B job peaked at 1.397 GB (under the line). A first part B launch stopped at once on missing filter
+  scores of the training files (scored, relaunched; nothing written).
+- **File roles:** only TTbar 1, 2, 3, 5, 7 (training), 8 (validation), 9, 10 (test) and H→ττ 1-5 were read.
+- **Disk:** phase-2 output 2.52 GB under `out/` (of 2.75 GB approved); internal disk 14.3 GB free at the end.
+
+## Phase 2: files
+
+- Plan and results: this file and `PLAN.md`; displaced samples: `displaced_samples/` (README, fetch and nano scripts,
+  the five public file lists).
+- Code (`~/smartpixels/scratch_local/ot_tf_brgbl/`): windows and containment `diag_windows.py`, `windows_p2.py`,
+  `check_containment.py`, `win_iter.py`; drivers `run_p2a.py`, `run_p2c1.py`, `run_p2c.py`, `run_p2alt.py`,
+  `run_p2vs4.py`, `run_p2cap8.py`; the hybrid references `hybrid/cmssw_kf.py` (`set_npar`), `hyb4.py`, `run_p2h4.py`;
+  shared `chain.py` (slot caps, override), `evaluate.py` (emulated references), `pick.py` (working point);
+  displaced `b2_counts.py`, `dispseeds.py` (upper side), `dispfront.py` (the ported front end), `dfront_closure.py`,
+  `dseeds_report.py`, `dfilter.py`, `fitmodel5.py`, `dchain.py`, `dchain_eval.py`, `run_p2b3.py`, `run_p2front.py`,
+  `run_p2f.py`, `run_p2b.py`; `probes/table_closure.py` (the 15-table check).
+- Outputs (`out/`): `diag_windows.json`, `containment_4.json`, `containment_5.json`, `containment_5_posgen.json`,
+  `slots_p2.json`, `slots_p2c.json`, `slots_p2c_posgen_check.json`, `pick_n{50,20}_p2{,c}_ttbar_f08.json`,
+  `eval_p2_{val,test,test_htt}.json`, `eval_p2_price50_*`, `eval_p2_hyb5_*` (closure), `eval_p2_hyb4_*`,
+  `eval_p2_vs4price{5,50}_hyb4_*`, `eval_p2c_hyb4_*` (the headline), `eval_p2c_cap8_hyb4_*`, `cost_p2.json`,
+  `cost_p2c.json`, `hyb5_closure_*.json`, `hyb{4,5}_*.npz`, `b2_counts.json`, `dseeds_report.json`,
+  `dseedsP_report.json`, `dfront_closure.json`, `dfilter_report_dseedsP.json`, `slots_d.json`, `dpick.json`,
+  `deval_test.json`, `deval_test_htt.json`, `drun_*.json`; per-file candidates `cands4_*`, `cands5_*`, seeds
+  `dseeds_*`, `dseedsP_*`, filter scores `dfilt_score_dseedsP_*`, finals `final_p2*`, records `drec_*`.

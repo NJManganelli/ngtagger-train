@@ -29,7 +29,7 @@ Z0_REP = (-10.0, -2.5, 2.5, 10.0)
 NETA = 24
 MIN_TRACKS = 20
 SEED_SURF = np.array([[1, 2], [2, 3], [3, 4], [5, 6], [7, 8], [9, 10], [1, 7], [2, 7]])
-TAB = os.path.join(C.OUT, "fittab.pkl")
+TAB = os.path.join(C.OUT, f"fittab{C.T}.pkl")
 
 
 def key_parts(seed, t, rinv, z0, pattern):
@@ -284,7 +284,7 @@ def build():
                   f"{time.time() - t0:.0f} s", flush=True)
     pickle.dump({"sums": sums, "alpha_sign": alpha_sign, "rinv_sign": rinv_sign, "scale": scale}, open(TAB, "wb"))
     cal = {k: np.asarray(v) for k, v in calib.items()}
-    np.savez_compressed(os.path.join(C.OUT, "fit_calib.npz"), **cal)
+    np.savez_compressed(os.path.join(C.OUT, f"fit_calib{C.T}.npz"), **cal)
     n20 = sum(1 for v in sums.values() if v[2] >= MIN_TRACKS)
     print(f"keys {len(sums)}, with >= {MIN_TRACKS} tracks {n20}, tracks in those "
           f"{sum(v[2] for v in sums.values() if v[2] >= MIN_TRACKS)} of {ntrk}", flush=True)

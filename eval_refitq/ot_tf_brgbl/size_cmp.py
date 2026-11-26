@@ -20,4 +20,4 @@ for b in range(200):
 d = np.array(d)
 out = {m: [base["n50"][m] - base["n20"][m], float(d[:, i].std())] for i, m in enumerate(("eff", "fakes_per_event", "dups_per_event"))}
 print(g, out)
-json.dump(out, open(os.path.join(C.OUT, f"size_cmp_{g}.json"), "w"), indent=1)
+json.dump(out, open(os.path.join(C.OUT, f"size_cmp{C.T}_{g}.json"), "w"), indent=1)

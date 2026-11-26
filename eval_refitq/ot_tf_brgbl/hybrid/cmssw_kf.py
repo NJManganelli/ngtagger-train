@@ -107,6 +107,18 @@ KF_PT_TOLER = (999., 999., 0.1, 0.1, 0.05, 0.05, 0.05)
 KF_D0_CUT5 = (999., 999., 999., 10., 10., 10., 10.)
 KF_Z0_CUT5 = (999., 999., 25.5, 25.5, 25.5, 25.5, 25.5)
 KF_CHI2_CUT5 = (999., 999., 10., 30., 80., 120., 160.)
+KF_Z0_CUT4 = (999., 999., 15., 15., 15., 15., 15.)        # Settings.cc:53 kfLayerVsZ0Cut4_
+KF_CHI2_CUT4 = (999., 999., 10., 30., 80., 120., 160.)    # Settings.cc:55 kfLayerVsChiSq4_
+# helix-parameter count of the fit (trklet::Settings nHelixPar_, the producer's Hnpar): 5 = the canon_v5 posture
+# (promptHnpar=5, d0 free), 4 = the shipped default (d0 dropped from the state, KFParamsComb with nHelixPar 4)
+NPAR = 5
+
+
+def set_npar(n):
+    global NPAR
+    if n not in (4, 5):
+        raise ValueError(f"nHelixPar must be 4 or 5, got {n}")
+    NPAR = n
 N_KF_LAYER = 7
 INVALID_KF_LAYER = N_KF_LAYER
 # KFbase.h layerMap_[kfEtaReg][layerIdReduced] = (barrel KF layer, endcap KF layer); 7 = invalid
@@ -371,8 +383,8 @@ def sector_phi(isector):
 # ---- the filter -----------------------------------------------------------------
 @dataclass
 class State:
-    x: np.ndarray            # (5,) double
-    c: np.ndarray            # (5, 5) double
+    x: np.ndarray            # (NPAR,) double
+    c: np.ndarray            # (NPAR, NPAR) double
     klayer: int
     nskip: int
     chi2rphi: float
@@ -390,32 +402,35 @@ class State:
 
 
 def seed_x(seed):
-    x = np.zeros(5)
+    x = np.zeros(NPAR)
     x[INV2R] = K.inv_pt_to_inv_r * float(seed.q_over_pt) / 2
     x[PHI0] = delta_phi(float(seed.phi0) - sector_phi(seed.isector), 0.0)
     x[Z0] = float(seed.z0)
     x[T] = float(seed.tanl)
-    x[D0] = 0.0
+    if NPAR == 5:
+        x[D0] = 0.0
     return x
 
 
 def seed_c():
     inv2r_sigma = f32(0.0314 * (K.inv_pt_to_inv_r / 2))
-    c = np.zeros((5, 5))
+    c = np.zeros((NPAR, NPAR))
     c[INV2R, INV2R] = float(inv2r_sigma) ** 2
     c[PHI0, PHI0] = float(f32(0.0102)) ** 2
     c[Z0, Z0] = float(f32(5.0)) ** 2
     c[T, T] = float(f32(0.5)) ** 2
-    c[D0, D0] = float(f32(1.0)) ** 2
+    if NPAR == 5:
+        c[D0, D0] = float(f32(1.0)) ** 2
     return c
 
 
 def matrix_h(stub):
     r = float(stub.r)
-    h = np.zeros((2, 5))
+    h = np.zeros((2, NPAR))
     h[PHI, INV2R] = -r
     h[PHI, PHI0] = 1.0
-    h[PHI, D0] = -1.0 / r
+    if NPAR == 5:
+        h[PHI, D0] = -1.0 / r
     h[Z, Z0] = 1.0
     h[Z, T] = r
     return h
@@ -451,7 +466,7 @@ def matrix_v(stub, state, seed):
 
 
 def residual(stub, x, seed):
-    """KFbase::residual with kalmanHOhelixExp (barrel; 5 parameters)."""
+    """KFbase::residual with kalmanHOhelixExp (the d0 term only with 5 parameters, KFbase.cc:608-611)."""
     vd = np.array([delta_phi(float(stub.phi), sector_phi(seed.isector)), float(stub.z)])
     delta = vd - matrix_h(stub) @ x
     if KNOWN_BAD == "no_ho_terms":
@@ -463,8 +478,9 @@ def residual(stub, x, seed):
     c0 = (1.0 / 6.0) * corr ** 3
     delta_s = f32((1.0 / 6.0) * float(stub.r) * corr ** 2)
     c1 = -float(f32(delta_s * tanl))
-    d0 = f32(x[D0])
-    c0 += (1.0 / 6.0) * float(f32(d0 / stub.r)) ** 3
+    if NPAR == 5:
+        d0 = f32(x[D0])
+        c0 += (1.0 / 6.0) * float(f32(d0 / stub.r)) ** 3
     if not stub.barrel and not stub.ps:
         # 2S endcap: inside -> outside tracking, rShift in float (KFbase.cc:590-630)
         z0 = f32(x[Z0])
@@ -488,7 +504,7 @@ def kalman_update(state, stub, layer, nskip, seed):
     rinv = np.linalg.inv(r) if det > 0 else 9.9e9 * np.eye(2)
     kgain = c @ h.T @ rinv
     xn = x + kgain @ delta
-    cn = (np.eye(5) - kgain @ h) @ c
+    cn = (np.eye(NPAR) - kgain @ h) @ c
     d_rphi = delta[PHI] * delta[PHI] * rinv[PHI, PHI] + 2 * delta[PHI] * delta[Z] * rinv[PHI, Z]
     d_rz = delta[Z] * delta[Z] * rinv[Z, Z]
     return State(xn, cn, layer, nskip, state.chi2rphi + d_rphi, state.chi2rz + d_rz,
@@ -498,7 +514,7 @@ def kalman_update(state, stub, layer, nskip, seed):
 def track_params(state, seed):
     x = state.x
     return (2.0 * x[INV2R] / K.inv_pt_to_inv_r, delta_phi(x[PHI0] + sector_phi(seed.isector), 0.0),
-            x[Z0], x[T], x[D0])
+            x[Z0], x[T], x[D0] if NPAR == 5 else 0.0)   # L1fittedTrack.h:100-104: d0 = 0 for the 4-parameter fit
 
 
 def is_good_state(state, seed):
@@ -506,13 +522,14 @@ def is_good_state(state, seed):
     q, _, z0, _, _ = track_params(state, seed)
     pt = abs(1.0 / q)
     good = True
-    if abs(z0) > (min(KF_Z0_CUT5[n], 15.0) if KNOWN_BAD == "z0_gate_15" else KF_Z0_CUT5[n]):
+    z0cut, chi2cut = (KF_Z0_CUT5, KF_CHI2_CUT5) if NPAR == 5 else (KF_Z0_CUT4, KF_CHI2_CUT4)
+    if abs(z0) > (min(z0cut[n], 15.0) if KNOWN_BAD == "z0_gate_15" else z0cut[n]):
         good = False
     if pt < HOUGH_MIN_PT - KF_PT_TOLER[n]:
         good = False
-    if abs(state.x[D0]) > KF_D0_CUT5[n]:
+    if NPAR == 5 and abs(state.x[D0]) > KF_D0_CUT5[n]:
         good = False
-    if state.chi2scaled > KF_CHI2_CUT5[n]:
+    if state.chi2scaled > chi2cut[n]:
         good = False
     return good
 

@@ -25,6 +25,18 @@ from fittables import key_parts, pattern_layout
 TAUS = (0.05, 0.1, 0.2, 0.3, 0.5)
 PRICES = (25.0, 50.0, 100.0, 200.0)
 CGRID = (2.0, 3.0, 4.0, 6.0, 10.0, 20.0, 1e9)
+SLOTCAP = None            # phase 1: every stored candidate (rank < 12) could be chosen
+if C.T:                   # phase 2: the widened validation grid, and the slot caps applied in the chain
+    TAUS = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
+    PRICES = (5.0, 10.0, 15.0, 25.0, 50.0, 100.0)
+    CGRID = (6.0, 10.0, 15.0, 20.0, 30.0, 50.0, 1e9)
+    _sl = json.load(open(os.path.join(C.OUT, f"slots{C.T}.json")))
+    _nm = ["L1", "L2", "L3", "L4", "L5", "L6", "D1", "D2", "D3", "D4", "D5"]
+    SLOTCAP = np.array([0] + [_sl[n]["slots"] for n in _nm])
+    # a measurement only (coordinator, 2026-11-26): OTF_SLOTCAP_OVERRIDE="D2:8,D4:8" caps those surfaces
+    for _kv in filter(None, os.environ.get("OTF_SLOTCAP_OVERRIDE", "").split(",")):
+        _k, _v = _kv.split(":")
+        SLOTCAP[_nm.index(_k) + 1] = int(_v)
 SEED_RANK = np.array([1, 5, 2, 7, 4, 3, 8, 6])        # PurgeDuplicate static rank by seed type (lower preferred)
 MIN_SHARE = 3
 NS = 12          # surfaces 1..11 (index 0 unused)
@@ -36,6 +48,9 @@ def per_surface(sd, cd, score):
     n = len(sd["s_ev"])
     xi = cd["c_x_idx"]
     order = np.lexsort((cd["c_rank"], -score, xi))
+    if SLOTCAP is not None:      # only the candidates inside the surface's slots
+        cap = SLOTCAP[cd["x_surf"][xi].astype(np.int64)]
+        order = order[(cd["c_rank"][order] < cap[order])]
     xs = xi[order]
     first = np.r_[True, xs[1:] != xs[:-1]]
     pos = np.arange(len(xs)) - np.maximum.accumulate(np.where(first, np.arange(len(xs)), 0))
@@ -71,10 +86,11 @@ def fit_options(sd, cd, score, TOP, SEC, tau, tab):
     kept = tsc >= tau
     nk = kept.sum(1)
     TU, TV, TPS = stub_coords(cd, np.where(kept, TOP, -1))
+    TU, TV = TU.astype(np.float32), TV.astype(np.float32)
     marg = np.where(kept & (SEC >= 0), tsc - ssc, np.inf)
     sstar = np.where(np.isfinite(marg).any(1), np.argmin(marg, 1), -1)
     NOPT = 24
-    CHI = np.full((n, NOPT), np.inf)
+    CHI = np.full((n, NOPT), np.inf, np.float32)
     NDF = np.zeros((n, NOPT), np.int16)
     D = np.zeros((n, NOPT, 4), np.float32)
     seed, t, rinv, z0 = sd["s_seed"], sd["s_t"], sd["s_rinv"], sd["s_z0"]
@@ -90,6 +106,7 @@ def fit_options(sd, cd, score, TOP, SEC, tau, tab):
             U[rows, sstar[rows]], V[rows, sstar[rows]], PS[rows, sstar[rows]] = su, sv, sps
         code = np.where(kept, 1 + PS.astype(np.int64), 0)
         pattern = (code * w3[None, :]).sum(1)
+        del code
         eb = np.minimum((np.abs(np.arcsinh(t)) / 0.1).astype(np.int64), FT.NETA - 1)
         pb = np.clip(np.searchsorted(FT.PT_EDGES, G.C_B / np.maximum(np.abs(rinv), 1e-9), side="right") - 1, 0, 3)
         zb = np.clip(np.searchsorted(FT.Z0_EDGES, z0 * np.sign(t), side="right") - 1, 0, 3)
@@ -296,7 +313,11 @@ def scan(sample, fnum, ntrees):
     score = scores[ntrees]
     TOP, SEC = per_surface(sd, cd, score)
     t0 = time.time()
+    import gc
+    F = None
     for tau in TAUS:
+        F = None                        # free the previous threshold's options first (memory under the guard)
+        gc.collect()
         F = fit_options(sd, cd, score, TOP, SEC, tau, tab)
         for price in PRICES:
             F, opt, R, nproj, chi2, ndf, params, ok = run_config(sd, cd, score, TOP, SEC, tau, price, tab, F)
@@ -312,7 +333,7 @@ def scan(sample, fnum, ntrees):
                 res["grid"].append(m)
                 print(f"tau {tau} price {price} C {Cc}: {m}  ({time.time() - t0:.0f} s; table sets "
                       f"{tab.n_table}, model sets {tab.n_model})", flush=True)
-    json.dump(res, open(os.path.join(C.OUT, f"scan_n{ntrees}_{sample}_f{fnum:02d}.json"), "w"), indent=1)
+    json.dump(res, open(os.path.join(C.OUT, f"scan_n{ntrees}{C.T}_{sample}_f{fnum:02d}.json"), "w"), indent=1)
 
 
 def final(sample, fnum, ntrees, tau, price, Cc, inmem):

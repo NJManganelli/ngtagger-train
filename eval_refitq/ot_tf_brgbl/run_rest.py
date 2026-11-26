@@ -37,7 +37,7 @@ for nt in (50, 20):
         run("chain_scan.py", "ttbar", 8, nt)
     run("pick.py", nt)
 for nt in (50, 20):
-    ch = json.load(open(os.path.join(C.OUT, f"pick_n{nt}_ttbar_f08.json")))["chosen"]
+    ch = json.load(open(os.path.join(C.OUT, f"pick_n{nt}{C.T}_ttbar_f08.json")))["chosen"]
     cfg = (ch["tau"], ch["price"], ch["C"])
     print(f"run_rest: n{nt} config tau {cfg[0]} price {cfg[1]} C {cfg[2]}", flush=True)
     jobs = ([] if C.VAR else [("ttbar", 8)]) + list(C.ROLES["test"] + C.ROLES["test_htt"])

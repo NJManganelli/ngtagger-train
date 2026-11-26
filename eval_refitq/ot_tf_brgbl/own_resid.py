@@ -54,7 +54,7 @@ def main():
     pkey = (sd["p_ev"].astype(np.int64) << 32) | sd["p_idx"].astype(np.int64)
     porder = np.argsort(pkey)
     R = {k: [] for k in ("seed", "surf", "eta", "pt", "z0", "rinv", "u", "v", "w", "u_plain", "u_minus", "ps", "tilt",
-                         "tp_pt", "tp_d0", "tp_z0", "tp_bx", "tp_eta", "nown", "r", "absz")}
+                         "tp_pt", "tp_d0", "tp_z0", "tp_bx", "tp_eta", "nown", "r", "absz", "posgen", "seed_idx")}
     MISS = {k: [] for k in ("seed", "surf", "eta", "pt")}
     B = {k: [] for k in ("surf", "ps", "tilt", "r", "absz", "bend", "rinv_true")}
     t0 = time.time()
@@ -73,8 +73,10 @@ def main():
             m = np.flatnonzero(s_ev == e)
             tp = sd["s_tp"][m]
             inn, out = sd["s_inner"][m], sd["s_outer"][m]
-            g = (tp >= 0) & (ci[inn] == tp) & (ci[out] == tp)
-            m, tp = m[g], tp[g]
+            posg = (tp >= 0) & (ci[inn] == tp) & (ci[out] == tp)
+            # phase 2: all genuine seeds (either cluster, CMSSW's rule) with a position-genuine flag
+            g = (tp >= 0) if C.OWN_ALL else posg
+            m, tp, posg = m[g], tp[g], posg[g]
             if not len(m):
                 continue
             rinv, phi0, t, z0 = (sd[f"s_{k}"][m] for k in ("rinv", "phi0", "t", "z0"))
@@ -125,7 +127,7 @@ def main():
                     R["z0"].append(z0[k]); R["rinv"].append(rinv[k]); R["ps"].append(a["ps"][rr[b]])
                     R["tilt"].append(a["tilt"][rr[b]]); R["tp_pt"].append(tpt[k]); R["nown"].append(n)
                     R["tp_d0"].append(td0[k]); R["tp_z0"].append(tz0[k]); R["tp_bx"].append(tbx[k])
-                    R["tp_eta"].append(teta[k])
+                    R["tp_eta"].append(teta[k]); R["posgen"].append(posg[k]); R["seed_idx"].append(m[k])
                     R["r"].append(a["r"][rr[b]]); R["absz"].append(abs(a["z"][rr[b]]))
                 # bend table entries: every inner-credited stub of the particle in the nonant (incl. seed stubs)
                 if okp[k] and tpt[k] > 3.0:

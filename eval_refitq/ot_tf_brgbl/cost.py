@@ -34,18 +34,18 @@ def main():
     st1 = json.load(open(os.path.join(C.OUT, "stage1_report.json")))
     n999 = st1["sizing (TTbar 1,2,3,5,7,8)"]["seeds"]["q999"]
     nmax = st1["sizing (TTbar 1,2,3,5,7,8)"]["seeds"]["max"]
-    slots = json.load(open(os.path.join(C.OUT, "slots.json")))
+    slots = json.load(open(os.path.join(C.OUT, f"slots{C.T}.json")))
     names = ["L1", "L2", "L3", "L4", "L5", "L6", "D1", "D2", "D3", "D4", "D5"]
     k = {nm: slots[nm]["slots"] for nm in names}
     ksum = sum(k.values())
     # fit sizes and track counts from the validation final file
     fin = {}
     for nt in (50, 20):
-        fin.update(dict(np.load(os.path.join(C.OUT, f"final_n{nt}_ttbar_f08.npz"), allow_pickle=True)))
+        fin.update(dict(np.load(os.path.join(C.OUT, f"{C.FINAL}_n{nt}_ttbar_f08.npz"), allow_pickle=True)))
     out = {"inputs": {"seeds_q999": n999, "seeds_max": nmax, "slots": k, "slots_sum": ksum}}
     rows = []
     for nt in (50, 20):
-        nodes = json.load(open(os.path.join(C.OUT, f"rk_n{nt}_nodes.json")))
+        nodes = json.load(open(os.path.join(C.OUT, f"rk_n{nt}{C.T}_nodes.json")))
         nodes = {int(a): b for a, b in nodes.items()}
         ndf = fin[f"n{nt}_ndf_hist"]
         cdf = np.cumsum(ndf) / ndf.sum()
@@ -84,7 +84,7 @@ def main():
             r["DSP_frac"] = r["DSP_total"] / APOLLO["DSP"]
             rows.append(r)
     out["rows"] = rows
-    json.dump(out, open(os.path.join(C.OUT, "cost.json"), "w"), indent=1)
+    json.dump(out, open(os.path.join(C.OUT, f"cost{C.T}.json"), "w"), indent=1)
     print(json.dumps(out, indent=1))
 
 

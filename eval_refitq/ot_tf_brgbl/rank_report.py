@@ -23,7 +23,7 @@ def main():
     sample, f = (sys.argv[2], int(sys.argv[3])) if len(sys.argv) > 3 else ("ttbar", 8)
     sd = dict(np.load(os.path.join(C.OUT, f"seeds_{sample}_f{f:02d}.npz")))
     cd = dict(np.load(os.path.join(C.OUT, f"{C.CANDS}_{sample}_f{f:02d}.npz")))
-    sc = np.load(os.path.join(C.OUT, f"score_n{nt}_{sample}_f{f:02d}.npy"))
+    sc = np.load(os.path.join(C.OUT, f"{C.SCORE}_n{nt}_{sample}_f{f:02d}.npy"))
     TOP, SEC = CH.per_surface(sd, cd, sc)
     rank0 = np.where(cd["c_rank"] == 0, 1.0, 0.0).astype(np.float32)
     TOPN, _ = CH.per_surface(sd, cd, rank0 + 1e-3 * (12 - cd["c_rank"]))
@@ -50,7 +50,7 @@ def main():
                           "top_own_and_score_ge_0.1": float((top_own & (sc_top >= 0.1)).mean()),
                           "fake_seed_top_score_ge_0.1": float(np.mean(sc[np.maximum(TOP[fk, S], 0)] >= 0.1))}
         print(G.NAME[S], rep[G.NAME[S]], flush=True)
-    json.dump(rep, open(os.path.join(C.OUT, f"rank_report_n{nt}.json"), "w"), indent=1)
+    json.dump(rep, open(os.path.join(C.OUT, f"rank_report_n{nt}{C.T}.json"), "w"), indent=1)
 
 
 if __name__ == "__main__":
