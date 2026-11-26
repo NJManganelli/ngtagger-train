@@ -635,6 +635,36 @@ def FM_layout(pattern):
 
 
 FIELD5 = np.load(os.environ["OTF_D_FIELD"])["fcorr"] if os.environ.get("OTF_D_FIELD") else None
+# phase 4: OTF_DREC_EXT=1 keeps, per accepted track, the per-surface choice details for the track-MVA records
+# (ranking scores, the fit's input residuals, bend residuals, second-choice / skip flags, chi2, ndf, option, the
+# parameters before the field correction); nothing else changes
+EXT = os.environ.get("OTF_DREC_EXT") == "1"
+
+
+def chi2_split5(sd, m, F, Cc, opt, tab, chi2):
+    """Phase 4 (EXT): each track's chi2 of the chosen option split into r-phi and r-z (rec_common.option_terms with
+    the track's base set, the skip by the Schur complement); checked against the option's chi2."""
+    import chain as CH
+    import rec_common as RC
+    w3 = 3 ** np.arange(12)
+    cdl = {"c_u": Cc["u"], "c_v": Cc["v"], "c_ps": Cc["ps"]}
+    n = len(opt)
+    rphi, rz = np.zeros(n, np.float32), np.zeros(n, np.float32)
+    for i in np.flatnonzero(opt >= 0):
+        s_ = int(m[i])
+        cidx = np.where(F["kept"][i], F["TOP"][i], -1)
+        if opt[i] >= 12:
+            cidx[F["sstar"][i]] = F["SEC"][i, F["sstar"][i]]
+        u_, v_, ps_ = CH.stub_coords(cdl, cidx)
+        pattern = int((np.where(F["kept"][i], 1 + ps_.astype(np.int64), 0) * w3).sum())
+        kp = key_parts5(np.array([sd["s_seed"][s_]]), np.array([sd["s_t"][s_]]), np.array([sd["s_rinv"][s_]]),
+                        np.array([sd["s_z0"][s_]]), np.array([sd["s_d0"][s_]]), np.array([pattern]))
+        v = tab.get(tuple(int(np.asarray(x).ravel()[0]) for x in kp))
+        sk = int(opt[i] - 12 if opt[i] >= 12 else opt[i])
+        a_, b_, tot = RC.option_terms(u_, v_, FM_layout(pattern), v[1], sd["s_t"][s_] < 0, sk if 1 <= sk <= 11 else -1)
+        assert abs(tot - chi2[i]) <= 1e-3 * max(abs(chi2[i]), 1.0), (tot, chi2[i])
+        rphi[i], rz[i] = a_, b_
+    return rphi, rz
 
 
 def cmd_run(sample, f, nts=(50, 20), only=None):
@@ -706,6 +736,24 @@ def cmd_run(sample, f, nts=(50, 20), only=None):
                         p0 = np.column_stack([sd["s_rinv"][m], sd["s_phi0"][m], sd["s_d0"][m], sd["s_t"][m], sd["s_z0"][m]])
                         par = p0 + d
                         par[:, 1] = G.wrap(par[:, 1])
+                        if EXT:
+                            ux = np.maximum(use, 0)
+                            secf = np.zeros(use.shape, bool)
+                            secf[bb, F["sstar"][bb]] = True
+                            skf = np.zeros(use.shape, bool)
+                            skf[rr, sk[rr]] = F["kept"][rr, sk[rr]]
+                            secf &= use >= 0
+                            skf[opt < 0] = False
+                            psu = (use >= 0) & Cc["ps"][ux].astype(bool)
+                            ext = {"ext_score": np.where(use >= 0, score[ux], -1.0)[:, 1:].astype(np.float32),
+                                   "ext_best": np.where(F["TOP"] >= 0, score[np.maximum(F["TOP"], 0)], -1.0)[:, 1:].astype(np.float32),
+                                   "ext_useed": np.where(use >= 0, Cc["u"][ux], np.nan)[:, 1:].astype(np.float32),
+                                   "ext_vseed": np.where(psu, Cc["v"][ux], np.nan)[:, 1:].astype(np.float32),
+                                   "ext_db": np.where(use >= 0, Cc["db"][ux], np.nan)[:, 1:].astype(np.float32),
+                                   "ext_second": secf[:, 1:], "ext_skip": skf[:, 1:],
+                                   "ext_chi2": chi2.astype(np.float32), "ext_ndf": ndf.astype(np.int16),
+                                   "ext_opt": opt.astype(np.int8), "ext_par_nofield": par.astype(np.float32)}
+                            ext["ext_chi2_rphi"], ext["ext_chi2_rz"] = chi2_split5(sd, m, F, Cc, opt, tab, chi2)
                         if FIELD5 is not None:          # phase 3, deviation 27: the pooled prompt field correction
                             p4 = FT.field_correct(par[:, [0, 1, 3, 4]], np.zeros(len(par), np.int64), FIELD5)
                             par[:, 0], par[:, 1] = p4[:, 0], p4[:, 1]
@@ -717,6 +765,9 @@ def cmd_run(sample, f, nts=(50, 20), only=None):
                             R["seed_idx"].append(m[acc]); R["rows"].append(rows[acc].astype(np.int16))
                             R["par"].append(par[acc].astype(np.float32)); R["cn"].append(cn[acc].astype(np.float16))
                             R["nst"].append((nproj[acc] + 3).astype(np.int8))
+                            if EXT:
+                                for k_, v_ in ext.items():
+                                    R.setdefault(k_, []).append(v_[acc])
         print(f"run {sample} f{f:02d}: {e0 + len(evs)}/{nev} {time.time() - t0:.0f} s, new sets {tab.new}", flush=True)
         tab.save()
     dt = {}

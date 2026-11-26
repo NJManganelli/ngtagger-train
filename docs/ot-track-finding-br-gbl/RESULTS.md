@@ -1307,3 +1307,73 @@ The output rates differ: (a) 277 tracks per event out of the chain, (b) 216, L1T
   `scan_n50_p2c_qxf2_cap8_ttbar_f08.json`, `pick_n50_p2c_qxf2_cap8_ttbar_f08.json`; hybrid references `hyb4m_*`,
   `hyb4m_fit.json`; costs `p3cost.json`; displaced `drec_p3*_n50_*`, `drun_p3*`, `ddiag_p3*`, `dscr_*`, `dpair_*`,
   `dpick_p3w.json`, `deval_p3w{a,b}_*.json`, `field_pooled_f.npz`, `ptrk_cap8_*`.
+
+---
+
+# Phase 4 (2026-11-26, from 11:33 CST): the chain's own tracks for the track MVAs, `_OTBRGBL`
+
+Plan: PLAN.md "Phase 4 addendum" (written before any record) and the physicist's ruling on the displaced field
+correction. Records and README: `~/smartpixels/scratch_local/ot_tf_brgbl/out/rec_OTBRGBL/`.
+
+**What was recorded**, per kept track after duplicate removal, per nano file and chain:
+- **prompt:** the rule's end state (`fittab_p2c_qxf2.pkl`; τ 0.6, price 50, χ² / ndf < 30).
+- **displaced:** the displaced end state at point (a) (τ 0.3, price 50, no χ² cut), with the field correction
+  applied in the chain after the fit (the physicist's ruling; the uncorrected parameters kept as extra columns).
+
+Each file pair holds an input file (event identity, parameters, seed, per-surface arrays in the fixed order L1-L6,
+D1-D5, χ² and its exact r-φ / r-z split, hit pattern) and a separate truth file (matched particle, clean and loose
+labels, particle properties). The README lists every column.
+
+**Track counts** (tracks; loose-matched; clean):
+
+| role | file | prompt | displaced |
+|---|---|---|---|
+| training | TTbar 1 | 20,000; 19,809; 19,171 | 7,060; 3,365; 1,682 |
+| training | TTbar 2 | 19,663; 19,454; 18,775 | 7,007; 3,205; 1,554 |
+| training | TTbar 3 | 20,128; 19,881; 19,187 | 7,540; 3,410; 1,646 |
+| training | TTbar 5 | 20,565; 20,324; 19,576 | 7,839; 3,600; 1,712 |
+| training | TTbar 7 | 20,362; 20,114; 19,384 | 7,404; 3,455; 1,675 |
+| validation | TTbar 8 | 20,332; 20,102; 19,405 | 7,360; 3,353; 1,627 |
+| test | TTbar 9 | 20,520; 20,273; 19,511 | 7,839; 3,499; 1,728 |
+| test | TTbar 10 | 20,837; 20,588; 19,857 | 7,539; 3,512; 1,717 |
+| second test | H→ττ 1 | 9,598; 9,508; 9,170 | 3,230; 1,603; 777 |
+| second test | H→ττ 2 | 9,799; 9,668; 9,341 | 3,189; 1,568; 805 |
+| second test | H→ττ 3 | 9,518; 9,406; 9,098 | 3,322; 1,618; 836 |
+| second test | H→ττ 4 | 9,176; 9,105; 8,789 | 2,964; 1,478; 737 |
+| second test | H→ττ 5 | 8,986; 8,897; 8,591 | 2,802; 1,456; 773 |
+| **total** | | **219,484** | **74,095** |
+
+**Closure: exact** (declared; `p4closure.py`, `out/rec_OTBRGBL/closure.json`, Thu Nov 26 11:57 CST).
+
+- **Prompt** (validation TTbar 8, test TTbar 9, 10, H→ττ 1-5):
+  - the recorded tracks equal the end state's final records array for array (event, particle, the four parameters,
+    stubs, χ² / ndf, seed type; 8 of 8 files);
+  - recomputed from the records, the end state's evaluation is equal to the last digit. Test: 96.0711 % efficiency,
+    2.48 fakes, 10.005 duplicates; cores 1/R 4.806e-5 / cm, φ0 1.4206 mrad, tan λ 7.740e-3, z0 2.2003 mm; the 95 %
+    widths too. H→ττ: 96.2879 %, 1.972, 8.864. Validation: 2.30 fakes, 10.07 duplicates.
+- **Displaced:**
+  - the recorded tracks equal point (a)'s field-corrected records (event, particle, the five parameters, stubs; 8 of
+    8 files);
+  - point (a)'s evaluation recomputed from them is equal: test 87.4614 %, 44.305 fakes, 26.435 duplicates, 283.5
+    tracks per event, and the pooled 1/R, d0, z0 cores and 95 % widths; H→ττ 87.3945 %, 33.072, 22.932; validation
+    87.044 %, 42.35, 25.42.
+- **χ² split:** `chi2_rphi` + `chi2_rz` reproduce the fit's χ² for every track of the 13 files (prompt: largest
+  relative difference 0 at float32; displaced: asserted per track to 1e-3).
+
+**Disk:** 116 MB new in phase 4 (the records 77 MB; intermediates 37.5 MB: the extended displaced records, the
+reference records, the prompt-side caches of the training files and the displaced set cache); 13.68 GiB free. The
+first version of the records (before the χ² split, never handed over) was replaced in place; nothing was deleted.
+
+**Notes.**
+- **The displaced records' prompt side:** their duplicate removal against the prompt side uses the 62-slot
+  phase-2-table prompt chain, as phase 3's point (a) did, not the prompt records' end state; the brief asked
+  for point (a) itself.
+- **Field correction in the chain vs post hoc:** applying it inside the chain (before the nonant rule and the
+  duplicate removal) moves point (a)'s fakes and duplicates in the third digit against phase 3's post-hoc
+  version (test 44.305 vs 44.29 fakes, 26.435 vs 26.425 duplicates; H→ττ 33.072 vs 33.076 and 22.932 vs 22.868;
+  efficiency unchanged to 0.01 %).
+- **`u_fit`, `v_fit`:** these are residuals against the fitted helix at the vertex. They include the
+  multiple-scattering displacement the broken line absorbs (median |u_fit| 0.5 mm on clean prompt tracks
+  against 0.36 mm for `u_seed`).
+- **The fit's χ² split:** `chi2_rphi` + `chi2_rz` equal the fit's χ² (checked track by track, to float32
+  precision, in both chains).

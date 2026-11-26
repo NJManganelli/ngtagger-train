@@ -705,3 +705,54 @@ ceiling worse than the baseline.
     therefore the phase-3 baseline; **D3 re-picks its working points** (`run_p3dline.py _p3w`), and since the field
     correction changes no χ², each point's field-corrected alternative is the same records corrected post hoc,
     reported beside it.
+
+## Phase 4 addendum: the chain's own tracks for the track MVAs (written Thu Nov 26 11:33 CST by `date`, before any record)
+
+**Why** (coordinator, relaying the physicist): the track-quality network was trained on the hybrid's Kalman-filter
+tracks (L1TTrack, `_OT`); the goal is to take this chain's latency gains and improve over the KF with track MVAs, so
+the network is retrained on this chain's tracks, postfix **`_OTBRGBL`**. Baseline for the network agent: the hybrid's
+tracks with today's TrackQuality BDT score (from the nano).
+
+**The physicist's answers (2026-11-26):** prompt and displaced tracks both; postfix `_OTBRGBL`; prompt chain = the
+rule's end state (the charge bit with its fallback and the D1D2 / D3D4 sets charge-averaged, the field correction, no
+M2; τ 0.6, price 50, χ² / ndf < 30; table `fittab_p2c_qxf2.pkl`). **Coordinator's defaults:** displaced = the rule's
+displaced end state at the loose point (a) (τ 0.3, price 50, no χ² cut; the phase-3 baseline settings, its prompt
+side the 62-slot phase-2-table chain as in D3), so an MVA can reach both points; the displaced parameters recorded
+without and with the field correction (undecided).
+
+**What is recorded**, per kept track (after duplicate removal), per file and chain, in `out/rec_OTBRGBL/`:
+inputs (event identity, nonant, track index, parameters, seed type and seed parameters, per-surface arrays in the fixed
+order L1, L2, L3, L4, L5, L6, D1, D2, D3, D4, D5 (discs on the track's side): present, stub index, the fit's input
+residuals against the seed helix and the residuals against the fitted helix (`geom.residuals` / `residuals_d0`, the
+fit's own definitions), the chain's bend residual and the stub's bend, the chosen stub's ranking score and the
+surface's best score, second-choice and skip flags; the seed stubs; χ², ndf and measurement-only r-φ / r-z sums; the
+hit pattern) and, in a **separate truth file**, the matched particle, the clean and loose labels and the particle's
+pT, η, φ, d0, z0, production radius. A README lists every column. New names only.
+
+**Files and roles:** training TTbar 1, 2, 3, 5, 7; validation TTbar 8; test TTbar 9, 10; second test H→ττ 1, 2, 3,
+4, 5. TTbar 4, 6 and H→ττ 7, 8 are never opened. **Deviation P4-1 (minor, declared):** the rankers, the seed filter,
+the coefficient tables and the field correction were trained on TTbar 1, 2, 3, 5, 7, so the chain's tracks recorded
+there are in-sample for the chain (an MVA trained on them sees slightly cleaner tracks than on unseen files); accepted
+by the physicist's earlier ruling ("as long as training and testing for each algo itself is separate, that should be
+approximately sufficient"). The training files have no stored ranking scores: they are computed in memory from the
+same forests, not written.
+
+**Closure (declared):** on test TTbar 9, 10 and H→ττ 1-5 the recorded prompt tracks must equal the end state's final
+records array for array and reproduce its evaluation (efficiency, fakes, duplicates, cores) exactly; the recorded
+displaced tracks must equal point (a)'s records and reproduce its efficiency, fakes and duplicates exactly.
+Disk budget 0.3 GB; the 12.5 GiB check before every job; lane through `fairq.sh`.
+
+**The physicist's ruling on the displaced field correction (Thu Nov 26 11:33 CST, relayed by the coordinator;
+overrides the declared rule's outcome of deviation 33 on this item):** "In BR-GBL it's a yes, in the hybrid algo it's a
+no". For this chain the displaced parameters are the **field-corrected set by default** (the uncorrected set becomes
+the extra columns); the displaced closure uses point (a)'s field-corrected numbers; the hybrid and L1TExtTrack never
+get the correction.
+**Deviation P4-2 (minor; written Thu Nov 26 11:58 CST by `date`, after the first records, before the
+closure).** The first records carried measurement-only r-φ / r-z sums (Σ residual² / σ² against the fitted helix).
+Those mislead for a seeded broken-line fit: the fitted parameters are the vertex helix, and the residuals against it
+include the scattering the broken line absorbs. They are replaced by the fit's own χ² split exactly, per coordinate
+x_i (P x)_i with the option's precision matrix (`rec_common.chi2_terms`; checked to sum to the fit's χ² on every
+track). The records were remade with it (`run_p4b.py`), replacing the first, never-delivered version in place.
+Point (a) with the field correction is the correction applied inside the displaced chain (before the nonant rule and
+the duplicate removal), so its fakes and duplicates differ from phase 3's post-hoc numbers in the third digit; the
+closure reference is that run (`drec_p3waF_*`, `deval_p3waF_*`).

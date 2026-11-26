@@ -100,7 +100,7 @@ def displaced_kept(sd, dt, i, prompt):
             kept.append(s)
             keep[i2] = True
     return {"ev": ev[keep], "rows": rows[keep], "par": par[keep], "nst": dt[f"c{i}_nst"][keep], "cn": dt[f"c{i}_cn"][keep],
-            "si": si[keep]}
+            "si": si[keep], "pos": np.flatnonzero(keep)}
 
 
 def match_rows(ev, rows, ci, co):
@@ -154,6 +154,10 @@ def evaluate_file(sample, f, cfg_index=None, dt=None):
                             "d_ev": dk["ev"], "d_tp": dtp, "d_par": dk["par"], "d_nst": dk["nst"], "p_ev": prompt["ev"],
                             "p_tp": ptp, "p_par": prompt["par"], "e_ev": ext["ev"], "e_tp": ext["tp"],
                             "e_par": ext["par"]}
+            # phase 4: the per-track choice details of dchain's OTF_DREC_EXT mode, for the kept tracks
+            for k in dt:
+                if k.startswith(f"c{i}_ext_"):
+                    keep_records["d_" + k[len(f"c{i}_"):]] = dt[k][dk["pos"]]
     return res, keep_records, P
 
 
