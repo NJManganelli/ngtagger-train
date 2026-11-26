@@ -26,18 +26,110 @@ PT_EDGES = np.array([0.0, 3.0, 5.0, 10.0, 1e9])
 PT_REP = (2.4, 3.8, 6.8, 15.0)
 Z0_EDGES = np.array([-1e9, -5.0, 0.0, 5.0, 1e9])
 Z0_REP = (-10.0, -2.5, 2.5, 10.0)
+ETAW = 0.1
 NETA = 24
 MIN_TRACKS = 20
 SEED_SURF = np.array([[1, 2], [2, 3], [3, 4], [5, 6], [7, 8], [9, 10], [1, 7], [2, 7]])
-TAB = os.path.join(C.OUT, f"fittab{C.T}.pkl")
+# phase 3 (PLAN.md phase-3 addendum P2): table variants by environment, stored in the table and restored on loading:
+#   OTF_FIT_TAG   name suffix of the table (fittab<T><tag>.pkl)
+#   OTF_FIT_ETAW  |eta| bin width (0.1 today)
+#   OTF_FIT_Z0BITS z0 classes: 2 = today's fixed edges (-5, 0, 5 cm); 3 = the octiles of z0 x sign(eta) of the
+#                 training tracks, model sets at each class's median
+FIT_TAG = os.environ.get("OTF_FIT_TAG", "")
+# OTF_FIT_RBITS=1: the key gains the radius bits of the barrel stubs (seed inner, seed outer, then projected L1-L6):
+# a stub's bit = its radius above the layer's median radius at its |z| (geom.RTable); 8 bits (phase 3, deviation 20)
+RBITS = os.environ.get("OTF_FIT_RBITS", "") == "1"
+# OTF_FIT_QBIT=1: the key gains the charge (the sign of the seed's 1/R); the sets are then made per charge instead of
+# averaged over both, which cancels the charge-odd coefficients (phase 3, deviation 22)
+QBIT = os.environ.get("OTF_FIT_QBIT", "") == "1"
+# OTF_FIT_FIELD=1: the build fits the field correction (phase 3, deviation 23): per (seed type, |eta| bin of 0.1)
+# 1/R <- 1/R / (1 + b) and phi0 <- phi0 - a * 1/R after the fit
+FIELD = os.environ.get("OTF_FIT_FIELD", "") == "1"
+F_ETAW, F_NETA, F_MIN = 0.1, 24, 100
+
+
+def fit_field(cal, method="ls"):
+    """(b, a) per (seed type, |eta| bin): least squares through 0 of (fit - truth) against truth 1/R, iteratively
+    clipped at the 2 / 98 % points of the residual about the slope ("ls"); or the medians of the ratios
+    (fit - truth) / truth 1/R ("median", deviation 28)."""
+    seed = cal["seed"].astype(np.int64)
+    eb = np.minimum((np.abs(cal["eta"]) / F_ETAW).astype(np.int64), F_NETA - 1)
+    t0, e0 = cal["tru0"], cal["est0"]
+    d1 = G.wrap(cal["est1"] - cal["tru1"])
+    out = np.zeros((8, F_NETA, 2))
+    nused = np.zeros((8, F_NETA), np.int64)
+
+    def ls(m):
+        if method == "median":
+            return [float(np.median(e0[m] / t0[m]) - 1), float(np.median(d1[m] / t0[m]))]
+        res = []
+        x = t0[m]
+        for y in (e0[m] - t0[m], d1[m]):
+            beta = 0.0
+            for _ in range(4):                  # clipped on the residual about the current slope
+                r = y - beta * x
+                lo, hi = np.quantile(r, [0.02, 0.98])
+                k = (r >= lo) & (r <= hi)
+                beta = float(np.sum(y[k] * x[k]) / max(np.sum(x[k] ** 2), 1e-30))
+            res.append(beta)
+        return res
+    for s in range(8):
+        for e in range(F_NETA):
+            m = (seed == s) & (eb == e)
+            if m.sum() < F_MIN:
+                m = eb == e
+            de = 1
+            while m.sum() < F_MIN and de < F_NETA:
+                m = np.abs(eb - e) <= de
+                de += 1
+            out[s, e] = ls(m)
+            nused[s, e] = int(m.sum())
+    return out, nused
+
+
+def field_correct(params, seed, fcorr):
+    """The field correction applied to fitted (1/R, phi0, tan lambda, z0) [n, 4] of seed types seed [n]."""
+    if fcorr is None:
+        return params
+    eb = np.minimum((np.abs(np.arcsinh(params[:, 2])) / F_ETAW).astype(np.int64), F_NETA - 1)
+    b, a = fcorr[seed, eb, 0], fcorr[seed, eb, 1]
+    out = params.copy()
+    out[:, 0] = params[:, 0] / (1 + b)
+    out[:, 1] = G.wrap(params[:, 1] - a * out[:, 0])
+    return out
+TAB = os.path.join(C.OUT, f"fittab{C.T}{FIT_TAG}.pkl")
+_ETAW_BUILD = float(os.environ.get("OTF_FIT_ETAW", "0.1"))
+_Z0BITS_BUILD = int(os.environ.get("OTF_FIT_Z0BITS", "2"))
+
+
+def set_binning(etaw, z0_edges, z0_rep):
+    global ETAW, NETA, Z0_EDGES, Z0_REP
+    ETAW = float(etaw)
+    NETA = int(round(2.4 / ETAW))
+    Z0_EDGES = np.asarray(z0_edges, float)
+    Z0_REP = tuple(float(x) for x in z0_rep)
 
 
 def key_parts(seed, t, rinv, z0, pattern):
     eta = np.arcsinh(t)
-    eb = np.minimum((np.abs(eta) / 0.1).astype(np.int64), NETA - 1)
+    eb = np.minimum((np.abs(eta) / ETAW).astype(np.int64), NETA - 1)
     pb = np.clip(np.searchsorted(PT_EDGES, G.C_B / np.maximum(np.abs(rinv), 1e-9), side="right") - 1, 0, 3)
-    zb = np.clip(np.searchsorted(Z0_EDGES, z0 * np.sign(t), side="right") - 1, 0, 3)
+    zb = np.clip(np.searchsorted(Z0_EDGES, z0 * np.sign(t), side="right") - 1, 0, len(Z0_REP) - 1)
     return seed, pattern, eb, pb, zb
+
+
+def radius_bits(seed_surf, seed_r, seed_z, proj_surf, proj_r, proj_z, rt):
+    """The 8 radius bits of a track (seed inner, seed outer, projected L1-L6); 0 for disc stubs and absent layers."""
+    bits = 0
+    for k in range(2):
+        S = int(seed_surf[k])
+        if S <= 6 and seed_r[k] > rt.r(S, abs(seed_z[k])):
+            bits |= 1 << k
+    for S, r, z in zip(proj_surf, proj_r, proj_z):
+        S = int(S)
+        if S <= 6 and r > rt.r(S, abs(z)):
+            bits |= 1 << (1 + S)
+    return bits
 
 
 def pattern_layout(pattern):
@@ -104,24 +196,30 @@ def stack(stubs, t):
     return out
 
 
-def model_set(key, rt, alpha_sign):
-    """The model's K, P at the key's centre (eta > 0 frame), both charges averaged."""
-    seed, pattern, eb, pb, zb = key
-    eta = (eb + 0.5) * 0.1
+def model_set(key, rt, alpha_sign, charges=None):
+    """The model's K, P at the key's centre (eta > 0 frame), both charges averaged (with the charge bit: the key's
+    charge, unless `charges` says otherwise)."""
+    seed, pattern, eb, pb, zb = key[:5]
+    qs = charges or ((1, -1) if not QBIT else ((1,) if key[-1] == 1 else (-1,)))
+    eta = (eb + 0.5) * ETAW
     t = float(np.sinh(eta))
     pt = PT_REP[pb]
     z0 = Z0_REP[zb]
     lay, _, m = pattern_layout(pattern)
     Ks, Ps = [], []
-    for q in (1, -1):
+    for q in qs:
         p = np.array([q * G.C_B / pt, 0.0, t, z0])
         ss = [synth_stub(int(S), S <= 3 or (S >= 7), p, rt) for S in SEED_SURF[seed]]
+        for st in ss:                        # the strip angle of a model set's disc seed stub: its rms (phase 3, M1)
+            st["alpha"] = FM.ALPHA_RMS_CM / st["r"] if st["surf"] >= 7 else 0.0
         ps_ = [synth_stub(S, hv, p, rt) for S, hv in lay]
         for st, (S, hv) in zip(ps_, lay):
             st["ps"] = hv
-        K, P, _ = FM.model_KP(p, pt, stack(ss, t), stack(ps_, t), Material1.get(), alpha_sign)
+        sst = stack(ss, t)
+        sst["seed"] = int(seed)
+        K, P, _ = FM.model_KP(p, pt, sst, stack(ps_, t), Material1.get(), alpha_sign)
         Ks.append(K); Ps.append(P)
-    return 0.5 * (Ks[0] + Ks[1]), 0.5 * (Ps[0] + Ps[1])
+    return np.mean(Ks, 0), np.mean(Ps, 0)
 
 
 class Table:
@@ -129,7 +227,27 @@ class Table:
         d = pickle.load(open(path, "rb"))
         self.sums, self.alpha_sign = d["sums"], d["alpha_sign"]
         FM.SCALE.update(d["scale"])
+        b = d.get("binning", {"etaw": 0.1, "z0_edges": [-1e9, -5.0, 0.0, 5.0, 1e9], "z0_rep": [-10.0, -2.5, 2.5, 10.0]})
+        set_binning(b["etaw"], b["z0_edges"], b["z0_rep"])
+        FM.SEED_ALPHA = bool(d.get("seed_alpha", False))
+        FM.PRIOR = d.get("prior", "model")
+        FM.DISC_RC = bool(d.get("disc_rc", False))
+        global RBITS, QBIT
+        RBITS = bool(d.get("rbits", False))
+        QBIT = bool(d.get("qbit", False))
+        FM.ALPHA_SIGN = self.alpha_sign
+        self.config = {"binning": b, "seed_alpha": FM.SEED_ALPHA, "prior": FM.PRIOR, "rbits": RBITS, "disc_rc": FM.DISC_RC,
+                       "qbit": QBIT}
         self.rinv_sign = d["rinv_sign"]
+        self.fcorr = d.get("fcorr")
+        self.config["field"] = self.fcorr is not None
+        # with the charge bit: a key whose own charge has under MIN_TRACKS training tracks takes the two charges'
+        # training set together (the charge-averaged set of the key without the bit) before a model set (deviation 25)
+        self.qfall = bool(d.get("qfall", False)) and QBIT
+        self.config["qfall"] = self.qfall
+        # with the charge bit: seed types whose sets always average the two charges (deviation 29)
+        self.qavg = set(int(x) for x in d.get("qavg_seeds", ())) if QBIT else set()
+        self.config["qavg_seeds"] = sorted(self.qavg)
         self.cache = {}
         self.rt = build_rtable()
         self.n_table = self.n_model = 0
@@ -139,8 +257,24 @@ class Table:
         if key in self.cache:
             return self.cache[key]
         s = self.sums.get(key)
-        if s is not None and s[2] >= MIN_TRACKS:
+        avg = bool(self.qavg) and int(key[0]) in self.qavg
+        o = self.sums.get(key[:-1] + (-key[-1],)) if (self.qfall or avg) else None
+        n2 = (s[2] if s is not None else 0) + (o[2] if o is not None else 0)
+        if avg:
+            both = [x for x in (s, o) if x is not None]
+            if n2 >= MIN_TRACKS:
+                v = (sum(x[0] for x in both) / n2, sum(x[1] for x in both) / n2, True)
+                self.n_table += 1
+            else:
+                K, P = model_set(key, self.rt, self.alpha_sign, charges=(1, -1))
+                v = (K, P, False)
+                self.n_model += 1
+        elif s is not None and s[2] >= MIN_TRACKS:
             v = (s[0] / s[2], s[1] / s[2], True)
+            self.n_table += 1
+        elif self.qfall and n2 >= MIN_TRACKS:
+            both = [x for x in (s, o) if x is not None]
+            v = (sum(x[0] for x in both) / n2, sum(x[1] for x in both) / n2, True)
             self.n_table += 1
         else:
             K, P = model_set(key, self.rt, self.alpha_sign)
@@ -178,10 +312,33 @@ def apply_calibration():
     return dict(FM.SCALE)
 
 
+def z0_octiles():
+    """Phase 3, P2.1: 8 classes of z0 x sign(eta), the octiles of the position-genuine prompt seeds of the training
+    files; each class's median as its representative."""
+    w = []
+    for sample, f in C.ROLES["train"]:
+        sd = np.load(os.path.join(C.OUT, f"seeds_{sample}_f{f:02d}.npz"))
+        g = sd["s_tp"] >= 0
+        w.append((sd["s_z0"] * np.sign(sd["s_t"]))[g])
+    w = np.concatenate(w)
+    q = np.quantile(w, np.linspace(0, 1, 9))
+    edges = np.r_[-1e9, q[1:-1], 1e9]
+    rep = [float(np.median(w[(w >= lo) & (w < hi)])) for lo, hi in zip(edges[:-1], edges[1:])]
+    return edges, rep
+
+
 def build():
     scale = apply_calibration()
     print("scales", scale, flush=True)
     alpha_sign = float(np.load(os.path.join(C.OUT, f"windows{C.WIN}.npz"))["alpha_sign"])
+    FM.ALPHA_SIGN = alpha_sign
+    if _Z0BITS_BUILD == 3:
+        edges, rep = z0_octiles()
+    else:
+        edges, rep = [-1e9, -5.0, 0.0, 5.0, 1e9], [-10.0, -2.5, 2.5, 10.0]
+    set_binning(_ETAW_BUILD, edges, rep)
+    binning = {"etaw": ETAW, "z0_edges": [float(x) for x in Z0_EDGES], "z0_rep": list(Z0_REP)}
+    print("binning", binning, "seed alpha", FM.SEED_ALPHA, flush=True)
     rt = build_rtable()
     mat = FM.Material(rt)
     sums = {}
@@ -249,6 +406,9 @@ def build():
                     ss = {k: a[k][sr] for k in ("ps", "tilt", "z", "r", "phi")}
                     ss["surf"] = a["surf"][sr]
                     ss["t"] = p[2]
+                    ss["alpha"] = np.where(ss["surf"] >= 7, G.strip_alpha(a["strip"][sr], a["flip"][sr], a["x"][sr],
+                                                                          a["y"][sr], a["z"][sr]), 0.0)
+                    ss["seed"] = int(sd["s_seed"][s])
                     try:
                         K, P, pc, V = FM.model_KP(p, pt, ss, pj, mat, alpha_sign, want_v=True)
                     except np.linalg.LinAlgError:
@@ -256,6 +416,10 @@ def build():
                     x, _ = FM.x_of(pj, p, alpha_sign)
                     pattern = int(sum((2 if pj["ps"][k] else 1) * 3 ** int(surfs[k]) for k in range(len(surfs))))
                     key = tuple(int(v) for v in key_parts(sd["s_seed"][s], p[2], p[0], p[3], pattern))
+                    if RBITS:
+                        key = key + (radius_bits(ss["surf"], ss["r"], ss["z"], surfs, pj["r"], pj["z"], rt),)
+                    if QBIT:
+                        key = key + (1 if p[0] > 0 else -1,)
                     _, vpos, m = pattern_layout(pattern)
                     Km, Pm = mirror(K, P, vpos, p[2] < 0)
                     acc = sums.get(key)
@@ -277,14 +441,33 @@ def build():
                     # posterior covariance (no extra pass: V = C_dd - K C_xd); recompute C_dd cheaply via K, P
                     calib["seed"].append(sd["s_seed"][s]); calib["eta"].append(np.arcsinh(p[2])); calib["pt"].append(tpt[0])
                     calib["chi2"].append(float(x @ P @ x)); calib["ndf"].append(len(x))
+                    if FIELD:                   # the field fit's inputs (phase 3, M3)
+                        for k, v in (("tru0", Ptru[0][0]), ("est0", est[0]), ("tru1", Ptru[0][1]), ("est1", est[1])):
+                            calib.setdefault(k, []).append(v)
                     for i in range(4):
                         calib[f"res{i}"].append(res[i]); calib[f"sres{i}"].append(sres[i])
                         calib[f"pull{i}"].append(res[i] / np.sqrt(max(V[i, i], 1e-30)))
             print(f"{sample} f{f:02d}: events {e0 + len(evs)}/{nev}, tracks {ntrk}, keys {len(sums)}, "
                   f"{time.time() - t0:.0f} s", flush=True)
-    pickle.dump({"sums": sums, "alpha_sign": alpha_sign, "rinv_sign": rinv_sign, "scale": scale}, open(TAB, "wb"))
     cal = {k: np.asarray(v) for k, v in calib.items()}
-    np.savez_compressed(os.path.join(C.OUT, f"fit_calib{C.T}.npz"), **cal)
+    fcorr = None
+    if FIELD:
+        fcorr, fn = fit_field(cal)
+        print("field correction b [%] of L1L2 by |eta| bin:", np.round(fcorr[0, :, 0] * 100, 2), flush=True)
+        print("field correction a [cm] of L1L2 by |eta| bin:", np.round(fcorr[0, :, 1], 3), flush=True)
+        print("tracks per bin (min, median)", int(fn.min()), int(np.median(fn)), flush=True)
+    pickle.dump({"sums": sums, "alpha_sign": alpha_sign, "rinv_sign": rinv_sign, "scale": scale, "binning": binning,
+                 "seed_alpha": FM.SEED_ALPHA, "prior": FM.PRIOR, "rbits": RBITS, "disc_rc": FM.DISC_RC, "qbit": QBIT,
+                 "fcorr": fcorr}, open(TAB, "wb"))
+    if FIELD:                            # the pulls below after the correction (res and pull of 1/R and phi0)
+        pc = field_correct(np.column_stack([cal["est0"], cal["est1"], np.sinh(cal["eta"]), np.zeros(len(cal["eta"]))]),
+                           cal["seed"].astype(np.int64), fcorr)
+        for i, new in ((0, cal["tru0"] - pc[:, 0]), (1, G.wrap(cal["tru1"] - pc[:, 1]))):
+            old = cal[f"res{i}"]                        # pull = res / sigma: rescaled by the new residual
+            cal[f"pull{i}"] = cal[f"pull{i}"] * np.where(old != 0, new / np.where(old == 0, 1, old), 1)
+            cal[f"res{i}"] = new
+    # phase-3 tables keep their calibration apart: fit_calib_p3<tag>.npz (fit_calib<T>.npz is the phase-2 chain's)
+    np.savez_compressed(os.path.join(C.OUT, f"fit_calib_p3{FIT_TAG}.npz" if FIT_TAG else f"fit_calib{C.T}.npz"), **cal)
     n20 = sum(1 for v in sums.values() if v[2] >= MIN_TRACKS)
     print(f"keys {len(sums)}, with >= {MIN_TRACKS} tracks {n20}, tracks in those "
           f"{sum(v[2] for v in sums.values() if v[2] >= MIN_TRACKS)} of {ntrk}", flush=True)

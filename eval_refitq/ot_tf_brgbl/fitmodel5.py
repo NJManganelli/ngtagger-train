@@ -45,7 +45,10 @@ def seed_jacobian3(st, take3):
             elif st["surf"][k] <= 6:
                 z[row, k] += e
             else:
-                r[row, k] -= e / t
+                dr = -e / t
+                r[row, k] += dr
+                if FM.SEED_ALPHA and "alpha" in st:      # phase 3, M1: the disc seed stub moves along its strip
+                    ph[row, k] += FM.ALPHA_SIGN * st["alpha"][k] * dr / r[row, k]
     out = np.array(exact_triplet(r[:, 0], z[:, 0], ph[:, 0], r[:, 1], z[:, 1], ph[:, 1], r[:, 2], z[:, 2], ph[:, 2],
                                  bool(take3)))                              # [5, 12]: rinv, phi0, d0, t, z0
     d = out[:, 0::2] - out[:, 1::2]
@@ -123,6 +126,9 @@ def model_KP5(p, pt, seed_st, proj_st, mat, take3):
 
     Ds = dev_rows(sc, s_seed, 0)
     Dp = dev_rows(pc, s_proj, 6)
+    if FM.DISC_RC:                           # phase 3, M2 (fitmodel.disc_rc_coeffs, on the d0 = 0 residuals)
+        for iu, iv, cc in FM.disc_rc_coeffs(proj_st, np.array([p[0], p[1], p[3], p[4]]), pc, 1.0):
+            Dp[iu, 6 + iv] += cc
     A = -seed_jacobian3(seed_st, take3) @ Ds
     H = H_of5(proj_st, p, pc)
     B = H @ A + Dp

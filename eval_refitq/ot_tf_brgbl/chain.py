@@ -37,6 +37,9 @@ if C.T:                   # phase 2: the widened validation grid, and the slot c
     for _kv in filter(None, os.environ.get("OTF_SLOTCAP_OVERRIDE", "").split(",")):
         _k, _v = _kv.split(":")
         SLOTCAP[_nm.index(_k) + 1] = int(_v)
+    # phase 3: the working-point re-pick scans price 50 only (the rule is restricted to it): OTF_SCAN_PRICES="50"
+    if os.environ.get("OTF_SCAN_PRICES"):
+        PRICES = tuple(float(x) for x in os.environ["OTF_SCAN_PRICES"].split(","))
 SEED_RANK = np.array([1, 5, 2, 7, 4, 3, 8, 6])        # PurgeDuplicate static rank by seed type (lower preferred)
 MIN_SHARE = 3
 NS = 12          # surfaces 1..11 (index 0 unused)
@@ -76,6 +79,34 @@ def stub_coords(cd, cidx):
 
 
 # ------------------------------------------------------------------------------------------- fit + options
+def radius_bits_chain(sd, cd, USE, SEC, sstar, rt):
+    """fittables.radius_bits for every seed: seed stubs (from sd) and the used barrel candidates (USE [n, 12], with the
+    second choice on sstar when SEC is given)."""
+    n = len(sd["s_ev"])
+    bits = np.zeros(n, np.int64)
+    ss = SEED_SURF_ARR[sd["s_seed"].astype(np.int64)]
+    for k, nm in ((0, "in"), (1, "out")):
+        S = ss[:, k]
+        r, z = sd[f"s_r_{nm}"].astype(float), np.abs(sd[f"s_z_{nm}"].astype(float))
+        rm = np.array([rt.r(int(Si), zi) if Si <= 6 else np.inf for Si, zi in zip(S, z)])
+        bits |= ((S <= 6) & (r > rm)).astype(np.int64) << k
+    U = USE.copy()
+    if SEC is not None:
+        rows = np.flatnonzero(sstar >= 0)
+        U[rows, sstar[rows]] = SEC[rows, sstar[rows]]
+    for S in range(1, 7):
+        c = U[:, S]
+        ok = c >= 0
+        r = cd["c_r"][np.maximum(c, 0)].astype(float)
+        z = cd["c_absz"][np.maximum(c, 0)].astype(float)
+        rm = rt.r(S, z)
+        bits |= (ok & (r > rm)).astype(np.int64) << (1 + S)
+    return bits
+
+
+SEED_SURF_ARR = np.array([[1, 2], [2, 3], [3, 4], [5, 6], [7, 8], [9, 10], [1, 7], [2, 7]])
+
+
 def fit_options(sd, cd, score, TOP, SEC, tau, tab):
     """For every seed: the base fits (A: tops; B: the second on the least certain surface) with every single-surface
     skip, by subtraction. Returns dict of arrays [n, n_opt] (opt 0 = A, 1..11 = A skip surface S, 12 = B, 13..23 =
@@ -107,11 +138,12 @@ def fit_options(sd, cd, score, TOP, SEC, tau, tab):
         code = np.where(kept, 1 + PS.astype(np.int64), 0)
         pattern = (code * w3[None, :]).sum(1)
         del code
-        eb = np.minimum((np.abs(np.arcsinh(t)) / 0.1).astype(np.int64), FT.NETA - 1)
-        pb = np.clip(np.searchsorted(FT.PT_EDGES, G.C_B / np.maximum(np.abs(rinv), 1e-9), side="right") - 1, 0, 3)
-        zb = np.clip(np.searchsorted(FT.Z0_EDGES, z0 * np.sign(t), side="right") - 1, 0, 3)
+        if FT.RBITS:
+            rbits = radius_bits_chain(sd, cd, np.where(kept, TOP, -1), SEC if base == 1 else None, sstar, tab.rt)
+        _, _, eb, pb, zb = FT.key_parts(seed, t, rinv, z0, pattern)      # the table's binning (phase 3)
         idx = np.flatnonzero(valid)
-        keys = np.stack([seed[idx], pattern[idx], eb[idx], pb[idx], zb[idx]], 1)
+        keys = np.stack([seed[idx], pattern[idx], eb[idx], pb[idx], zb[idx]] + ([rbits[idx]] if FT.RBITS else [])
+                        + ([np.where(rinv[idx] > 0, 1, -1)] if FT.QBIT else []), 1)
         uk, inv = np.unique(keys, axis=0, return_inverse=True)
         inv = inv.ravel()
         neg = t[idx] < 0
@@ -284,6 +316,15 @@ def load_inputs(sample, fnum, ntrees, inmem):
         cd = dict(np.load(os.path.join(C.OUT, f"{C.CANDS}_{sample}_f{fnum:02d}.npz")))
         nts = ntrees if isinstance(ntrees, tuple) else (ntrees,)
         scores = {nt: np.load(os.path.join(C.OUT, f"{C.SCORE}_n{nt}_{sample}_f{fnum:02d}.npy")) for nt in nts}
+    if os.environ.get("OTF_FIT_RBITS") == "1" or "_rb" in os.environ.get("OTF_FIT_TAG", ""):
+        # phase 3, deviation 20: the seed stubs' radius and |z| for the radius bits of the coefficient key
+        import uproot
+        t = uproot.open(C.nano_path(sample, fnum))["Events"]
+        a = t.arrays(["L1TOTStub_r", "L1TOTStub_z"], library="np")
+        ev = sd["s_ev"].astype(np.int64)
+        for nm, rowk in (("in", "s_inner"), ("out", "s_outer")):
+            sd[f"s_r_{nm}"] = np.array([a["L1TOTStub_r"][e][q] for e, q in zip(ev, sd[rowk])], np.float32)
+            sd[f"s_z_{nm}"] = np.array([a["L1TOTStub_z"][e][q] for e, q in zip(ev, sd[rowk])], np.float32)
     return sd, cd, scores
 
 
@@ -299,6 +340,7 @@ def run_config(sd, cd, score, TOP, SEC, tau, price, tab, F=None):
     p0 = np.column_stack([sd["s_rinv"], sd["s_phi0"], sd["s_t"], sd["s_z0"]])
     params = p0 + d
     params[:, 1] = G.wrap(params[:, 1])
+    params = FT.field_correct(params, sd["s_seed"].astype(np.int64), tab.fcorr)     # phase 3, M3 (None: unchanged)
     ok = (opt >= 0) & (nproj >= 2)
     return F, opt, R, nproj, chi2, ndf, params, ok
 
@@ -333,7 +375,9 @@ def scan(sample, fnum, ntrees):
                 res["grid"].append(m)
                 print(f"tau {tau} price {price} C {Cc}: {m}  ({time.time() - t0:.0f} s; table sets "
                       f"{tab.n_table}, model sets {tab.n_model})", flush=True)
-    json.dump(res, open(os.path.join(C.OUT, f"scan_n{ntrees}{C.T}_{sample}_f{fnum:02d}.json"), "w"), indent=1)
+    # phase 3: a variant table's scan is named by its table and final tags (both empty for phases 1-2)
+    json.dump(res, open(os.path.join(C.OUT, f"scan_n{ntrees}{C.T}{FT.FIT_TAG}{C.FINALTAG}_{sample}_f{fnum:02d}.json"),
+                        "w"), indent=1)
 
 
 def final(sample, fnum, ntrees, tau, price, Cc, inmem):

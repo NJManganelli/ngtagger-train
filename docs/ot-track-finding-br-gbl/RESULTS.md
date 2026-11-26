@@ -849,3 +849,461 @@ All in `PLAN.md`, written before the numbers they govern unless marked:
   `dseedsP_report.json`, `dfront_closure.json`, `dfilter_report_dseedsP.json`, `slots_d.json`, `dpick.json`,
   `deval_test.json`, `deval_test_htt.json`, `drun_*.json`; per-file candidates `cands4_*`, `cands5_*`, seeds
   `dseeds_*`, `dseedsP_*`, filter scores `dfilt_score_dseedsP_*`, finals `final_p2*`, records `drec_*`.
+
+---
+
+# Phase 3 (2026-11-26, from 01:04 CST)
+
+Plan: `PLAN.md`, "Phase 3 addendum" (written before any phase-3 number), deviations 19-. Baselines: prompt = the (c)
+windows with D2 and D4 at 8 slots (62), 50 × 3, price 50, τ 0.6, χ² / ndf < 30 (the cap-8 line of phase 2: test
+95.98 %, 2.47 fakes, 10.05 duplicates per event); displaced = the phase-2 part B chain, its prompt side now at 62 slots.
+File roles: training TTbar 1, 2, 3, 5, 7; validation TTbar 8; test TTbar 9, 10; second test H→ττ 1, 2, 3, 4, 5.
+
+## Phase-3 answer (written Thu Nov 26 03:39 CST)
+
+1. **The prompt fit's gap to the 4-parameter hybrid was two different things.** tan λ and z0 were lost to the
+   binned tables (the per-track ceiling closes 90 % and all of them); 1/R was lost to the model, and the model loss is
+   a **uniform-field bias shared by both chains** (fitted 1/R +0.5 % central to −2.2 % forward against truth, φ0
+   ±0.8 mrad per charge forward). A field correction after the fit (2 words per seed type and |η| bin, 2 DSPs, 4
+   clocks) removes it.
+2. **The rule's end state** (the charge bit in the coefficient key, with its fallback and the disc-disc seeds
+   charge-averaged, plus the field correction; τ 0.6, χ² / ndf < 30, unchanged by the re-pick), test TTbar 9, 10:
+   **96.07 % efficiency (+3.24 ± 0.11 points over the hybrid), 2.48 fakes (2.65), 10.0 duplicates (11.9); 1/R core
+   21 % better than the hybrid (was 13 % worse), φ0 11 % better, tan λ 8.9 % worse (was 12 %), z0 4.8 % worse (was
+   8 %).** H→ττ the same (+2.92 points; 1/R −20 %, tan λ +8.7 %, z0 +3.7 %). Against the hybrid given the same field
+   correction (reference, not production): 1/R still −9 %, φ0 −7 %. Cost: +145 UltraRAM per Apollo (325 → 470,
+   18.4 %) for the charge bit; 5 block RAM, 10 DSPs and 11 ns for the field correction.
+3. **M2** (the PS disc stub's radius error) is not kept by the rule; the M2 path's end state is the same within
+   errors (reported as the alternative). Finer |η|, a 3-bit z0 class, radius bits, the disc seed strip angle and the
+   empirical seed prior do not help (the prior makes φ0 22 % worse).
+4. **The displaced fit's z0 tails are wrong stubs** (one track in six) **and the L2L3D1 seeds**, not the fit's
+   coefficients: no table or model fix moves the same-stub widths beyond errors, the calibrated scales add fakes, and
+   the field correction (−3.6 ± 1.1 in the 1/R core on test) is not kept on validation's 153 particles. The rule's
+   displaced end state is the baseline; its **two working points**, test: **(a) 87.5 % efficiency at 44 fakes per
+   event against L1TExtTrack's 82.6 % at 60; (b) 82.3 % at 4.9 fakes**, where the tight χ² cut removes most wrong
+   stubs and the cores come within 25-40 % of L1TExtTrack's (z0 95 % still 3 times wider).
+
+## P1. The prompt fit's ceiling [M]
+
+The baseline's kept tracks refitted with K and P computed per track (the same model, stubs and seed); the table's
+fit recomputed on the same residuals reproduces the chain's parameters on 96.7 % of the tracks to 1e-4 (the rest are
+skip and second-choice options, which the chain forms by subtraction). Paired event bootstrap; prompt particles the
+chain and the 4-parameter hybrid both find (test 31,455; validation 15,452). Units: 1/R 1e-5 / cm, φ0 mrad, tan λ
+1e-3, z0 mm.
+
+| test TTbar 9, 10, core | 1/R | φ0 | tan λ | z0 |
+|---|---|---|---|---|
+| this chain (table) | 6.91 | 1.48 | 7.96 | 2.27 |
+| per-track ceiling | 6.74 | 1.47 | 7.19 | 2.05 |
+| hybrid, 4-parameter KF | 6.11 | 1.60 | 7.11 | 2.10 |
+| table − ceiling (the table's loss) | +0.17 ± 0.03 | +0.00 ± 0.00 | **+0.76 ± 0.06** | **+0.22 ± 0.02** |
+| ceiling − hybrid (the model's loss) | **+0.63 ± 0.05** | −0.12 ± 0.01 | +0.08 ± 0.06 | −0.05 ± 0.02 |
+
+Validation repeats it (table loss +0.17 / +0.01 / +0.74 / +0.23; model loss +0.67 / −0.12 / +0.17 / −0.04). H→ττ the same.
+
+- **tan λ and z0 are a table matter:** the ceiling closes 90 % of the tan λ gap and all of the z0 gap (it is 2 %
+  better than the hybrid in z0). The loss sits in L1L2 seeds at |η| 1.2-2.0, in L3L4 seeds (per-track tan λ 5.8e-3
+  and z0 2.7 mm narrower in the core) and in |η| 0.8-1.6.
+- **1/R is mostly a model matter:** the ceiling closes 21 % of the gap. The rest sits forward (|η| 1.6-2.4: +2.4
+  against the hybrid, both table and ceiling; D1D2 +2.1-2.6, D3D4 +0.9-1.0) and at low pT (2-3 GeV +0.84 after the
+  ceiling). The fit's forward pull cores say the same (1/R 2.3, tan λ 1.9 at 2-4 GeV, against 1.2-1.3 and 0.9 in
+  the barrel).
+
+## P1b. The field-scale bias, shared by both chains [M]
+
+Both this chain and the emulated 4-parameter hybrid fit a helix in a uniform field. A track that runs through the
+weaker field at large |z| bends less than the nominal-field helix predicts, so the fitted 1/R comes out low against
+the nominal-field conversion of truth pT, and φ0, extrapolated back with that curvature, shifts in opposite
+directions for the two charges. **This is a model error of the uniform-field helix, shared by both chains**, not a
+binning or table effect: this chain's per-track ceiling carries it identically.
+
+Validation TTbar 8, the prompt particles both chains find (15,452), median of fitted 1/R / truth 1/R − 1 and the
+median 1/R residual per charge (1e-5 / cm):
+
+| \|η\| | this chain: scale | its residual medians, q+ / q− | per-track ceiling: scale | 4-parameter hybrid: scale | hybrid residual medians, q+ / q− |
+|---|---|---|---|---|---|
+| 0-0.4 | +0.55 % | +2.05 / −2.06 | +0.56 % | +0.41 % | +1.56 / −1.40 |
+| 0.4-0.8 | +0.40 % | +1.54 / −1.32 | +0.39 % | +0.34 % | +1.28 / −1.35 |
+| 0.8-1.2 | −0.01 % | +0.07 / +0.22 | −0.03 % | +0.04 % | +0.22 / −0.09 |
+| 1.2-1.6 | −0.88 % | −3.34 / +3.07 | −0.87 % | −0.43 % | −1.66 / +1.32 |
+| 1.6-2.0 | −2.21 % | −9.30 / +8.13 | −2.23 % | −1.13 % | −4.70 / +4.01 |
+| 2.0-2.4 | −2.17 % | −8.23 / +8.76 | −2.19 % | −1.83 % | −6.60 / +7.08 |
+
+- The scale hardly moves with pT (2-3, 3-5, 5-10, ≥ 10 GeV at |η| 1.6-2.0: −2.20, −2.23, −2.42, −1.80 %) or with
+  z0 × sign(η) (−2.05 to −2.24 % over four classes), and is the same for the L1L2, D1D2 and D3D4 seeds within
+  0.4 %.
+- φ0, this chain, median residual per charge (mrad): q+ +0.16, +0.06, −0.32, −0.76, −0.80 and q− −0.15, +0.10,
+  +0.18, +0.70, +0.90 for |η| 0-0.8, 0.8-1.2, 1.2-1.6, 1.6-2.0, 2.0-2.4, against a φ0 core of 1.5 mrad (2.3
+  forward).
+- At |η| 1.6-2.0 the two charges' 1/R medians sit 17 × 1e-5 / cm apart, against a core of 12.9: the split, not
+  the noise, sets most of this chain's forward 1/R core and the forward 1/R pull cores of 2.2-2.3.
+- The hybrid carries the same effect, about half as large at 1.2-2.0 (its fit weighs the outer, low-field stubs
+  differently); at 2.0-2.4 the two are alike. The hybrid's own correction, fitted on validation TTbar 8 per |η| bin
+  of 0.1 with the kept (median) estimators (`out/hyb4m_fit.json`, deviation 30), runs from +0.4 % at |η| < 0.6
+  through 0 at 1.0-1.1 to −2.0 % at 2.2-2.4 (this chain's, from its training tracks: +0.6 % to −2.8 %).
+
+Both are corrected the same way (deviation 23): after the fit, 1/R ← 1/R / (1 + b) and φ0 ← φ0 − a × 1/R, with b
+and a per |η| bin of 0.1 (per seed type too for this chain). This chain's correction is fitted on its training
+tracks (TTbar 1, 2, 3, 5, 7); the hybrid's on validation TTbar 8. **The headline stays against the hybrid as
+emulated (production); the corrected hybrid is reported beside it as "reference, not production".**
+
+## P2. Candidate fixes, screened on the same tracks [M]
+
+Each variant's table (and model) refits the baseline's kept tracks: the same chosen stubs and seeds, so the
+efficiency, fakes and duplicates do not move; only the fit does (deviation 19). Variant − baseline, all prompt
+particles both chains find, paired event bootstrap (validation 15,452; test 31,455). Units as P1. Decision rule as
+declared: kept if a width improves beyond 2 paired errors on validation and nothing else is worse beyond 2.
+
+| variant (deviation) | sample | 1/R core | φ0 core | tan λ core | z0 core | 1/R 95 % | tan λ 95 % | z0 95 % | outcome |
+|---|---|---|---|---|---|---|---|---|---|
+| z0 at 3 bits (19) | val | +0.03 ± 0.02 | +0.00 ± 0.00 | −0.02 ± 0.04 | +0.01 ± 0.01 | −0.15 ± 0.12 | −0.00 ± 0.19 | −0.01 ± 0.06 | nothing |
+| | test | +0.03 ± 0.02 | +0.01 ± 0.00 | +0.04 ± 0.03 | +0.01 ± 0.01 | +0.09 ± 0.07 | −0.14 ± 0.13 | −0.02 ± 0.04 | |
+| + \|η\| 0.05 (19) | val | **+0.07 ± 0.03** | +0.00 ± 0.00 | +0.04 ± 0.04 | +0.01 ± 0.01 | −0.15 ± 0.12 | −0.17 ± 0.22 | −0.07 ± 0.05 | worse (1/R) |
+| | test | +0.04 ± 0.02 | +0.00 ± 0.00 | −0.01 ± 0.03 | −0.01 ± 0.01 | +0.18 ± 0.08 | −0.17 ± 0.15 | −0.00 ± 0.05 | |
+| + M1, the disc seed stub's strip angle (19) | val | **+0.07 ± 0.03** | +0.01 ± 0.00 | +0.07 ± 0.05 | +0.02 ± 0.01 | −0.12 ± 0.13 | +0.22 ± 0.26 | −0.02 ± 0.07 | worse (1/R) |
+| | test | +0.04 ± 0.02 | +0.00 ± 0.00 | +0.01 ± 0.03 | −0.01 ± 0.01 | +0.17 ± 0.07 | +0.16 ± 0.17 | +0.15 ± 0.05 | |
+| 8 radius bits (20) | val | **+0.08 ± 0.03** | +0.01 ± 0.00 | −0.01 ± 0.03 | +0.01 ± 0.01 | +0.05 ± 0.11 | −0.07 ± 0.17 | +0.04 ± 0.04 | worse (1/R) |
+| | test | +0.04 ± 0.02 | +0.00 ± 0.00 | +0.01 ± 0.03 | +0.01 ± 0.01 | +0.13 ± 0.07 | −0.15 ± 0.11 | +0.04 ± 0.03 | |
+| **M2, the PS disc stub's r error in u (21)** | val | −0.01 ± 0.01 | +0.00 ± 0.00 | +0.02 ± 0.04 | −0.01 ± 0.01 | −0.03 ± 0.08 | −0.10 ± 0.26 | **−0.10 ± 0.04** | **kept** |
+| | test | −0.02 ± 0.01 | +0.00 ± 0.00 | −0.03 ± 0.02 | −0.01 ± 0.01 | +0.03 ± 0.05 | −0.16 ± 0.15 | **−0.12 ± 0.03** | |
+| M2 + the empirical seed prior (P2.6) | val | −0.08 ± 0.04 | **+0.32 ± 0.01** | **+0.62 ± 0.08** | **+0.35 ± 0.02** | −0.21 ± 0.18 | +1.08 ± 0.41 | +0.71 ± 0.10 | rejected |
+| | test | −0.10 ± 0.03 | +0.34 ± 0.01 | +0.65 ± 0.05 | +0.32 ± 0.01 | −0.17 ± 0.14 | +1.15 ± 0.25 | +0.85 ± 0.07 | |
+| the charge bit (22) | val | +0.01 ± 0.03 | −0.00 ± 0.00 | −0.06 ± 0.09 | **−0.07 ± 0.02** | −0.27 ± 0.15 | +0.64 ± 0.43 | −0.06 ± 0.09 | kept |
+| | test | −0.00 ± 0.02 | −0.00 ± 0.00 | **−0.18 ± 0.06** | **−0.07 ± 0.01** | +0.07 ± 0.10 | +0.41 ± 0.27 | +0.08 ± 0.07 | |
+| the charge bit + M2 (22) | val | −0.02 ± 0.03 | −0.00 ± 0.00 | −0.16 ± 0.08 | **−0.08 ± 0.02** | **−0.35 ± 0.16** | +0.51 ± 0.40 | −0.05 ± 0.08 | kept |
+| | test | −0.02 ± 0.02 | −0.00 ± 0.00 | **−0.25 ± 0.06** | **−0.08 ± 0.01** | +0.06 ± 0.12 | +0.04 ± 0.27 | +0.01 ± 0.07 | |
+
+Readings:
+- **Finer binning and the radius bits make 1/R slightly worse** (+1 % on validation, beyond 2 errors): they spread
+  the same training tracks over more keys (radius bits: 14,855 keys with 2,156 holding ≥ 20 tracks), so more tracks
+  sit on sets computed at bin centres. The per-track coefficients do follow the stubs' radii (r-z entries 10-25 %
+  apart inside one key, `probes/kcompare.py`), but a key bit per radius does not recover it.
+- **M1 does nothing**, and the forward pull cores stay at 2.2-2.3: the forward 1/R loss is the field bias (P1b).
+- **M2 narrows the z0 tails** (95 % width −1.3 % on validation, −1.6 % on test) and the disc-seed 1/R core (D1D2
+  −0.17 ± 0.06 on test).
+- **The independent empirical prior is worse everywhere but 1/R:** φ0 +22 %, tan λ +8 %, z0 +15 % in the core. Its
+  covariance of seed − truth cannot carry the scattering that the seed shares with the projected stubs, which the
+  modelled prior does (the seed and the residuals see the same inner material); the modelled prior stays.
+- **The charge bit** recovers coefficients the tables cancel. Inside one key, the per-track tan λ coefficients of the
+  r-φ residuals flip sign with the charge and are as large as their spread within the key (`probes/kcharge.py`, L1L2
+  at |η| 1.3-1.7: −246 / +260, 110 / −170 × 1e-3 per cm for the two charges), and the tables averaged both charges.
+  It narrows the tan λ and z0 cores, most in the barrel-disc transition (|η| 0.8-1.6: tan λ −0.42 / −0.49, z0 −0.17
+  / −0.18 on validation / test) and the L3L4 seeds (tan λ −1.5). The price: halving the training tracks per set
+  sends more keys to bin-centre sets, and the D3D4 seeds' tan λ core (+1.7 ± 0.5 / +1.1 ± 0.3) and the forward
+  tan λ 95 % width (+3.2 ± 1.1 / +2.1 ± 0.8) get worse. Deviation 25 adds the fallback to the charge-averaged
+  training set for those keys.
+- **A model defect at the D3D4 seeds, hidden by the tables:** the per-track ceiling is *worse* than the averaged
+  table in the D3D4 seeds' tan λ core (+1.7 ± 0.5 validation, +1.6 ± 0.3 test) and in the forward tan λ 95 % width
+  (+2.0 ± 1.1, +2.9 ± 0.8), while better everywhere else. Averaging the per-track coefficients over training tracks
+  smooths something the per-track model gets wrong for those seeds (a candidate: the 2S disc stubs' strip-centre
+  radius used as the model's stub position, up to 2.5 cm off). Not chased further in phase 3.
+
+**P2, continued: the fallback, the field correction and the disc-disc seeds** (same columns, variant − baseline):
+
+| variant (deviation) | sample | 1/R core | φ0 core | tan λ core | z0 core | 1/R 95 % | tan λ 95 % | z0 95 % | outcome |
+|---|---|---|---|---|---|---|---|---|---|
+| the charge bit + fallback (25) | val | +0.00 ± 0.03 | −0.00 ± 0.00 | −0.08 ± 0.08 | −0.07 ± 0.02 | −0.26 ± 0.14 | +0.62 ± 0.41 | −0.11 ± 0.07 | kept |
+|  | test | −0.02 ± 0.02 | −0.00 ± 0.00 | −0.17 ± 0.06 | −0.07 ± 0.01 | +0.02 ± 0.09 | +0.29 ± 0.24 | +0.06 ± 0.07 |  |
+| charge bit + fallback + M2 (25) | val | −0.02 ± 0.03 | −0.00 ± 0.00 | −0.15 ± 0.08 | −0.07 ± 0.02 | −0.26 ± 0.15 | +0.41 ± 0.39 | −0.11 ± 0.07 | kept |
+|  | test | −0.04 ± 0.02 | −0.00 ± 0.00 | −0.25 ± 0.06 | −0.08 ± 0.01 | −0.04 ± 0.11 | −0.11 ± 0.26 | −0.07 ± 0.06 |  |
+| M2 + M3, least squares (23) | val | −1.80 ± 0.08 | **+0.06 ± 0.01** | +0.02 ± 0.04 | −0.01 ± 0.01 | −3.15 ± 0.36 | −0.10 ± 0.26 | −0.10 ± 0.04 | not kept (φ0) |
+|  | test | −1.91 ± 0.05 | +0.06 ± 0.01 | −0.03 ± 0.02 | −0.01 ± 0.01 | −2.57 ± 0.29 | −0.16 ± 0.15 | −0.12 ± 0.03 |  |
+| charge bit + fallback + M2 + M3, least squares | val | −1.86 ± 0.08 | +0.05 ± 0.01 | −0.15 ± 0.08 | −0.07 ± 0.02 | −3.42 ± 0.36 | +0.41 ± 0.39 | −0.11 ± 0.07 | not kept (φ0) |
+|  | test | −1.95 ± 0.06 | +0.06 ± 0.01 | −0.25 ± 0.06 | −0.08 ± 0.01 | −2.89 ± 0.29 | −0.11 ± 0.26 | −0.07 ± 0.06 |  |
+| **M2 + M3, medians (28)** | val | **−1.92 ± 0.08** | −0.04 ± 0.01 | +0.02 ± 0.04 | −0.01 ± 0.01 | **−3.60 ± 0.36** | −0.10 ± 0.26 | −0.10 ± 0.04 | **kept** |
+|  | test | −2.04 ± 0.05 | −0.05 ± 0.01 | −0.03 ± 0.02 | −0.01 ± 0.01 | −3.19 ± 0.23 | −0.16 ± 0.15 | −0.12 ± 0.03 |  |
+| charge bit + fallback + M2 + M3, medians (28) | val | −2.00 ± 0.08 | −0.05 ± 0.01 | −0.15 ± 0.08 | −0.07 ± 0.02 | −3.75 ± 0.36 | +0.41 ± 0.39 | −0.11 ± 0.07 | kept |
+|  | test | −2.10 ± 0.05 | −0.06 ± 0.01 | −0.25 ± 0.06 | −0.08 ± 0.01 | −3.47 ± 0.24 | −0.11 ± 0.26 | −0.07 ± 0.06 |  |
+| **+ the D1D2, D3D4 sets charge-averaged (29)** | val | −1.99 ± 0.08 | −0.05 ± 0.01 | **−0.23 ± 0.06** | **−0.09 ± 0.01** | −3.70 ± 0.36 | −0.47 ± 0.34 | −0.17 ± 0.06 | **kept** |
+|  | test | −2.08 ± 0.05 | −0.06 ± 0.01 | −0.29 ± 0.05 | −0.08 ± 0.01 | −3.35 ± 0.25 | −0.55 ± 0.22 | −0.14 ± 0.05 |  |
+
+Readings:
+- **The field correction is the large fix: the 1/R core −28 %** (6.94 → about 5.0 × 1e-5 / cm on validation and
+  test), the forward 1/R core −36 % (|η| 1.6-2.4: −4.9 / −5.1), the central one −20 % (|η| < 0.8: −0.77), and the
+  1/R 95 % width −16 %.
+- The least-squares estimators over-corrected (the training residuals' tails pull the slope): the forward medians
+  flipped sign and φ0 got worse. The medians of the ratios, the P1b statistic, remove the bias without flipping it
+  and narrow φ0 too (−0.04 / −0.05 mrad). The fitted scale, L1L2 seeds, per |η| bin of 0.1 from 0: +0.58, +0.57,
+  +0.48, +0.53, +0.42, +0.41, +0.35, +0.20, +0.09, −0.06, −0.07, −0.25, −0.53, −0.83, −1.02, −1.44, −2.00, −2.61,
+  −2.51, −2.35, −2.17, −2.37, −2.62, −2.84 %; the φ0 slope from +0.046 cm (central) to −0.285 cm (|η| 2.3-2.4).
+- The fallback barely changes the charge bit's numbers; the D3D4 seeds' tan λ loss under the charge bit goes away
+  only when their sets stay charge-averaged (D3D4 tan λ core +0.42 ± 0.29 / +0.45 ± 0.20, as with M2 alone),
+  which supports the reading that the per-track model's charge-odd coefficients are wrong for those seeds.
+- **Against the 4-parameter hybrid as emulated, the screened end state** (test, on the same tracks as the baseline):
+  1/R core −1.28 ± 0.05 (now 21 % better), φ0 −0.17 ± 0.01, tan λ +0.56 ± 0.05 (+8 %, down from +12 %), z0
+  +0.09 ± 0.02 (+4 %, down from +8 %), 1/R 95 % −2.75 ± 0.29, tan λ 95 % +1.50 ± 0.34, z0 95 % +0.42 ± 0.07.
+  The full chain lines (the stubs and the choice re-run with each table) follow.
+
+## P2. The full chain lines [M]
+
+Each line re-runs the whole chain with its table (stub choice, options, acceptance, duplicate removal), so
+efficiency, fakes and duplicates move with the χ². Paired against the line before on the same events (200
+draws); widths on the prompt particles both lines find (a larger set than P1's, which also required the hybrid:
+validation 16,108-16,125, test 32,711-32,743). Efficiency in points; fakes and duplicates per event; widths in
+the units of P1.
+
+| line | sample | efficiency | fakes | duplicates | 1/R core | φ0 core | tan λ core | z0 core | 1/R 95 % | φ0 95 % | tan λ 95 % | z0 95 % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| line 1: M2 vs baseline | val | +0.00 ± 0.00 | **−0.080 ± 0.026** | +0.020 ± 0.051 | −0.004 ± 0.014 | −0.001 ± 0.002 | +0.046 ± 0.036 | −0.013 ± 0.009 | +0.01 ± 0.09 | −0.043 ± 0.026 | +0.09 ± 0.27 | −0.023 ± 0.051 |
+|  | test | +0.00 ± 0.01 | +0.000 ± 0.011 | −0.040 ± 0.041 | −0.016 ± 0.011 | −0.002 ± 0.001 | −0.012 ± 0.022 | −0.013 ± 0.006 | +0.05 ± 0.05 | −0.015 ± 0.014 | −0.13 ± 0.15 | −0.037 ± 0.033 |
+| line 2: + the charge bit (fallback, D1D2 / D3D4 averaged) vs line 1 | val | **+0.12 ± 0.03** | **+0.080 ± 0.033** | −0.160 ± 0.102 | −0.058 ± 0.028 | −0.005 ± 0.003 | **−0.334 ± 0.071** | **−0.080 ± 0.016** | −0.05 ± 0.11 | −0.003 ± 0.046 | **−1.44 ± 0.48** | **−0.190 ± 0.077** |
+|  | test | +0.09 ± 0.02 | −0.005 ± 0.030 | −0.105 ± 0.072 | −0.062 ± 0.018 | −0.003 ± 0.002 | −0.258 ± 0.046 | −0.069 ± 0.010 | −0.18 ± 0.07 | +0.010 ± 0.024 | −0.65 ± 0.19 | −0.057 ± 0.044 |
+| line 3: + the field correction (medians) vs line 2 | val | −0.02 ± 0.01 | +0.000 ± 0.000 | +0.000 ± 0.050 | **−1.965 ± 0.076** | **−0.042 ± 0.011** | −0.001 ± 0.004 | +0.000 ± 0.002 | **−3.15 ± 0.38** | −0.078 ± 0.100 | −0.02 ± 0.03 | +0.003 ± 0.008 |
+|  | test | −0.00 ± 0.01 | +0.000 ± 0.000 | +0.005 ± 0.028 | −2.056 ± 0.050 | −0.060 ± 0.008 | +0.000 ± 0.002 | −0.000 ± 0.001 | −2.67 ± 0.29 | −0.039 ± 0.059 | +0.01 ± 0.02 | +0.007 ± 0.006 |
+
+**By the declared rule (deviation 31):** line 1 is not kept (no width beyond 2 paired errors on validation; it
+lowers the validation fakes by 0.08 ± 0.03, which the rule does not count as a gain); line 2 gains in tan λ, z0,
+1/R and efficiency but its validation fakes rise by 0.08 ± 0.03 against line 1 (back to the baseline's 2.28), so
+as paired it fails; line 3 is kept. Line 2 against the baseline directly (line 1 and 2 together): see the rule's
+path below. The rule's own cumulative path, without M2 (lines 2' and 3'), is in "P2. The rule's path".
+
+**The M2 path's end state (line 3) against the hybrids**, the same events, prompt particles all three find:
+
+| test TTbar 9, 10 | efficiency | fakes | duplicates | 1/R core | φ0 core | tan λ core | z0 core | 1/R 95 % | φ0 95 % | tan λ 95 % | z0 95 % |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| baseline (62 slots) | 95.98 ± 0.12 % | 2.47 | 10.05 | 6.90 | 1.48 | 7.99 | 2.27 | 21.65 | 5.68 | 31.78 | 7.69 |
+| line 3 (M2 path end state) | 96.08 ± 0.12 % | 2.46 | 9.91 | 4.81 | 1.42 | 7.72 | 2.20 | 18.21 | 5.51 | 31.14 | 7.56 |
+| 4-parameter hybrid as emulated (production) | 92.83 % | 2.65 | 11.90 | 6.10 | 1.60 | 7.11 | 2.10 | 21.07 | 5.76 | 29.52 | 7.04 |
+| line 3 − hybrid | **+3.24 ± 0.11** | −0.19 | −1.99 | **−1.30 ± 0.05** | **−0.17 ± 0.01** | **+0.60 ± 0.05** | **+0.10 ± 0.01** | **−2.86 ± 0.26** | −0.25 ± 0.07 | +1.61 ± 0.30 | +0.52 ± 0.07 |
+
+Validation repeats it (line 3: 95.64 %, 2.28 fakes, 10.09 duplicates; 1/R 4.94, φ0 1.44, tan λ 7.79, z0 2.21
+against the hybrid's 92.22 %, 2.57, 11.98; 6.09, 1.60, 7.12, 2.12). Against the hybrid, the 1/R core went from
++13 % worse to 21 % better, φ0 from 7 % to 11 % better, tan λ from +12 % to +8.4 %, z0 from +8 % to +4.8 %. The
+hybrid with the same field correction (reference, not production): see "P2. The hybrid reference".
+
+**Working point (the M2 path).** The rule re-run on validation TTbar 8 at price 50 with line 3's table (τ 0.3-0.9 ×
+χ² / ndf 6-∞, the 4-parameter hybrid's validation fake rate 2.57) chooses τ 0.6, χ² / ndf < 30 again (95.64 %,
+2.28 fakes, 10.09 duplicates): the working point does not move, so line 3 is that point's line. (The re-pick job
+wrote duplicate records of line 3 under `final_p2c_cap8_qxfm2f2_wp_*` for TTbar 8, 9, 10 and H→ττ 1 before it was
+stopped; they are identical in configuration and are not used.)
+
+## P2. The rule's path (deviation 31) [M]
+
+Line 1 (M2) not kept, so the rule continues from the baseline without M2. Same columns as above.
+
+| line | sample | efficiency | fakes | duplicates | 1/R core | φ0 core | tan λ core | z0 core | 1/R 95 % | φ0 95 % | tan λ 95 % | z0 95 % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **line 2': the charge bit (fallback, D1D2 / D3D4 averaged) vs baseline** | val | **+0.12 ± 0.03** | +0.020 ± 0.035 | −0.160 ± 0.093 | −0.038 ± 0.027 | −0.004 ± 0.003 | **−0.274 ± 0.062** | **−0.086 ± 0.016** | +0.01 ± 0.10 | −0.022 ± 0.043 | **−1.02 ± 0.37** | **−0.169 ± 0.073** |
+|  | test | +0.09 ± 0.02 | +0.010 ± 0.021 | −0.055 ± 0.065 | −0.061 ± 0.017 | −0.005 ± 0.002 | −0.241 ± 0.046 | −0.086 ± 0.010 | −0.11 ± 0.07 | −0.003 ± 0.020 | −0.74 ± 0.20 | −0.059 ± 0.047 |
+| **line 3': + the field correction (medians) vs line 2'** | val | −0.02 ± 0.01 | +0.000 ± 0.000 | +0.000 ± 0.047 | **−1.979 ± 0.079** | **−0.042 ± 0.012** | +0.001 ± 0.005 | +0.000 ± 0.002 | **−3.12 ± 0.40** | −0.097 ± 0.097 | +0.01 ± 0.04 | +0.012 ± 0.008 |
+|  | test | −0.01 ± 0.01 | +0.000 ± 0.000 | +0.005 ± 0.028 | −2.052 ± 0.053 | −0.061 ± 0.008 | +0.000 ± 0.002 | −0.000 ± 0.001 | −2.77 ± 0.28 | −0.013 ± 0.059 | +0.02 ± 0.02 | +0.017 ± 0.008 |
+| (the field correction alone vs baseline) | val | −0.02 ± 0.01 | +0.000 ± 0.000 | +0.020 ± 0.048 | −1.980 ± 0.079 | −0.040 ± 0.012 | +0.002 ± 0.007 | +0.001 ± 0.002 | −3.00 ± 0.37 | −0.077 ± 0.097 | +0.04 ± 0.05 | +0.000 ± 0.002 |
+|  | test | −0.00 ± 0.01 | +0.000 ± 0.000 | −0.025 ± 0.028 | −2.080 ± 0.050 | −0.058 ± 0.008 | +0.002 ± 0.003 | −0.001 ± 0.001 | −2.67 ± 0.28 | −0.019 ± 0.057 | +0.02 ± 0.03 | +0.015 ± 0.010 |
+| (the M2 path's line 2 vs baseline, for comparison) | val | +0.12 ± 0.03 | +0.000 ± 0.043 | −0.140 ± 0.114 | −0.061 ± 0.027 | −0.006 ± 0.003 | −0.290 ± 0.070 | −0.092 ± 0.017 | −0.03 ± 0.12 | −0.046 ± 0.053 | −1.35 ± 0.43 | −0.213 ± 0.077 |
+|  | test | +0.10 ± 0.02 | −0.005 ± 0.031 | −0.145 ± 0.082 | −0.078 ± 0.017 | −0.005 ± 0.002 | −0.269 ± 0.051 | −0.082 ± 0.012 | −0.14 ± 0.07 | −0.001 ± 0.025 | −0.78 ± 0.23 | −0.094 ± 0.053 |
+
+- **Line 2' is kept** (tan λ, z0 cores and 95 % widths beyond 2 errors; efficiency +0.12 pt; fakes and duplicates
+  unchanged within errors). **Line 3' is kept**: the field correction changes no χ², so the stubs and the
+  acceptance stay; only the duplicate-removal sector moves (φ at 55 cm), which shifts the efficiency by −0.02 ± 0.01
+  and the z0 95 % width by +0.012 ± 0.008 (validation; +0.017 ± 0.008 on test, +0.2 %: minor).
+- **The rule's end state is line 3', `_qxf2`**: the charge bit with its fallback and the D1D2 / D3D4 seeds
+  charge-averaged, and the field correction; no M2. The M2 path's end state differs from it by M2 alone, which
+  narrows nothing beyond errors on validation (tan λ 95 % −0.33, z0 95 % −0.04 against the rule's path, within
+  errors) and, paired against the baseline in its line 1, lowered the validation fakes by 0.08 ± 0.03.
+
+## P2. Costs per line [E; sets M]
+
+Coefficient sets addressed by each line's chain on validation TTbar 8 [M]; 2.2 kb per set and 288 kb per UltraRAM
+(the phase-2 basis: K, P and the per-surface removal terms at ≤ 8 coordinates); one copy per pipeline (two reads per
+seed for the two base fits), 5 pipelines per Apollo at 360 MHz (2,560 UltraRAM, 5,376 block RAM, 24,576 DSPs).
+
+| line | sets from training / at bin centres | sets | UltraRAM per copy | UltraRAM per Apollo | added logic | DSPs added | clocks added |
+|---|---|---|---|---|---|---|---|
+| baseline (62 slots) | 1,784 / 6,609 | 8,393 | 65 | 325 (12.7 %) | — | — | — |
+| M2 (not kept) | 1,784 / 6,609 | 8,393 | 65 | 325 (12.7 %) | none (table contents only) | 0 | 0 |
+| **the charge bit** (fallback, D1D2 / D3D4 averaged) | 3,462 / 8,741 | 12,203 (+45 %) | 94 | **470 (18.4 %)** | 1 address bit (the sign of the seed's 1/R); the fallback and the averaged seeds are build-time fills of the same addresses | 0 | 0 |
+| **the field correction** | as the line before | as the line before | as before | as before | a 384-entry table of 2 words per copy (1 block RAM; 5 per Apollo) | 2 per pipeline (10 per Apollo, 0.04 %) | 4 at 360 MHz (two parallel multiplies with 1 / (1 + b) and a / (1 + b) stored, one subtraction): 11 ns |
+| end state (charge bit + field correction) | 3,462 / 8,741 | 12,203 | 94 | 470 (18.4 %) | as above | 10 per Apollo | 4 |
+
+The charge bit is the only memory cost: +145 UltraRAM per Apollo (+5.7 points of the device), from the doubled
+address space where the sets differ by charge. The phase-2 per-Apollo totals change accordingly: UltraRAM 325 → 470 at
+62 slots; DSPs +10; latency +11 ns on the 1.23-1.29 µs replaced span.
+
+## P2. The end state and its working point [M]
+
+**Working point.** The rule re-run on validation TTbar 8 at price 50 with the end state's table (`_qxf2`; τ 0.3-0.9
+× χ² / ndf 6-∞; the 4-parameter hybrid's validation fake rate 2.57) chooses **τ 0.6, χ² / ndf < 30 again** (95.64 %,
+2.30 fakes, 10.07 duplicates; the next point along the frontier, χ² / ndf < 50, has 2.67 fakes). The line's own
+records are that point's records; test and H→ττ are computed once at it. The M2 path's re-pick lands on the same
+point.
+
+**The rule's end state against the two hybrids** (prompt particles all three find; paired event bootstrap):
+
+| sample | chain | efficiency | fakes | duplicates | 1/R core | φ0 core | tan λ core | z0 core | 1/R 95 % | φ0 95 % | tan λ 95 % | z0 95 % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| test TTbar 9, 10 (31,394) | **end state** | **96.07 ± 0.12 %** | 2.48 | 10.01 | **4.81** | **1.42** | 7.74 | 2.20 | **18.17** | 5.51 | 31.31 | 7.67 |
+| | baseline (62 slots) | 95.98 % | 2.47 | 10.05 | 6.90 | 1.48 | 7.99 | 2.27 | 21.65 | 5.68 | 31.78 | 7.69 |
+| | 4-parameter hybrid as emulated (production) | 92.83 % | 2.65 | 11.90 | 6.10 | 1.60 | 7.11 | 2.10 | 21.07 | 5.75 | 29.52 | 7.04 |
+| | hybrid + the same field correction (reference, not production) | 92.83 % | 2.65 | 11.90 | 5.27 | 1.53 | 7.11 | 2.10 | 19.18 | 5.56 | 29.52 | 7.04 |
+| | end state − hybrid (production) | **+3.24 ± 0.11** | −0.17 ± 0.12 | −1.90 ± 0.37 | **−1.30 ± 0.04** | **−0.18 ± 0.01** | +0.63 ± 0.05 | +0.10 ± 0.01 | −2.90 ± 0.25 | −0.24 ± 0.07 | +1.80 ± 0.30 | +0.63 ± 0.07 |
+| | end state − hybrid reference | +3.24 ± 0.11 | −0.17 ± 0.12 | −1.90 ± 0.37 | −0.46 ± 0.04 | −0.11 ± 0.01 | +0.63 ± 0.05 | +0.10 ± 0.01 | −1.01 ± 0.21 | −0.05 ± 0.06 | +1.80 ± 0.30 | +0.63 ± 0.07 |
+| H→ττ 1-5 (35,643) | **end state** | **96.29 ± 0.10 %** | 1.97 | 8.86 | 5.05 | 1.46 | 8.08 | 2.27 | 18.07 | 5.42 | 32.66 | 7.94 |
+| | 4-parameter hybrid as emulated | 93.37 % | 2.22 | 9.71 | 6.31 | 1.63 | 7.43 | 2.18 | 21.17 | 5.74 | 30.56 | 7.28 |
+| | hybrid reference | 93.37 % | 2.22 | 9.71 | 5.44 | 1.55 | 7.43 | 2.18 | 19.16 | 5.48 | 30.56 | 7.28 |
+| | end state − hybrid (production) | **+2.92 ± 0.10** | −0.25 ± 0.10 | −0.84 ± 0.28 | −1.26 ± 0.04 | −0.18 ± 0.01 | +0.65 ± 0.05 | +0.08 ± 0.02 | −3.10 ± 0.23 | −0.33 ± 0.06 | +2.10 ± 0.30 | +0.66 ± 0.08 |
+| | end state − hybrid reference | +2.92 ± 0.10 | −0.25 ± 0.10 | −0.84 ± 0.28 | −0.39 ± 0.04 | −0.10 ± 0.01 | +0.65 ± 0.05 | +0.08 ± 0.02 | −1.08 ± 0.18 | −0.07 ± 0.06 | +2.10 ± 0.30 | +0.66 ± 0.08 |
+
+Validation TTbar 8: 95.64 %, 2.30 fakes, 10.07 duplicates; 1/R 4.95, φ0 1.44, tan λ 7.79, z0 2.22 (hybrid 92.22 %,
+2.57, 11.98; 6.09, 1.60, 7.12, 2.12; reference 5.33, 1.53). H→ττ against the baseline: every width narrower
+(1/R −2.13 ± 0.06, tan λ −0.37 ± 0.05, z0 −0.11 ± 0.01), efficiency +0.05 ± 0.02 pt, duplicates −0.17 ± 0.06,
+fakes +0.036 ± 0.016 per event.
+
+**Reading.** Against the production hybrid, the 1/R gap (+13 %) has become a 21 % lead and φ0's 7 % lead 11 %; tan λ
+went from +12 % to +8.9 % and z0 from +8 % to +4.8 %, so the r-z gap is reduced, not closed. Against the hybrid
+given the same field correction, this chain still leads in 1/R (−9 %) and φ0 (−7 %): the lead is not only the
+correction. What remains in tan λ and z0 is the table loss the ceiling measured (P1: the per-track ceiling is at the
+hybrid in tan λ and better in z0): the charge bit recovered about a third of it; the rest follows the stubs' radii
+inside a key, which a radius key bit did not recover.
+
+# Phase 3, part 2: the displaced fit
+
+Baseline: the phase-2 part B chain (ported front end, seed filter, 50 × 3, τ 0.6, price 50, χ² / ndf < 20), its
+prompt side at 62 slots. On validation TTbar 8 it finds 85.4 % of the displaced particles (L1TExtTrack 81.5 %) at
+14.95 fakes per event (59.6) and 17.65 duplicates (19.6). **Statistics:** 795 displaced particles on validation,
+1,619 on test, 1,658 on H→ττ 1-5; with a displaced-seed track found by both this chain and L1TExtTrack: 146, 282,
+254. Per seed type: L2L3L4 87 / 176 / 147, L2L3D1 37 / 58 / 51, L4L5L6 10 / 15 / 29, D1D2L2 12 / 33 / 27
+(validation / test / H→ττ). Statements per type hold for L2L3L4 and L2L3D1 only.
+
+## D1. Diagnosis per seed type [M]
+
+Core / 95 % widths (1/R 1e-5 / cm, φ0 mrad, d0 mm, tan λ 1e-3, z0 mm), the displaced-seed tracks against truth,
+beside L1TExtTrack on the same particles; the per-track ceiling (the same 5-parameter model at the track's own seed,
+the same stubs):
+
+| test TTbar 9, 10 | n | wrong-stub share | 1/R | φ0 | d0 | tan λ | z0 |
+|---|---|---|---|---|---|---|---|
+| all: this chain | 282 | 16 % | 14.6 / 85 | 6.4 / 40 | 1.28 / 10.2 | 8.9 / 109 | 3.4 / **53** |
+| all: per-track ceiling | | | 12.7 / 84 | 6.1 / 40 | 1.17 / 10.0 | 9.2 / 97 | 3.2 / 52 |
+| all: L1TExtTrack | | | 9.3 / 70 | 5.3 / 38 | 1.02 / 7.6 | 6.7 / 27 | 2.3 / 12 |
+| L2L3L4: this chain / L1TExtTrack | 176 | 13 % | 6.5 / 81 vs 6.1 / 60 | 3.9 / 33 vs 3.6 / 31 | 0.82 / 6.5 vs 0.68 / 6.9 | 5.3 / 37 vs 5.1 / 24 | 1.9 / 15 vs 1.9 / 8 |
+| L2L3D1: this chain / ceiling / L1TExtTrack | 58 | 29 % | 27 / 95, 20 / 96, 13 / 81 | 12 / 47, 9 / 46, 6 / 43 | 2.4 / 10, 1.8 / 10, 1.5 / 12 | **63 / 159, 49 / 160, 11 / 49** | **24 / 91, 18 / 89, 3.8 / 27** |
+| tracks with no wrong stub: this chain / L1TExtTrack | 237 | 0 | 11.6 / 64 vs 9.5 / 77 | 5.2 / 31 vs 5.3 / 39 | 0.96 / 7.2 vs 1.03 / 8.1 | 7.0 / 55 vs 6.5 / 25 | 2.4 / **21** vs 2.2 / 11 |
+| tracks with a wrong stub: this chain / L1TExtTrack | 45 | 100 % | 39 / 141 vs 8.5 / 52 | 22 / 51 vs 5.2 / 26 | 5.3 / 15 vs 1.0 / 6.6 | 73 / 160 vs 7.9 / 40 | 41 / **94** vs 2.9 / 20 |
+
+Validation and H→ττ say the same (validation: wrong-stub share 18.5 %, z0 95 % 48 mm overall, 17 mm without the
+wrong-stub tracks, 113 mm with them; L2L3D1 tan λ core 44 against 8, and the ceiling recovers −20 ± 6 of it and
+−5 ± 2 mm of its z0 core).
+
+- **The z0 tails are the wrong stubs.** One track in six keeps a stub that is not its particle's; those tracks hold
+  the 95 % widths (z0 94-113 mm). Without them this chain's cores are at L1TExtTrack's (L2L3L4: 1/R +0.4 ± 0.9,
+  z0 +0.03 ± 0.16 mm, test) and its z0 95 % is 2 times wider, not 4-8.
+- **L2L3D1 is the bad seed type:** cores 3-6 times L1TExtTrack's and 24-29 % wrong stubs. The ceiling recovers a
+  third of its tan λ and z0 cores, so the bin-centre sets fit it poorly, but even per-track coefficients leave it
+  4 times wider: the r-z model of a seed with a disc stub at its outer end is the problem, not the binning.
+- The table loss is small elsewhere (L2L3L4 ceiling − chain: all within ±0.3).
+
+## D2. Candidate fixes [M]
+
+**Screening on the same stubs** (validation and test, every core within ±0.5 of the baseline's; no line):
+calibrated scales (the phase-2 model sets used the module defaults, a defect, deviation 26), 7 |d0| classes, M1 + M2.
+The field correction (deviation 27) narrows the 1/R core (test −4.3).
+
+**Full displaced lines** (deviation 32; paired against the line before on the same events, 200 draws):
+
+| line | sample | efficiency | fakes | duplicates | 1/R core | φ0 core | d0 core | tan λ core | z0 core | z0 95 % |
+|---|---|---|---|---|---|---|---|---|---|---|
+| calibrated scales vs baseline | val | +0.38 ± 0.23 | **+1.01 ± 0.11** | **+0.61 ± 0.16** | +0.5 ± 0.9 | +0.09 ± 0.34 | +0.01 ± 0.14 | −0.3 ± 1.0 | −0.11 ± 0.26 | −0.06 ± 0.32 |
+| | test | +0.37 ± 0.13 | +1.23 ± 0.11 | +0.68 ± 0.11 | +0.9 ± 0.4 | +0.09 ± 0.24 | +0.04 ± 0.05 | −0.0 ± 0.5 | +0.04 ± 0.07 | −1.9 ± 2.7 |
+| | H→ττ | +0.06 ± 0.11 | +0.97 ± 0.08 | +0.48 ± 0.08 | −0.4 ± 0.6 | +0.43 ± 0.34 | +0.06 ± 0.06 | +0.1 ± 0.7 | −0.28 ± 0.37 | +0.00 ± 0.33 |
+| the field correction vs baseline | val | +0.00 ± 0.00 | +0.02 ± 0.01 | +0.04 ± 0.03 | −1.5 ± 2.0 | +0.21 ± 0.26 | 0 | 0 | 0 | 0 |
+| | test | +0.00 ± 0.00 | +0.01 ± 0.00 | +0.04 ± 0.02 | **−3.6 ± 1.1** | −0.31 ± 0.19 | 0 | 0 | 0 | 0 |
+| | H→ττ | +0.00 ± 0.00 | +0.00 ± 0.00 | +0.07 ± 0.02 | **−2.7 ± 0.9** | −0.06 ± 0.25 | 0 | 0 | 0 | 0 |
+| (the field correction on the calibrated scales vs those) | val | +0.13 ± 0.12 | +0.01 ± 0.02 | +0.03 ± 0.05 | −2.4 ± 1.8 | −0.43 ± 0.25 | −0.02 ± 0.06 | −0.0 ± 0.0 | +0.0 ± 0.0 | 0 |
+| | test | −0.06 ± 0.05 | −0.02 ± 0.02 | +0.04 ± 0.04 | −4.3 ± 1.2 | −0.40 ± 0.20 | −0.01 ± 0.01 | +0.03 ± 0.02 | −0.01 ± 0.04 | 0 |
+
+**By the rule** (deviation 33): the calibrated scales are not kept (more fakes and duplicates at the same point, no
+width gain); the field correction is not kept on validation (153 particles: −1.5 ± 2.0), although test and H→ττ show
+it at 3 errors each and the prompt lines at 25. The rule's displaced end state is the baseline; its field-corrected
+alternative is the same records corrected after the fit, reported beside each working point.
+
+## D3. The working points [M]
+
+Grid on validation TTbar 8 (τ 0.3-0.9 × χ² / ndf 3-∞, price 50, 50 × 3 forests): this chain spans 4.5-42.3 fakes
+per event and 82.3-87.0 % displaced efficiency (prompt and displaced-seed tracks together); L1TExtTrack sits at
+59.6 fakes and 81.5 %. **(a)** the highest efficiency at L1TExtTrack's fake rate: no grid point reaches 59.6 fakes,
+so (a) is the loosest point, **τ 0.3, no χ² cut** (87.0 %, 42.3 fakes). **(b)** the lowest fake rate at L1TExtTrack's
+efficiency: **τ 0.9, χ² / ndf < 3** (82.3 %, 4.5 fakes). Test and H→ττ computed once at each:
+
+| sample | point | displaced efficiency | fakes | duplicates | L1TExtTrack: efficiency, fakes, duplicates |
+|---|---|---|---|---|---|
+| test TTbar 9, 10 (1,619 displaced particles) | (a) τ 0.3, no χ² cut | **87.46 %** | 44.3 | 26.4 | 82.64 %, 60.4, 20.4 |
+| | (b) τ 0.9, χ² / ndf < 3 | 82.27 % | **4.87** | 14.1 | |
+| H→ττ 1-5 (1,658) | (a) | **87.39 %** | 33.1 | 22.9 | 82.27 %, 48.0, 18.1 |
+| | (b) | 83.17 % | **3.65** | 12.5 | |
+| (prompt chain alone, test / H→ττ) | | 72.08 % / 74.61 % | 2.47 / 1.94 | | |
+
+**Efficiency against |d0|** (bins 0-0.1, 0.1-0.5, 0.5-1, 1-2, 2-5, 5-10 cm; test particles 32,296 / 994 / 388 / 161 /
+67 / 9, the loose definition of `dchain_eval.metrics`): (a) 98, 92, 88, 78, 42, 33 %; (b) 97, 90, 81, 66, 18, 11 %;
+L1TExtTrack 96, 88, 82, 68, 43, 44 %. H→ττ: (a) 98, 93, 85, 74, 58, 0; (b) 98, 92, 79, 62, 34, 0; L1TExtTrack 96, 89,
+78, 67, 51, 0 (65 and 3 particles in the last two bins). **Against production radius** (bins 0-0.5, 0.5-2, 2-5, 5-10,
+10-15, 15-20 cm; test 4 / 62 / 238 / 409 / 415 / 491 displaced particles): (a) 100, 95, 92, 91, 87, 81 %; (b) 100,
+95, 90, 89, 81, 72 %; L1TExtTrack 100, 95, 89, 85, 83, 76 %.
+
+**Resolutions against L1TExtTrack** (displaced-seed tracks, particles both find; cores / 95 %):
+
+| test | n | wrong-stub share | 1/R | φ0 | d0 | tan λ | z0 |
+|---|---|---|---|---|---|---|---|
+| (a): this chain | 339 | 28 % | 22.3 / 130 | 10.4 / 56 | 2.38 / 15.6 | 14.2 / 118 | 4.8 / 67 |
+| (a): L1TExtTrack | | | 10.4 / 66 | 5.3 / 34 | 0.97 / 7.1 | 6.9 / 27 | 2.2 / 10 |
+| (b): this chain | 204 | 8 % | 9.8 / 67 | 4.9 / 36 | 1.12 / 8.0 | 7.6 / 66 | 2.8 / 30 |
+| (b): this chain, field-corrected (alternative) | | | **7.8** / 65 | 4.6 / 36 | 1.12 / 8.0 | 7.6 / 66 | 2.8 / 30 |
+| (b): L1TExtTrack | | | 8.9 / 61 | 4.9 / 30 | 0.89 / 6.5 | 6.1 / 23 | 2.0 / 9 |
+| (b) − L1TExtTrack | | | +0.9 ± 1.4 | −0.0 ± 0.5 | +0.23 ± 0.13 | +1.5 ± 0.8 | +0.81 ± 0.28 |
+
+H→ττ at (b): 178 particles, 11 % wrong stubs, cores 8.3 / 4.3 / 1.03 / 8.1 / 3.6 against 6.0 / 3.0 / 0.65 / 6.4 / 2.3;
+field-corrected 1/R 7.1. Validation at (b): 110 particles, 14 %.
+
+**Reading.**
+- **(a) buys efficiency:** +4.8 points over L1TExtTrack on test, +5.1 on H→ττ, at a quarter fewer fakes. The gain
+  sits at |d0| 0.1-2 cm and at production radii above 5 cm. The price is resolution: 28 % of the displaced-seed
+  tracks carry a wrong stub at the loosest point, and the cores are twice L1TExtTrack's.
+- **(b) buys purity:** L1TExtTrack's efficiency (−0.4 points on test, +0.9 on H→ττ) at 12-13 times fewer fakes
+  and 30 % fewer duplicates. The tight χ² cut also removes most wrong stubs (8-11 %), so the cores come within
+  1-2 errors of L1TExtTrack's: d0 +25 %, z0 +40 %, tan λ +25 %; 1/R is at L1TExtTrack's, below it with the field
+  correction. The 95 % widths stay 2-3 times wider (z0 30 against 9 mm), the remaining wrong stubs.
+- At (b) the efficiency at |d0| 2-5 cm (18 % against 43 %, 67 particles) is the cost of the tight cut: large-d0
+  tracks fit worse in this model.
+
+**Costs [E].** Neither point changes the fit hardware: the seeds processed are set by the seed filter
+(73 / 349 per nonant-event, 3 pipelines at 360 MHz, phase 2), and τ and the χ² cut are thresholds. The field-
+corrected alternative would add, per displaced pipeline, 1 block RAM and 2 DSPs (3 and 6 per Apollo) and 4 clocks.
+The output rates differ: (a) 277 tracks per event out of the chain, (b) 216, L1TExtTrack 262 (validation).
+
+## Phase-3 deviations (PLAN.md 19-33; all minor, none material)
+
+- 19 a same-track screening step before full lines; M1 (the disc seed stub's strip angle) added. 20 radius bits.
+  21 M2. 22 the charge bit. 23 M3, the field correction. 24 / 24b `out/fit_calib_p2c.npz` rebuilt with the phase-2
+  settings and restored (identical table, identical validation records); phase-3 builds write
+  `fit_calib_p3<tag>.npz`. 25 the charge bit's fallback. 26 the displaced model sets' default-scale defect; the
+  displaced screening set. 27 the field correction for the displaced fit (pooled prompt correction). 28 M3 with
+  median estimators (the least-squares version over-corrected φ0 and was not kept). 29 the D1D2 / D3D4 seeds'
+  sets charge-averaged. 30 the hybrid reference with the median estimators (`hyb4m`; the first, least-squares
+  reference `hyb4f` is on disk and not reported). 31 the full lines under the declared rule: M2 not kept, so the
+  rule's path continues without it; the M2 path kept as the alternative. 32 the displaced lines. 33 the displaced end
+  state under the rule (the baseline) and its working points.
+- Material items: none. The ceiling is better than the baseline overall; in one split (the D3D4 seeds' tan λ) the
+  per-track ceiling is worse than the averaged table (+1.7 ± 0.5), reported in P2 as a model defect hidden by the
+  tables, not chased.
+- Operations: two duplicated working-point records (`final_p2c_cap8_qxfm2f2_wp_*`, 39 MB, identical configuration)
+  were written before the re-pick driver learned to reuse a line's records; the displaced runs were stopped twice
+  by the 1.4 GB guard (the prompt side's chain in the same process) and now read the prompt side's tracks from a
+  per-file cache (`out/ptrk_cap8_*`, checked identical to the in-process ones). Nothing was deleted or moved.
+
+## Phase-3 files
+
+- Code (`~/smartpixels/scratch_local/ot_tf_brgbl/`): `fitceiling.py`, `ceil_eval.py`, `fitscreen.py`, `seedprior.py`,
+  `p3pair.py`, `p3cost.py`, `mktable.py`, `mkqfall.py`, `mkfield2.py`, `hybfield.py`, `fieldpool.py`, `p2check.py`,
+  `ddiag.py`, `dscreen.py`, `dpair.py`; edited `fittables.py` (binning, radius bits, charge bit, fallback, averaged
+  seeds, field correction, calibration naming), `fitmodel.py` (M1, M2, the empirical prior), `fitmodel5.py` (M1,
+  M2), `chain.py` (keys, field correction, scan and slot settings, an input-loader fix), `pick.py` (tagged names),
+  `dchain.py` (variants, field correction, grid settings, memory), `dchain_eval.py` (tagged names, two points, the
+  prompt cache); drivers `run_p3ceil.py`, `run_p3screen*.py`, `run_p3line.py`, `run_p3lines.py`, `run_p3strict.py`,
+  `run_p3wp.py`, `run_p3end.py`, `run_p3reeval.py`, `run_p2rebuild.py`, `run_p3d1.py`, `run_p3dscreen.py`,
+  `run_p3dlines.py`, `run_p3dline.py`, `run_p3dwp.py`; lane queue `fairq.sh`; probes `probes/kcompare.py`,
+  `kcharge.py`, `rinvscale*.py`, `phicheck*.py`, `phiprec.py`, `scr_show.py`.
+- Outputs (`out/`): ceiling `ceil_p2c_cap8_*`, `ceil_p2c_cap8_eval_{val,test}.json`; screens `scr_p2c_<variant>_*`
+  and `scr_p2c_<variant>_eval_*.json`; tables `fittab_p2c_<variant>.pkl` (end state `_qxf2`, M2 path `_qxfm2f2`);
+  lines `final_p2c_cap8_<variant>_n50_*`, `eval_p2c_cap8<variant>_hyb4_hyb4m_*.json`, `pair_*.json`; picks
+  `scan_n50_p2c_qxf2_cap8_ttbar_f08.json`, `pick_n50_p2c_qxf2_cap8_ttbar_f08.json`; hybrid references `hyb4m_*`,
+  `hyb4m_fit.json`; costs `p3cost.json`; displaced `drec_p3*_n50_*`, `drun_p3*`, `ddiag_p3*`, `dscr_*`, `dpair_*`,
+  `dpick_p3w.json`, `deval_p3w{a,b}_*.json`, `field_pooled_f.npz`, `ptrk_cap8_*`.

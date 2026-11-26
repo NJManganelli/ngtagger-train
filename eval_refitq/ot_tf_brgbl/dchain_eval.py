@@ -25,7 +25,13 @@ RV_BINS = [0.0, 0.5, 2.0, 5.0, 10.0, 15.0, 20.0]
 
 def prompt_tracks(sample, f, nt=50):
     """The phase-2 prompt chain's kept tracks (stub rows, params, particle) for one file, recomputed from the stored
-    candidates and scores with the picked phase-2 configuration."""
+    candidates and scores with the picked phase-2 configuration. Phase 3: with OTF_PTRK=<name>, read from (or, in
+    `ptrk` mode, written to) out/ptrk_<name>_<sample>_fNN.npz, so the displaced run does not hold the prompt chain's
+    memory as well (the lane's 1.4 GB guard)."""
+    name = os.environ.get("OTF_PTRK")
+    if name and not _PTRK_WRITE:
+        d = np.load(os.path.join(C.OUT, f"ptrk_{name}_{sample}_f{f:02d}.npz"))
+        return {k: d[k] for k in d.files}
     ch = json.load(open(os.path.join(C.OUT, f"pick_n{nt}{C.T}_ttbar_f08.json")))["chosen"]
     sd, cd, scores = CH.load_inputs(sample, f, nt, False)
     tab = FT.Table()
@@ -93,7 +99,8 @@ def displaced_kept(sd, dt, i, prompt):
                 continue
             kept.append(s)
             keep[i2] = True
-    return {"ev": ev[keep], "rows": rows[keep], "par": par[keep], "nst": dt[f"c{i}_nst"][keep], "cn": dt[f"c{i}_cn"][keep]}
+    return {"ev": ev[keep], "rows": rows[keep], "par": par[keep], "nst": dt[f"c{i}_nst"][keep], "cn": dt[f"c{i}_cn"][keep],
+            "si": si[keep]}
 
 
 def match_rows(ev, rows, ci, co):
@@ -143,14 +150,19 @@ def evaluate_file(sample, f, cfg_index=None, dt=None):
         m.update(ntrees=int(nt), tau=tau, price=price, C=Cc, index=i, displaced_tracks_per_event=len(dtp) / nev)
         res["configs"].append(m)
         if cfg_index is not None:
-            keep_records = {"d_ev": dk["ev"], "d_tp": dtp, "d_par": dk["par"], "d_nst": dk["nst"], "p_ev": prompt["ev"],
+            keep_records = {"d_si": dk["si"], "d_rows": dk["rows"].astype(np.int32), "d_cn": dk["cn"],
+                            "d_ev": dk["ev"], "d_tp": dtp, "d_par": dk["par"], "d_nst": dk["nst"], "p_ev": prompt["ev"],
                             "p_tp": ptp, "p_par": prompt["par"], "e_ev": ext["ev"], "e_tp": ext["tp"],
                             "e_par": ext["par"]}
     return res, keep_records, P
 
 
+# phase 3: OTF_DREC_TAG names the record set (scan, pick and evaluation files; empty = the phase-2 files)
+REC = os.environ.get("OTF_DREC_TAG", "")
+
+
 def cmd_scan():
-    res = json.load(open(os.path.join(C.OUT, "drun_ttbar_f08.json")))
+    res = json.load(open(os.path.join(C.OUT, f"drun{REC}_ttbar_f08.json")))
     h = res["hybrid_ext"]
     ok = [g for g in res["configs"] if g["fakes_per_event"] <= h["fakes_per_event"]]
     best = {}
@@ -158,11 +170,26 @@ def cmd_scan():
         cand = [g for g in ok if g["ntrees"] == nt]
         best[nt] = max(cand, key=lambda g: (round(g["eff_displaced"] / 0.0005), -g["dups_per_event"])) if cand else None
     res["chosen"] = best
-    json.dump(res, open(os.path.join(C.OUT, "dpick.json"), "w"), indent=1)
+    if os.environ.get("OTF_DPICK2") == "1":
+        # phase 3, D3: (a) the highest efficiency at L1TExtTrack's validation fake rate (= chosen); (b) the lowest fake
+        # rate at L1TExtTrack's validation efficiency (ties to the higher efficiency); None when the grid cannot reach
+        res["chosen_a"] = best
+        res["chosen_b"] = {}
+        for nt in (50, 20):
+            cand = [g for g in res["configs"] if g["ntrees"] == nt and g["eff_displaced"] >= h["eff_displaced"]]
+            res["chosen_b"][nt] = min(cand, key=lambda g: (g["fakes_per_event"], -g["eff_displaced"])) if cand else None
+        # the grid's reach: its loosest and tightest points
+        res["grid_fakes_range"] = [min(g["fakes_per_event"] for g in res["configs"]),
+                                   max(g["fakes_per_event"] for g in res["configs"])]
+        res["grid_eff_range"] = [min(g["eff_displaced"] for g in res["configs"]),
+                                 max(g["eff_displaced"] for g in res["configs"])]
+    json.dump(res, open(os.path.join(C.OUT, f"dpick{REC}.json"), "w"), indent=1)
     print("hybrid ext", h)
     print("prompt only", res["prompt_only"])
     for nt in (50, 20):
         print("chosen", nt, best[nt])
+        if "chosen_b" in res:
+            print("chosen b", nt, res["chosen_b"][nt])
 
 
 def residual_rows(P, ev, tp, par, pmask):
@@ -194,17 +221,21 @@ def widths(rows):
 
 
 def cmd_final(group):
-    pk_ = json.load(open(os.path.join(C.OUT, "dpick.json")))
+    # phase 3: OTF_DPICK_FILE / OTF_DPICK_KEY ("a" or "b") pick the point; the records are drec<REC>_n<nt>_*
+    pk_ = json.load(open(os.path.join(C.OUT, os.environ.get("OTF_DPICK_FILE", f"dpick{REC}.json"))))
+    key = os.environ.get("OTF_DPICK_KEY")
+    chosen = pk_[f"chosen_{key}" if key else "chosen"]
     out = {}
     for nt in (50, 20):
-        ch = pk_["chosen"][str(nt)]
-        if ch is None:
+        ch = chosen.get(str(nt))
+        if ch is None or not os.path.exists(os.path.join(C.OUT, f"drun{REC}_n{nt}_{C.ROLES[group][0][0]}_f"
+                                                                  f"{C.ROLES[group][0][1]:02d}.json")):
             continue
         agg = []
         recs = {}
         for sample, f in C.ROLES[group]:
-            res = json.load(open(os.path.join(C.OUT, f"drun_n{nt}_{sample}_f{f:02d}.json")))
-            rec = dict(np.load(os.path.join(C.OUT, f"drec_n{nt}_{sample}_f{f:02d}.npz")))
+            res = json.load(open(os.path.join(C.OUT, f"drun{REC}_n{nt}_{sample}_f{f:02d}.json")))
+            rec = dict(np.load(os.path.join(C.OUT, f"drec{REC}_n{nt}_{sample}_f{f:02d}.npz")))
             P = DC.particle_table(sample, f)
             agg.append((res, len(DC.load_dseeds(sample, f)["counts"])))
             for k, v in rec.items():
@@ -249,12 +280,25 @@ def cmd_final(group):
                                                                 "hybrid extended": widths(pooled["hyb"])}
             out[f"n{nt}"]["resolution_displaced_own"] = {"this chain (displaced-seed tracks)": widths(pooled["mine_own"]),
                                                          "hybrid extended": widths(pooled["hyb_own"])}
-    json.dump(out, open(os.path.join(C.OUT, f"deval_{group}.json"), "w"), indent=1)
+    json.dump(out, open(os.path.join(C.OUT, f"deval{REC}_{group}.json"), "w"), indent=1)
     print(json.dumps({k: v.get("combined") for k, v in out.items()}, indent=1))
 
 
+_PTRK_WRITE = False
+
+
+def cmd_ptrk(sample, f):
+    global _PTRK_WRITE
+    _PTRK_WRITE = True
+    pt = prompt_tracks(sample, f)
+    np.savez_compressed(os.path.join(C.OUT, f"ptrk_{os.environ['OTF_PTRK']}_{sample}_f{f:02d}.npz"), **pt)
+    print("prompt tracks", sample, f, len(pt["ev"]), flush=True)
+
+
 if __name__ == "__main__":
-    if sys.argv[1] == "scan":
+    if sys.argv[1] == "ptrk":
+        cmd_ptrk(sys.argv[2], int(sys.argv[3]))
+    elif sys.argv[1] == "scan":
         cmd_scan()
     elif sys.argv[1] == "final":
         cmd_final(sys.argv[2])

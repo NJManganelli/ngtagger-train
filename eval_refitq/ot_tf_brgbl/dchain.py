@@ -23,6 +23,7 @@ import geom as G
 import windows as W
 import fitmodel as FM
 import fitmodel5 as F5
+import fittables as FT
 from own_resid import stub_arrays, build_rtable
 from dispseeds import SEEDS as DSEEDS
 
@@ -39,6 +40,11 @@ FEATS_D = C.refuse_truth_inputs(["u", "vw", "un", "vwn", "dist", "rank", "nwin",
 TAUS_D = (0.6, 0.8, 0.9)
 PRICES_D = (50.0,)                  # the physicist's working price (2026-11-26), as for prompt
 CGRID_D = (6.0, 10.0, 20.0)
+# phase 3, D3: the working-point grid widened by the environment (OTF_D_TAUS, OTF_D_CGRID: comma lists)
+if os.environ.get("OTF_D_TAUS"):
+    TAUS_D = tuple(float(x) for x in os.environ["OTF_D_TAUS"].split(","))
+if os.environ.get("OTF_D_CGRID"):
+    CGRID_D = tuple(float(x) for x in os.environ["OTF_D_CGRID"].split(","))
 PT_EDGES = W.PT_EDGES
 Z0_EDGES5 = np.array([-1e9, -10.0, 0.0, 10.0, 1e9])
 Z0_REP5 = (-17.0, -5.0, 5.0, 17.0)
@@ -428,13 +434,34 @@ def cmd_train(nt, surfaces):
 
 
 # ---- the 5-parameter fit by coefficient sets computed by the model at the key centre ---------------------------
+# phase 3, D2 (PLAN.md): displaced fit variants by environment
+#   OTF_DFIT_TAG  name suffix of the coefficient cache (fittab_d<tag>.pkl)
+#   OTF_D_SCALE   "calib": the calibrated noise / material scales of calib.json (the phase-2 sets used 1, 1, 1)
+#   OTF_D_FITD0   "fine": 7 classes of |d0| for the fit's key (the windows keep theirs), sets at the class value
+#   OTF_FIT_SEEDALPHA=1: M1 in the triplet seed (fitmodel5.seed_jacobian3)
+DFIT_TAG = os.environ.get("OTF_DFIT_TAG", "")
+FIT_D0_FINE = os.environ.get("OTF_D_FITD0", "") == "fine"
+FIT_D0_EDGES = np.array([0.0, 0.3, 0.6, 1.0, 1.6, 2.5, 4.0, 1e9]) if FIT_D0_FINE else D0_EDGES
+FIT_D0_REP = (0.15, 0.45, 0.8, 1.3, 2.0, 3.2, 6.0) if FIT_D0_FINE else D0_REP
+
+
+def fit_dbin(d0):
+    return np.clip(np.searchsorted(FIT_D0_EDGES, np.abs(d0), side="right") - 1, 0, len(FIT_D0_REP) - 1)
+
+
 class Table5:
     def __init__(self):
-        self.path = os.path.join(C.OUT, "fittab_d.pkl")
+        self.path = os.path.join(C.OUT, f"fittab_d{DFIT_TAG}.pkl")
         self.cache = pickle.load(open(self.path, "rb")) if os.path.exists(self.path) else {}
         self.rt = build_rtable()
         self.mat = FM.Material(self.rt)
         self.new = 0
+        if os.environ.get("OTF_D_SCALE") == "calib":
+            b = json.load(open(os.path.join(C.OUT, "calib.json")))["best"]
+            FM.SCALE.update(noise=b["noise"], ot=b["ot"], inner=b["inner"])
+        if FM.SEED_ALPHA:
+            FM.ALPHA_SIGN = float(np.load(os.path.join(C.OUT, "windows5.npz"))["alpha_sign"]) if os.path.exists(
+                os.path.join(C.OUT, "windows5.npz")) else -1.0
 
     def save(self):
         pickle.dump(self.cache, open(self.path, "wb"))
@@ -448,7 +475,7 @@ class Table5:
         pt = (2.4, 3.8, 6.8, 15.0)[pb]
         z0 = Z0_REP5[zb]
         sgn = 1 if dbk >= 0 else -1
-        d0m = D0_REP[abs(dbk) - 1] if dbk != 0 else 0.5
+        d0m = FIT_D0_REP[abs(dbk) - 1] if dbk != 0 else 0.5
         lay = []
         for S in range(1, 12):
             c = (pattern // 3 ** S) % 3
@@ -460,6 +487,8 @@ class Table5:
             d0 = sgn * d0m * q          # the class is the sign of d0 x charge
             p = np.array([rinv, 0.0, d0, t, z0])
             sst = [self.synth(S, p, S <= 3 or S >= 7) for S in SEED_SURF_D[seed]]
+            for st in sst:                   # M1: the rms strip angle of a disc seed stub
+                st["alpha"] = FM.ALPHA_RMS_CM / st["r"] if st["surf"] >= 7 else 0.0
             pst = [self.synth(S, p, hv) for S, hv in lay]
             try:
                 K, P, _ = F5.model_KP5(p, pt, stackd(sst, t), stackd(pst, t), self.mat, TAKE3[seed])
@@ -502,7 +531,7 @@ def key_parts5(seed, t, rinv, z0, d0, pattern):
     eb = np.minimum((np.abs(np.arcsinh(t)) / 0.1).astype(np.int64), 23)
     pb = np.clip(np.searchsorted(PT_EDGES, G.C_B / np.maximum(np.abs(rinv), 1e-9), side="right") - 1, 0, 3)
     zb = np.clip(np.searchsorted(Z0_EDGES5, z0 * np.sign(t), side="right") - 1, 0, 3)
-    dbk = (dbin(d0) + 1) * np.where(d0 * rinv >= 0, 1, -1)
+    dbk = (fit_dbin(d0) + 1) * np.where(d0 * rinv >= 0, 1, -1)
     return seed, pattern, eb, pb, zb, dbk
 
 
@@ -605,6 +634,9 @@ def FM_layout(pattern):
     return pattern_layout(pattern)
 
 
+FIELD5 = np.load(os.environ["OTF_D_FIELD"])["fcorr"] if os.environ.get("OTF_D_FIELD") else None
+
+
 def cmd_run(sample, f, nts=(50, 20), only=None):
     """Per chunk: candidates, scores, the grid configs (or the one config `only` = (nt, tau, price, C)); every accepted
     track per config (before duplicate removal) with its stub rows; then, in this process, the evaluation
@@ -619,6 +651,8 @@ def cmd_run(sample, f, nts=(50, 20), only=None):
     slots = json.load(open(os.path.join(C.OUT, "slots_d.json")))["slots"]
     if only is not None:
         nts = (int(only[0]),)
+    elif os.environ.get("OTF_D_NTS"):              # phase 3, D3: the grid of one forest size only
+        nts = tuple(int(x) for x in os.environ["OTF_D_NTS"].split(","))
     models = {}
     for nt in nts:
         for s in range(1, 12):
@@ -672,6 +706,9 @@ def cmd_run(sample, f, nts=(50, 20), only=None):
                         p0 = np.column_stack([sd["s_rinv"][m], sd["s_phi0"][m], sd["s_d0"][m], sd["s_t"][m], sd["s_z0"][m]])
                         par = p0 + d
                         par[:, 1] = G.wrap(par[:, 1])
+                        if FIELD5 is not None:          # phase 3, deviation 27: the pooled prompt field correction
+                            p4 = FT.field_correct(par[:, [0, 1, 3, 4]], np.zeros(len(par), np.int64), FIELD5)
+                            par[:, 0], par[:, 1] = p4[:, 0], p4[:, 1]
                         cn = chi2 / np.maximum(ndf, 1)
                         for Cc_ in (CGRID_D if only is None else (only[3],)):
                             acc = np.flatnonzero((opt >= 0) & (nproj >= 1) & (cn < Cc_))
@@ -689,12 +726,19 @@ def cmd_run(sample, f, nts=(50, 20), only=None):
         dt[f"c{i}_cfg"] = np.array(key, float)
     dt["ncfg"] = np.array([len(REC)])
     del REC
+    # phase 3: free the forests and the candidate arrays before the evaluation loads the prompt chain (memory guard)
+    import gc
+    del models
+    gc.collect()
     import dchain_eval as DE
     res, rec, _ = DE.evaluate_file(sample, f, 0 if only is not None else None, dt=dt)
     tag = f"n{int(only[0])}_" if only is not None else ""
-    json.dump(res, open(os.path.join(C.OUT, f"drun_{tag}{sample}_f{f:02d}.json"), "w"), indent=1)
+    json.dump(res, open(os.path.join(C.OUT, f"drun{os.environ.get('OTF_DREC_TAG', '')}_{tag}{sample}_f{f:02d}.json"),
+                        "w"), indent=1)
     if only is not None:
-        np.savez_compressed(os.path.join(C.OUT, f"drec_{tag}{sample}_f{f:02d}.npz"), **rec)
+        # phase 3: OTF_DREC_TAG names a new record set (the phase-2 records stay as they are)
+        np.savez_compressed(os.path.join(C.OUT, f"drec{os.environ.get('OTF_DREC_TAG', '')}_{tag}{sample}_f{f:02d}.npz"),
+                            **rec)
     print("evaluated", sample, f, flush=True)
 
 

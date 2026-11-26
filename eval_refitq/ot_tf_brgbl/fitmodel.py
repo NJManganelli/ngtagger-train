@@ -15,6 +15,7 @@ v (a z difference at fixed radius, barrel and disc alike): (s_k - s_j) sec^2(lam
 from __future__ import annotations
 
 import json
+import os
 
 import numpy as np
 
@@ -114,6 +115,59 @@ def exact_seed(r1, z1, phi1, r2, z2, phi2):
 
 
 EPS_UV = np.array([1e-4, 1e-3])
+# Phase 3, M1 (PLAN.md phase-3 addendum): a disc seed stub's coarse coordinate moves along its strip, which is not
+# radial: a shift dr comes with r dphi = alpha_sign x alpha x dr (the strip angle alpha, geom.strip_alpha; the 2S
+# disc residual's form). OTF_FIT_SEEDALPHA=1 switches it on in the seed Jacobian; model sets use the rms angle.
+SEED_ALPHA = os.environ.get("OTF_FIT_SEEDALPHA", "") == "1"
+ALPHA_SIGN = -1.0
+ALPHA_RMS_CM = 4.6 / np.sqrt(3)            # rms strip offset from the module centre, 1016 strips x 90 um / 2
+# Phase 3, P2.6: OTF_FIT_PRIOR=emp replaces the modelled seed error (shared noise and scattering with the residuals)
+# by an independent empirical prior (seedprior.py: the covariance of truth - seed per seed type, |eta| 0.2, pT class)
+# Phase 3, M2: a projected PS disc stub's r is measured (sigma_r = 1.467 mm / sqrt 12), and its r error enters the
+# u residual too (u = r (phi - phi_helix(r)) at the measured r), correlated with v; the model treated u's noise as
+# independent. OTF_FIT_DISCRC=1 adds du/dr / dv/dr times the v noise to the u coordinate of each such stub.
+DISC_RC = os.environ.get("OTF_FIT_DISCRC", "") == "1"
+
+
+def disc_rc_coeffs(pj, p, pc, alpha_sign):
+    """[(u index, v index, coefficient)] for the projected PS disc stubs: du/dr / dv/dr at the measured phi and z."""
+    out = []
+    idx = {(k, c): i for i, (k, c, _) in enumerate(pc)}
+    for k in range(len(pj["surf"])):
+        if pj["surf"][k] < 7 or not pj["ps"][k] or (k, 1) not in idx:
+            continue
+        eps = 0.01
+        rr = np.array([pj["r"][k] + eps, pj["r"][k] - eps])
+        sc = rr / pj["r"][k]
+        u, v, _ = G.residuals(np.full(2, pj["surf"][k]), np.full(2, True), pj["x"][k] * sc, pj["y"][k] * sc,
+                              np.full(2, pj["z"][k]), rr, np.full(2, pj["phi"][k]), np.full(2, pj["strip"][k]),
+                              np.full(2, pj["flip"][k]), np.full(2, p[0]), np.full(2, p[1]), np.full(2, p[2]),
+                              np.full(2, p[3]), alpha_sign=alpha_sign)
+        dv = v[0] - v[1]
+        if abs(dv) < 1e-9:
+            continue
+        out.append((idx[(k, 0)], idx[(k, 1)], (u[0] - u[1]) / dv))
+    return out
+
+
+PRIOR = os.environ.get("OTF_FIT_PRIOR", "model")
+PRIOR_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out", "seedprior.npz")
+_PRIOR_COV = None
+
+
+def prior_cov(seed, p):
+    """The empirical prior's 4 x 4 covariance for seed type `seed` at seed parameters p (actual frame)."""
+    global _PRIOR_COV
+    if _PRIOR_COV is None:
+        _PRIOR_COV = np.load(PRIOR_FILE)["cov"]
+    eb = min(int(abs(np.arcsinh(p[2])) / 0.2), _PRIOR_COV.shape[1] - 1)
+    pt = G.C_B / max(abs(p[0]), 1e-9)
+    pb = int(np.clip(np.searchsorted(np.array([0.0, 3.0, 5.0, 10.0, 1e9]), pt, side="right") - 1, 0, 3))
+    c = _PRIOR_COV[int(seed), eb, pb].copy()
+    if p[2] < 0:                              # the table frame is eta > 0: tan lambda and z0 flip
+        sgn = np.array([1.0, 1.0, -1.0, -1.0])
+        c = c * np.outer(sgn, sgn)
+    return c
 EPS_P = np.array([1e-7, 1e-6, 1e-5, 1e-3])
 
 
@@ -132,7 +186,10 @@ def seed_jacobian(st):
             elif st["surf"][k] <= 6:
                 z[row, k] += e
             else:
-                r[row, k] -= e / t
+                dr = -e / t
+                r[row, k] += dr
+                if SEED_ALPHA and "alpha" in st:
+                    ph[row, k] += ALPHA_SIGN * st["alpha"][k] * dr / r[row, k]
     out = exact_seed(r[:, 0], z[:, 0], ph[:, 0], r[:, 1], z[:, 1], ph[:, 1])   # [4, 8]
     d = out[:, 0::2] - out[:, 1::2]
     d[1] = G.wrap(d[1])
@@ -225,8 +282,20 @@ def model_KP(p, pt, seed_st, proj_st, mat, alpha_sign, want_v=False):
 
     Ds = dev_rows(sc, s_seed, 0)
     Dp = dev_rows(pc, s_proj, 4)
-    A = -seed_jacobian(seed_st) @ Ds
+    if DISC_RC:
+        for iu, iv, cc in disc_rc_coeffs(proj_st, p, pc, alpha_sign):
+            Dp[iu, 4 + iv] += cc
     H = H_of(proj_st, p, pc, alpha_sign)
+    if PRIOR == "emp" and "seed" in seed_st:
+        Ce = prior_cov(seed_st["seed"], p)
+        Cxx = H @ Ce @ H.T + (Dp * sig2) @ Dp.T
+        Cdx = Ce @ H.T
+        P = np.linalg.inv(Cxx)
+        K = Cdx @ P
+        if want_v:
+            return K, P, pc, Ce - K @ Cdx.T
+        return K, P, pc
+    A = -seed_jacobian(seed_st) @ Ds
     B = H @ A + Dp
     Cxx = (B * sig2) @ B.T
     Cdx = (A * sig2) @ B.T

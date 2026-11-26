@@ -482,3 +482,226 @@ triplet seeds built as in B3). Statistics stated with the particle counts per bi
     price is the physicist's working price 50 (deviation 13 had 25); τ {0.6, 0.8, 0.9} and χ² / ndf {6, 10, 20} as
     declared. Seeds: the ported front end's, after the seed filter (50 × 3, the validation threshold at 98 % retention
     of the displaced particles' genuine seeds); the prompt side: the (c) working point, 78 slots.
+
+---
+
+## Phase 3 addendum (written Thu Nov 26 01:04 CST by `date`, before any phase-3 number)
+
+The physicist's answers to phase 2: D2 and D4 capped at 8 ("1. Yes": the prompt baseline is 62 slots); improve the
+displaced fit; improve the prompt fit; no displaced RelVals (TTbar's displaced particles stay, H→ττ 1-5 the second
+test, statistics stated). File roles unchanged and written out: training TTbar 1, 2, 3, 5, 7; validation TTbar 8; test
+TTbar 9, 10; second test H→ττ 1, 2, 3, 4, 5; TTbar 4, 6 and H→ττ 7, 8 never read. Disk: at most 0.8 GB new; 12.5 GB
+free checked before every job. Lane: one heavy job at a time, alternating with the two other agents.
+
+**Baselines.** Prompt: the (c) windows, 62 slots (D2, D4 at 8), 50 × 3 forests, price 50, τ 0.6, χ² / ndf < 30 (the
+phase-2 working point; the operating point is not re-picked until the end of part 1). Displaced: the phase-2 part B
+chain (ported front end, seed filter, 5-parameter fit, τ 0.6, price 50, χ² / ndf < 20).
+
+### Part 1: the prompt fit
+
+**P1. The ceiling (a reference, not a line).** For the baseline's kept tracks, the same broken-line model, the same
+chosen stubs and the same seed, with K and P computed per track (the model at the track's own seed parameters and
+stub positions) instead of read from the binned table. Same tracks, so efficiency, fakes and duplicates do not
+change; the core and 95 % widths of 1/R, φ0, tan λ, z0 against truth on the prompt particles the baseline finds,
+paired against the baseline (event bootstrap, 200 draws), validation and test, split by seed type, |η| and pT where
+the gap sits. **Reading (declared):** the table loss = baseline − ceiling; the model loss = ceiling − the 4-parameter
+hybrid. A gap the ceiling does not close is a model matter (errors, material, seed prior), not binning.
+
+**P2. Candidate fixes, cumulative lines**, each paired against the line before on validation (primary) and test:
+1. **z0 class at 3 bits:** 8 classes, the octiles of z0 × sign(η) of the training tracks, model sets made at each
+   class's median z0 (today: 4 classes, model sets at ±2.5, ±10 cm).
+2. **Positions of the model sets at the real sensors:** synthetic stubs at the training stubs' median radius per
+   (barrel layer, |z| bin) and at each disc's mean |z| per PS / 2S ring (today: the module-radius table, the nominal
+   disc z). The crossing rule is already stub based; it is reported, not changed.
+3. **Disc Δz:** already the fit's coordinate (v = z − z_helix at the stub radius, σ = σ_r × |tan λ|); reported, no line.
+4. **Errors and scattering:** measurement errors from the training residual widths of position-genuine own stubs per
+   (surface, PS / 2S, tilt) without floors, and the OT and inner scattering scales refitted on training (the declared
+   phase-1 scale fit, rerun with those errors).
+5. **Binning where the ceiling puts the loss:** finer |η| (0.05) and / or pT (6 classes) and / or sets kept apart per
+   seed type, declared after P1 and before the line's number.
+6. **The seed's error model:** an independent empirical prior (the covariance of seed − truth on training, per seed
+   type, |η| bin and pT class), replacing the modelled prior that shares noise with the residuals.
+Lines that change the χ² also change the choice and acceptance: efficiency, fakes and duplicates are reported paired
+for every line.
+
+**Decision rule (declared).** A line is kept if a core or 95 % width of 1/R, φ0, tan λ or z0 improves beyond 2 paired
+errors on validation, and no other width, the efficiency, the fakes or the duplicates is worse beyond 2 paired errors
+there. Test is reported for every line. **Material:** a ceiling worse than the baseline (a defect, reported before
+continuing); a kept line worse on test beyond 3 paired errors in the column that kept it. **Minor:** everything else.
+After the last line, the working point is re-picked on validation at the 4-parameter hybrid's validation fake rate
+(2.57), price 50, by the phase-2 rule, and test is computed once.
+
+**Costs per line [E]:** coefficient sets counted (training and model sets addressed), words per set, block RAM /
+UltraRAM per copy, copies (one per pipeline) and per Apollo, the placement; DSPs per pipeline; clocks.
+
+### Part 2: the displaced fit
+
+**D1. Diagnosis per seed type** (L2L3L4, L4L5L6, L2L3D1, D1D2L2): per type, the core and 95 % widths of 1/R, φ0, d0,
+tan λ, z0 of the displaced-seed tracks against truth, beside L1TExtTrack on the same particles; the per-track
+coefficient ceiling (as P1, with the 5-parameter model); the share of tracks with a stub not of the particle, and
+the z0 95 % width with and without them. Statistics: particle counts per type stated.
+
+**D2. Candidate fixes, cumulative** (paired against the line before, validation then test), chosen by D1 and declared
+before their numbers: sets per seed type (already in the address; checked); finer d0 and z0 classes with sets made at
+each class's median d0 and z0 of the training tracks; a d0-dependent seed prior (the empirical covariance of
+seed − truth per (type, d0 class)); the error and scattering fix of P2.4; if the z0 tails come from wrong stubs or a
+few types, the fix for that (declared then).
+
+**D3. Working point:** re-picked on validation by two points: (a) the highest efficiency at L1TExtTrack's validation
+fake rate; (b) the lowest fake rate at L1TExtTrack's validation efficiency. Test and H→ττ: efficiency against |d0| and
+production radius, fakes, duplicates, resolutions against L1TExtTrack. **Costs** as part 1.
+
+**Decision rule** as part 1, on the displaced particles' d0, z0, 1/R widths (paired event bootstrap); material: a
+ceiling worse than the baseline.
+19. **Phase 3, P2: a same-track screening step and one model fix added (minor; written Thu Nov 26 01:14 CST by
+    `date`, after the P1 ceiling numbers, before any number of these variants).** The ceiling (P1) put the table loss
+    in tan λ and z0 (L1L2 at |η| 1.2-2.0, L3L4, the disc seeds) and most of the 1/R gap in the model (forward |η|,
+    low pT). Before the full chain lines, each candidate is screened on the baseline's kept tracks (the same chosen
+    stubs and seeds; `fitscreen.py`): its table's fit and its model's per-track ceiling, paired against the baseline
+    (`ceil_eval.py`). Cumulative screening variants: z0 at 3 bits (`_z3`); + |η| bins of 0.05 (`_z3e05`); + **M1, the
+    disc seed stub's strip angle** (`_z3e05sa`): a disc seed stub's coarse coordinate moves along its strip, which is
+    not radial, so a shift Δr comes with r Δφ = ±α Δr (the 2S disc residual's own form; the hybrid's Kalman filter
+    carries α for 2S disc stubs, this seed model did not); the model sets use the rms angle. The full chain lines
+    (P2, with the decision rule) follow for what the screening keeps; P2.2 (positions) and P2.4 (errors and
+    scattering) and P2.6 (empirical prior) follow in that order if time allows.
+20. **Phase 3, P2: the radius-bit key and the screening order (minor; written Thu Nov 26 01:23 CST by `date`, after the
+    z0 3-bit screening number, before any number of these variants).** The z0 class at 3 bits screens at nothing
+    (every width within 2 paired errors on validation and test). Per-track and table coefficients compared on single
+    tracks (`probes/kcompare.py`) differ by 10-25 % in the r-z coefficients, following the stubs' radii (the barrel ladders sit
+    at two radii and the tilted rings at others: the lever arm Δs of the seed and the projected PS stubs changes from
+    track to track inside one key). Added variant **`_rb`: the key gains 8 radius bits** (seed inner, seed outer,
+    projected L1-L6; a stub's bit = radius above the layer's median radius at its |z|; one comparator per stub in
+    hardware). Screening order: `_z3e05` (running), `_z3e05sa` (running), then `_rb`, `_rbsa` (+ M1), `_rbsaem`
+    (+ P2.6, the independent empirical prior, `seedprior.py`), each cumulative on the baseline binning.
+21. **Phase 3, P2: M2, the PS disc stub's r error in u (minor; written Thu Nov 26 01:33 CST by `date`, after the
+    `_z3e05` and `_z3e05sa` screening numbers, before any number of M2).** Neither |η| 0.05 nor M1 moves any width
+    beyond 2 paired errors; the forward pull cores are unchanged by M1 (1/R 2.3, φ0 2.3 at pT ≥ 10 GeV, tan λ 1.9 at
+    2-4 GeV). M2: a projected PS disc stub's u residual is taken at its measured radius, so its r error
+    (σ_r = 1.467 mm / √12) enters u through the helix's φ(r) slope (≈ r / 2R: about 50 µm at 2 GeV against
+    σ_u = 29 µm), correlated with v; the model treated u's noise as independent. M2 adds du/dr / dv/dr × the v noise
+    to the u coordinate of each projected PS disc stub (both models; the 5-parameter one with the d0 = 0 slope).
+    Screened as `_m2` (baseline binning), then cumulative with whatever `_rb*` keeps.
+22. **Phase 3, P2: the charge bit (minor; written Thu Nov 26 01:38 CST by `date`, after the `_rb` screening number,
+    before any number of this variant).** The radius bits screen at nothing (and dilute the training sets). The
+    per-track coefficients carry small charge-odd terms (for example tan λ from r-φ residuals through the 1/R
+    dependence of the seed's arc length) that the tables cancel: both the training sets and the model sets average
+    over both charges. Variant **`_q`**: the key gains the sign of the seed's 1/R; sets made per charge (1 bit, free
+    in hardware). Screened as `_q` (baseline binning).
+23. **Phase 3, P2: M3, the field correction (minor; written Thu Nov 26 01:50 CST by `date`, after the `_m2` screening
+    number and a validation diagnosis, before any number of M3).** Diagnosis on validation TTbar 8 (the ceiling's
+    tracks): the fitted 1/R carries a scale against truth that depends on |η| and hardly on pT or z0: +0.5 % at
+    |η| < 0.8, 0 at 0.8-1.2, −0.9 % at 1.2-1.6, −2.2 % at 1.6-2.4 (the per-track ceiling the same, so it is the model,
+    not the tables); φ0 carries a charge-odd shift of ±0.15 mrad in the barrel and ±0.75-0.90 mrad at |η| > 1.6. A
+    uniform-field helix fitted to a track that sees a lower field at large |z| (and the nominal-field conversion of
+    truth pT) gives exactly this. It is most of the forward 1/R gap and of the forward pull cores (2.2-2.3): at
+    |η| 1.6-2.0 the two charges' medians sit at −9.3 and +8.1 × 1e-5 / cm against a core of 12.9. (The 4-parameter
+    hybrid as emulated has the same effect, smaller at 1.2-2.0: −0.4 and −1.1 %, −1.8 % at 2.0-2.4.) **M3:** after
+    the fit, 1/R ← 1/R / (1 + b) and φ0 ← φ0 − a × 1/R, with b and a per (seed type, |η| bin of 0.1), fitted on the
+    training tracks of the table build (TTbar 1, 2, 3, 5, 7; clipped least squares of the fit − truth against truth
+    1/R; bins under 100 tracks pooled over seed types, then |η| neighbours). Hardware: a 384-entry table of 2 words, 2
+    DSPs. It changes no χ², so the choice and acceptance only move through the duplicate-removal sector (φ at 55 cm).
+    Screened as `_m2f` (M2 + M3) and `_qm2f` (+ the charge bit).
+24. **Phase 3: the phase-2 calibration file restored (minor; written Thu Nov 26 01:57 CST by `date`, on the
+    coordinator's instruction).** Each phase-3 table build rewrote `out/fit_calib_p2c.npz`, the phase-2 chain's
+    calibration (training pulls and residuals; not cited in RESULTS.md but the phase-2 chain's own). From now on a
+    phase-3 build writes `out/fit_calib_p3<tag>.npz`. The phase-2 file is rebuilt with the phase-2 settings
+    (`run_p2rebuild.py`: table tag `_p2rebuild`, no phase-3 switch), the rebuilt table is checked to be the phase-2
+    table (same keys, counts and K, P sums: `p2check.py table`), the chain with it is checked to reproduce phase 2's
+    validation records of TTbar 8 at the 62-slot point (`p2check.py records`), and only then is the calibration
+    renamed to `out/fit_calib_p2c.npz`. Phase-3 builds before this point (`_z3`, `_z3e05`, `_z3e05sa`, `_rb`,
+    `_m2`, `_m2em`, `_q`, `_qm2`) kept no calibration file of their own; their pull lines are in the logs.
+25. **Phase 3, P2: the charge bit's fallback (minor; written Thu Nov 26 01:57 CST by `date`, after the `_q`
+    screening number, before any number of the fallback).** The charge bit screens as kept (validation z0 core
+    −0.070 ± 0.022 mm; test tan λ core −0.18 ± 0.06, z0 core −0.069 ± 0.013), but splitting the training tracks by
+    charge sends more keys to model sets: D3D4 tan λ core +1.9 ± 0.5 (validation) and the forward tan λ 95 % width
+    +3.1 ± 1.2 get worse. Variant **`_qf`**: a key whose own charge has under 20 training tracks takes the two
+    charges' training tracks together (the baseline's charge-averaged set) before a model set; no hardware change
+    (the same per-charge addresses, filled at build time). Screened as `_qf`, `_qfm2`, `_qfm2f` (from the `_q`,
+    `_qm2`, `_qm2f` tables, the fallback switched on).
+26. **Phase 3, D2: the first displaced screening set (minor; written Thu Nov 26 01:59 CST by `date`, before
+    any D1 or D2 number).** A defect found by reading the code, not by a number: the phase-2 displaced chain's model
+    sets (`dchain.py`, Table5) were computed with the module's default scales (noise, outer-tracker material and
+    inner material all 1), not the calibrated ones the prompt tables use (`calib.json`: noise 1.25, outer-tracker
+    material × 2). Screened on the phase-3 displaced baseline's kept tracks (`dscreen.py`; validation TTbar 8 and
+    test TTbar 9, 10), cumulative: **`_dsc`** the calibrated scales; **`_dscf`** + 7 fit classes of |d0| (edges 0,
+    0.3, 0.6, 1, 1.6, 2.5, 4 cm, ∞; sets at 0.15, 0.45, 0.8, 1.3, 2.0, 3.2, 6.0 cm, the classes' centres, not the
+    training medians of the plan: the model sets need no training tracks); **`_dscfm`** + M1 and M2 (deviations 19,
+    21). Each: the variant table's fit and the variant model's per-track ceiling, summarised per seed type
+    (`ddiag.py summary`). The field correction (deviation 23) for the displaced fit follows once D1 shows its size.
+27. **Phase 3, D2: the field correction for the displaced fit (minor; written Thu Nov 26 02:03 CST by `date`,
+    before any number of it).** The displaced 5-parameter fit uses the same uniform-field helix, so it should carry
+    the bias of deviation 23. It has no training-track build of its own, so it takes the prompt build's correction
+    (training TTbar 1, 2, 3, 5, 7) pooled over the prompt seed types per |η| bin of 0.1 (`fieldpool.py`; the effect
+    belongs to the path through the field, not to the seed), applied after the fit to 1/R and φ0 only (d0 moves by
+    under 0.1 mm at 2 GeV). Screened post hoc on the screening variants (`ddiag.py summary` with `OTF_D_FIELD`),
+    then in the full displaced line if kept.
+28. **Phase 3, P2: M3 with median estimators (minor; written Thu Nov 26 02:22 CST by `date`, after the
+    `_m2f` screening numbers on validation and test, before any number of this variant).** M3 as built (clipped
+    least squares on the training tracks' per-track fits) removes most of the 1/R bias (validation 1/R core
+    −1.80 ± 0.08, test −1.91 ± 0.06) but over-corrects: the forward 1/R medians per charge flip to +1.8 / −2.0 and
+    +2.9 / −3.1, and the φ0 medians flip from −0.76 / +0.70 to +0.78 / −0.86 mrad, so the φ0 core gets worse (+0.057
+    ± 0.015 validation, +0.062 ± 0.011 test): by the rule, `_m2f` is **not kept**. The least-squares slope follows
+    the tails of the training residuals (for the L1L2 seeds at |η| 1.8-1.9 the φ0 slope is −0.50 cm against a median
+    of the ratio of −0.21). Variant **`_m2f2`**: the same training tracks (TTbar 1, 2, 3, 5, 7; `fit_calib_p3_m2f.npz`)
+    with b = median(fit / truth 1/R) − 1 and a = median((fit − truth φ0) / truth 1/R) per (seed type, |η| bin) (the
+    statistic of the P1b diagnosis); and **`_qfm2f2`** with the charge bit and its fallback. No rebuild: the field
+    fit does not depend on the key.
+29. **Phase 3, P2: the disc-disc seeds without the charge bit (minor; written Thu Nov 26 02:29 CST by `date`,
+    after the `_qf`, `_qfm2` screening numbers, before any number of this variant).** The fallback (deviation 25)
+    hardly helps the D3D4 seeds (tan λ core +1.37 ± 0.48 validation, +1.18 ± 0.29 test with `_qfm2`): their loss
+    under the charge bit is not the training-track dilution. The per-track ceiling of the same seeds is worse than the
+    charge-averaged table too (P2 readings), so the per-track coefficients' charge-odd part is wrong there and the
+    charge average helps by cancelling it. Variant **`_qxfm2f2`**: `_qfm2f2` with the D1D2 and D3D4 seeds' sets
+    always charge-averaged (their training tracks of both charges together, or the model at both charges); the other
+    six seed types keep the charge bit. Same hardware (the averaged set stored at both charge addresses).
+    Screened with `_m2f2` and `_qfm2f2`.
+24b. **Outcome of deviation 24 (written 02:29 CST):** the rebuilt table is the phase-2 table (9,299 keys,
+    the same counts, K and P sums identical to 0.0, the same scales); the chain with it reproduces phase 2's validation
+    records of TTbar 8 at the 62-slot point exactly (30 arrays, none differing), so the phase-2 headline on validation
+    is reproduced; `out/fit_calib_p2c.npz` is back (from the rebuild, 02:28 CST).
+30. **Phase 3: the hybrid reference with the kept estimators (minor; written Thu Nov 26 02:36 CST by `date`,
+    after the hybrid reference's first numbers on validation and test).** The coordinator asked for the hybrid with
+    "the same 1/R and φ0 correction". The first reference (`hybfield.py`, `out/hyb4f_*`) used deviation 23's
+    least-squares estimators; this chain's kept correction uses deviation 28's medians. The reported reference is
+    therefore **`hyb4m`** (`hybfield.py median`: the same medians, fitted on the hybrid's tracks of validation TTbar 8
+    per |η| bin of 0.1, applied to every file); `hyb4f` stays on disk and in the lines' first evaluations
+    (`eval_*_hyb4_hyb4f_*.json`), not reported as the reference. The baseline and the three lines are evaluated
+    again against `hyb4,hyb4m`.
+31. **Phase 3, P2: the full lines under the declared rule (minor; written Thu Nov 26 02:45 CST by `date`,
+    after the three full lines' numbers, before any number of the lines below).** Full lines, validation TTbar 8,
+    each paired against the line before: **line 1, M2 (`_m2`): not kept** (no width beyond 2 paired errors on
+    validation: z0 core −0.013 ± 0.009 mm, φ0 95 % −0.043 ± 0.026 mrad; fakes −0.08 ± 0.03 per event, efficiency and
+    duplicates unchanged; on test z0 core −0.014 ± 0.006). Line 2 (`_qxfm2`, built on line 1) improves tan λ, z0 and
+    1/R beyond 2 errors but its fakes rise +0.08 ± 0.03 against line 1, so it fails the rule as paired; line 3 (the
+    field correction) is kept against line 2. Since line 1 is not kept, the rule's cumulative path continues from the
+    baseline without M2: **line 2' `_qx`** (the charge bit, its fallback, D1D2 / D3D4 charge-averaged; the `_q`
+    training sums) against the baseline; **line 3' `_qxf2`** (+ M3, medians, fitted on a build without M2: `_f`,
+    `OTF_FIT_FIELD=1` only) against line 2' if line 2' is kept, else **`_f2`** (M3 alone) against the baseline. The
+    working point is re-picked on the rule's end state. The M2 path (`_m2`, `_qxfm2`, `_qxfm2f2`, and its own re-picked
+    point) is reported beside it as the alternative, so the choice between them stays the physicist's.
+32. **Phase 3, D1 → D2: the displaced lines (minor; written Thu Nov 26 03:29 CST by `date`, after the D1
+    diagnosis and the D2 screening numbers, before any number of the lines below).** D1 (validation TTbar 8: 146
+    displaced particles both chains find with a displaced-seed track; test 282; H→ττ 254; L4L5L6 and D1D2L2 under
+    40 each, so per-type statements hold for L2L3L4 and L2L3D1 only): the z0 tails come from **wrong stubs** (16-18 %
+    of the tracks hold a stub not of the particle; their z0 95 % width 94-113 mm, the others' 17-21 mm against
+    L1TExtTrack's 7-11) and from the **L2L3D1 seeds** (cores 3-6 times L1TExtTrack's, 24-29 % with a wrong stub;
+    the per-track ceiling recovers tan λ −20 ± 6 and z0 −5 ± 2 mm on validation, so the bin-centre sets fit them
+    poorly). The D2 screening on the same stubs moves nothing beyond errors: calibrated scales, 7 |d0| classes, M1 + M2
+    (all within ±0.5 of the baseline's cores); the field correction narrows the 1/R core (test −4.3) but the
+    statistics are thin. The first post-hoc field screen used the least-squares estimators (`_m2f`'s inputs); the
+    lines use deviation 28's medians from the build without M2 (`fieldpool.py _f`). **Full displaced lines**, each
+    paired against the line before (`dpair.py`; validation, then test, H→ττ): **`_p3dsc`** the calibrated scales
+    (they change the χ², so the choice and the acceptance move, which is where wrong stubs can go); **`_p3dscF`** +
+    the field correction; and **`_p3F`** the field correction on the baseline's scales (for the rule's path if
+    `_p3dsc` is not kept). The wrong stubs are then left to the working point (D3, χ² / ndf 3-∞ in the grid) and
+    reported per point; L2L3D1 is reported, not fixed (finer keys did not help on the same stubs, and a per-track
+    fit is not a table).
+33. **Phase 3, D2 → D3: the displaced end state under the rule (minor; written Thu Nov 26 03:34 CST by
+    `date`, after the D2 lines' numbers, before any D3 number).** `_p3dsc` (calibrated scales) is **not kept**: its
+    validation fakes rise +1.01 ± 0.11 per event (duplicates +0.61 ± 0.16) at the same point, and no width improves
+    beyond errors. `_p3F` (the field correction on the baseline's scales) is **not kept on validation**: 1/R core
+    −1.5 ± 2.0 with 153 particles, nothing beyond 2 errors; it is −3.6 ± 1.1 on test (310 particles) and −2.7 ± 0.9
+    on H→ττ (270), the same physics the prompt lines establish at 25 errors. The rule's displaced end state is
+    therefore the phase-3 baseline; **D3 re-picks its working points** (`run_p3dline.py _p3w`), and since the field
+    correction changes no χ², each point's field-corrected alternative is the same records corrected post hoc,
+    reported beside it.

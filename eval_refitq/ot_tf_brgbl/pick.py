@@ -11,7 +11,8 @@ import otcommon as C
 
 nt = int(sys.argv[1])
 sample, f = (sys.argv[2], int(sys.argv[3])) if len(sys.argv) > 3 else ("ttbar", 8)
-d = json.load(open(os.path.join(C.OUT, f"scan_n{nt}{C.T}_{sample}_f{f:02d}.json")))
+FIT_TAG = os.environ.get("OTF_FIT_TAG", "")           # phase 3: a variant table's scan (chain.scan's naming)
+d = json.load(open(os.path.join(C.OUT, f"scan_n{nt}{C.T}{FIT_TAG}{C.FINALTAG}_{sample}_f{f:02d}.json")))
 h = d["hybrid"]
 # Phase 2, the physicist's answers (2026-11-26): the working point is the declared rule restricted to price 50, at
 # the fake rate of the emulated 4-parameter hybrid on the same file (OTF_PICK_REF=hyb4: out/hyb4_<sample>_fNN.npz);
@@ -40,4 +41,4 @@ for g in front:
     print(f"  fakes {g['fakes_per_event']:.2f} eff {g['eff']:.4f} dups {g['dups_per_event']:.2f} tracks {g['tracks_per_event']:.1f}"
           f"  tau {g['tau']} price {g['price']} C {g['C']}")
 json.dump({"hybrid": h, "reference": ref, "declared": declared, "chosen": best, "frontier": front},
-          open(os.path.join(C.OUT, f"pick_n{nt}{C.T}_{sample}_f{f:02d}.json"), "w"), indent=1)
+          open(os.path.join(C.OUT, f"pick_n{nt}{C.T}{FIT_TAG}{C.FINALTAG}_{sample}_f{f:02d}.json"), "w"), indent=1)
