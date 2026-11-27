@@ -35,10 +35,10 @@ _BRANCHES = ["hwTanl", "hwZ0", "hwBendChi2", "hwChi2RPhi", "hwChi2RZ", "hitPatte
 
 def nlaymiss_interior(hitpattern: np.ndarray, width: int = 7) -> np.ndarray:
     """Number of missed interior layers: zero bits strictly between the
-    lowest and highest set bits of the hit pattern."""
+    lowest and highest set bits of the lowest `width` bits; 0 when none of them is set."""
     hp = hitpattern.astype(np.int64)
     out = np.zeros(len(hp), dtype=np.int64)
-    nonzero = hp > 0
+    nonzero = (hp & ((1 << width) - 1)) > 0
     if not nonzero.any():
         return out
     bits = ((hp[:, None] >> np.arange(width)[None, :]) & 1).astype(bool)
