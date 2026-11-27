@@ -49,12 +49,13 @@ FILES = {k: f"{PREFIX}mva_{k}.json" for k in ("six", "corr", "clean_prompt", "cl
 WINDOW_CM = 0.02
 SIX_ORDER = ["clean", "d0", "z0", "tanL", "rInv", "phi0"]
 CORR_PARAMS = ["d0", "z0", "rInv", "phi0", "tanL"]
-ENCODER_NOTE = ("raw(kind, x, eps), float64: lin x; log log2m(max(x, 1e-300)); log1p log2m(1 + max(x, 0) / eps); slog1p "
+ENCODER_NOTE = ("raw(kind, x, eps): lin x; log log2m(max(x, 1e-300)); log1p log2m(1 + max(x, 0) / eps); slog1p "
                 "sign(x) log2m(1 + |x| / eps); log1m -log2m(max(1 - x, 0) + 2^-14); log2m(v) = e + (v / 2^e - 1), "
-                "e = floor(log2 v) (Mitchell). y = (raw - c) 2^k clipped at +-2^(I-1), held as float32; a raw value <= -1e8 "
-                "(the builders' sentinel -1e9, also given to any non-finite value) gives y = 0. 'valid' names the input "
-                "whose value 0 implies the sentinel here (informational: the sentinel test alone decides). 'raw_f32': the "
-                "Python rounds this raw value to float32 before encoding.")
+                "e = floor(log2 v) (Mitchell). y = (raw - c) 2^k clipped at +-2^(I-1); a raw value <= -1e8 (the "
+                "missing-input code -1e9) gives y = 0; the input code is y 2^frac rounded half to even and saturated at "
+                "q bits. 'valid' names the input whose value 0 implies the missing code here (informational: the code "
+                "test alone decides).")
+ROUNDING = "half_to_even"
 
 
 def log(*a):
@@ -79,12 +80,12 @@ def pick_seed(fmt):
     return best, vals
 
 
-def enc_entries(P, names, frac, raw_f32):
+def enc_entries(P, names, frac):
     out = []
     for j, n in enumerate(names):
         assert str(P["names"][j]) == n
         out.append({"name": n, "kind": str(P["kind"][j]), "eps": float(P["eps"][j]), "c": float(P["c"][j]), "k": int(P["k"][j]),
-                    "I": int(P["I"][j]), "valid": int(P["valid"].get(j, -1)), "frac": int(frac[j]), "raw_f32": bool(raw_f32[j])})
+                    "I": int(P["I"][j]), "valid": int(P["valid"].get(j, -1)), "frac": int(frac[j])})
     return out
 
 
@@ -137,9 +138,9 @@ def main():
     assert refit["F6"] < 1e-5 and refit["S"] < 1e-6 and refit["S1"] < 1e-6, refit
     names = d["names"]
     D_names = ["abs_d0", "final_var_d0"]
-    six = {"schema": "brgbl-mva-net-1", "label": LABEL, "q": q,
-           "inputs": enc_entries(d["enc"], names, [q - int(x) for x in E["in_int"]], [True] * len(names)),
-           "late_d0": enc_entries(d["denc"], D_names, [q - int(x) for x in E["d0_int"]], [False, True]),
+    six = {"schema": "brgbl-mva-net-1", "label": LABEL, "q": q, "rounding": ROUNDING,
+           "inputs": enc_entries(d["enc"], names, [q - int(x) for x in E["in_int"]]),
+           "late_d0": enc_entries(d["denc"], D_names, [q - int(x) for x in E["d0_int"]]),
            "skip_idx": skip_idx,
            "layers": {nm: layer_entry(E["layers"][nm], q, E["act_int"].get(nm)) for nm in ("trunk0", "trunk1", "six", "skip", "start1", "start2")},
            "knots_cm": [float(x) for x in QM.KNOTS_CM],
@@ -155,10 +156,10 @@ def main():
            "start_layout": ("start1 reads [trunk1 activation codes (fraction trunk1.act_frac), late_d0 codes (their frac)], "
                             "14 columns; start2 -> a_0..a_12 (unrounded); knot logits L_0 = a_0, L_k = a_0 - sum_{j=1..k} |a_j|; "
                             "the logit at a radius R: k = clip(searchsorted_right(ln knots_cm, ln R) - 1, 0, 11), "
-                            "f = float32(clip((ln R - ln knot_k) / (ln knot_k+1 - ln knot_k), 0, 1)), L_k + f (L_k+1 - L_k) "
+                            "f = clip((ln R - ln knot_k) / (ln knot_k+1 - ln knot_k), 0, 1), L_k + f (L_k+1 - L_k) "
                             "(qmodel.interp_index, read_curve). At 0.01 cm this is L_0, at 0.1 cm L_2."),
-           "start_outputs": {"start_0.01": 0.01, "start_0.1": 0.1, "start_first": "radii[:, 0], the first crossing radius, when finite"},
-           "late_d0_inputs": "abs_d0 = |fit d0| [cm] (float64); final_var_d0 = the 81-input final_var_d0 (float32)",
+           "start_outputs": {"start_0p01": 0.01, "start_0p1": 0.1, "start_first": "radii[:, 0], the first crossing radius, when finite"},
+           "late_d0_inputs": "abs_d0 = |fit d0| [cm]; final_var_d0 = the six-network input final_var_d0",
            "encoder_note": ENCODER_NOTE,
            "source": {"seed": s6, "seed rule": "lowest record.json stages.qat8.val", "qat8 val per seed": {str(k): v for k, v in v6.items()},
                       "model_dir": sdir, "trees_dir": TREES, "cache": CACHE, "cache_sha256": sha256(CACHE),
@@ -179,8 +180,8 @@ def main():
     assert np.allclose(rc["S"], d["S"]) and np.allclose(rc["CAP"], d["CAP"])      # the same targets' scales as the cache's
     S = np.asarray(rc["S"], np.float64)
     assert np.all(S == 2.0 ** np.round(np.log2(S)))
-    corr = {"schema": "brgbl-mva-net-1", "label": LABEL, "q": qc,
-            "inputs": enc_entries(encc, cn, Ec["in_frac"], [False] * len(cn)),
+    corr = {"schema": "brgbl-mva-net-1", "label": LABEL, "q": qc, "rounding": ROUNDING,
+            "inputs": enc_entries(encc, cn, Ec["in_frac"]),
             "layers": {nm: layer_entry(Ec["layers"][nm], qc, Ec["act_int"].get(f"h{nm[1:]}") if nm != "l2" else None)
                        for nm in ("l0", "l1", "l2")},
             "output": {"n_windows": 2, "window_abs_d0_cm": WINDOW_CM,
@@ -229,7 +230,7 @@ def main():
     ranges = {"clean": qq(cl)}
     for j, p in enumerate(SIX_ORDER[1:], start=1):
         ranges[f"logsig_{p}"] = qq(Sx["F"][:, j])
-    for j, k in enumerate(("start_0.01", "start_0.1", "start_first")):
+    for j, k in enumerate(("start_0p01", "start_0p1", "start_first")):
         ranges[k] = qq(Sx["start"][:, j])
     six["output_ranges"] = ranges
     six["output_ranges_note"] = (f"0.1 % and 99.9 % points on the {len(tr)} training tracks of today's cache, both windows pooled "

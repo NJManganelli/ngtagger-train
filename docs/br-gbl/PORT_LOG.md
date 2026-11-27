@@ -240,3 +240,86 @@ newest last.
   take internal below the floor. Held for the coordinator.
 - **Commits** (local, `smartpixels-phase3-brgbl`): 8d2559ae466 (new files), 094961b5fda (build files, dictionaries),
   0fb6feed4f7 (shared position function), 75fe90d8416 (injector), 1ccdeeaf261 (nano wiring).
+
+## cmsRun closure, first attempt (2026-11-26, 23:16-23:24 CST): stopped by the disk guard
+
+- **23:16** Before the job: internal 14,905 MiB, swap 4.16 of 5.1 GiB. Configuration
+  `/work/quant_dev/cfg/brgblclosure_dev/study_AAAA_cfg.py` (the pilot's `make_cfgs.py`: study tier +
+  `@SPBRGBL` + `@SPActiveLayersAAAA`, RegeneratedGS TTbar file 5, 100 events, 4 threads), run through the lane
+  (`ops/spheavy`, job `20261127T051729Z-brgbl-closure-91289`).
+- **23:23** The guard stopped cmsRun at internal 12,753 MiB (below 12,288 + 1,024) after 14 events in 6 min 17 s:
+  cmsRun peak RSS 8.39 GB, 35 % CPU. macOS grew swap from 5.1 to 7.0 GiB (6.35 used), which took the 2.2 GB. The
+  output was 95 MB, now removed.
+- **23:24** Internal 12,738 MiB. Nothing else runs from me. Waiting for the coordinator.
+- Committed meanwhile: be27781152b (`doc/BRGBL`). Written, not built, not committed: the unit tests of the pair
+  ranker's rows and of a track without clusters; the set-number guard (refuses a width that cannot hold the reachable
+  sets plus the all-ones code; default 16).
+
+## cmsRun closure at 1 thread (2026-11-26, 23:28-23:49 CST)
+
+- **Job:** `/work/quant_dev/cfg/brgblclosure1t_dev/study_AAAA_cfg.py` (the pilot's recipe, study tier + `@SPBRGBL`,
+  RegeneratedGS TTbar file 5, 100 events, 1 thread), lane job `20261127T052846Z-brgbl-closure-1t-5450`: rc 0,
+  1,074 s, peak RSS 5.1 GB; internal never below 13,312 MiB. Output on WDMac
+  `br_gbl_port/closure_cmssw/ttbar_f05_brgbl_1t.root` (870 MB); built code: commit 1ccdeeaf261 plus nothing.
+- **Cluster table byte identity (shared position function): PASS.** `compare_nano.py` against canon_v5 TTbar 5 (same
+  input file, events and recipe, made with the code before the change), paired by event: the 44 `L1TSmartPixelsCluster`
+  columns and its count identical, `L1TTrack` (69 columns) and `L1TExtTrack` identical. 82 other columns differ and 34
+  are new, all in the seedless refit's tables (`L1TSmartPixels{,Ext}Track`, `...RefitHit`): the refit code changed
+  since canon_v5 (2026-10-21); the configuration test shows every pre-existing module configured identically with and
+  without `@SPBRGBL`.
+- **BR-GBL tables against the reference** (`cmsswcmp.py`; 18,884 tracks, the same tracks):
+  - stages: 99.78-100 % (the winner 99.74 %, inner window counts 99.78 %); kept clusters 99.70-99.97 % per surface;
+    the TTTrack's covariance diagonal equals the kept set's variances on every fitted track;
+  - parameters, |CMSSW - Python| / class core width, 68 / 99 %: d0, 1/R, phi0 within target in every class; z0
+    prompt 0.50 / 4.2 %, b/c 0.64 / 8.5 %, displaced 0.03 / 0.24 %; tanL prompt 0.38 / 2.2 %, b/c 0.47 / 4.0 %;
+  - MVA outputs within 1 % of the spread: 92-97 % of tracks (target 99 %).
+- **Cause, traced:** the reference read the nano's cluster `globalZ`, `globalClusterPhi` and `globalClusterCotTheta`
+  at 16 mantissa bits (`SmartPixelsNanoPrecision.h`), the producer reads them at full precision (ruled). The core
+  harness on the same nano agrees with the reference to 1e-5 of the core widths; the producer against the core harness
+  on the same events differs by a median 0.23 um in z0 (99 %: 4.6 um), the order of a 16-bit z step, and by much less
+  in d0, 1/R and phi0. Not a C++ defect; by the letter of 4c-4d the b/c z0 99 % point and the MVA agreement are
+  beyond their tolerances, whose premise (the same inputs) this leg does not meet. For the coordinator.
+
+## Invalid coefficient sets (2026-11-26, 23:50-23:58 CST)
+
+- **The check:** `export_cmssw.py validity` and `setcheck.py` require P positive definite and every set variance
+  positive. They find 4 invalid final sets, all model-computed, and no invalid step-1 set. The 4 share the key
+  (|eta| bin 10, pT bin 0, z0 class 7) and have the patterns ID3 (z0 variance negative), ID1+ID3, ID2+ID3 and
+  ID1+ID2+ID3 (P not positive definite). The manifest lists them under `sets.invalid_final`.
+- **Tracks of the 13 role files that address them:** 0 of 193,276. That covers the kept pattern, every base fit
+  and step 1. The count is exact here, because the 4 sets are disc-only and so carry no ladder bits.
+- **Proposed rule** (the same in Python and C++, no throw): an invalid set is never used.
+  - Step 1 with an invalid set: no fit (n = 0, chi2 -1).
+  - A combination whose base set, or whose own pattern's set, is invalid: unavailable.
+  - No combination available: the OT parameters, with a status bit.
+  - It changes no result on the role files. The C++ implements it in the fix batch; the Python reference waits for
+    the rule to be accepted.
+
+## Rulings of 2026-11-27 (about 00:55 CST)
+
+- **The cmsRun closure's z0, tanL and MVA shortfall: accepted, MINOR.** The tolerances are judged on the core-level
+  closure (both sides read the nano's inputs); the cmsRun numbers are reported beside them, labelled "inputs differ:
+  16-bit nano vs full precision". No like-for-like rerun, no precision change. Written into the plan's 4c.
+- **The invalid-set rule: accepted as proposed;** implemented in the Python reference as the port line's switch
+  `avoid_invalid` (`fixchain.py`: `set_valid`, `valid_tracks`, `final_fit_all`, `run_file`); the copy before the change
+  is `br_gbl_port/fixchain_before_invalid_rule.py` on WDMac.
+- **00:57 Check:** the port line re-run with the rule on TTbar 5 (`invalid_rule_check.py`) gives every output array
+  identical to the stored line output, no track avoided (18,884 tracks); with `setcheck.py`'s exact count of 0 on the
+  13 role files, the rule changes nothing there.
+
+## Round 2: the review fix batch (2026-11-27, 00:00-02:40 CST)
+
+- **Commits:** 21 local commits 75fd1a14229 .. 61de2a0e88a on `smartpixels-phase3-brgbl` (a helper agent; list in the
+  hand-back). The 7 MATERIAL findings, the comment rule, Minor 1-3, 7-10, 12, 14-22 and NITs 2-5, 9, 12-14, the
+  invalid-set rule; the payload's MVA files and word layout re-exported (`raw_f32` gone, `start_0p01`/`start_0p1`,
+  `rounding`, set number 16 bits with the reserved 2).
+- **Unit tests:** 18 cases, 899 assertions, pass. **Configuration test:** passes (also in runtests now).
+- **Core closure (TTbar 5, the nano's inputs on both sides):** every stage 100 %, kept clusters 100 % on every surface,
+  parameters at most 7.7e-5 (68 %) and 2.2e-4 (99 %) of the class core width; MVA outputs at least 99.989 % of tracks
+  within 1 % of their spread. Identical to before the batch; the invalid-set rule changes nothing.
+- **cmsRun closure on the fixed code** (lane job `brgbl-closure-fixed`, 1 thread, 100 events, 768 s, 5.1 GB; output
+  `br_gbl_port/closure_cmssw/ttbar_f05_brgbl_fixed.root`), "inputs differ: 16-bit nano vs full precision": the same
+  numbers as the pre-batch cmsRun (stages 99.74-100 %, kept clusters 99.70-99.97 %, z0 prompt 0.50 / 4.2 %, b/c
+  0.64 / 8.5 %, MVA outputs 92-97 % within 1 %). Cluster table and OT tracks still byte-identical to canon_v5. Set
+  number: the "no set" code on the 291 unfitted tracks only, the number itself on every fitted track, none out of range
+  at 16 bits.

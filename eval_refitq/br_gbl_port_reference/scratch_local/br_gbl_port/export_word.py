@@ -1,8 +1,12 @@
-"""The 192-bit output word's layout (doc-archive/br-gbl/OUTPUT_FORMAT.md section 1, the 192 column, ruling of
-2026-11-26 for the set number) as a payload file, added to the manifest.
+"""The 192-bit output word's layout (doc-archive/br-gbl/OUTPUT_FORMAT.md section 1, the 192 column) as a payload file,
+added to the manifest.
   python -B export_word.py
 The MVA fields take their ranges from the six-output network's 'output_ranges' (0.1 / 99.9 % of the training tracks);
 the fit chi2 bins are not set yet (OUTPUT_FORMAT.md: "bins to be set on the chain's chi2") and are marked TEST.
+The set number has two reserved codes (review of the CMSSW port, Material 6): all ones for a track without a fit, all
+ones - 1 for a fitted track whose set has no number below that code (a set made on the fly included). Its width is a
+setting of the CMSSW producers (setNumberBits, default 16, which numbers every reachable set of brgbl_v1); the width
+written here is that default, and the reserved field takes what the others leave of 192.
 """
 from __future__ import annotations
 
@@ -27,8 +31,8 @@ FIELDS = [
     {"name": "logsig_tanL", "bits": 6, "kind": "range", "range_from": "logsig_tanL"},
     {"name": "logsig_rInv", "bits": 7, "kind": "range", "range_from": "logsig_rInv"},
     {"name": "logsig_phi0", "bits": 7, "kind": "range", "range_from": "logsig_phi0"},
-    {"name": "start_0.01", "bits": 5, "kind": "range", "range_from": "start_0.01"},
-    {"name": "start_0.1", "bits": 5, "kind": "range", "range_from": "start_0.1"},
+    {"name": "start_0p01", "bits": 5, "kind": "range", "range_from": "start_0p01"},
+    {"name": "start_0p1", "bits": 5, "kind": "range", "range_from": "start_0p1"},
     {"name": "start_first", "bits": 5, "kind": "range", "range_from": "start_first"},
     {"name": "pattern", "bits": 8, "kind": "raw"},
     {"name": "otChi2RPhi", "bits": 4, "kind": "raw"},
@@ -37,10 +41,13 @@ FIELDS = [
     {"name": "otHitPattern", "bits": 7, "kind": "raw"},
     {"name": "fitChi2", "bits": 4, "kind": "bins", "note": "TEST bins of chi2 per coordinate",
      "edges": [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 7.0, 10.0, 15.0, 25.0]},
-    {"name": "setNumber", "bits": 15, "kind": "raw", "note": "the all-ones code: no set number"},
+    {"name": "setNumber", "bits": 16, "kind": "set",
+     "note": ("the kept set's number in the payload's reachable list; reserved codes: all ones = no set (no fit), "
+              "all ones - 1 = out of range (a fitted track whose set has no number below that code, a set made on the "
+              "fly included); the width is the producers' setNumberBits")},
     {"name": "crossed", "bits": 8, "kind": "raw"},
     {"name": "skipsByChoice", "bits": 2, "kind": "raw"},
-    {"name": "reserved", "bits": 3, "kind": "zero", "note": "takes whatever the other fields leave of 192"},
+    {"name": "reserved", "bits": 2, "kind": "zero", "note": "takes whatever the other fields leave of 192"},
 ]
 
 

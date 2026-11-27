@@ -471,6 +471,10 @@ The physicist's instruction: "Do not destroy the KF-variant, keep it as a benchm
 - **Both options:** no production job throws on an unseen key.
 - **The hardware** must hold every reachable key too, about twice the 18,767-set bound the memory estimates used
   (`ALGORITHM.md` 11). That is for the board's appendix C.4, not for this port.
+- **Correction (2026-11-27):** 18,767 is not a bound and not "every set". It is 3,023 barrel-only sets plus
+  8 × 1,968 disc sets, counted on a sample. The reachable count is 38,761 and the combinatorial ceiling 539,968
+  (`doc-archive/br-gbl/COEFFICIENT_TABLES.md`). The physicist is considering a complete, dense board table to replace
+  today's table; that plan waits for their go.
 
 ### 2c. Where the pieces live and how they are loaded
 
@@ -628,6 +632,16 @@ on the validation files.
 | **tracks:** efficiency, fakes and duplicates | identical by construction (1:1 with the OT tracks); asserted | – | any difference |
 | **the TTTrack:** helix covariance (reorder, mirror) against the sidecar's set, track-word bits from `setTrackWordBits()`, stub references, B field | consistent on every track | – | any inconsistency |
 
+- **Where the tolerances are judged** (the coordinator's ruling of 2026-11-27, MINOR): on the core-level closure, where
+  both sides read the same inputs (the core on the nano's OT tracks and clusters). The cmsRun closure's numbers are
+  reported beside them, labelled "inputs differ: 16-bit nano vs full precision": the Python reference reads the nano's
+  cluster `globalZ`, `globalClusterPhi` and `globalClusterCotTheta` at 16 mantissa bits, the producer at full
+  precision. No like-for-like rerun and no precision change.
+- **Invalid coefficient sets** (ruled 2026-11-27): a set whose P is not positive definite or whose variances are not
+  all positive is never used. Step 1 is then empty (n = 0, χ² −1); a combination whose base set or own pattern's set
+  is invalid is unavailable; with no combination available the track keeps the OT parameters, with a status bit. The
+  same rule in the Python reference (the port line's `avoid_invalid`) and in C++; it changes nothing on the 13 role
+  files.
 - **Branch coverage:** counts are reported per branch, with at least 20 instances each from the 100-event closure or
   the unit tests. The branches are the outer check (1 and 2 clusters), the −1 rule, the read widths, the pair
   ranker's types, the skips and the disc side.

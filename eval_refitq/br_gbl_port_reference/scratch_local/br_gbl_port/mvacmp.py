@@ -13,6 +13,7 @@ import uproot
 
 REF = "/Volumes/WDMac/smartpixels_scratch/br_gbl_port/closure_ref/ttbar_f05_mva.npz"
 CPP = "/Volumes/WDMac/smartpixels_scratch/br_gbl_port/closure_core/ttbar_f05_cpp.root"
+PAR = ["d0", "z0", "rInv", "phi0", "tanL"]  # the C++ order of mva_logsig
 
 
 def spread(x):
@@ -49,7 +50,7 @@ def main():
     res["correction inputs with a 99 % relative difference above 1e-3"] = inputs(corr, R["x_corr"], R["x_corr_names"])
     outs = {"clean": (st(C["mva_clean"]), R["clean_logit"])}
     for k, n in enumerate(R["logsig_names"]):
-        outs[str(n)] = (st(C["mva_logsig"])[:, k], R["logsig"][:, k])
+        outs[str(n)] = (st(C["mva_logsig"])[:, PAR.index(str(n)[len("logsig_"):])], R["logsig"][:, k])
     for k, n in enumerate(R["start_names"]):
         c = st(C["mva_start"])[:, k].astype(np.float64)
         outs[str(n)] = (np.where(c > -998, c, np.nan), R["start_logits"][:, k])
