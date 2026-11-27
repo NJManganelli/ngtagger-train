@@ -213,3 +213,30 @@ newest last.
     3 GiB.
   - My outputs on WDMac: `br_gbl_port/` 156 MB (chain 113, dump 22, export 21) and the fetch caches, 54 MB.
 - **Package 1 done;** interim handed back.
+
+## Packages 2-7 (2026-11-26, 22:36-23:13 CST)
+
+- **22:36 Payload.** `model.json` `set_pt` is now the four pT bins only (2.4, 3.8, 6.8, 15.0; the −1 key's 3.0 is gone);
+  the manifest carries `file_prefix`. `install_payload.py` copies the payload files and the model reference into the
+  work area's external data folder, md5 checked.
+- **22:45 Core built, unit tests pass.** The C++ coefficient model reproduces the Python's model-made sets to below
+  1e-6 relative in K, P and the covariance diagonal (500 final, 200 step-1 sets of `coef_model_reference.json`).
+- **Thread-safety design chosen:** every reachable set (38,766 final, 1,488 step 1) is built once in the module
+  constructor into an immutable map of `shared_ptr<const CoefSet>`; a key outside it is made locally per call, never
+  stored, and counted by an atomic counter that the producer reports at the end of the job. No mutable shared state.
+- **22:52 Core closure on TTbar 5 (100 events, 18,884 tracks, nano inputs):** every stage agrees on 100 % of the
+  tracks (stage-1 slot lists and window counts, outer choices, pair type, check firing, stage-5 slots, top and second
+  choices, the winner); kept clusters 100 % on every surface; parameters at most 2.2e-4 of the class core width at the
+  99 % quantile (tolerance 1 %); post residuals within 0.0004 µm; no set made on the fly. Pass.
+- **23:00 MVA export (helper agent):** today's _BRGBL models (six-output network and correction network, seed 4 by
+  validation loss; the clean trees' head 0) as JSON; numpy-from-JSON equals the torch and XGBoost evaluations exactly.
+  Labelled TEST: trained on the pre-fix chain.
+- **23:12 MVA closure at core level:** at least 99.99 % of tracks within 1 % of each output's spread (tolerance 99 %);
+  one or two tracks differ (near ties). Pass.
+- **Configuration test** (`test/testBRGBLConfig.py`): passes. It found the SmartPixels injector rewiring the BR-GBL
+  producer onto the refit's tracks; fixed by protecting the type.
+- **Not done:** the cmsRun closure (package 4's cmsRun leg, including the cluster table's byte identity with the
+  shared position function): swap 4.1 of 5.1 GiB and internal 14,887 MiB before it, so a job of up to 8.5 GB could
+  take internal below the floor. Held for the coordinator.
+- **Commits** (local, `smartpixels-phase3-brgbl`): 8d2559ae466 (new files), 094961b5fda (build files, dictionaries),
+  0fb6feed4f7 (shared position function), 75fe90d8416 (injector), 1ccdeeaf261 (nano wiring).
