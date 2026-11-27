@@ -43,7 +43,7 @@ import uproot                    # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import forest as FOREST          # noqa: E402  (the conifer JSON writer)
 
-AC, WO, drb, partb, fu2c = FX.AC, FX.WO, FX.drb, FX.partb, FX.fu2c
+AC, WO, drb, partb, fu2c, fu2, fu3 = FX.AC, FX.WO, FX.drb, FX.partb, FX.fu2c, FX.fu2, FX.fu3
 BASE = os.path.expanduser("~/smartpixels/scratch_local/br_gbl_port")
 LINE_DIR = os.path.join(FX.CHAIN, "AAAA_none_rkmx_out_d3_n50c_port")
 OUT = "/Volumes/WDMac/smartpixels_scratch/br_gbl_port/export/brgbl_v1"
@@ -331,12 +331,84 @@ def export(a):
     log("export done", json.dumps({k: v["bytes"] for k, v in files.items()}))
 
 
+def model(a):
+    """The CMSSW payload of the C++ coefficient model (question 1, ruled 2026-11-26: the C++ makes the sets from the
+    model as the Python does). Adds to the export folder: the model constants with the material planes as the Python
+    parsed them, the training-track sets alone, and every reachable key; the full tables stay as the closure
+    reference. Rewrites the manifest with the payload / reference roles and the reference snapshot commit."""
+    cfg, S = load_line()
+    T = S["T"]
+    M = T.M
+    nm_ = lambda x: os.path.join(OUT, f"{PREFIX}_{x}")              # noqa: E731
+    L = S["level"]
+    level = [float(L["f"][L["gid"][eb * 4 + 3]]) for eb in range(26)]
+    planes = []
+    for pl in M.mat.planes:
+        q = {"disc": bool(pl["disc"]), "xx0": float(pl["xx0"]), "surface_index": int(pl["surf"])}
+        if pl["disc"]:
+            q.update(z=float(pl["z"]), r_min=float(pl["r_ext"][0]), r_max=float(pl["r_ext"][1]))
+        else:
+            q.update(r=float(pl["r"]), half_z=float(pl["half_z"]))
+        planes.append(q)
+    zc = S["zc"]
+    zdisc = S["info"]["disc z of the model-computed sets"]
+    mod = {"parameter_order": drb.PARAMS,
+           "prior_A": np.asarray(M.AB[0]).tolist(), "prior_B": np.asarray(M.AB[1]).tolist(),
+           "prior_rule": "C = A[eb] + B[eb] / pT^2, eb = min(int(|eta| / 0.1), 25); at pT >= 10 GeV row and column 1/R "
+                         "times level[eb]; mirrored for eta < 0 (rows z0 and tanL change sign)",
+           "level_pt_min": 10.0, "level": level,
+           "sigma_noise_cm (surface index, |eta| bin of 0.4, coordinate u/v/dcot/dphi)": np.asarray(M.sig).tolist(),
+           "highland": {"c0": M.mat.c0, "c1": M.mat.c1}, "scattering_scale": float(M.mat.k2),
+           "scattering_rule": "Highland on the cumulative thickness in crossing order: theta_j^2 = k (f(X_<=j) - f(X_<j)), "
+                              "f(X) = (c0 / p)^2 X (1 + c1 ln X)^2, X of a plane = xx0 x sec(lambda) (/ |tanL| on discs)",
+           "planes": planes,
+           "jacobian_steps": fu2.STEP.tolist(), "ladder_median_radius": np.asarray(S["rmed"]).tolist(),
+           "disc_mean_abs_z": [float(zdisc[k]) for k in sorted(zdisc, key=int)],
+           "z0_class": {"edges": zc.edges.tolist(), "set_z0": zc.rep.tolist(), "set_z0_without_class": zc.rep_none},
+           "set_pt": [float(fu3.PT_REP[k]) for k in range(len(FX.PT4))], "k_bend": K_BEND, "min_training_tracks": 20}
+    json.dump(mod, open(nm_("model.json"), "w"), indent=1)
+    rng = np.random.default_rng(5)
+    ref = {}
+    for nm in ("final", "step1"):
+        t = uproot.open(nm_(f"coef_{nm}.root"))["sets"].arrays(library="ak")
+        rec = lambda i: {k: (ak.to_list(t[k][i]) if k in ("K", "P", "cov") else int(t[k][i]))      # noqa: E731
+                         for k in t.fields if k != "kind"}
+        kind = np.asarray(t["kind"])
+        tr = [rec(i) for i in np.flatnonzero(kind == 0)]
+        json.dump({"sets": tr}, open(nm_(f"coef_{nm}_training.json"), "w"))
+        keys = np.column_stack([np.asarray(t[k]) for k in ("eta_bin", "code", "pt_bin", "pattern")]).astype(int)
+        json.dump({"columns": ["eta_bin", "code", "pt_bin", "pattern"], "keys": keys.tolist()}, open(nm_(f"coef_{nm}_keys.json"), "w"))
+        made = np.flatnonzero(kind == 1)
+        ref[nm] = [rec(i) for i in rng.choice(made, min(len(made), 500 if nm == "final" else 200), replace=False)]
+        log(nm, "training sets", len(tr), "reachable keys", len(keys))
+    json.dump(ref, open(nm_("coef_model_reference.json"), "w"))
+    man = json.load(open(os.path.join(OUT, "manifest.json")))
+    payload = ["common_windows_outer99.json", "common_windows_inner98.json", "common_constants.json"] + \
+        [f"{PREFIX}_{x}" for x in ("windows_narrowed.json", "model.json", "rank_IL3.json", "rank_IL4.json", "pair_ID3ID4.json",
+                                    "rank_IL1.json", "rank_IL2.json", "rank_ID1.json", "rank_ID2.json",
+                                    "coef_final_training.json", "coef_step1_training.json", "coef_final_keys.json",
+                                    "coef_step1_keys.json")]
+    files = {}
+    for fn in sorted(os.listdir(OUT)):
+        if fn == "manifest.json":
+            continue
+        p = os.path.join(OUT, fn)
+        files[fn] = {"md5": digest(p, "md5"), "sha256": digest(p, "sha256"), "bytes": os.path.getsize(p),
+                     "role": "payload" if fn in payload else "closure reference"}
+    man.update(files=files, file_prefix=f"{PREFIX}_", reference_snapshot="ngtagger-train BR-GBLv1 73a90a8, eval_refitq/br_gbl_port_reference/",
+               coefficient_source="the C++ makes every set from the model, as the Python does; the training-track sets "
+                                  "and the reachable keys are read from the payload")
+    man["source_sha256"][os.path.abspath(__file__)] = digest(os.path.abspath(__file__), "sha256")
+    json.dump(man, open(os.path.join(OUT, "manifest.json"), "w"), indent=1)
+    log("model payload done", json.dumps({k: (v["bytes"], v["role"]) for k, v in files.items()}))
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["count", "export"])
+    ap.add_argument("cmd", choices=["count", "export", "model"])
     a = ap.parse_args()
     FX.guard_disk()
-    {"count": count, "export": export}[a.cmd](a)
+    {"count": count, "export": export, "model": model}[a.cmd](a)
 
 
 if __name__ == "__main__":
