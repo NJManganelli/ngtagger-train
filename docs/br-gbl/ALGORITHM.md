@@ -22,6 +22,16 @@ line "port" of `fixchain.py` is the final line with one design change: **the har
   going to be a valid target for C++ to hls/VHDL/hardware design, not against the python prototypes which are taken
   as strong approximators".
 
+**Correction 2026-11-27 (CST), the coefficient-set counts** (`COEFFICIENT_TABLES.md`, which explains the tables in
+full; `COEFFICIENT_SET_DESIGN_REVIEW.md`).
+- Sections 6b, 11 and appendix C.4 called 18,767 an upper bound on the sets. It is not one: it is the 4,991 sets one
+  sample addressed before the z0 class, with the disc ones multiplied by the 8 classes.
+- The first count of what a track can address is the exporter's: **38,761 reachable keys** [M]. It is a sampled
+  enumeration, and 5 addressed keys lie outside it. Every combination of the key's fields is 539,968.
+- Section 11's memory table lacked that count. At 38,761 sets a copy needs about 1,110 UltraRAM, against the 555 the
+  budget drew [E].
+- Corrected in 6b, 11 and appendix C.4.
+
 ---
 
 ## 0. Terms (each in one sentence)
@@ -45,7 +55,9 @@ line "port" of `fixchain.py` is the final line with one design change: **the har
   choice at score 0.1 or more on IL3 and IL4, the disc pair ranker's members on ID3 and ID4 (stage 2). The code calls
   it the step-1 class.
 - **Coefficient set:** the fixed numbers (K and P, section 6) the fit uses for one combination of |η| interval, pT
-  interval, surface pattern, ladder bits and z0 class.
+  interval, surface pattern, ladder bits and z0 class. That combination is the set's **key**.
+- **Set number:** the key's place in the exported list of reachable keys (section 6b); the CMSSW port numbers the
+  sets this way.
 - **z0 class:** which of 8 equal-population intervals the OT track's z0 × sign(η) falls in (3 bits). It enters the
   coefficient-set address only for patterns with a disc cluster (section 6b).
 - **Surface pattern:** the 8-bit mask of the surfaces that have a cluster in a fit.
@@ -111,6 +123,8 @@ They feed:
 - **The output word.** See `OUTPUT_FORMAT.md`, section 1. It carries the five parameters, the MVA outputs and the
   8-bit attached-surface pattern. The 192-bit allocation also has a binned fit χ², the coefficient set number and the
   empty-surface reasons (8 crossed bits and 2 "left empty by the price rule").
+  - The set number is 15 bits by the ruling of 2026-11-26; numbering the 38,761 reachable sets takes 16. Its width,
+    or its removal, is open (`COEFFICIENT_TABLES.md`, "Open decisions").
 
 ---
 
@@ -539,12 +553,30 @@ in the final fit only"). The algorithm treats them as follows:
   - Disc clusters sit at the training own clusters' mean |z| per disc: 25.44, 32.34, 41.25, 52.63 cm. That is not the
     nominal disc z, which put them on the third of four sub-planes (defect 6). The disc radius is taken at that z0.
   - K and P are averaged over both charges.
-  - The code makes them on first use.
-  - **The base fits' sets addressed in validation and test:** 7,543 in the final line (6,342 model-computed),
-    against 4,984 before the fixes (`SKIPS_IN_THE_FIT.md`).
-    - The incidence estimate of the complete table is 10,194 [E, `FIX_PACKAGE.md`, "Memory"].
-    - The upper bound with every class on every disc set is 18,767.
+  - The Python code makes them on first use: lazy evaluation of the same function, so a set is the same whenever it
+    is made. The CMSSW port's C++ makes every reachable set once, when the module is constructed (`PORT_LOG.md`,
+    2026-11-26 22:45); a key outside the list is made for the track that needs it and counted.
+  - Nothing in a set is fitted per set: the model's ingredients are fitted once, globally (section 6a).
+- **How many sets** (corrected 2026-11-27; `COEFFICIENT_TABLES.md`, "How many sets", explains each count):
+  - addressed by the base fits in validation and test: 7,543 in the final line (6,342 model-computed), 7,548 in the
+    port line, against 4,984 before the fixes (`SKIPS_IN_THE_FIT.md`) [M];
+  - the incidence estimate of what such files would address: 10,194 [E, `FIX_PACKAGE.md`, "Memory"]. It is a
+    lower-bound estimator of the addressed count, not a size of the table;
+  - addressed on all 13 role files: 11,963 (10,370 by the base fits, the rest the kept patterns' own sets) [M,
+    `PORT_LOG.md`];
+  - **reachable by geometry: 38,761** [M, the exporter, `CMSSW_PORT_PLAN.md` 2b]. The enumeration is sampled (a grid
+    of OT tracks, fixed margins for the projection track), and 5 addressed keys lie outside it, so it is not a strict
+    ceiling;
+  - every combination of the fields, with at most two outer surfaces per pattern: 539,968 [arithmetic].
+  - **18,767 is not a bound.** It is the 4,991 sets one sample addressed before the z0 class, with the disc ones
+    multiplied by 8. The memory estimates of section 11 used it as one.
+- **Invalid sets:** 4 model-computed sets have a P that is not positive definite or a negative variance (|η| 1.0-1.1,
+  pT below 3 GeV, z0 class 7; patterns ID3, ID1 + ID3, ID2 + ID3, ID1 + ID2 + ID3). Their centre track meets ID3's
+  plane at a radius of about 28 cm, outside the disc. The port line never uses an invalid set (`PORT_LOG.md`, ruled
+  2026-11-27); 0 tracks of the 13 role files address one [M].
 - **The table is used as given:** the per-track model (cluster radii, exact pT) is not used in the board's fit.
+- **The full explanation** (what is looked up, how a set is filled, worked examples on test tracks, the counts,
+  occupancy, what changes the count, the cost and the open options): `COEFFICIENT_TABLES.md`.
 
 ### 6c. Estimate, χ², and removal by subtraction
 
@@ -814,15 +846,28 @@ Per stage against the chain before the adoption (the baseline of this section), 
   - 111 words of 72 bits per final-table set (442 eighteen-bit numbers at 6 surfaces, with K_R (P_RR)⁻¹ stored);
   - 4,096 sets per UltraRAM deep, so UltraRAM per copy = 111 × depth;
   - the step-1 table in block RAM36 (22 words per set).
-- **Three counts of the sets:** addressed in validation and test; an incidence estimate of the complete table; and
-  every set (today's 4,991 with the class multiplied in).
+- **Four counts of the sets** (corrected 2026-11-27):
+  - addressed in validation and test;
+  - an incidence estimate of what such files would address;
+  - "4,991, disc ones × 8": the 4,991 sets one sample addressed before the z0 class, with the 1,968 disc-pattern sets
+    multiplied by the 8 classes (3,023 + 8 × 1,968 = 18,767). It was called "every set" and an upper bound; it is
+    neither;
+  - **reachable:** every key a track can reach by geometry, the exporter's 38,761. It is the only one of the four
+    that describes what a complete board table must hold (5 addressed keys lie outside it). Enumerated for the final
+    form only.
 
-| class form | sets: addressed / estimated / every set | UltraRAM per copy | VP1802, one copy per SLR (4 copies), worst SLR with residents | VU13P, copy split over two SLRs, per SLR with residents |
+| class form | sets: addressed / estimated / 4,991 with disc ones × 8 / **reachable** | UltraRAM per copy | VP1802, one copy per SLR (4 copies), worst SLR with residents | VU13P, copy split over two SLRs, per SLR with residents |
 |---|---|---|---|---|
-| **3 bits on disc patterns (final)** | 7,543 / 10,194 / 18,767 | 222 / 333 / 555 | 44-46 / 61-64 / 96-99 % | 40-44 / 58-62 / 92-96 % |
-| 2 bits on disc patterns | 6,241 / 8,181 / 10,895 | 222 / 222 / 333 | 44-46 / 44-46 / 61-64 % | 40-44 / 40-44 / 58-62 % |
-| 2 bits on every set | 9,799 / 13,992 / 19,964 | 333 / 444 / 555 | 61-64 / 79-81 / 96-99 % | 58-62 / 75-79 / 92-96 % |
+| **3 bits on disc patterns (final)** | 7,543 / 10,194 / 18,767 / **38,761** | 222 / 333 / 555 / **1,110** | 44-46 / 61-64 / 96-99 / **183-186 %** | 40-44 / 58-62 / 92-96 / **179-183 %** |
+| 2 bits on disc patterns | 6,241 / 8,181 / 10,895 / not enumerated | 222 / 222 / 333 | 44-46 / 44-46 / 61-64 % | 40-44 / 40-44 / 58-62 % |
+| 2 bits on every set | 9,799 / 13,992 / 19,964 / not enumerated | 333 / 444 / 555 | 61-64 / 79-81 / 96-99 % | 58-62 / 75-79 / 92-96 % |
 | before the fixes | 4,984 | 222 | 44-46 % | 75-79 % (whole copy) |
+
+- **The reachable column** [E on the measured count]: 38,761 sets = 10 depth units of 4,096, so 111 × 10 = 1,110
+  UltraRAM per copy; with the residents, (1,110 + 57-74) / 637 on the VP1802 and (555 + 18-30) / 320 per SLR for the
+  VU13P's split copy. **Neither placement fits**; the budget of 555 per copy was drawn on the 18,767.
+- The options (a fixed-depth table with an address map, a coarser key, a parametrization, or no table) and the
+  word's set-number field are open: `COEFFICIENT_TABLES.md`, "Open decisions"; `COEFFICIENT_SET_DESIGN_REVIEW.md`.
 
 - **Residents per SLR:** the raw cluster buffer and the store.
   - VP1802: 57-74 UltraRAM per SLR, from 3 units over 4 SLRs.
@@ -944,13 +989,18 @@ Paths are relative to `~/smartpixels/scratch_local/`. Line numbers are as of 202
 3. **Seconds on another ladder:** on 7.2 % of test tracks a second sits on the other ladder of a barrel surface, so
    the four base fits do not share one coefficient set. Either fetch the second set, or use the top's set for both;
    neither has been measured.
-4. **The complete-table count.**
-   - The hardware table must hold every key a track can address. The studies count the sets addressed in validation
-     and test (7,543 for the final).
-   - An incidence estimate gives 10,194 and is a lower bound. Every class on every disc set gives 18,767, an upper
-     bound.
-   - The memory is sized on all three (section 11). How the table covers keys never seen, and whether an address
-     indirection stores only reachable keys, is not decided.
+4. **The complete-table count** (corrected 2026-11-27).
+   - The hardware table must hold every key a track can address. The studies counted the sets addressed in
+     validation and test (7,543 for the final).
+   - An incidence estimate gives 10,194; it estimates what such files would address, not the table. The 18,767 is
+     a sample count times 8, not an upper bound.
+   - **The count of what a track can reach is the exporter's 38,761** (`CMSSW_PORT_PLAN.md` 2b). It is a sampled
+     enumeration: 5 keys addressed on the role files lie outside it. The only strict ceiling of today's key is the
+     539,968 combinations.
+   - At 38,761 a copy needs about 1,110 UltraRAM against the 555 budgeted (section 11) [E].
+   - **Open:** how the board table holds the keys (every reachable key, a fixed depth with an address map filled
+     offline, a coarser key or a parametrization) and the width or removal of the word's set number.
+     `COEFFICIENT_TABLES.md` lists the options with their evidence.
 5. **The inner forests with the outer check:** they were trained without it. Whether retraining on the checked
    projection helps has not been tested.
 6. **Why a track leaves several own clusters on one surface** (44 % of ID3 crossings, 35 % of ID4, 3-4 % of IL3 and

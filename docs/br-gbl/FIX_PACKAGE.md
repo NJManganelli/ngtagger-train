@@ -1,5 +1,8 @@
 # The fit review's fix package in the adopted chain, with the z0 class at 0, 2, 3 and 4 bits (plan, then results)
 
+> **Correction 2026-11-27 (coordinator):** the 18,767 sets used here are not a bound. It is 3,023 barrel-only sets plus 8 × 1,968 disc sets counted on a sample. The geometrically reachable count is 38,761 (combinatorial ceiling 539,968). See `COEFFICIENT_TABLES.md`; a complete board-table design is being planned.
+
+
 Detector scenario AAAA; input tracks `_OT`, output tracks `_BRGBL`.
 
 Plan written 2026-11-25 from 17:12 CST, **before any number of this study** (clock read with `date`). The results

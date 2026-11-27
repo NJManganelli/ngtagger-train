@@ -1,5 +1,8 @@
 # Output track word of the SmartPixels board: three allocations (128, 160, 192 bits), one identical word for every destination
 
+> **Correction 2026-11-27 (coordinator):** the 18,767 sets used here are not a bound. It is 3,023 barrel-only sets plus 8 × 1,968 disc sets counted on a sample. The geometrically reachable count is 38,761 (combinatorial ceiling 539,968). See `COEFFICIENT_TABLES.md`; a complete board-table design is being planned.
+
+
 > Sets of cluster combinations carry plain names since 2026-11-25; see the naming key at the top of `doc-archive/br-gbl/TRAINING_STUDY.md`.
 
 2026-11-24, 19:30 CST (clock read with `date`; the measurements of 18:40-19:05 are unchanged, the allocation is new).
