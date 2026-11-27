@@ -92,7 +92,7 @@ LINES = {
     # the CMSSW port's reference (CMSSW_PORT_PLAN.md, package 1): the final line with the stable phi sort (ties in
     # cluster-table order) and the hardware read widths on the outer surfaces
     "port": dict(zbits=3, zfix=True, zrule="model", cross="new", dz=True, err=True, price="retune", thr="retune",
-                 fetch="new99qs53str", disc_only=True, phi_sort="stable"),
+                 fetch="new99qs53str", disc_only=True, phi_sort="stable", avoid_invalid=True),
 }
 RETUNE = os.path.join(EVAL, "retune_pick.json")
 
@@ -883,7 +883,36 @@ class Logged:
 
 
 # ---------------------------------------------------------------------------------------------- per file
-def final_fit_all(M, T, D, C, price):
+def set_valid(T, e, p_, pat, cache):
+    """The invalid-set rule (CMSSW_PORT_PLAN.md 4, ruled 2026-11-27): a set is valid when its P is positive definite
+    and, for the final table, its variances are positive. The set is made first if the table would make it."""
+    key = (e, p_, pat)
+    if key not in cache:
+        a = T.sum.get(key)
+        if a is None or a[0] < 20:
+            a = T.sum[key] = T.make(e, p_, pat)
+            T.sum[key].append("model")
+        ok = np.linalg.eigvalsh(a[2] / a[0]).min() > 0
+        if ok and hasattr(T, "entry_var"):
+            ok = bool(np.all(np.asarray(T.entry_var(e, p_, pat)) > 0))
+        cache[key] = bool(ok)
+    return cache[key]
+
+
+def valid_tracks(T, D, A, cache):
+    """Per track: the set addressed by the clusters of A (U, R, Z) is valid; a track without clusters needs none."""
+    E = AC.with_code(D, A["R"], A["Z"])
+    eb, pb, _ = fu2b.Table.keys(T, E["ids"])
+    e = eb + 100 * E["ids"][:, 5].astype(int)
+    pat = (np.isfinite(A["U"]) * (1 << np.arange(8))).sum(1)
+    ok = np.ones(len(pat), bool)
+    for k in np.unique(np.c_[e, pb, pat][pat > 0], axis=0):
+        w = (e == k[0]) & (pb == k[1]) & (pat == k[2])
+        ok[w] = set_valid(T, int(k[0]), int(k[1]), int(k[2]), cache)
+    return ok
+
+
+def final_fit_all(M, T, D, C, price, avoid_invalid=False):
     """AC.final_fit, also returning every combination's chi2, skips and correction (for the retune)."""
     n = C.n
     base = {}
@@ -903,6 +932,14 @@ def final_fit_all(M, T, D, C, price):
         nsk_all[:, k] = nsk_o + nsk_i
         d_all[:, k] = d - dd[:, m_]
     cost = chi_all.astype(np.float64) + price * nsk_all
+    none = np.zeros(n, bool)
+    if avoid_invalid:                                    # a combination with an invalid base or own set is unavailable
+        cache = {}
+        base_ok = {fi: valid_tracks(T, D, C.arrays("00", fi), cache) for fi in AC.BASES}
+        for k, (o, fi) in enumerate(C.list):
+            ok = base_ok[AC.base_of(fi)] & valid_tracks(T, D, C.arrays(o, fi), cache)
+            cost[~ok, k] = np.inf
+        none = ~np.isfinite(cost).any(1)
     best = np.argmin(cost, axis=1)                       # the first minimum: ties to the earlier combination
     rows = np.arange(n)
     d_k = np.zeros((n, 5))
@@ -919,7 +956,12 @@ def final_fit_all(M, T, D, C, price):
             A = C.arrays(o, fi, w)
             for key in kept:
                 kept[key][w] = A[key]
-    return d_k, chi_k, best.astype(np.int16), kept, nsk_all[rows, best], (chi_all, nsk_all, d_all)
+    nsk = nsk_all[rows, best]
+    if none.any():                                       # no combination available: the OT track
+        d_k[none], chi_k[none], nsk[none] = 0.0, 0.0, 0
+        for key in kept:
+            kept[key][none] = False if key == "O" else np.nan
+    return d_k, chi_k, best.astype(np.int16), kept, nsk, (chi_all, nsk_all, d_all), none
 
 
 def rss():
@@ -941,7 +983,12 @@ def run_file(sample, f, cfg, M, T, T1, models, W, side=False, LT=None, LT1=None,
         Oc["V"] = to_dz(Oc["V"], Oc["R"], Oc["Z"], D["ot"])
     AC.OUTER_CUT, AC.PRICE = cfg["thr"], cfg["price"]
     mem["loaded"] = rss()
-    d1, chi1, nout, stat, fired, surf, sub, exp = AC.stage4(M, LT1 or T1, D, Oc)
+    Oc1 = Oc
+    step1_invalid = np.zeros(n, bool)
+    if cfg.get("avoid_invalid"):                           # step 1 with an invalid set is empty: n = 0, chi2 -1
+        step1_invalid = ~valid_tracks(LT1 or T1, D, Oc, {})
+        Oc1 = {k: (np.where(step1_invalid[:, None], np.nan, v) if k in "UVRZ" else v) for k, v in Oc.items()}
+    d1, chi1, nout, stat, fired, surf, sub, exp = AC.stage4(M, LT1 or T1, D, Oc1)
     mem["step 1 and check"] = rss()
     par = D["ot"] + sub["d"]
     X = AC.recand(sample, f, par, sub["n"], sub["chi"], W, Z["ot_feat"])
@@ -957,7 +1004,7 @@ def run_file(sample, f, cfg, M, T, T1, models, W, side=False, LT=None, LT1=None,
             Ic[pre]["V"] = to_dz(Ic[pre]["V"], Ic[pre]["R"], Ic[pre]["Z"], D["ot"])
     C = AC.Combinations(Oc, Ic)
     mem["inner ranking"] = rss()
-    d, chi, best, kept, nsk, allc = final_fit_all(M, LT or T, D, C, cfg["price"])
+    d, chi, best, kept, nsk, allc, no_comb = final_fit_all(M, LT or T, D, C, cfg["price"], cfg.get("avoid_invalid", False))
     mem["final fit"] = rss()
     otop_used, otop_own = np.isfinite(Oc["U"]), Oc["O"]
     del C
@@ -968,6 +1015,8 @@ def run_file(sample, f, cfg, M, T, T1, models, W, side=False, LT=None, LT1=None,
     tab = {"cross": Z["cross"], "nwin": Z["nwin"], "ot": Z["ot_feat"]}
     extra = {"check_fired": fired, "check_surface": surf, "nouter_proj": sub["n"].astype(np.int8),
              "chi2_proj": sub["chi"].astype(np.float32), "otop_used": otop_used, "otop_own": otop_own}
+    if cfg.get("avoid_invalid"):
+        extra["invalid_avoided"] = step1_invalid | no_comb
     out = AC.outputs(sample, f, M, T, D, tab, v, s1a, s2a, "AAAA", extra)
     sd = {"chi_all": allc[0], "nsk_all": allc[1], "d_all": allc[2]} if side else None
     if keep is not None:

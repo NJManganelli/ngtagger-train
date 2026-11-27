@@ -403,12 +403,52 @@ def model(a):
     log("model payload done", json.dumps({k: (v["bytes"], v["role"]) for k, v in files.items()}))
 
 
+def set_validity(P, cov=None):
+    """The reasons a set is invalid (empty if valid): P must be positive definite and every variance positive."""
+    why = []
+    if np.linalg.eigvalsh(P).min() <= 0:
+        why.append("P not positive definite")
+    if cov is not None:
+        bad = [n for n, v in zip(drb.PARAMS, np.diag(cov)) if v <= 0]
+        if bad:
+            why.append("non-positive variance " + ",".join(bad))
+    return why
+
+
+def validity(a):
+    """Checks every exported set and records the invalid ones in the manifest ("sets": "invalid_final",
+    "invalid_step1"); the rest of the manifest is kept as it is."""
+    def upper(u, m):
+        M = np.zeros((m, m))
+        M[np.triu_indices(m)] = u
+        return M + np.triu(M, 1).T
+    out = {}
+    for nm in ("final", "step1"):
+        t = uproot.open(os.path.join(OUT, f"{PREFIX}_coef_{nm}.root"))["sets"].arrays(library="np")
+        bad = []
+        for i in range(len(t["pattern"])):
+            m = int(t["m"][i])
+            cov = upper(np.asarray(t["cov"][i], float), 5) if nm == "final" else None
+            why = set_validity(upper(np.asarray(t["P"][i], float), m), cov)
+            if why:
+                bad.append({"eta_bin": int(t["eta_bin"][i]), "code": int(t["code"][i]), "pt_bin": int(t["pt_bin"][i]),
+                            "pattern": int(t["pattern"][i]), "model_computed": bool(t["kind"][i] == 1), "why": why})
+        out[nm] = bad
+        log(nm, "invalid sets", len(bad), json.dumps(bad))
+    mp = os.path.join(OUT, "manifest.json")
+    man = json.load(open(mp))
+    man["sets"]["invalid_final"], man["sets"]["invalid_step1"] = out["final"], out["step1"]
+    man["source_sha256"][os.path.abspath(__file__)] = digest(os.path.abspath(__file__), "sha256")
+    json.dump(man, open(mp + ".tmp", "w"), indent=1)
+    os.replace(mp + ".tmp", mp)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["count", "export", "model"])
+    ap.add_argument("cmd", choices=["count", "export", "model", "validity"])
     a = ap.parse_args()
     FX.guard_disk()
-    {"count": count, "export": export, "model": model}[a.cmd](a)
+    {"count": count, "export": export, "model": model, "validity": validity}[a.cmd](a)
 
 
 if __name__ == "__main__":
