@@ -10,6 +10,13 @@ here is about the real detector.**
 > **Input-track mismatch, flagged 2026-11-24 22:29 CST.** Every track-MVA number in this document (clean-track MVA, the five predicted widths, the start-radius output, the shared network's size and cost) comes from models trained on **seedlessRefit (Kalman refit) tracks**: the `_seedlessRefit` models. The BR-GBL board feeds its track MVAs BR-GBL tracks, so these numbers do not describe it. They stay here as the benchmark. The `_BRGBL` models (the track MVAs and the joint network with the five regressed parameters, trained on BR-GBL tracks) are being trained; their numbers will replace these where they describe the board. From now on every track MVA names its input tracks: `_BRGBL`, `_seedlessRefit`, `_OT`, `_OTextended`.
 >
 > **Update 2026-11-25 07:10 CST: the `_BRGBL` models are trained** (`track-mvas-unattached-clusters/SHARED_NETWORK.md`, section "Track MVAs_BRGBL"). The output-word check on them: the MVA fields (clean logit 6 bits, widths 7, start-radius logits 5) change the information by at most 0.7 %, and the corrected parameters' cores and 95 % widths by at most 0.8 %. No field needs a new width. Which network the board carries awaits the physicist's ruling, so the track-MVA numbers below remain the `_seedlessRefit` benchmark.
+>
+> **Ruling 2026-11-26, 21:16 CST (the physicist, through the coordinator): the 192-bit word's covariance set number
+> is 15 bits, taking 2 of the 5 reserved bits** (`CMSSW_PORT_PLAN.md`, question 7, option a).
+> - The 13 bits below were sized for the 7,139 sets of the table before the z0 class. The final table addresses
+>   7,543 sets, and a complete table is estimated at 10,194-18,767 (`ALGORITHM.md` 6b).
+> - The 192 column of section 1 now reads: set number 15, reserved 3. The bit sum is
+>   80 + 39 + 15 + 8 + 18 + 4 + 15 + 10 + 3 = 192.
 
 Labels: **[M]** measured here on stored test outputs; **[W]** from `TTTrack_TrackWord.h` (the present 96-bit word);
 **[L]** looked up, source given; **[E]** estimated (arithmetic or rough, said which); **[given]** by the physicist or by
@@ -104,16 +111,17 @@ MVA outputs show the information loss in the prompt / displaced window, on the s
 | track-quality MVA (trkMVA1) | 3 | 0 | 0 | 0 | 0 | 0 | replaced by the clean-track MVA |
 | other MVAs | 6 | 0 | 0 | 0 | 0 | 0 | replaced by the clean-track MVA (displaced window) and the start-radius logits |
 | fit χ² of the chain (binned χ²/dof) | 0 | 0 | 0 | 0 | 0 | 4 | not stored per track; bins to be set on the chain's χ² |
-| covariance set number: **the fit's bin-averaged model covariance** | 0 | — | 13 | 0 | 0 | 13 | not the per-track covariance; limits in section 1g |
+| covariance set number: **the fit's bin-averaged model covariance** | 0 | — | 13 (15 since the z0 class) | 0 | 0 | **15** (ruling 2026-11-26; was 13) | not the per-track covariance; limits in section 1g |
 | empty-surface reasons (8 "crossed" bits + 2 "left empty by the price rule") | 0 | — | 10 | 0 | 0 | 10 | |
-| reserved | — | — | — | 0 | 1 | 5 | |
+| reserved | — | — | — | 0 | 1 | **3** (was 5) | |
 | **total** | **96** | | | **128** | **160** | **192** | |
 
 - **Bit sums:**
   - 128 = 75 (valid and track parameters) + 33 (clean-track MVA and the five widths) + 12 (start radius)
     + 8 (pattern);
   - 160 = 79 + 39 + 15 + 8 + 18 (OT fields) + 1;
-  - 192 = 80 + 39 + 15 + 8 + 18 + 4 + 13 + 10 + 5.
+  - 192 = 80 + 39 + 15 + 8 + 18 + 4 + 15 + 10 + 3 (ruling 2026-11-26; before it, 13 for the set number and 5
+    reserved).
 - **The nonuniform d0 code beats today's 13 bits at the same width**: b/c core +0.02 to +0.44 % against +20 to +23 %
   for today's uniform 13. It equals a uniform 17-bit d0 in quality (section 1c). The receiver needs a five-segment
   decoder (comparators and shifts) [E]. In 160 and 192 the uniform 17 is used because room allows; swapping in the

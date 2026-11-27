@@ -12,51 +12,15 @@ line "final", built 2026-11-25. Its outputs are in `br_gbl_fixes/chain/AAAA_none
 - None of it is in firmware yet.
 - Section 10 gives the status per stage.
 
-**Defects found by the independent review of 2026-11-25** (`FIT_MODEL_REVIEW.md`). **All are fixed in the final
-configuration** (`FIX_PACKAGE.md`); the sections below describe the fixed chain:
-1. The coefficient sets ignore z0. The model-computed sets are made at z0 = 0 (section 6b), which causes the IL3
-   barrel-end skips. Against per-track coefficients this costs prompt z0 core 5.0 µm overall and 38 µm at |η| ≥ 2.
-2. The crossing rules don't match the sensors. The barrel modules end at |z| = 20.07 cm (19.94 on IL1), not 20.5,
-   and outer-ladder clusters sit beyond the nominal radius. The discs are active out to about 16.5 cm, not 16.
-3. The measurement errors (section 6a) sit at the 5 µm floor on 41 of 56 r-φ values, and the scattering is about
-   7 % low. This affects the χ² scale, and so the price and the outer-check threshold, but not the resolution.
-4. The prior's robust covariance divides by 0.6535 instead of 0.8487, so the prior is about 14 % too wide.
-5. The disc difference v (Δr at the cluster's z) is non-linear in tan λ. Δz at the cluster's radius is exactly linear.
-6. The model-computed disc sets sit on the third of the four disc sub-planes.
-7. The prior's 1/R width is 2-3 times too wide at high pT in the barrel (found by the covariance study,
-   `OT_COVARIANCE_BITS.md`). At pT of 10 GeV and above the chain makes prompt 1/R worse than the OT track
-   alone: 1.91 against 1.44 × 1e-5/cm. Re-levelling only the 1/R prior in the pT ≥ 10 GeV bins repairs most of it
-   (−0.26 ± 0.10); re-levelling all five parameters costs +23 ± 10 µm in the prompt z0 95 % width.
-
-The fix package (defects 1-7, then the price and the outer-check threshold retuned) was accepted by the physicist on
-2026-11-25, with the z0 class studied at 2, 3 and 4 bits against the fit's local memory.
-
-**Status, 2026-11-25, 22:30 CST.** The fix package and the final configuration are built and re-validated
-(`FIX_PACKAGE.md`, "Final run results").
-- **Gains [M]:** the final configuration against the chain before the fixes, paired, combined TTbar + H→ττ.
-  - On test it is better beyond 2 paired errors in all five decision columns: b/c d0 −1.6 ± 0.5 µm, prompt z0 core
-    −4.5 ± 0.6 µm, prompt z0 95 % width −136 ± 18 µm, prompt d0 −1.8 ± 0.2 µm, displaced d0 −102 ± 22 µm.
-  - On validation: −0.9 ± 1.2, −4.8 ± 0.8, −172 ± 30, −1.8 ± 0.2, −91 ± 47.
-  - Prompt 1/R at pT ≥ 10 GeV: −0.40 ± 0.09 × 1e-5/cm.
-- **Latency [E]:** with the nominal layout, +16 clocks end to end against the chain before the adoption (9
-  combinations, no outer check; the baseline of section 11).
-  - That is +8 on top of the adopted chain the gains above are measured against.
-  - The +16 are made of the nominal stage 4 and 7 layout (+8), the 99 % window's keep-nearest (+1) and the disc pair
-    ranker (+7).
-  - The five fixes cost 0.
-- **The physicist's decisions (2026-11-25):**
-  - 0 covariance bits in the fit;
-  - the fixes as built;
-  - the z0 class at 3 bits on disc patterns only;
-  - the retune's pick: price 50, outer-check threshold 100;
-  - the 99 % OT-only window on the outer surfaces, with outer slots IL3 5 and IL4 3;
-  - on the discs, the pair ranker over the nearest 4 clusters on each of ID3 and ID4. It replaces the ID3 and ID4
-    single scorers. ID3 16 and ID4 9 are the counts to use if it is ever dropped;
-  - ID3's read width 48;
-  - the coefficient memory as one copy per SLR on the VP1802, with the copy split over two SLRs kept for the VU13P
-    demonstrator;
-  - the nominal fit layout, with the DSP-light one kept for the VU13P demonstrator.
-- **Still open:** appendix C.
+**Update 2026-11-26 (evening), the CMSSW port's reference** (`CMSSW_PORT_PLAN.md` package 1; `PORT_LOG.md`). The
+line "port" of `fixchain.py` is the final line with one design change: **the hardware read widths are switched on**
+(stage 1).
+- It also sorts the cluster store by φ with a stable sort. That affects only clusters of exactly equal φ, and it is
+  kept because the reference run has it.
+- Its numbers equal the final line's within the paired errors (`PORT_LOG.md`).
+- The CMSSW port is closed against it approximately, at physics scale. The physicist's ruling: "Bit exactness is only
+  going to be a valid target for C++ to hls/VHDL/hardware design, not against the python prototypes which are taken
+  as strong approximators".
 
 ---
 
@@ -238,8 +202,11 @@ Every stage is fixed latency, with no queue and no iteration. One track flows th
     disc pair ranker. Only these can become a choice.
   - **Read widths (hardware) [E]:** 32 (IL3), 16 (IL4), 48 (ID3), 32 (ID4) clusters. The 99 % window holds more than
     that on 0.26 %, 0.04 %, 0.32 % and 0.09 % of matched validation crossings [M].
-    - The Python chain reads every cluster, so those tracks are not degraded in its numbers.
-  - **Ties:** the earlier cluster in the φ-sorted list.
+    - The final line reads every cluster, so those tracks are not degraded in its numbers.
+    - **The port line reads them as the board does** (2026-11-26): the first N window clusters in φ order, from the
+      window's lower φ edge, on each outer surface; keep-nearest runs on those. The window count stays uncapped.
+  - **Ties:** the earlier cluster in the φ-sorted list (port line: the φ sort is stable, so equal φ goes in
+    cluster-table order).
   - **Overflow:** clusters beyond the kept count are dropped, nearest first kept. The 99 % window holds more clusters
     than that on 29.9 % (IL3), 20.4 % (IL4), 77.6 % (ID3) and 67.0 % (ID4) of matched validation crossings. The mean
     counts are 4.9, 2.5, 10.4 and 7.1 [M, the final run's stage-1 cache].
@@ -937,6 +904,7 @@ Paths are relative to `~/smartpixels/scratch_local/`. Line numbers are as of 202
 | track-MVA inputs | `track_mva_shared_network/brgbl_inputs.py`: `features` (61-131) |
 | costs | `br_gbl_skips/cost_skips.py`: `cost` (43) |
 | **the Python reference chain before the fixes (all stages as adopted)** | `br_gbl_skips/adopted_chain.py`: `build` (step-1 and final tables), `outer_top` (stage 2's kept clusters), `stage4` (the outer check by subtraction, the −1 rule, the explicit refit for the open check), `recand` (stage 5), `inner_choices` (stage 6), `Combinations` and `final_fit` (stage 7: 4 base fits, 27 combinations, price, ties, the winner's parameters), `outputs` (stage 8, today's `tracks_BRGBL` keys) |
+| **the CMSSW port's reference** (2026-11-26) | `fixchain.py`: `LINES["port"]`, `READ_FINAL`, `fetch_file(read=...)`, the cluster-table indices (`cidx`, `oC`), `run_file(keep=...)`; `adopted_chain.py`: `PHI_SORT`, the cluster-table index through stages 5-8; `br_gbl_port/` (exporter, per-stage dump, comparison, conifer JSON writer) |
 | **the final Python reference chain** (it imports `adopted_chain.py` and switches the fixes on per line) | `br_gbl_fixes/fixchain.py`: `LINES["final"]` (the configuration); `crossing` (section 2's rule); `fetch_file` (stage 1 from the clusters, the 99 % outer window, the single scorers with caps 5 / 3, the disc pair ranker's choice); `pair_choice` (stage 2, discs); `ZClass` and `with_code` (the z0 class and the address code); `ZFull.make` and `ZCov` (model-computed sets at the class's z0 and the disc's mean z); `pred_dz`, `to_dz` and `flips_dz` (disc Δz and its mirror); `prior_fixed` (the 1/R re-levelling); `build` (the error regression, cumulative scattering, prior factor; run in its own process); `final_fit_all` (stage 7 with all 27 combinations kept for the retune); `run_file` (stages 3-8 per file) |
 | disc pair ranker's rows, labels, inputs | `br_gbl_fixes/fixpair.py` (copied from `direct_regression_bdt/owpr.py` and `owslots.py`); training and threshold `fixchain.trainpair` |
 | the window refit | `fixchain.pairs99` (today's procedure under the new crossing rule; `--check-old` reproduces `windows.json`) |
