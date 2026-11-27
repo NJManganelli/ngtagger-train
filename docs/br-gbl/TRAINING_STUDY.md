@@ -1320,6 +1320,9 @@ Part C verdicts [M]:
 
 ## Part A: what was done (the earlier, abandoned attempt; kept for the record)
 
+> **Files deleted 2026-11-26 21:24 CST with the physicist's word:** the Part A training matrices (`tables/X_near_*`, `X_arr_*`; `cache_x.py` rebuilds them from the per-file tables) and all Part A forests except `d0_near_ang1_d8_n1000_lr0.1_huber_slope3`, `z0_near_ang1_d8_n300_lr0.3_huber_slope10`, `d0_near_ang1_d6_n1000_lr0.1_huber_slope3` and `z0_near_ang1_d6_n1000_lr0.1_huber_slope10` (the depth-6 forests hold the in-budget 100-tree size as their first 100 trees). The test predictions `eval/pred_*` are kept. List: `~/smartpixels/.agent-work/sp-review-2026-10/deleted_2026-11-26_direct_regression_bdt.txt`.
+
+
 **Events and split (by file).** TTbar files 4 and 6 were never read (`nano_path` refuses them).
 
 | role | files | events | tracks | matched tracks |

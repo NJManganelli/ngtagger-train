@@ -1,5 +1,8 @@
 # The BR-GBL chain in 4 angle scenarios × 4 quantization scenarios, AAAA (tracks_BRGBL)
 
+> **Outputs deleted 2026-11-26 21:24 CST with the physicist's word:** the phase-1 folders `scenarios/BRGBL_AAAA_*` and `scenarios/tables_AAAA_*` on WDMac (8.8 GB), made on the chain before the fix package. The numbers below remain the record; the rerun on the final configuration rebuilds the folders. Kept: `scenarios/clusters`, the reports and the compare JSONs. List: `~/smartpixels/.agent-work/sp-review-2026-10/deleted_2026-11-26_direct_regression_bdt.txt`.
+
+
 2026-11-24 22:30 to 2026-11-25 10:25 CST (clock read with `date`). Detector scenario AAAA; TTbar and H→ττ, 200
 pileup. The plan was pre-declared before any validation width and any test number: `ANGLE_QUANT_PLAN.md` in this
 folder, written 22:41-22:55; the first validation width was computed at 22:56. Its only later edit is the label change of
