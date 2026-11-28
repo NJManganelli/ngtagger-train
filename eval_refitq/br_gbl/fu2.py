@@ -40,8 +40,8 @@ import rank
 from drb import FC
 from build_table import disk_guard
 
-MATERIAL = ("/Users/nmangane/smartpixels/cmssw/work/arm/CMSSW_17_0_0_pre4/src/L1Trigger/Phase3SmartPixels/data/"
-            "refit_v3/v1/material.json")
+# The frozen copy of CMSSW's refit_v3/v1 material.json (sha256 92efa39a...), independent of the CMSSW work areas.
+MATERIAL = "/Volumes/WDMac/smartpixels_scratch/br_gbl_freeze/data/material.json"
 NS = 8
 STEP = np.array([1e-4, 1e-4, 1e-7, 1e-5, 1e-5])
 PT_FIT = np.array([2, 2.5, 3, 4, 5, 7, 10, 20, 1e9])
