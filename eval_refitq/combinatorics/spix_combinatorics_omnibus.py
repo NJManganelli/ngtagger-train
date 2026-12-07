@@ -3584,6 +3584,8 @@ def study_seed_menu_by_build(X, K, P, ax_row, out):
         for i in C["builds"].get(mask, []):
             sd = C["seeds"][i]
             la, lb = sd.layers[0], sd.layers[1]
+            if la not in ON or lb not in ON:          # a disc seed of the census: this study is barrel only
+                continue
             if float((above & ON[la] & ON[lb]).sum()) / nev < 20.0:
                 continue
             if i in FOUND:

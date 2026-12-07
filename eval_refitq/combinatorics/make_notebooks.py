@@ -48,6 +48,7 @@ STUDIES = (
 
 
 md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
+PACKAGE = os.path.abspath(os.path.join(HERE, '..', '..', 'src'))
 RULES = ("- **Samples.** Elements 16Aug26-v3 only. The four sealed files are refused by name.\n"
          "- **Angles.** The SmartPixels angles are placeholders from a stand-in for the sensor: nothing here is a "
          "conclusion about the real detector.\n"
@@ -68,7 +69,7 @@ def write(cells, out, stem):
 def runner(out, stem, title, intro, runs):
     """A notebook of omnibus runs: `runs` = [(heading, text, argv)]; each cell runs main(argv) and shows the report."""
     cells = [md(f"# {title}\n\n{intro}\n\n{RULES}"),
-             code(f"import sys\nsys.path.insert(0, {HERE!r})\nimport matplotlib\nmatplotlib.use('Agg')\n"
+             code(f"import sys\nsys.path[:0] = [{HERE!r}, {PACKAGE!r}]      # this worktree's studies and its ngtagger package\nimport matplotlib\nmatplotlib.use('Agg')\n"
                   "import spix_combinatorics_omnibus as OM\nimport omnibus_support as OSU")]
     for heading, text, argv in runs:
         cells.append(md(f"## {heading}\n\n{text}\n\nArguments: `{' '.join(argv)}`"))
@@ -108,9 +109,11 @@ def build_runners(out, pre4, kalman, geometry, work):
         runner(out, "omnibus_2_parallelFit", "Omnibus section 2: parallelFit (IT-only seeds)",
                "Seeding is on hold: these studies are maintained, not developed. Barrel only by design. The seed menu runs "
                "with the **cuts open (no calibrated cut set)**: deriving a cut set is a design input, not done here. Input: "
-               f"`{pre4}`.",
+               f"`{pre4}`, its first 20 events (the seed census of the menu: 10 events; with the cuts open it takes about "
+               "90 s and up to 3.6 GB per event, so the numbers are few-event indications, not measurements).",
                [("2. Hough examples, seed-mode confusion, seed composition, seed menu per build", "",
-                 ["-i", pre4, "-o", w("nb_2"), "--sections", "2", "--menu-nev", "50", "--menu-cache", w("nb_2/cache")])]),
+                 ["-i", pre4, "-o", w("nb_2"), "--sections", "2", "--max-events", "20", "--menu-nev", "10", "--menu-chunk", "4",
+                  "--menu-cache", w("menu_cache")])]),
         runner(out, "omnibus_3_jointFit", "Omnibus section 3: jointFit (IT + OT seeding)",
                f"Seeding is on hold: maintained, not developed. Barrel only by design. Input: `{pre4}`. The study reads its "
                "own stated number of events (40), which fits in memory beside the other jobs; it peaked at 6.7 GB on 100.",

@@ -389,12 +389,15 @@ class Pages:
 def show_report(report):
     """In a notebook: each section figure of the omnibus's report, then every study's own figures and tables."""
     import html
+    import io
 
     import matplotlib.pyplot as plt
     from IPython.display import HTML, Image, display
     shown = set()
     for r in report:
-        display(r["figure"])
+        buf = io.BytesIO()                       # as PNG: the kernel's backend may have no figure formatter
+        r["figure"].savefig(buf, format="png", dpi=100, facecolor="white")
+        display(Image(data=buf.getvalue()))
         plt.close(r["figure"])
         for name, items in r["pages"].items():
             if (r["outdir"], name) in shown:
