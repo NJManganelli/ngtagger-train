@@ -250,7 +250,7 @@ def test_sealed_files_are_dropped_by_name(OSU, tmp_path):
 def test_sections_and_run_order(om):
     """Every study is registered once; a study that folds another's numbers in runs after it."""
     fns = [g[1] for _, _, grp in om.SECTIONS for g in grp]
-    assert len(fns) == len(set(fns)) == 25
+    assert len(fns) == len(set(fns)) == 29
     assert {g[3] for _, _, grp in om.SECTIONS for g in grp} <= {om.VARIANT, om.SHARED, om.MASK}
     order = om._run_order(om.SECTIONS)
     assert sorted(order) == [(si, ri) for si, (_, _, grp) in enumerate(om.SECTIONS) for ri in range(len(grp))]
@@ -265,3 +265,29 @@ def test_no_refit_table_means_no_variant(om, monkeypatch):
     assert om.select_variants(["a.root"]) == []
     with pytest.raises(SystemExit):
         om.select_variants(["a.root"], "AAAA")
+
+
+def test_brgbl_statistics_and_panel(tmp_path):
+    """The BR-GBL studies' ROC with its event bootstrap, the widths, and one panel written as SVG + PNG."""
+    BRG = _load("omnibus_brgbl")
+    rng = np.random.default_rng(3)
+    label = rng.random(4000) < 0.5
+    score = rng.normal(label.astype(float), 1.0)
+    event = np.repeat(np.arange(400), 10)
+    fpr, tpr = BRG.roc(score, label)
+    assert fpr[0] == tpr[0] == 0 and fpr[-1] == pytest.approx(1) and tpr[-1] == pytest.approx(1)
+    assert np.all(np.diff(fpr) >= 0) and np.all(np.diff(tpr) >= 0)
+    grid = np.linspace(0.01, 1, 50)
+    mid, lo, hi, auc, alo, ahi = BRG.roc_band(score, label, event, grid, nboot=30)
+    assert 0.72 < auc < 0.80 and alo < auc < ahi          # two unit Gaussians one sigma apart: 0.76
+    assert np.all(lo <= hi) and np.mean((lo <= mid) & (mid <= hi)) > 0.9
+    x = rng.normal(0, 2.0, 20000)
+    assert BRG.core(x) == pytest.approx(2.0, rel=0.05) and BRG.half95(x) == pytest.approx(3.92, rel=0.05)
+    v, a, b = BRG.boot_stat(BRG.core, x, np.repeat(np.arange(2000), 10), nboot=20)
+    assert a < v < b
+
+    def draw(ax):
+        BRG.style(ax)
+        ax.plot(grid, mid)
+    path = BRG.Panel("smoke", draw, "caption").save(str(tmp_path))
+    assert path.endswith("smoke.svg") and (tmp_path / "smoke.png").stat().st_size > 1000

@@ -12,6 +12,9 @@ ORGANISATION, by refit family (doc-archive/br-gbl/OMNIBUS_REVIEW.md gives the re
   1a  seedlessRefit      OT track + IT clusters, first variant: the Kalman refit (not quite hardware
                          compatible). Naive projection (OT track alone), informed projection (after
                          Kalman updates surface by surface), cluster selection, covariance check
+  1b  seedlessRefit      production variant: BR-GBL (omnibus_brgbl.py; reads a point folder of the
+                         chain's Python reference, --brgbl-point): windows, ranking forests, the
+                         broken-line fit, every track MVA; one figure per question into --figdir
   2   parallelFit        IT-only seeds and fits matched to OT tracks: the IT seeding studies
   3   jointFit           IT + OT seeding, then a fit: the IT + OT seed-pair study
   A-C appendices         Kalman sigma cones, seeding support, the stand-in's sigma table
@@ -78,6 +81,7 @@ from ngtagger.data import spix_nano as SPN
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import omnibus_support as OSU   # noqa: E402
+import omnibus_brgbl as BRG     # noqa: E402
 
 SENTINEL = -900.0
 LAYERS = SPN.BARREL                    # IL1-IL4: the barrel-only (seeding) studies
@@ -6480,6 +6484,16 @@ SECTIONS = [
       ("cluster selection per surface", study_hit_selection, 3, VARIANT),
       ("refit covariance check", study_covariance_check, 3, SHARED)]),
 
+    ("1b. seedlessRefit (OT track + IT clusters), production variant: BR-GBL",
+     "The chain in its own order, on a point folder of its Python reference (--brgbl-point; evaluation files only):"
+     " what the windows offer before and after the step-1 fit, the ranking forests, the broken-line fit, and every"
+     " track MVA sent with the track (inputs: BR-GBL chain tracks). Baseline: the same quantity on the OT track."
+     " Each panel is also written as its own figure with a caption.",
+     [("BR-GBL windows: naive and informed projection", BRG.study_brgbl_windows, 2, SHARED),
+      ("BR-GBL ranking forests", BRG.study_brgbl_rankers, 4, SHARED),
+      ("BR-GBL fit: residuals, pulls, resolution", BRG.study_brgbl_fit, 4, SHARED),
+      ("BR-GBL track MVAs", BRG.study_brgbl_track_mvas, 4, SHARED)]),
+
     ("2. parallelFit: IT-only seeds and fits matched to OT tracks",
      "The IT-only seeding studies, BARREL-ONLY BY DESIGN (no disc seed is implemented) and unchanged since"
      " seeding development was put on hold: the Hough picture, what each seed type recovers, whether the"
@@ -6672,6 +6686,13 @@ def main():
                          "per-variant studies write one page each into <outdir>/<variant>/ and "
                          "the shared studies (incl. the sweep over the selected set) one page "
                          "into <outdir>")
+    ap.add_argument("--brgbl-point", action="append", default=[],
+                    help="a point folder of the BR-GBL chain's Python reference (e.g. br_gbl_pre4/matrix/points/"
+                         "AAAA_prompt_notruncfloat) for the BR-GBL studies; repeat for more (the first is drawn on "
+                         "the page, every one gets its figures)")
+    ap.add_argument("--figdir", default=None,
+                    help="where the BR-GBL studies write one SVG + PNG per panel, in a folder per point "
+                         "(default <outdir>/figures)")
     ap.add_argument("--emulated-mask", default=None,
                     help="detector mask (e.g. AAAA) for the Kalman-updated projection on an input without "
                          "any Kalman refit hit table: the study then runs as a Python emulation, not replayed "
@@ -6805,7 +6826,7 @@ def main():
             "_menu_budget_gb": args.menu_budget_gb,
             "_seed_budget_gb": args.seed_budget_gb, "_seed_rss_gb": args.seed_rss_gb,
             "_menu_rss_gb": args.menu_rss_gb, "_menu_cache": args.menu_cache,
-            "_site": args.site,
+            "_site": args.site, "_brgbl_points": args.brgbl_point, "_figdir": args.figdir,
             "_menu_cache_mode": args.menu_cache_mode,
             "_menu_export_tracks": args.menu_export_tracks,
             "_geometry": args.geometry, "_proj_nev": args.proj_nev,
