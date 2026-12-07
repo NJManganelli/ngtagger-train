@@ -1,21 +1,90 @@
 {
- "what": "Example tracks for the BR-GBL walk-throughs (omnibus_walkthrough.py). Elements 16Aug26-v3, validation-role files, CMSSW v2p6pre4 nanos (nano_pre4_jetpreview/AAAA), set Trunc4744. A track is (sample, file, run, lumi, event, track index in the BR-GBL track table); entry is the event's position in the nano. Each was chosen only among tracks whose emulated window counts and top choices equal the nano's on every surface.",
+ "what": "Example tracks for the BR-GBL walk-throughs (omnibus_walkthrough.py). Elements 16Aug26-v3, validation-role files, CMSSW v2p6pre4 nanos (nano_pre4_jetpreview/AAAA), set Trunc4744. A track is (sample, file, run, lumi, event, track index in the BR-GBL track table); entry is the event's position in the nano. Each was chosen only among tracks where, on every surface, the emulated window count and top choice equal the nano's and the emulated top score is within 0.02 of the stored one; the exception is marked \"recomputed_scores\": false and is drawn with stored scores only.",
  "nano_root": "/Volumes/WDMac/smartpixels_scratch/nano_pre4_jetpreview/AAAA",
  "payload_root": "/Volumes/WDMac/smartpixels_scratch/br_gbl_pre4/export",
- "payloads": {"prompt": "brgbl_v1_four_surface_integer_elements_trunc4744_pre4v4_prompt",
-              "extended": "brgbl_v1_four_surface_integer_elements_trunc4744_pre4v4_extended"},
+ "payloads": {
+  "prompt": "brgbl_v1_four_surface_integer_elements_trunc4744_pre4v4_prompt",
+  "extended": "brgbl_v1_four_surface_integer_elements_trunc4744_pre4v4_extended"
+ },
  "tracks": [
-  {"name": "clean_prompt", "reason": "a clean prompt track: central, 8 GeV, the chain keeps the particle's own cluster on all four barrel layers",
-   "sample": "ttbar", "file": 11, "folder": "TTbar_14TeV", "run": 1, "lumi": 53, "event": 5205, "entry": 4, "track": 111, "collection": "prompt"},
-  {"name": "low_pt", "reason": "a low-pT track (2.3 GeV): multiple scattering makes every window wider",
-   "sample": "ttbar", "file": 11, "folder": "TTbar_14TeV", "run": 1, "lumi": 53, "event": 5201, "entry": 0, "track": 32, "collection": "prompt"},
-  {"name": "b_daughter_dense", "reason": "a b-hadron daughter (produced at 3 mm) in a dense region: 14 clusters in the IL1 window even after the step-1 fit",
-   "sample": "ttbar", "file": 19, "folder": "TTbar_14TeV", "run": 1, "lumi": 16, "event": 1509, "entry": 8, "track": 143, "collection": "prompt"},
-  {"name": "wrong_cluster", "reason": "a prompt track whose particle left no cluster on IL1: the chain keeps another particle's there (score 0.45) and the fitted d0 moves to +53 um against a true +6 um",
-   "sample": "ttbar", "file": 11, "folder": "TTbar_14TeV", "run": 1, "lumi": 53, "event": 5207, "entry": 6, "track": 155, "collection": "prompt"},
-  {"name": "forward_disc_pair", "reason": "a forward track (eta 1.76) through the discs: ID3 is chosen by the disc pair ranker; on IL1 the chain keeps a wrong cluster (score 0.76) although the particle's own is in the window, and the fitted d0 is -138 um against a true +5 um",
-   "sample": "ttbar", "file": 11, "folder": "TTbar_14TeV", "run": 1, "lumi": 53, "event": 5208, "entry": 7, "track": 18, "collection": "prompt"},
-  {"name": "displaced_extended", "reason": "a displaced track of the extended collection (L1TExtTrack, displaced seed): produced at 1.0 cm with d0 of 8 mm",
-   "sample": "displacedsusy", "file": 10, "folder": "DisplacedSUSY_14TeV", "run": 1, "lumi": 80, "event": 3955, "entry": 4, "track": 208, "collection": "extended"}
+  {
+   "name": "clean_prompt",
+   "reason": "a clean prompt track: central, 8 GeV, the chain keeps the particle's own cluster on all four barrel layers",
+   "sample": "ttbar",
+   "file": 39,
+   "folder": "TTbar_14TeV",
+   "run": 1,
+   "lumi": 47,
+   "event": 4637,
+   "entry": 36,
+   "track": 4,
+   "collection": "prompt"
+  },
+  {
+   "name": "low_pt",
+   "reason": "a low-pT track (2.3 GeV): multiple scattering makes every window wider",
+   "sample": "ttbar",
+   "file": 11,
+   "folder": "TTbar_14TeV",
+   "run": 1,
+   "lumi": 53,
+   "event": 5201,
+   "entry": 0,
+   "track": 32,
+   "collection": "prompt"
+  },
+  {
+   "name": "b_daughter_dense",
+   "reason": "a b-hadron daughter (produced at 3 mm) in a dense region: 14 clusters in the IL1 window even after the step-1 fit",
+   "sample": "ttbar",
+   "file": 19,
+   "folder": "TTbar_14TeV",
+   "run": 1,
+   "lumi": 16,
+   "event": 1509,
+   "entry": 8,
+   "track": 143,
+   "collection": "prompt"
+  },
+  {
+   "name": "wrong_cluster",
+   "reason": "a prompt track whose own cluster is in the IL1 window, but the final fit takes the second choice there, another particle's: fitted d0 +87 um against a true +6 um",
+   "sample": "ttbar",
+   "file": 11,
+   "folder": "TTbar_14TeV",
+   "run": 1,
+   "lumi": 53,
+   "event": 5231,
+   "entry": 30,
+   "track": 207,
+   "collection": "prompt"
+  },
+  {
+   "name": "forward_disc_pair",
+   "reason": "a forward track (eta -2.24) through IL1 and the discs: ID3 and ID4 are chosen together by the disc pair ranker (stored pair score 0.99)",
+   "sample": "ttbar",
+   "file": 11,
+   "folder": "TTbar_14TeV",
+   "run": 1,
+   "lumi": 53,
+   "event": 5201,
+   "entry": 0,
+   "track": 220,
+   "collection": "prompt"
+  },
+  {
+   "name": "displaced_extended",
+   "reason": "a displaced track of the extended collection (L1TExtTrack, displaced seed): produced at 1.0 cm with d0 of 8 mm; no displaced track in 50 events met the score rule (here IL3: recomputed 0.35 against stored 0.92), so only stored scores are drawn",
+   "sample": "displacedsusy",
+   "file": 10,
+   "folder": "DisplacedSUSY_14TeV",
+   "run": 1,
+   "lumi": 80,
+   "event": 3955,
+   "entry": 4,
+   "track": 208,
+   "collection": "extended",
+   "recomputed_scores": false
+  }
  ]
 }

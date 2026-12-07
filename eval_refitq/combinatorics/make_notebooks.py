@@ -36,7 +36,7 @@ STUDIES = (
 )
 
 
-def build(points, out):
+def build(points, out, nanos=(), payload=None, events=40):
     nb = nbf.v4.new_notebook()
     md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
     cells = [md(
@@ -54,13 +54,14 @@ def build(points, out):
         "are refused by name.\n"
         "- **Angles.** The SmartPixels angles are placeholders from a stand-in for the sensor: nothing here is a "
         "conclusion about the real detector.\n\n"
-        "Contents: 1. example tracks, stage by stage (animated); then per point: 2. the windows, 3. the ranking "
-        "forests, 4. the fit, 5. the track MVAs."),
+        "Contents: 1. example tracks, stage by stage (animated); then per point: the windows, the ranking "
+        "forests, the fit, the track MVAs; last, from the nano: clusters in the naive and informed projections and "
+        "cluster angle against the projected track's angle."),
         code("import os, sys, json\nimport matplotlib\nimport matplotlib.pyplot as plt\nfrom IPython.display import HTML, display\n"
              f"sys.path.insert(0, {HERE!r})\nimport omnibus_brgbl as BRG\nimport omnibus_walkthrough as WT\n"
              "matplotlib.rcParams['animation.embed_limit'] = 80\n\n"
              "def show(panel):\n    fig, ax = plt.subplots(figsize=(7.6, 4.8))\n    panel.draw(ax)\n    plt.show()\n\n"
-             "def play(ev, pay, i):\n    fig, anim = WT.walkthrough(ev, pay, i)\n"
+             "def play(ev, pay, i, scores=True):\n    fig, anim = WT.walkthrough(ev, pay, i, recomputed_scores=scores)\n"
              "    html = anim.to_jshtml(default_mode='loop')\n    plt.close(fig)\n    return HTML(html)")]
     # ---- the walk-throughs
     cfg = json.load(open(WT.EXAMPLES))
@@ -81,15 +82,16 @@ def build(points, out):
         "**The emulation approximates CMSSW**: it reads the nano's full-float cluster values, where the Trunc4744 chain "
         "uses quantized ones. On 2 TTbar events (about 450 tracks) its highest-scored candidate is the nano's top "
         "cluster on 96-98 % of barrel surfaces and 74-82 % of inner-disc surfaces, and its window count equals the "
-        "nano's on 93-99 % of surfaces (IL1: 70 %). **Every example below was chosen only among tracks where the "
-        "emulated window count and top choice equal the nano's on every surface**; the cell refuses to draw otherwise "
-        "and prints the comparison.\n\n"
+        "nano's on 93-99 % of surfaces (IL1: 70 %). **Every example below was chosen only among tracks where, on every "
+        "surface, the emulated window count and top choice equal the nano's and the emulated top score is within 0.02 "
+        "of the stored one**; the cell refuses to draw otherwise and prints the comparison. One exception is marked: "
+        "no displaced track met the score rule, so that example shows stored scores only (the kept cluster's).\n\n"
         "Truth (the particle's own clusters, starred; its helix in the last frame) is for the reader only."))
     cells.append(code("cfg = json.load(open(WT.EXAMPLES))\nexamples = {ex['name']: ex for ex in cfg['tracks']}\n\n"
                       "def example(name):\n    ev, pay, i, rec = WT.load_example(examples[name], cfg)\n"
-                      "    assert WT.matches(rec), rec\n    print(WT.describe(ev, i))\n"
+                      "    scores = examples[name].get('recomputed_scores', True)\n    assert WT.matches(rec, scores), rec\n    print(WT.describe(ev, i))\n"
                       "    for surface, e in rec.items():\n        print(f'  {surface}: ' + ', '.join(f'{k} {v:.3g}' if isinstance(v, float) else f'{k} {v}' for k, v in e.items()))\n"
-                      "    return play(ev, pay, i)"))
+                      "    return play(ev, pay, i, scores)"))
     for ex in cfg["tracks"]:
         cells.append(md(f"### {ex['name'].replace('_', ' ')}\n\n**Why this track:** {ex['reason']}.\n\n"
                         f"**Which:** sample {ex['sample']}, file {ex['file']}, run {ex['run']}, lumi {ex['lumi']}, event "
@@ -112,6 +114,21 @@ def build(points, out):
                 cells.append(md(f"**{pn.name.replace('_', ' ')}.** {pn.caption}"))
                 cells.append(code(f"show(panels[{k}])"))
             n += 1
+    if nanos and payload:
+        D = BRG.collect_projections(nanos, payload, max_events=len(nanos))        # one event per file: names and captions
+        cells.append(md(f"# Projections and angles, from the nano (set Trunc4744, prompt collection)\n\n## {n}. Clusters in "
+                        "the naive and the informed projection; cluster angle against the projected track's angle\n\n"
+                        "**Question:** is the particle's own cluster inside the window, and how many other clusters share "
+                        "it, before the step-1 fit (the OT track's projection) and after it; and how do a cluster's two "
+                        "angles compare with the projected track's, for own and for other clusters?\n\n"
+                        "The Kalman variant's counterpart (own cluster inside a 4 σ ellipse before and after Kalman updates, "
+                        "per surface) is on the omnibus page of section 1a, from its Python emulation.\n\n"
+                        f"Input: {len(nanos)} validation-role TTbar nanos, {events} events; payload `{payload}`."))
+        cells.append(code(f"D = BRG.collect_projections({nanos!r},\n    {payload!r}, max_events={events})\n"
+                          "panels = BRG.projection_panels(D, numbers)"))
+        for k, pn in enumerate(BRG.projection_panels(D, {})):
+            cells.append(md(f"**{pn.name.replace('_', ' ')}.** {pn.caption}"))
+            cells.append(code(f"show(panels[{k}])"))
     nb["cells"] = cells
     nb.metadata["kernelspec"] = {"display_name": "Python 3", "language": "python", "name": "python3"}
     os.makedirs(out, exist_ok=True)
@@ -124,5 +141,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--brgbl-point", action="append", required=True)
+    ap.add_argument("--nanos", nargs="*", default=[], help="nanos for the projection and angle section")
+    ap.add_argument("--brgbl-payload", default=None, help="the payload folder those nanos were made with")
+    ap.add_argument("--events", type=int, default=40)
     a = ap.parse_args()
-    print(build(a.brgbl_point, a.out))
+    import omnibus_support as OSU
+    print(build(a.brgbl_point, a.out, OSU.expand_inputs(a.nanos), a.brgbl_payload, a.events))

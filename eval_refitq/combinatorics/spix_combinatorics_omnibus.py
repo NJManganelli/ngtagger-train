@@ -839,7 +839,7 @@ def load_clusters(files):
     # say, so a cluster whose alpha or beta fails the cap (or is the -999 fill,
     # which on payload-era files becomes a constant gClCotTheta ~ -1) carried a
     # direction every study below used. Set those to the -999 fill, so each
-    # study's existing "> SENTINEL" gate drops them; studies 13/14 hand the flags
+    # study's existing "> SENTINEL" gate drops them; the seed composition and combined IT+OT seeding studies hand the flags
     # to the seeder, which gates on SPN.direction_usable itself.
     pair = {"hasAlpha": "clHasAlpha", "localCotAlpha": "clLocalCotAlpha",
             "hasBeta": "clHasBeta", "localCotBeta": "clLocalCotBeta"}
@@ -1023,7 +1023,7 @@ def _surface_means(vals, surf, surfaces=SURFACES):
 
 
 def study_cone_occupancy(X, K, P, ax_row, out):
-    """(1) clusters inside the seed cone, per surface and vs pT / eta (barrel and
+    """clusters inside the seed cone, per surface and vs pT / eta (barrel and
     disc crossings separately)."""
     xs = X["layer"]
     xpos = np.arange(len(SURFACES))
@@ -1062,7 +1062,7 @@ def study_cone_occupancy(X, K, P, ax_row, out):
 
 
 def study_cone_containment(X, K, P, ax_row, out):
-    """(2) does the cone contain the cluster the track actually needs?
+    """does the cone contain the cluster the track actually needs?
 
     CONDITIONING, stated because it biases the number upward: the only clusters
     known to belong to this track are the ones the refit SELECTED and truth
@@ -1109,7 +1109,7 @@ def study_cone_containment(X, K, P, ax_row, out):
 
 
 def study_angle_discrimination(X, K, P, ax_row, out):
-    """(3) how much of the in-cone pool could an alpha/beta cut remove?
+    """how much of the in-cone pool could an alpha/beta cut remove?
 
     UPPER BOUND, not a capability: the cluster angles here are UNSMEARED truth
     (tpLocalCotAlpha/Beta). A real smart-pixel angle carries the PixelAV response
@@ -1146,7 +1146,7 @@ def study_angle_discrimination(X, K, P, ax_row, out):
 
 
 def study_charge_gate(X, K, P, ax_row, out):
-    """(4) the READOUT gate: only the N highest-charge clusters per module can be
+    """the READOUT gate: only the N highest-charge clusters per module can be
     formed into L1 outputs; the rest wait for a Level-1 Accept and are useless to
     the trigger. So: what charge rank does the track's own cluster sit at?"""
     ci, xi = P["ci"], P["xi"]
@@ -1191,7 +1191,7 @@ def study_charge_gate(X, K, P, ax_row, out):
 
 
 def study_true_containment(X, K, P, ax_row, out):
-    """(5) UNBIASED containment: of the clusters that genuinely belong to this
+    """UNBIASED containment: of the clusters that genuinely belong to this
     track's TrackingParticle and sit on the module it crosses, how many does the
     cone hold?
 
@@ -1240,7 +1240,7 @@ def study_true_containment(X, K, P, ax_row, out):
 
 
 def study_chi2_weight_scan(X, K, P, ax_row, out):
-    """(6) WHICH selection chi2 picks the cleanest hits?
+    """WHICH selection chi2 picks the cleanest hits?
 
     The refit currently selects the candidate minimising
 
@@ -1464,7 +1464,7 @@ def study_chi2_weight_scan(X, K, P, ax_row, out):
 
 
 def study_refit_cone_occupancy(X, K, P, ax_row, out):
-    """(9) Candidates per crossing: naive SEED cone vs outsideIn REFIT-ORDER cone.
+    """Candidates per crossing: naive SEED cone vs outsideIn REFIT-ORDER cone.
 
     THIS IS THE HALF OF THE COMBINATORICS QUESTION THAT WAS NEVER BUILT. Study (1)
     projects with the OT seed covariance -- one shot, no updates -- which answers
@@ -1560,7 +1560,7 @@ def study_refit_cone_occupancy(X, K, P, ax_row, out):
 
 
 def study_z0_resolution(X, K, P, ax_row, out):
-    """(7) sigma(cot theta), and the z0 resolution it implies.
+    """sigma(cot theta), and the z0 resolution it implies.
 
     THE QUESTION. A cluster measures both a POSITION (globalR, globalZ) and a
     DIRECTION (globalClusterCotTheta), so on its own it determines a longitudinal
@@ -1852,7 +1852,7 @@ def _draw_hough(ax, sel, K, xlo, xhi, mode, truth, rasterize, shade=True):
     shade=False draws the classic POSITION-ONLY Hough line: full range, one shade
     per layer, no angle information used. That is the honest fallback while the
     direction columns carry a per-module orientation convention (see the module
-    docstring of study 8).
+    docstring of the hough examples study).
     """
     from matplotlib.collections import LineCollection
     r = K["globalR"][sel]
@@ -2126,7 +2126,7 @@ def _write_sweep_table(res, sfx, out, n_ev):
 
 
 def study_combination_sweep(X, K, P, ax_row, out):
-    """(10) Search-space size vs cone quantile, for every non-trivial activeSP mask.
+    """Search-space size vs cone quantile, for every non-trivial activeSP mask.
 
     THE QUESTION THIS ANSWERS. Widening the cone buys hit-finding efficiency and
     costs combinatorics, and adding smart-pixel layers tightens the cone for free.
@@ -2543,7 +2543,7 @@ def _sector_counts(tr, cl, tev, cev, layer, nominal, wphi, weta, gspec, want_c,
 
 
 def study_sector_binning(X, K, P, ax_row, out):
-    """(11) Fixed eta-phi bin sizing for a refit-only design.
+    """Fixed eta-phi bin sizing for a refit-only design.
 
     THE PRE-PROCESSING HAS NO TRACK KNOWLEDGE. It runs in parallel with OT track
     finding and must be finished before any track exists, so the grid is absolute
@@ -2699,7 +2699,7 @@ def study_sector_binning(X, K, P, ax_row, out):
 def _write_sector_table(res, out):
     L1k = min(res["layers"])
     lines = [
-        "FIXED eta-phi BIN SIZING for a refit-only design  (study 11)",
+        "FIXED eta-phi BIN SIZING for a refit-only design  (the sector bin sizing study)",
         "",
         "  The pre-processing has NO TRACK KNOWLEDGE: it runs in parallel with OT track",
         "  finding and must finish before any track exists. The grid is therefore",
@@ -2779,7 +2779,7 @@ def _write_sector_table(res, out):
 
 
 def study_hough_examples(X, K, P, ax_row, out):
-    """(8) worked Hough transforms for example TrackingParticles.
+    """worked Hough transforms for example TrackingParticles.
 
     WHAT IS DRAWN. For each (pT, eta) cell one real TP is picked from the file
     and two populations are shown around it: a CONE (legible, shows the signal
@@ -2819,7 +2819,7 @@ def study_hough_examples(X, K, P, ax_row, out):
     the single example.
 
     THE ANGLE SIGMAS ARE THE STORED ONES and sigGlobalClusterCotTheta is known to
-    be ~21% optimistic (study 7), so the bands here are correspondingly tight.
+    be ~21% optimistic (the z0 resolution study), so the bands here are correspondingly tight.
     They are also drawn from a truth angle that neglects multiple scattering --
     see the CIRCULAR note in study (7).
     """
@@ -3027,7 +3027,7 @@ def study_hough_examples(X, K, P, ax_row, out):
 
 
 def study_seed_mode_confusion(X, K, P, ax_row, out):
-    """(12) What does each seeding mode LOSE relative to the others, IT and OT?
+    """What does each seeding mode LOSE relative to the others, IT and OT?
 
     A per-seed efficiency cannot answer this. Two seeds that recover the SAME
     TrackingParticles and two that are perfectly complementary give identical
@@ -3254,7 +3254,7 @@ SEED_COMPOSITION_CHUNK_EV = 10   # events per seeding pass in study (13)
 
 
 def study_seed_composition(X, K, P, ax_row, out):
-    """(13) Can the doublets be aimed at what the TRIPLET misses, in parallel?
+    """Can the doublets be aimed at what the TRIPLET misses, in parallel?
 
     In L1L2L3 the triplet alone reaches 0.882 and the doublets 0.861 / 0.860,
     but all three together reach 0.923 -- so the doublets are largely REDUNDANT
@@ -3441,7 +3441,7 @@ OT_BARREL = (11, 12, 13, 14, 15, 16)
 
 
 def study_seed_menu_by_build(X, K, P, ax_row, out):
-    """(15) Which seed menu does each SmartPixels build support, and how good is it?
+    """Which seed menu does each SmartPixels build support, and how good is it?
 
     activeSP says which IT layers are INSTRUMENTED. An uninstrumented layer emits
     nothing at L1 -- not position without angle, nothing -- so it cannot appear in
@@ -3726,7 +3726,7 @@ IT_DESIGNS = {"baseline doublets": 0.0, "recovery doublets": 0.35}
 
 
 def study_combined_it_ot(X, K, P, ax_row, out):
-    """(14) A combined IT+OT tracker: which seeds, and what does projection cost?
+    """A combined IT+OT tracker: which seeds, and what does projection cost?
 
     Everything so far treated IT and OT as separate systems joined only at the
     fit. If instead one system seeds, projects and fits across both, the seed
@@ -3950,7 +3950,7 @@ def _draw_combined(ax_row, qual, layers, cost):
 
 
 def study_cluster_angles_by_layer(X, K, P, ax_row, out):
-    """(17) per-layer cluster alpha/beta, and the residual against the track.
+    """per-layer cluster alpha/beta, and the residual against the track.
 
     WHY PER LAYER. A cluster's incidence angle is set by where it sits: at IL1's
     radius a track crosses at a much steeper angle than at IL4, so a pooled
@@ -3970,7 +3970,7 @@ def study_cluster_angles_by_layer(X, K, P, ax_row, out):
     produced there by KF.angle_rows for one emitted track in ANGLE_SAMPLE, and
     re-deriving them here would be a second implementation of the same thing.
 
-    BARREL-ONLY BY DESIGN: those rows come from the barrel seed census (study 15).
+    BARREL-ONLY BY DESIGN: those rows come from the barrel seed census (the seed menu study).
     The disc (and barrel) cluster angles against the sigma table the refit uses
     are monitored per surface in the angle-estimate monitor (appendix C).
     """
@@ -4086,7 +4086,7 @@ def study_cluster_angles_by_layer(X, K, P, ax_row, out):
 
 
 def study_mva_score_correlation(X, K, P, ax_row, out):
-    """(18) rank correlation between the shipped discriminants, per activeSP build.
+    """rank correlation between the shipped discriminants, per activeSP build.
 
     WHY PER BUILD. The scores are trained ONCE on the whole census, so their
     correlation structure is not guaranteed to be the same in every
@@ -4382,7 +4382,7 @@ def _proj_validation(V, lim):
 
 
 def study_ot_projection_targets(X, K, P, ax_row, out):
-    """(19) OT-only projection: what the refit's TARGET clusters and the
+    """OT-only projection: what the refit's TARGET clusters and the
     BACKGROUND clusters inside a 4-sigma ellipse look like, by track class, on
     every surface (IL1-IL4 and ID1-ID4).
 
@@ -4929,7 +4929,7 @@ def _refit_explain_page(res, rep, mask, nsig, cfg):
            f"{rep['path']['order_bad']} out of order; cluster/module mismatches {rep['n_bad_det']}.\n\n" if rep else
            "THIS INPUT HAS NO KALMAN REFIT HIT TABLE: the replay was not made on it.\n\n")
         + "EXCLUDED TRACKS are as in the naive projection (tie / no-owner / unjoined / covariance absent); track\n"
-        "classes, A and B categories are defined on the study-19 pages and in spix_glossary.txt.")
+        "classes, A and B categories are defined on the naive projection pages and in spix_glossary.txt.")
     fig.text(0.04, 0.93, txt, fontsize=7.8, va="top", family="monospace")
     return fig
 
@@ -5011,7 +5011,7 @@ def _refit_surface_page(res, L, cls_sel, title, variants, nsig):
 
 
 def study_ot_refit_projection(X, K, P, ax_row, out):
-    """(20) Refit-update projection: the A vs B picture under the projection a
+    """Refit-update projection: the A vs B picture under the projection a
     refit actually uses -- outside-in along the OT track's path over the active
     surfaces (IL1-IL4 and ID1-ID4), choosing and updating at each -- for four
     ranking metrics plus the no-update baseline. See ot_refit_projection.
@@ -5507,8 +5507,8 @@ def study_hit_selection(X, K, P, ax_row, out):
       empty window     P(no cluster in the window) = windowMult 0
       truncation       P(the window held more than maxHitsPerWindow clusters)
 
-    Folded together: the cone containment of the refit-order cone (study 5,
-    q95) and the selection purity of the chi2 metric (study 6 baseline) per
+    Folded together: the cone containment of the refit-order cone (the unbiased containment study,
+    q95) and the selection purity of the chi2 metric (the chi2 weight scan study baseline) per
     surface, from this page's earlier studies.
     """
     from matplotlib.backends.backend_pdf import PdfPages
@@ -5602,14 +5602,14 @@ def study_hit_selection(X, K, P, ax_row, out):
                  " on the module); wrong hits = P(accepted hit of another / no TP | accepted), OT-matched tracks.",
                  "|eta| and pT bins: the OT track's."]
         OSU.table_pages(pdf, f"hit selection per surface, |eta| and pT ({out['_variant'].label})", hdr, rows, notes)
-        OSU.table_pages(pdf, "folded in: cone containment (study 5, q95 refit-order cone) and metric "
-                             "purity (study 6, unit weights)",
+        OSU.table_pages(pdf, "folded in: cone containment (the unbiased containment study, q95 refit-order cone) and metric "
+                             "purity (the chi2 weight scan study, unit weights)",
                         ["surface", "acceptance", "correct in window", "cone containment q95 (5)", "metric purity (6)"],
                         [[SNAME[S], OSU.fmt(res["per_surface"][SNAME[S]]["all"]["acceptance"]),
                           OSU.fmt(res["per_surface"][SNAME[S]]["all"]["correct_in_window"]),
                           OSU.fmt(res["per_surface"][SNAME[S]]["cone_containment_q95_study5"]),
                           OSU.fmt(res["per_surface"][SNAME[S]]["metric_purity_study6"])] for S in present],
-                        notes=["Study 5 truth = the SP track's cluster-majority TP; study 6 purity = the unit-weight "
+                        notes=["The unbiased containment study truth = the SP track's cluster-majority TP; the chi2 weight scan study purity = the unit-weight "
                                "chi2 picks the true cluster when it is in the seed cone."])
     res["pdf"] = pdf_path
     out["hit_selection"] = res
@@ -5667,7 +5667,7 @@ def study_angle_monitor(X, K, P, ax_row, out):
     split that says WHICH variance is short -- (emitted - true) / sigma: the
     table's share; (predicted - true): the track prediction's error, whose
     quadrature with sigma_table must match the innovation. The full split with
-    the track's own projected sigma is study 20's replay (pull decomposition).
+    the track's own projected sigma is the informed projection study's replay (pull decomposition).
     FLAGS (outside [0.85, 1.15]): "TABLE" when (emitted - true)/sigma on these
     hits is off (the sigma table does not describe the clusters the refit uses),
     or when the KF pull is off but within 5% of that ratio (it only follows the
@@ -5877,7 +5877,7 @@ def study_angle_monitor(X, K, P, ax_row, out):
                                "(emitted - true)/sigma: ~1 => the table is right;",
                                "pred-truth = the track's predicted angle minus the true one (cot units): with the "
                                "table sigma it should add in quadrature to the innovation width.",
-                               "Track-side sigma (projection covariance) per crossing: study 20's pull decomposition.",
+                               "Track-side sigma (projection covariance) per crossing: the informed projection study's pull decomposition.",
                                "Last column: the emulator's beta PLATEAU -- a true |angle| < 25 deg is emitted near 0, "
                                "so the residual there is ~ -true whatever the |emitted cot| key of the table says."])
         OSU.table_pages(pdf, "flags", ["flag"], [[f] for f in res["flags"]] or [["none"]])
@@ -5999,7 +5999,7 @@ def study_covariance_check(X, K, P, ax_row, out):
                  fontweight="bold", va="top")
         fig.text(0.04, 0.9, "\n".join([
             "The calibration pipeline (refit_calibration.py extraction + refit_calibration_fit.py joint fits; v3 JSON",
-            "consumed by study 20 --refit-calibration) is BARREL-ONLY and was fitted on payload-era barrel refits:",
+            "consumed by the informed projection study --refit-calibration) is BARREL-ONLY and was fitted on payload-era barrel refits:",
             "  1. extraction: run ot_projection.evaluate_surface over IL1-IL4 AND ID1-ID4 (the kernel now supports it),",
             "     with the TP truth helix projected onto the disc module planes (disc_s) -- refit_calibration.py loops",
             "     IT_LAYERS only;",
@@ -6010,7 +6010,7 @@ def study_covariance_check(X, K, P, ax_row, out):
             "     keyed by z for discs;",
             "  4. R tables: rebuild the CPE / angle error lookup on the emulator clusters, per surface incl. discs",
             "     (disc local y = radius; the emu disc beta has no Gaussian core, see the angle-estimate monitor);",
-            "  5. export a v4 JSON with disc planes and groups; then study 20's calibrated mode can visit discs",
+            "  5. export a v4 JSON with disc planes and groups; then the informed projection study's calibrated mode can visit discs",
             "     (today it is restricted to IL1-IL4 when a calibration is given).",
             "The monitoring here (innovation pulls per surface and pT, final-state coverage) is what such a",
             "recalibration would be judged on; it runs on every omnibus invocation."]),
@@ -6489,7 +6489,9 @@ SECTIONS = [
      " what the windows offer before and after the step-1 fit, the ranking forests, the broken-line fit, and every"
      " track MVA sent with the track (inputs: BR-GBL chain tracks). Baseline: the same quantity on the OT track."
      " Each panel is also written as its own figure with a caption.",
-     [("BR-GBL windows: naive and informed projection", BRG.study_brgbl_windows, 2, SHARED),
+     [("BR-GBL projections: clusters in the window, cluster angle against track angle", BRG.study_brgbl_projections, 4,
+       SHARED),
+      ("BR-GBL windows: naive and informed projection", BRG.study_brgbl_windows, 2, SHARED),
       ("BR-GBL ranking forests", BRG.study_brgbl_rankers, 4, SHARED),
       ("BR-GBL fit: residuals, pulls, resolution", BRG.study_brgbl_fit, 4, SHARED),
       ("BR-GBL track MVAs", BRG.study_brgbl_track_mvas, 4, SHARED)]),
@@ -6578,11 +6580,8 @@ def run_page(sections, X, K, P, out, title):
     os.makedirs(od, exist_ok=True)
     page = os.path.relpath(od, out["_status_root"]) if out.get("_status_root") else od
     pdf_path = os.path.join(od, "spix_combinatorics_omnibus.pdf")
-    # qX vs pXX is the confusion most likely to survive into a slide, so it is
-    # stamped on every page rather than only in the glossary file.
-    footer = ("qX = cone WIDTH chosen (input; k = Phi^-1((1+X/100)/2), nominal, assumes unit pulls)   |   "
-              "pXX = percentile over TRACKS (output)   |   containment = MEASURED, conditional on the "
-              "hit existing   |   surfaces IL1-IL4, ID1-ID4   |   see spix_glossary.txt")
+    footer = ("surfaces IL1-IL4 (barrel layers), ID1-ID4 (discs)   |   terms: spix_glossary.txt   |   SmartPixels angles "
+              "are placeholders from a stand-in for the sensor: no detector conclusion")
     pages = []
     for stitle, sdesc, group in sections:
         ncols = max(2, max(n for _, _, n, _ in group))
@@ -6676,7 +6675,8 @@ def provenance(files, variants, args):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("-i", "--inputs", nargs="+", required=True)
+    ap.add_argument("-i", "--inputs", nargs="+", default=[],
+                    help="nanos; may be omitted to run only the BR-GBL studies that read a point folder (--brgbl-point)")
     ap.add_argument("-o", "--outdir", default="eval_refitq/combinatorics")
     ap.add_argument("--variants", default=None,
                     help="refit variants to study: a comma list of activeSP masks (coexist "
@@ -6690,6 +6690,9 @@ def main():
                     help="a point folder of the BR-GBL chain's Python reference (e.g. br_gbl_pre4/matrix/points/"
                          "AAAA_prompt_notruncfloat) for the BR-GBL studies; repeat for more (the first is drawn on "
                          "the page, every one gets its figures)")
+    ap.add_argument("--brgbl-payload", default=None,
+                    help="the BR-GBL payload folder the nanos of -i were made with (its window tables), for the "
+                         "BR-GBL projection study; events from --proj-nev (default 40)")
     ap.add_argument("--figdir", default=None,
                     help="where the BR-GBL studies write one SVG + PNG per panel, in a folder per point "
                          "(default <outdir>/figures)")
@@ -6708,19 +6711,19 @@ def main():
                          "12/13, which read only the cluster table (the same for every variant) "
                          "and peak at ~6.7 GB footprint on 100 events")
     ap.add_argument("--menu-inputs", default=None,
-                    help="comma-separated files/globs for study 15's streamed "
+                    help="comma-separated files/globs for the seed menu study's streamed "
                          "census; defaults to -i. The other studies load their "
                          "inputs whole, so the full ttbar set belongs here.")
     ap.add_argument("--menu-nev", type=int, default=100,
                     help="events for the per-build seed menu study (15)")
     ap.add_argument("--menu-chunk", type=int, default=4,
-                    help="events per chunk for study 15's cached census; smaller "
+                    help="events per chunk for the seed menu study's cached census; smaller "
                          "is FASTER (measured 27.8 vs 62.9 s/event at 4 vs 16)")
     ap.add_argument("--seed-budget-gb", type=float, default=1.5,
-                    help="studies 12/13: the seeder's candidate-slice memory budget "
+                    help="the seed-mode confusion and seed composition studies: the seeder's candidate-slice memory budget "
                          "(tracklet_topology_cost DEFAULT_PAIR_BUDGET_GB)")
     ap.add_argument("--seed-rss-gb", type=float, default=6.0,
-                    help="studies 12/13: the seeder's RSS ceiling (it raises above it)")
+                    help="the seed-mode confusion and seed composition studies: the seeder's RSS ceiling (it raises above it)")
     ap.add_argument("--menu-budget-gb", type=float, default=0.4)
     ap.add_argument("--menu-rss-gb", type=float, default=8.0)
     ap.add_argument("--site", default=None,
@@ -6742,19 +6745,19 @@ def main():
                     help="module geometry JSON from SmartPixelsModuleGeometryDumper, "
                          "for the OT-only projection study (19)")
     ap.add_argument("--proj-inputs", default=None,
-                    help="comma-separated files/globs for study 19, which streams "
+                    help="comma-separated files/globs for the naive projection study, which streams "
                          "its inputs; defaults to -i")
     ap.add_argument("--proj-nev", type=int, default=None,
-                    help="event cap for studies 19 and 20 (default: --max-events, else all)")
+                    help="event cap for the naive projection and informed projection studies (default: --max-events, else all)")
     ap.add_argument("--max-events", type=int, default=None,
                     help="DEVELOPMENT: read only the first N events of the inputs (in order) in "
-                         "every in-memory study; studies 12 (OT part) and 14 do not run under it")
+                         "every in-memory study; the seed-mode confusion (OT part) and combined IT+OT seeding studies do not run under it")
     ap.add_argument("--refit-calibration", default=None,
                     help="v3 refit calibration JSON (refit_calibration_fit.export_refit_calibration) "
-                         "for study 20; default: the producer's covariance model. The v3 model is "
-                         "barrel-only: with it study 20 visits IL1-IL4 only")
+                         "for the informed projection study; default: the producer's covariance model. The v3 model is "
+                         "barrel-only: with it the informed projection study visits IL1-IL4 only")
     ap.add_argument("--refit-use-angles", default="alphaBeta", choices=("alphaBeta", "alpha"),
-                    help="angles the EMULATED refit variants of study 20 update on (the producer's "
+                    help="angles the EMULATED refit variants of the informed projection study update on (the producer's "
                          "setting is alphaBeta). The replay against CMSSW always uses the producer's "
                          "own useAngles, read from the nano's ParameterSets")
     ap.add_argument("--build-hash", default=None,
@@ -6777,7 +6780,7 @@ def main():
                     help="comma-separated files/globs for the angle-response study (G), which reads "
                          "its own list file by file (only its columns); defaults to -i")
     ap.add_argument("--proj-chunk", type=int, default=10,
-                    help="events per chunk for study 19 (~0.35 GB RSS at 10)")
+                    help="events per chunk for the naive projection study (~0.35 GB RSS at 10)")
     ap.add_argument("--angle-cap-reference", default=ANGLE_CAP_REFERENCE,
                     help="reference JSON for the angle-cap sentinel's WARNING band")
     ap.add_argument("--write-angle-cap-reference", action="store_true",
@@ -6790,7 +6793,13 @@ def main():
         args.proj_nev = args.max_events
     files = OSU.expand_inputs(args.inputs)
     if not files:
-        raise SystemExit("no input file left (-i)")
+        if args.inputs or not args.brgbl_point:
+            raise SystemExit("no input file (-i); without nanos only the BR-GBL point studies run (--brgbl-point)")
+        sections = [(t, d, [g for g in grp if g[1] in BRG.POINT_STUDIES]) for t, d, grp in SECTIONS]
+        run_page([x for x in sections if x[2]], None, None, None,
+                 {"_outdir": args.outdir, "_brgbl_points": args.brgbl_point, "_figdir": args.figdir, "_status": [],
+                  "_status_root": args.outdir}, "SmartPixels omnibus — BR-GBL point studies")
+        return
     if args.write_angle_cap_reference:
         write_angle_cap_reference(files, args.angle_cap_reference)
         return
@@ -6827,6 +6836,7 @@ def main():
             "_seed_budget_gb": args.seed_budget_gb, "_seed_rss_gb": args.seed_rss_gb,
             "_menu_rss_gb": args.menu_rss_gb, "_menu_cache": args.menu_cache,
             "_site": args.site, "_brgbl_points": args.brgbl_point, "_figdir": args.figdir,
+            "_brgbl_payload": args.brgbl_payload,
             "_menu_cache_mode": args.menu_cache_mode,
             "_menu_export_tracks": args.menu_export_tracks,
             "_geometry": args.geometry, "_proj_nev": args.proj_nev,

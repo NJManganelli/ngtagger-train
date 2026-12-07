@@ -250,7 +250,7 @@ def test_sealed_files_are_dropped_by_name(OSU, tmp_path):
 def test_sections_and_run_order(om):
     """Every study is registered once; a study that folds another's numbers in runs after it."""
     fns = [g[1] for _, _, grp in om.SECTIONS for g in grp]
-    assert len(fns) == len(set(fns)) == 29
+    assert len(fns) == len(set(fns)) == 30
     assert {g[3] for _, _, grp in om.SECTIONS for g in grp} <= {om.VARIANT, om.SHARED, om.MASK}
     order = om._run_order(om.SECTIONS)
     assert sorted(order) == [(si, ri) for si, (_, _, grp) in enumerate(om.SECTIONS) for ri in range(len(grp))]

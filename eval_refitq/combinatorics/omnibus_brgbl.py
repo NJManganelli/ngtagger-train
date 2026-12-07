@@ -202,8 +202,8 @@ class Panel:
         self.name, self.draw, self.caption = name, draw, caption
 
     def save(self, figdir):
-        fig, ax = plt.subplots(figsize=(7.4, 5.6))
-        fig.subplots_adjust(left=0.12, right=0.97, top=0.90, bottom=0.30)
+        fig, ax = plt.subplots(figsize=(7.4, 6.4))
+        fig.subplots_adjust(left=0.12, right=0.97, top=0.91, bottom=0.40)
         self.draw(ax)
         ax.title.set_fontsize(10.5)
         fig.text(0.02, 0.012, _wrap(self.caption, 118), fontsize=7.4, color=INK2, va="bottom", ha="left")
@@ -595,17 +595,26 @@ def track_mva_panels(P, num):
     def clean(w, word):
         sel = P["win"] == w
         y = P["y_clean"]
+        matched = P["truth"][:, 0] > 0
+        n_fake, n_wrong = int((sel & ~y & ~matched).sum()), int((sel & ~y & matched).sum())
+        chi2 = np.where(P["has_fit"] & np.isfinite(P["chi2"]), -P["chi2"], -1e9)      # no fit: ranked last
         return roc_fig(
             f"mva_clean_roc_{word}_window",
-            (("clean score _BRGBL", P["board"], C_FIT, "-"), ("OT track's trkMVA1 (baseline)", trk1, C_OT, ":")),
+            (("clean score _BRGBL", P["board"], C_FIT, "-"),
+             ("the fit's χ² alone (sees the clusters)", chi2, C_CORR, "--"),
+             ("OT track's trkMVA1 (sees no cluster)", trk1, C_OT, ":")),
             y, sel,
-            lambda r: (f"{word.capitalize()} window: the clean score finds clean tracks far better than trkMVA1 "
-                       f"(AUC {r['clean score _BRGBL']['AUC']:.3f} against "
-                       f"{r["OT track's trkMVA1 (baseline)"]['AUC']:.3f})"),
+            lambda r: (f"{word.capitalize()} window, clean against not-clean tracks: clean score AUC "
+                       f"{r['clean score _BRGBL']['AUC']:.3f}, the fit's χ² alone "
+                       f"{r["the fit's χ² alone (sees the clusters)"]['AUC']:.3f}, trkMVA1 "
+                       f"{r["OT track's trkMVA1 (sees no cluster)"]['AUC']:.3f}"),
             "tracks that are not clean, passing the cut", "clean tracks passing the cut",
             f"Every {m['ot_table']} track of the {word} window (|fit d0| inside / beyond the payload's window): "
             f"{int(sel.sum()):,} tracks, {int((sel & y).sum()):,} clean. Clean: matched, and no wrong cluster in the fit. "
-            "The score is the forest where a cluster is fitted and the passthrough tree otherwise.")
+            f"Not clean: {n_fake:,} tracks without a matched particle (fake OT tracks) and {n_wrong:,} matched tracks whose "
+            "fit holds a wrong cluster. The score is the forest where a cluster is fitted and the passthrough tree "
+            "otherwise. The baselines are not like for like: trkMVA1 was trained against fake OT tracks and sees no "
+            "SmartPixels cluster; the χ² word sees the fitted clusters (a track without a fit is ranked last).")
 
     def clean_scores(ax):
         style(ax)
@@ -704,3 +713,213 @@ def track_mva_panels(P, num):
 def study_brgbl_track_mvas(X, K, P_, ax_row, out):
     """Omnibus study: track_mva_panels on every --brgbl-point."""
     _run(track_mva_panels, "brgbl_track_mvas", ax_row, out)
+
+
+# the studies that read only a point folder (the omnibus runs them without any nano)
+POINT_STUDIES = (study_brgbl_windows, study_brgbl_rankers, study_brgbl_fit, study_brgbl_track_mvas)
+
+
+# ------------------------------------------------------------------------------------------------ 5. projections and angles
+ANGLES = (("dph", "bending-plane angle (direction azimuth; SmartPixels β, CMS local cot α)", "mrad", 1e3),
+          ("dct", "longitudinal angle (cot θ; SmartPixels α, CMS local cot β)", "10⁻³", 1e3))
+
+
+def core_rms(x):
+    """The project's angle-resolution convention: RMS about zero of the iteratively 3-sigma-clipped core."""
+    x = x[np.isfinite(x)]
+    if len(x) < 20:
+        return np.nan
+    keep = np.ones(len(x), bool)
+    for _ in range(20):
+        s = np.sqrt(np.mean(x[keep] ** 2))
+        new = np.abs(x) < 3 * s
+        if (new == keep).all():
+            break
+        keep = new
+    return float(np.sqrt(np.mean(x[keep] ** 2)))
+
+
+def full_rms(x):
+    x = x[np.isfinite(x)]
+    return float(np.sqrt(np.mean(x ** 2))) if len(x) >= 20 else np.nan
+
+
+def collect_projections(nanos, payload, max_events=40, set_name="Trunc4744"):
+    """Per genuine prompt-collection track and surface, for the naive projection (the OT helix and its OT-only window)
+    and the informed one (the step-1 helix and the narrowed window; inner surfaces of tracks with an outer cluster in
+    the projection): does the particle have a cluster there, is it in the window, how many other clusters share the
+    window, and the angle differences of own and other clusters to the projected track. Windows and differences are
+    recomputed by omnibus_walkthrough.emulate (full-float cluster values: an approximation of the set's chain)."""
+    import omnibus_walkthrough as WT
+    import uproot
+    pay = WT.Payload(payload)
+    rows = {k: [] for k in ("proj", "surface", "pt", "eta", "event", "has_own", "own_in", "others", "own_dph", "own_dct")}
+    other = {(p, s): {"dph": [], "dct": []} for p in (0, 1) for s in range(8)}
+    done = 0
+    per_file = max(1, max_events // max(len(nanos), 1))
+    for nano in nanos:
+        with uproot.open(f"{nano}:Events") as t:
+            n = min(t.num_entries, per_file)
+        for entry in range(n):
+            ev = WT.load_event(nano, entry, set_name)
+            cl, trk, ot = ev["cl"], ev["trk"], ev["ot"]
+            for i in range(len(trk["pt"])):
+                j = int(trk["l1TrackIdx"][i])
+                tp = int(ot["tpIdx"][j])
+                if tp < 0 or not ot["genuine"][j]:
+                    continue
+                em = WT.emulate(ev, pay, i)
+                for p, cands, ref in ((0, em["stage1"], em["ot"]), (1, em["stage5"] if em["n_outer"] else {}, em["step1"])):
+                    for si, c in cands.items():
+                        own = np.flatnonzero((cl["surface"] == WT.CODE[si]) & (cl["tpIdx"] == tp))
+                        isown = np.isin(c["idx"], own)
+                        d = (np.nan, np.nan)
+                        if len(own):
+                            dd = WT.differences(si, cl["globalR"][own].astype(float), cl["globalPhi"][own].astype(float),
+                                                cl["globalZ"][own].astype(float), cl["globalClusterCotTheta"][own].astype(float),
+                                                cl["globalClusterPhi"][own].astype(float), ref)
+                            k = int(np.nanargmin(np.hypot(dd[0], dd[1]))) if np.isfinite(dd[0]).any() else 0
+                            d = (dd[3][k], dd[2][k])
+                        for key, val in (("proj", p), ("surface", si), ("pt", em["pt"]), ("eta", em["abs_eta"]), ("event", done),
+                                         ("has_own", len(own) > 0), ("own_in", bool(isown.any())),
+                                         ("others", int((~isown).sum())), ("own_dph", d[0]), ("own_dct", d[1])):
+                            rows[key].append(val)
+                        other[(p, si)]["dph"].append(c["dph"][~isown])
+                        other[(p, si)]["dct"].append(c["dct"][~isown])
+            done += 1
+    D = {k: np.array(v) for k, v in rows.items()}
+    D["other"] = {k: {a: (np.concatenate(v[a]) if v[a] else np.array([])) for a in v} for k, v in other.items()}
+    D["meta"] = {"n_events": done, "files": [os.path.basename(f) for f in nanos], "payload": os.path.basename(payload),
+                 "set": set_name, "n_tracks_surfaces": int(len(D["proj"]))}
+    return D
+
+
+def projection_panels(D, num):
+    """Clusters contained in the naive and the informed projection, and cluster angle against the projected track's
+    angle. Physics: the window must hold the particle's cluster and as few others as possible; after two outer
+    clusters the extrapolation to the inner surfaces is several times shorter, so the window shrinks. The angle
+    difference of an own cluster is the sensor's angle resolution folded with the track's direction error; other
+    clusters have unrelated directions, which is what the ranking forests use."""
+    m = D["meta"]
+    ctx = (f"AAAA TTbar, CMSSW v2p6pre4 nano, set {m['set']}, prompt collection (L1TTrack): {m['n_events']} events of the "
+           f"validation-role files; genuine tracks. Windows, members and differences are recomputed in Python from the payload "
+           f"tables ({m['payload']}) on full-float cluster values: an approximation of the chain. Bands: 68 %, bootstrap over "
+           "events. SmartPixels angles are placeholders from a stand-in: no detector conclusion.")
+    inner = np.isin(D["surface"], INNER)
+    groups = (("naive: OT-only window, inner surfaces", (D["proj"] == 0) & inner, C_OT, ":", "o"),
+              ("naive: OT-only window, outer surfaces", (D["proj"] == 0) & ~inner, C_ALT, "-.", "^"),
+              ("informed: window after the step-1 fit, inner surfaces", (D["proj"] == 1), C_FIT, "-", "s"))
+    pt_edges, eta_edges = np.array([2, 3, 4, 6, 10, 100.0]), np.linspace(0, 2.4, 7)
+
+    def versus(quantity, var, edges, name, ylabel, title, need_own):
+        def draw(ax):
+            style(ax)
+            xc = np.sqrt(edges[:-1] * edges[1:]) if var == "pt" else (edges[:-1] + edges[1:]) / 2
+            rec = {}
+            for lab, sel, col, ls, mk in groups:
+                sel = sel & (D["has_own"] if need_own else True)
+                vals = []
+                for a, b in zip(edges[:-1], edges[1:]):
+                    k = sel & (D[var] >= a) & (D[var] < b)
+                    vals.append(boot_stat(np.mean, D[quantity][k].astype(float), D["event"][k], nboot=60) if k.sum() > 50
+                                else (np.nan,) * 3)
+                v = np.array(vals)
+                ax.fill_between(xc, v[:, 1], v[:, 2], color=col, alpha=0.25, lw=0)
+                ax.plot(xc, v[:, 0], color=col, ls=ls, marker=mk, ms=6, lw=2, label=f"{lab} (all: {D[quantity][sel].mean():.3g})")
+                rec[lab] = {"all": float(D[quantity][sel].mean()), "bins": v[:, 0].tolist(), "n": int(sel.sum())}
+            num[name] = rec
+            if var == "pt":
+                ax.set_xscale("log")
+                _plain_log(ax.xaxis, [2, 3, 5, 10, 20, 50])
+            if quantity == "others":
+                ax.set_yscale("log")
+                _plain_log(ax.yaxis, [0.5, 1, 2, 5, 10, 20, 50])
+            ax.set_xlabel("OT track pT [GeV]" if var == "pt" else "OT track |η|", fontsize=8)
+            ax.set_ylabel(ylabel, fontsize=8)
+            _title(ax, title(rec))
+            _legend_below(ax)
+        return Panel(name, draw, ctx + (" Only surfaces where the particle left a cluster." if need_own else
+                                         " Every crossed surface; the particle's own clusters are not counted."))
+
+    g0, g2 = groups[0][0], groups[2][0]
+    t_in = lambda r: (f"The particle's cluster is inside the window on {100 * r[g0]['all']:.1f} % of inner surfaces before the "   # noqa: E731
+                      f"step-1 fit and {100 * r[g2]['all']:.1f} % after")
+    t_ot = lambda r: (f"Other clusters sharing the inner window: {r[g0]['all']:.1f} per surface before the step-1 fit, "       # noqa: E731
+                      f"{r[g2]['all']:.1f} after")
+    panels = [versus("own_in", "pt", pt_edges, "projection_own_in_window_vs_pt",
+                     "own cluster inside the window (higher is better)", t_in, True),
+              versus("own_in", "eta", eta_edges, "projection_own_in_window_vs_eta",
+                     "own cluster inside the window (higher is better)", t_in, True),
+              versus("others", "pt", pt_edges, "projection_other_clusters_vs_pt",
+                     "other clusters in the window, mean (lower is better)", t_ot, False),
+              versus("others", "eta", eta_edges, "projection_other_clusters_vs_eta",
+                     "other clusters in the window, mean (lower is better)", t_ot, False)]
+
+    def resolution(key, label, unit, scale):
+        def draw(ax):
+            style(ax)
+            rec = {}
+            for p, word, col in ((0, "naive (OT track)", C_OT), (1, "informed (step-1 fit)", C_FIT)):
+                surf = [s for s in range(8) if ((D["proj"] == p) & (D["surface"] == s) & D["has_own"]).sum() > 100]
+                vals = {s: D["own_" + key][(D["proj"] == p) & (D["surface"] == s) & D["has_own"]] * scale for s in surf}
+                for part, lab in (([s for s in surf if s < 4], True), ([s for s in surf if s >= 4], False)):   # no line from
+                    ax.plot(part, [core_rms(vals[s]) for s in part], "o-", color=col, lw=2, ms=7,              # barrel to discs
+                            label=f"{word}: core RMS" if lab else None)
+                    ax.plot(part, [full_rms(vals[s]) for s in part], "s--", color=col, lw=1.4, ms=6, mfc="white",
+                            label=f"{word}: full RMS" if lab else None)
+                rec[word] = {SURF[s]: {"core RMS": core_rms(vals[s]), "full RMS": full_rms(vals[s]), "n": int(len(vals[s]))}
+                             for s in surf}
+            num[f"own-cluster angle resolution, {key}"] = rec
+            ax.set_yscale("log")
+            ax.set_xticks(range(8), SURF)
+            ax.set_ylabel(f"own cluster − projected track, {unit}  (lower is better)", fontsize=8)
+            a, b = rec["naive (OT track)"].get("IL1", {}).get("core RMS", np.nan), rec["informed (step-1 fit)"].get(
+                "IL1", {}).get("core RMS", np.nan)
+            _title(ax, f"{label.split(' (')[0].capitalize()}: own cluster against the projected track, IL1 core RMS {a:.3g} "
+                       f"{unit} (naive) and {b:.3g} (informed)")
+            _legend_below(ax)
+        return Panel(f"angle_resolution_{key}", draw, ctx + f" {label}. Own cluster: the particle's cluster nearest the "
+                     "projection. Core RMS: RMS about zero of the 3σ-clipped core; full RMS: every value. On a disc the track is "
+                     "close to the sensor's normal, so the azimuth of its direction is poorly defined there.")
+
+    def distribution(key, label, unit, scale, si=0):
+        def draw(ax):
+            style(ax)
+            own = {p: D["own_" + key][(D["proj"] == p) & (D["surface"] == si) & D["has_own"]] * scale for p in (0, 1)}
+            oth = {p: D["other"][(p, si)][key] * scale for p in (0, 1)}
+            lim = 6 * core_rms(own[0])
+            for p, word, col in ((0, "naive", C_OT), (1, "informed", C_FIT)):
+                _hist(ax, own[p], -lim, lim, col, f"{word}: own cluster ({np.isfinite(own[p]).sum():,}), core RMS "
+                      f"{core_rms(own[p]):.3g} {unit}", nbins=60)
+                _hist(ax, oth[p], -lim, lim, col, f"{word}: other clusters in the window ({np.isfinite(oth[p]).sum():,})",
+                      nbins=60, ls="--", lw=1.2)
+            ax.set_yscale("log")
+            ax.set_xlabel(f"cluster − projected track, {label.split(' (')[0]} [{unit}]  (edge bins hold the overflow)", fontsize=8)
+            ax.set_ylabel("share of clusters per bin", fontsize=8)
+            _title(ax, f"{SURF[si]}, {label.split(' (')[0]}: own clusters peak at the projected track's angle; other clusters "
+                       "in the window do not")
+            _legend_below(ax)
+        return Panel(f"angle_distribution_{key}_{SURF[si]}", draw, ctx + f" {label}. Surface {SURF[si]}.")
+
+    for key, label, unit, scale in ANGLES:
+        panels += [resolution(key, label, unit, scale), distribution(key, label, unit, scale)]
+    return panels
+
+
+def study_brgbl_projections(X, K, P_, ax_row, out):
+    """Omnibus study: projection_panels on the nanos of -i with the payload of --brgbl-payload."""
+    payload, nanos = out.get("_brgbl_payload"), out.get("_inputs") or []
+    if not payload or not nanos:
+        out["brgbl_projections"] = {"skipped": "needs the nanos (-i) and their BR-GBL payload folder (--brgbl-payload)"}
+        for a in ax_row:
+            a.axis("off")
+        return
+    D = collect_projections(nanos, payload, out.get("_proj_nev") or 40)
+    num = {}
+    panels = projection_panels(D, num)
+    for ax, pn in zip(ax_row, panels):
+        pn.draw(ax)
+    figdir = os.path.join(out.get("_figdir") or os.path.join(out["_outdir"], "figures"), "AAAA_prompt_trunc4744_nano")
+    num["figures"] = [pn.save(figdir) for pn in panels]
+    num["meta"] = D["meta"]
+    out["brgbl_projections"] = num

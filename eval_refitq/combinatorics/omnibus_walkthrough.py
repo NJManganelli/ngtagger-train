@@ -292,9 +292,14 @@ def stored_surfaces(ev, i):
     return {int(s["surface"][r]): {k: s[k][r] for k in s} for r in rows}
 
 
-def matches(rec):
-    """True when a closure() record agrees with the nano on every surface: window count and top cluster."""
+SCORE_TOLERANCE = 0.02
+
+
+def matches(rec, scores=True):
+    """True when a closure() record agrees with the nano on every surface: window count, top cluster and, with
+    scores=True, the top score within SCORE_TOLERANCE."""
     return all(e["window count stored"] == e["window count recomputed"] and e.get("same top cluster", True)
+               and (not scores or abs(e.get("top score stored", 0.0) - e.get("top score recomputed", 0.0)) <= SCORE_TOLERANCE)
                for e in rec.values())
 
 
@@ -319,6 +324,9 @@ def closure(ev, pay, i):
 
 
 # ------------------------------------------------------------------------------------------------ drawing
+SCORE_SOURCE = {True: "candidate scores recomputed (Python emulation); kept cluster and top/second scores stored in the nano",
+                False: "kept cluster and its score stored in the nano; the other candidates' scores are NOT shown (the emulation "
+                       "does not reproduce this track's stored scores)"}
 STAGES = ("where the track is: the detector views", "OT track", "stage 1: OT-only windows", "stage 2: outer ranking", "stage 3: step-1 fit",
           "stage 5: narrowed windows", "stage 6: inner ranking", "stage 7: final fit", "stage 8: track MVAs")
 
@@ -387,9 +395,10 @@ def draw_orientation(fig, ev, pay, i, em):
     return fig
 
 
-def draw_frame(fig, ev, pay, i, stage, em=None):
+def draw_frame(fig, ev, pay, i, stage, em=None, recomputed_scores=True):
     """Draw frame number `stage` (index into STAGES) of track i on fig: r-phi view left, r-z view right. Frame 0 is
-    the detector view; from frame 1 on the two projections are zoomed about the OT helix."""
+    the detector view; from frame 1 on the two projections are zoomed about the OT helix. recomputed_scores=False
+    (a track whose stored scores the emulation does not reproduce) colours only the kept cluster, by its stored score."""
     em = em or emulate(ev, pay, i)
     if stage == 0:
         return draw_orientation(fig, ev, pay, i, em)
@@ -432,7 +441,7 @@ def draw_frame(fig, ev, pay, i, stage, em=None):
     axv.set_xlim(-10 * wv, 10 * wv)
     axu.set_ylim(0, 17.5)
     line(h_ot, color=C_OT, lw=1.6, ls=":", label="OT track (naive projection)")
-    notes = []
+    notes, several = [], set()
 
     def bars(cands, centre, color):
         for si, c in cands.items():
@@ -450,17 +459,25 @@ def draw_frame(fig, ev, pay, i, stage, em=None):
             r = cluster_r(si, c)
             u = c.get("u_ot", c["u"]) if use_ot else c["u"]
             v = c.get("v_ot", c["v"]) if use_ot else c["v"]
-            sc = c.get("score") if scored else None
+            sc = c.get("score") if scored and recomputed_scores else None
+            s = st.get(si)
             for ax, x in ((axu, u), (axv, v)):
                 ax.scatter(10 * x, r, s=22, facecolors="none", edgecolors=INK2, lw=0.7, zorder=3)
                 if sc is not None:
                     k = len(sc)
                     ax.scatter(10 * x[:k], r[:k], s=46, c=sc, cmap=cmap, norm=norm, edgecolors=INK, lw=0.5, zorder=4)
+                elif scored and s is not None and s["clusterIdx"] >= 0 and s["scoreTop"] > -900:
+                    k = c["idx"] == s["clusterIdx"]
+                    stored = float(s["scoreTop"] if int(s["choice"]) == 1 else s["scoreSecond"])
+                    ax.scatter(10 * x[k], r[k], s=46, c=[stored] * int(k.sum()), cmap=cmap, norm=norm, edgecolors=INK, lw=0.5,
+                               zorder=4)
 
     def marks(surfaces):
         """The kept cluster (ring) and the particle's own clusters (star), in OT-helix coordinates."""
         for si in surfaces:
             idx = np.flatnonzero((cl["surface"] == CODE[si]) & (cl["tpIdx"] == tp)) if tp >= 0 else np.array([], int)
+            if len(idx) > 1:
+                several.add(f"{SURF[si]} {len(idx)}")
             if len(idx):
                 d = differences(si, cl["globalR"][idx].astype(float), cl["globalPhi"][idx].astype(float),
                                 cl["globalZ"][idx].astype(float), cl["globalClusterCotTheta"][idx].astype(float),
@@ -488,8 +505,10 @@ def draw_frame(fig, ev, pay, i, stage, em=None):
         bars({si: c for si, c in em["stage1"].items() if stage < 4 or si in OUTER}, h_ot, C_OT)
     if stage == 1:
         points(em["stage1"], False)
-        notes.append("clusters in the OT-only window, recomputed / stored: " + ", ".join(
-            f"{SURF[si]} {c['count']}/{int(st[si]['windowCount']) if si in st else '-'}" for si, c in em["stage1"].items()))
+        notes.append("clusters in the OT-only window, recomputed (/ stored, outer surfaces; the nano stores the inner "
+                     "surfaces' narrowed-window count): " + ", ".join(
+            f"{SURF[si]} {c['count']}" + (f"/{int(st[si]['windowCount'])}" if si in OUTER and si in st else "")
+            for si, c in em["stage1"].items()))
         notes.append("half-widths u × v [mm]: " + ", ".join(f"{SURF[si]} {10 * c['window'][0]:.2f} × {10 * c['window'][1]:.1f}"
                                                             for si, c in em["stage1"].items()))
         source = "windows and their clusters recomputed (Python emulation); counts compared with the nano"
@@ -501,10 +520,11 @@ def draw_frame(fig, ev, pay, i, stage, em=None):
         notes.append("stored scores: " + stored_scores((2, 3)) + (
             f"; disc pair ranker (stored): best pair score {trk['pairScore'][i]:.2f} (kept at 0.3 or more), members kept on "
             f"{' and '.join(pair) or 'neither disc'}" if trk["pairScore"][i] > -900 else ""))
-        notes.append("recomputed top scores: " + (", ".join(f"{SURF[si]} {em['stage1'][si]['score'].max():.2f}"
-                                                            for si in (2, 3) if "score" in em["stage1"].get(si, {})) or "none")
+        notes.append(("recomputed top scores: " + (", ".join(f"{SURF[si]} {em['stage1'][si]['score'].max():.2f}"
+                                                             for si in (2, 3) if "score" in em["stage1"].get(si, {})) or "none")
+                      if recomputed_scores else "only the kept cluster is coloured, by its stored score")
                      + "; a top choice is kept at 0.1 or more; ID3 and ID4 are chosen as a pair (no single scores)")
-        source = "candidate scores recomputed (Python emulation); kept cluster and top/second scores stored in the nano"
+        source = SCORE_SOURCE[recomputed_scores]
     if stage >= 3:
         line(h_s1, color=C_STEP1, lw=1.8, ls=(0, (4, 3)), zorder=4, label="step-1 fit (informed projection)")
     if stage == 3:
@@ -528,10 +548,11 @@ def draw_frame(fig, ev, pay, i, stage, em=None):
         marks(INNER)
     if stage == 5:
         notes.append("stored scores: " + stored_scores(INNER))
-        notes.append("recomputed top scores: " + (", ".join(f"{SURF[si]} {c['score'].max():.2f}" for si, c in em["stage5"].items()
-                                                            if "score" in c) or "none")
+        notes.append(("recomputed top scores: " + (", ".join(f"{SURF[si]} {c['score'].max():.2f}" for si, c in em["stage5"].items()
+                                                             if "score" in c) or "none")
+                      if recomputed_scores else "only the kept cluster is coloured, by its stored score")
                      + "; the top choice (0.1 or more) and the second go to the final fit")
-        source = "candidate scores recomputed (Python emulation); kept cluster and top/second scores stored in the nano"
+        source = SCORE_SOURCE[recomputed_scores]
     if stage >= 6:
         line(h_fit, color=C_FIT, lw=2.6, zorder=3, label="BR-GBL final fit")
     if stage == 6:
@@ -554,11 +575,15 @@ def draw_frame(fig, ev, pay, i, stage, em=None):
                      f"{p(trk['mvaStart_0p01'][i]):.2f} / {p(trk['mvaStart_0p1'][i]):.2f} / {p(trk['mvaStart_first'][i]):.2f}; predicted "
                      f"σ(d0) {np.exp(float(trk['mvaLogSigma_d0'][i])):.0f} µm; d0 correction "
                      f"{1e4 * float(trk['mvaCorrection_d0'][i]):+.0f} µm")
-    handles = [plt.Line2D([], [], marker="o", ls="", mfc="none", mec=INK2, ms=5, label="cluster in a window"),
+    handles = [plt.Line2D([], [], marker="o", ls="", mfc="none", mec=INK2, ms=5,
+                          label="cluster in a window, not scored (beyond the nearest kept, or a disc pair member)"),
                plt.Line2D([], [], marker="o", ls="", mfc="none", mec="#d03b3b", mew=1.8, ms=10, label="cluster the chain keeps"),
                plt.Line2D([], [], marker="*", ls="", mfc="none", mec=C_TRUTH, mew=1.3, ms=11, label="the particle's own cluster")]
+    if several:
+        notes.append("the particle is the main contributor of several clusters on " + ", ".join(sorted(several))
+                     + " (one star each: a cluster broken in pieces, or secondaries on the same module)")
     lines, labels = axu.get_legend_handles_labels()
-    fig.legend(lines + handles, labels + [h.get_label() for h in handles], loc="lower center", ncol=4, fontsize=7.5,
+    fig.legend(lines + handles, labels + [h.get_label() for h in handles], loc="lower center", ncol=3, fontsize=7.5,
                frameon=False, bbox_to_anchor=(0.47, 0.09))
     fig.suptitle(f"{STAGES[stage + 1]}   ({stage + 2} of {len(STAGES)})", fontsize=13, fontweight="bold", x=0.07, ha="left",
                  y=0.975)
@@ -568,25 +593,25 @@ def draw_frame(fig, ev, pay, i, stage, em=None):
     return fig
 
 
-def walkthrough(ev, pay, i, hold=HOLD_SECONDS):
+def walkthrough(ev, pay, i, hold=HOLD_SECONDS, recomputed_scores=True):
     """(figure, animation) of every stage of track i; each frame is held `hold` seconds."""
     fig = plt.figure(figsize=(12.5, 7.2))
     em = emulate(ev, pay, i)
-    anim = animation.FuncAnimation(fig, lambda k: draw_frame(fig, ev, pay, i, k, em), frames=len(STAGES),
+    anim = animation.FuncAnimation(fig, lambda k: draw_frame(fig, ev, pay, i, k, em, recomputed_scores), frames=len(STAGES),
                                    interval=1000 * hold, repeat=True)
     return fig, anim
 
 
-def save(ev, pay, i, outdir, name, hold=HOLD_SECONDS):
+def save(ev, pay, i, outdir, name, hold=HOLD_SECONDS, recomputed_scores=True):
     """Write <name>.gif (each frame held `hold` seconds) and one PNG per frame; return their paths."""
     os.makedirs(outdir, exist_ok=True)
-    fig, anim = walkthrough(ev, pay, i, hold)
+    fig, anim = walkthrough(ev, pay, i, hold, recomputed_scores)
     gif = os.path.join(outdir, f"{name}.gif")
     anim.save(gif, writer=animation.PillowWriter(fps=1.0 / hold), dpi=90)
     pngs = []
     em = emulate(ev, pay, i)
     for k in range(len(STAGES)):
-        draw_frame(fig, ev, pay, i, k, em)
+        draw_frame(fig, ev, pay, i, k, em, recomputed_scores)
         pngs.append(os.path.join(outdir, f"{name}_frame{k}.png"))
         fig.savefig(pngs[-1], dpi=110, facecolor="white")
     plt.close(fig)
@@ -612,14 +637,17 @@ def load_example(ex, cfg, roles=ROLES):
 
 
 def render_examples(outdir, examples=EXAMPLES, hold=HOLD_SECONDS):
-    """Write every example's GIF and frames into outdir; refuse a track the emulation does not match on every surface."""
+    """Write every example's GIF and frames into outdir. A track is refused unless the emulation matches the nano on
+    every surface (window count, top choice, top score within SCORE_TOLERANCE); an example marked
+    "recomputed_scores": false needs the first two only and is drawn without recomputed score colours."""
     cfg = json.load(open(examples))
     done = {}
     for ex in cfg["tracks"]:
         ev, pay, i, rec = load_example(ex, cfg)
-        if not matches(rec):
+        scores = ex.get("recomputed_scores", True)
+        if not matches(rec, scores):
             raise SystemExit(f"{ex['name']}: the emulation does not match the nano on every surface: {rec}")
-        gif, pngs = save(ev, pay, i, outdir, ex["name"], hold)
+        gif, pngs = save(ev, pay, i, outdir, ex["name"], hold, scores)
         done[ex["name"]] = {"gif": gif, "frames": pngs, "closure": rec, "track": describe(ev, i)}
         print(f"  {ex['name']}: {gif}")
     return done
