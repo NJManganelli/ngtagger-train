@@ -21,6 +21,7 @@ project's resolution convention ``core_rms`` / ``full_rms`` (eval_refitq/sub2gev
 from __future__ import annotations
 
 import datetime
+import glob
 import hashlib
 import importlib.util
 import json
@@ -202,6 +203,30 @@ def resolve_data_path(rel, search):
         if os.path.exists(p):
             return p
     return None
+
+
+# The four sealed files of the Elements 16Aug26-v3 campaign: TTbar 24 and 35, H->tautau 14 and 18. They are never
+# opened, not even for a header. A nano carries its GUID in the name; the per-file arrays of the BR-GBL chain are
+# named <sample>_f<number>.
+SEALED_GUIDS = ("6ab5e6ec", "b1b839d9", "247f6fbb", "a0f854b5")
+SEALED_NUMBERS = {"ttbar": (24, 35), "htt": (14, 18)}
+_SAMPLE_FILE_RE = re.compile(r"(?:^|_)(ttbar|htt)_f(\d+)(?:\D|$)")
+
+
+def is_sealed(path):
+    """True for a sealed file, by its name alone."""
+    name = os.path.basename(path).lower()
+    m = _SAMPLE_FILE_RE.search(name)
+    return any(g in name for g in SEALED_GUIDS) or bool(m and int(m.group(2)) in SEALED_NUMBERS[m.group(1)])
+
+
+def expand_inputs(patterns):
+    """The files of a list of paths or globs (a pattern without a match stays as given), without the sealed ones."""
+    files = [f for p in patterns if p for f in (sorted(glob.glob(p)) or [p])]
+    sealed = [f for f in files if is_sealed(f)]
+    if sealed:
+        print(f"  dropped {len(sealed)} sealed file(s), unopened: {', '.join(os.path.basename(f) for f in sealed)}")
+    return [f for f in files if not is_sealed(f)]
 
 
 def sha256(path, chunk=1 << 20):

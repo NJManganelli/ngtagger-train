@@ -230,3 +230,38 @@ def test_track_parameter_residuals(om):
     assert R["tanL"][0][0] == pytest.approx(0.01)
     assert R["d0"][1][0] == pytest.approx(0.0005 / 1e-4)
     assert R["pt"][1][0] == pytest.approx((kpt / 4.4 - kpt / 4.0) / 1e-4)
+
+
+def test_sealed_files_are_dropped_by_name(OSU, tmp_path):
+    """The four sealed Elements files never reach a reader: dropped by name, without being opened."""
+    sealed = ["spbrgbl_AAAA_6ab5e6ec-0000.root", "spstudy_AAAA_b1b839d9-1.root", "spbrgbl_IIII_247f6fbb-2.root",
+              "x_a0f854b5-3.root", "ttbar_f24.npz", "fetch_new99qs53str_ttbar_f35.npz", "htt_f14.npz",
+              "all_combinations_htt_f18.npz"]
+    open_ones = ["spbrgbl_AAAA_2c40250f-69b4.root", "ttbar_f11.npz", "htt_f12.npz", "displacedsusy_f24.npz",
+                 "minbias_f14.npz", "ttbar_f240.npz"]
+    assert all(OSU.is_sealed(f"/some/where/{n}") for n in sealed)
+    assert not any(OSU.is_sealed(n) for n in open_ones)
+    for n in sealed[:2] + open_ones[:2]:
+        (tmp_path / n).write_bytes(b"")
+    got = OSU.expand_inputs([str(tmp_path / "*.root"), str(tmp_path / "*.npz"), "", "no_such_file.root"])
+    assert [pathlib.Path(f).name for f in got] == ["spbrgbl_AAAA_2c40250f-69b4.root", "ttbar_f11.npz", "no_such_file.root"]
+
+
+def test_sections_and_run_order(om):
+    """Every study is registered once; a study that folds another's numbers in runs after it."""
+    fns = [g[1] for _, _, grp in om.SECTIONS for g in grp]
+    assert len(fns) == len(set(fns)) == 25
+    assert {g[3] for _, _, grp in om.SECTIONS for g in grp} <= {om.VARIANT, om.SHARED, om.MASK}
+    order = om._run_order(om.SECTIONS)
+    assert sorted(order) == [(si, ri) for si, (_, _, grp) in enumerate(om.SECTIONS) for ri in range(len(grp))]
+    at = {om.SECTIONS[si][2][ri][1]: k for k, (si, ri) in enumerate(order)}
+    for later, firsts in om.RUN_AFTER.items():
+        assert all(at[f] < at[later] for f in firsts)
+
+
+def test_no_refit_table_means_no_variant(om, monkeypatch):
+    """A nano without the Kalman refit hit table (BR-GBL nanos) gives no variant; asking for one is an error."""
+    monkeypatch.setattr(om, "_keys", lambda path: {"L1TSmartPixelsCluster_detId", "L1TSmartPixelsBRGBLTrackTrunc4744_d0"})
+    assert om.select_variants(["a.root"]) == []
+    with pytest.raises(SystemExit):
+        om.select_variants(["a.root"], "AAAA")

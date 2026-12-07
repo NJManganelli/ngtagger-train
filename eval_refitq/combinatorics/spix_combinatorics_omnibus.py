@@ -1,65 +1,61 @@
 #!/usr/bin/env python
-"""OMNIBUS combinatorics study for the SmartPixels refit, on the Clusters tier.
+"""OMNIBUS of SmartPixels companion plots: how each refit family works and performs.
 
-*** THIS SCRIPT IS DELIBERATELY AN OMNIBUS. *** It is expected to grow many more
-figures over time. Each study is a `study_*` function registered in STUDIES,
-takes the same prepared arrays, and returns a dict of numbers for the JSON
-sidecar. Add a function, add it to STUDIES, done -- do not fork this script.
+*** THIS SCRIPT IS DELIBERATELY AN OMNIBUS. *** Each study is a `study_*` function registered in
+SECTIONS, takes the same prepared arrays, and returns a dict of numbers for the JSON sidecar. Add a
+function, register it, done -- do not fork this script. Studies with their own inputs and no use for
+the per-crossing arrays live in sibling modules imported here (omnibus_support for shared helpers).
 
-THE QUESTION. A refit crossing must test the clusters on the module it crosses.
-At PU200 that module carries 20-40 clusters (measured 40.6/32.7/31.6/19.7 on
-L1-L4), the current static window admits ~2 and truncates at 8. Nothing so far
-measures what the window discards, whether a covariance-derived cone would do
-better, or what other handles (angle, charge) could cut the pool down.
+ORGANISATION, by refit family (doc-archive/br-gbl/OMNIBUS_REVIEW.md gives the reasons):
+  0   common opening     the clusters' angles (a stand-in for the sensor) and the OT track every
+                         family starts from
+  1a  seedlessRefit      OT track + IT clusters, first variant: the Kalman refit (not quite hardware
+                         compatible). Naive projection (OT track alone), informed projection (after
+                         Kalman updates surface by surface), cluster selection, covariance check
+  2   parallelFit        IT-only seeds and fits matched to OT tracks: the IT seeding studies
+  3   jointFit           IT + OT seeding, then a fit: the IT + OT seed-pair study
+  A-C appendices         Kalman sigma cones, seeding support, the stand-in's sigma table
+  D   retired            studies the design no longer needs, kept until their removal is confirmed
+The seeding studies (2, 3) are BARREL-ONLY BY DESIGN: the seeders they run (tracklet_topology_cost,
+tp_findability) implement the barrel IT seeds only, so they get the barrel clusters. Seeding
+development is on hold; those studies are kept as they were.
 
-WHAT IT NEEDS. The Clusters tier (L1PFTrkNanoSmartPixClusters[withGen]):
-untruncated per-cluster table joined to the per-crossing refit records on
-(event, detId). Both are produced by the same job, so the clusters are exactly
-the ones the refit was offered.
+INPUTS. Elements 16Aug26-v3 nanos (GUID names). The four sealed files of that campaign are dropped
+from every input list before anything is opened (omnibus_support.expand_inputs). Events are keyed by
+their position in the given file list: never pass files of two campaigns in one list (Elements reuses
+run/lumi/event numbers), and join across lists on sample + file + (run, lumi, event).
 
-THE CONE. Built from the OT-track covariance: projOTSigX/Y = sqrt(diag(H C H^T))
-projected to the module, with NO Kalman updates -- the single-shot cold start.
-q68 -> 1.00 sigma, q95 -> 1.96 sigma per coordinate. This is the track's own
-uncertainty and excludes the measurement term, which is the right choice here:
-we are asking how big the search region must be, not how well a hit fits.
+    <python> eval_refitq/combinatorics/spix_combinatorics_omnibus.py \
+        -i <nano.root ...> -o <outdir> --geometry <module geometry JSON> [--emulated-mask AAAA]
 
-    pixi run python eval_refitq/combinatorics/spix_combinatorics_omnibus.py \
-        -i <clusters-tier nano.root> -o eval_refitq/combinatorics/ [--variants ...]
+THE KALMAN REFIT'S PER-CROSSING TABLE. Many studies read L1TSmartPixelsRefitHit[SeedlessRefit<mask>],
+the Kalman refit's record of each predicted crossing, joined to the cluster table on (event, detId).
+Nanos made since BR-GBL became the default SmartPixels track (v2p6pre3) do not carry it: on those the
+studies that need it are recorded as skipped, the naive projection is drawn without its cross-check
+against CMSSW, and the Kalman-updated projection runs as a Python emulation for --emulated-mask.
+Where the table exists, --variants picks the refit variants: activeSP masks of a COEXIST nano (tables
+...SeedlessRefit<mask>), "canonical" for the unsuffixed tables of a one-build nano (mask from its
+ParameterSets, or --canonical-mask), or "all". Several variants: the per-variant studies write one
+page each into <outdir>/<variant>/, the shared ones one page in <outdir>.
 
-WHICH REFIT. --variants picks the refit variants to study: activeSP masks of a
-COEXIST nano (tables ...SeedlessRefit<mask>), "canonical" for the unsuffixed
-tables of a one-build nano (mask from its ParameterSets, or --canonical-mask),
-or "all". Omitted, the input must carry exactly one. Several variants: the
-per-variant studies write one page each into <outdir>/<variant>/, the shared
-ones (incl. the activeSP sweep (10) over the selected set) one page in <outdir>.
+THE CONE of the Kalman-variant studies is built from the OT-track covariance: projOTSigX/Y =
+sqrt(diag(H C H^T)) projected to the module, with NO Kalman updates -- the single-shot cold start.
+q68 -> 1.00 sigma, q95 -> 1.96 sigma per coordinate. It excludes the measurement term: the question
+is how big the search region must be, not how well a cluster fits.
 
-SURFACES. The refit visits the barrel layers IL1-IL4 AND the discs ID1-ID4 (TFPX
-disks 1-4, both sides; build 92bad91b2ba onward). Every per-layer quantity here is
-per SURFACE, with the nano's codes: 1-4 = IL1-IL4, 11-14 = ID1-ID4 (the refit hit
-table's `layer` column and the cluster table's `surface` column carry them). An
-activeSP mask character k instruments ILk AND IDk ("AIAI" = IL1, IL3, ID1, ID3).
-On a disc module local x is r-phi and local y the RADIUS. The seeding studies
-(12-15, 17, 18) are BARREL-ONLY BY DESIGN: the seeders they run
-(tracklet_topology_cost, tp_findability) implement the barrel IT seeds only (the
-disc seed menu is designed, not implemented), so they get the barrel clusters.
+SURFACES. The barrel layers IL1-IL4 and the discs ID1-ID4 (TFPX disks 1-4, both sides). Every
+per-layer quantity is per SURFACE, with the nano's codes: 1-4 = IL1-IL4, 11-14 = ID1-ID4. An activeSP
+mask character k instruments ILk AND IDk ("AIAI" = IL1, IL3, ID1, ID3). On a disc module local x is
+r-phi and local y the RADIUS.
 
-REFIT MONITOR (section F). R1 track-parameter resolution and pulls, R2 hit
-selection per surface, R3 the angle-estimate monitor against the emulator's sigma
-table, R4 the refit-covariance calibration check, R5 the track MVAs (optional).
-Every run writes spix_monitor_summary.json (key numbers + provenance) into
-<outdir>; compare two runs with monitor_diff.py.
-
-ANGLE RESPONSE (section G). The emitted local angle against the true one per
-surface, angle, emulator class (T, C) and detector |eta|: 16 pages into
-spix_angle_response.pdf, the per-bin slope and sd into the monitor. It reads its
-own input list (--response-inputs; canon_v3 AAAA files 3-10).
+MONITOR. Every run writes spix_monitor_summary.json (key numbers + provenance) into <outdir>;
+compare two runs with monitor_diff.py.
 
 FIGURES are vector PDF (legends off the data, statistics on table pages).
 """
 from __future__ import annotations
 
 import argparse
-import glob as _glob
 import json
 import os
 import re
@@ -696,10 +692,12 @@ def canonical_mask_from_psets(path):
 def select_variants(files, spec=None, canonical_mask=None):
     """The refit variants to study, as Variant objects, in SWEEP_ORDER.
 
-    spec: None (the input must then carry exactly one variant), "all", or a
+    spec: None (the input must then carry at most one variant), "all", or a
     comma list of masks and/or "canonical". Every file must carry the same
     variants, and canonical files the same mask; a requested variant that is
-    absent is an error, not a fallback.
+    absent is an error, not a fallback. An input without any Kalman refit hit
+    table (every nano since BR-GBL became the default track) gives no variant:
+    the studies that need the table are then recorded as skipped.
     """
     per_file = {f: _variant_names(_keys(f)) for f in files}
     names = per_file[files[0]]
@@ -708,8 +706,10 @@ def select_variants(files, spec=None, canonical_mask=None):
         raise SystemExit(f"inputs disagree on their refit variants: {files[0]} has {names}, "
                          f"{bad[0]} has {per_file[bad[0]]}")
     if not names:
-        raise SystemExit(f"no SmartPixels refit hit table ({CANONICAL_HIT} or "
-                         f"{COEXIST_HIT_PREFIX}<mask>) in {files[0]}")
+        if spec is not None:
+            raise SystemExit(f"--variants {spec}: no Kalman refit hit table ({CANONICAL_HIT} or "
+                             f"{COEXIST_HIT_PREFIX}<mask>) in {files[0]}")
+        return []
     if spec is None:
         if len(names) > 1:
             raise SystemExit(f"{len(names)} refit variants in the input: {','.join(names)}.\n"
@@ -3475,7 +3475,7 @@ def study_seed_menu_by_build(X, K, P, ax_row, out):
     # every input up front with no event cap, which is fine for one 100-event
     # file and tens of GB across ten, so the census gets its own input spec and
     # the full ttbar set is passed here rather than to -i.
-    spec = out.get("_menu_inputs") or ",".join(out.get("_inputs") or [])
+    spec = ",".join(OSU.expand_inputs((out.get("_menu_inputs") or "").split(",")) or out.get("_inputs") or [])
     if not spec:
         for a in ax_row:
             a.axis("off")
@@ -3968,7 +3968,7 @@ def study_cluster_angles_by_layer(X, K, P, ax_row, out):
 
     BARREL-ONLY BY DESIGN: those rows come from the barrel seed census (study 15).
     The disc (and barrel) cluster angles against the sigma table the refit uses
-    are monitored per surface in R3 (section F).
+    are monitored per surface in the angle-estimate monitor (appendix C).
     """
     import importlib.util as _ilu
     _here = os.path.dirname(os.path.abspath(__file__))
@@ -4425,18 +4425,21 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
     # identical in every variant, so any refit table of the (possibly separate)
     # projection inputs validates it: a selected variant first, and among those the
     # most instrumented (projOT* is stored on more surfaces there).
+    # A nano without any refit hit table (BR-GBL nanos) cannot make the cross-check:
+    # the projection is then drawn unchecked, and every page says so.
     have = _variant_names(_keys(files[0]))
     sel = {v.name: v for v in out["_variants"]}
     cand = sorted(have, key=lambda n: (n not in sel, -(sel[n].mask if n in sel else n).count("A")))
-    if not cand:
-        return _skip(f"no SmartPixels refit table in {files[0]} to validate against")
-    c = cand[0]
-    refit = sel[c].hit if c in sel else CANONICAL_HIT if c == CANONICAL else COEXIST_HIT_PREFIX + c
+    refit = None
+    if cand:
+        c = cand[0]
+        refit = sel[c].hit if c in sel else CANONICAL_HIT if c == CANONICAL else COEXIST_HIT_PREFIX + c
     try:
-        OPJ.check_inputs(files[0], with_refit=True, refit=refit)
+        OPJ.check_inputs(files[0], with_refit=refit is not None, refit=refit)
     except SystemExit as e:
         return _skip(str(e))
-    print(f"    validating against {refit}")
+    print(f"    validating against {refit}" if refit else
+          "    NOT cross-checked: this nano has no Kalman refit hit table (projOT*)")
     nsig = 4.0
     step = [0]
 
@@ -4445,20 +4448,23 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
         if step[0] % 10 == 0:
             print(msg)
     r = OPJ.run(files, geom, nsig=nsig, chunk=out.get("_proj_chunk", 10),
-                nev=out.get("_proj_nev"), validate=True, log=_log, refit=refit)
+                nev=out.get("_proj_nev"), validate=refit is not None, log=_log, refit=refit)
     pulls = OPJ.param_pulls(files, nev=out.get("_proj_nev"))
-    R, PR, V = r["rows"], r["proj"], r["validation"]
+    R, PR, V = r["rows"], r["proj"], r["validation"] or None
     classes = OPJ.TRACK_CLASSES
     tbc = r["tracks_by_class"]
     Ls = [S for S in r["surfaces"] if (PR["surface"] == S).any()]
 
     # ---- the cross-check gate, per surface ------------------------------
     lim = PROJ_VALIDATION_LIMITS
-    per_val, bad = _proj_validation(V, lim)
-    val = {"n_refit_seed_crossings": V["n_refit"], "n_compared": V["n_compared"],
-           "per_surface": per_val}
-    if V["n_compared"] < 0.99 * V["n_refit"]:
-        bad.append("n_compared")
+    if V is None:
+        per_val, bad, val = {}, [], {"skipped": "no Kalman refit hit table in the input"}
+    else:
+        per_val, bad = _proj_validation(V, lim)
+        val = {"n_refit_seed_crossings": V["n_refit"], "n_compared": V["n_compared"],
+               "per_surface": per_val}
+        if V["n_compared"] < 0.99 * V["n_refit"]:
+            bad.append("n_compared")
     for nm, e in per_val.items():
         print(f"    cross-check vs refit projOT* {nm}: {e['n']} crossings, |du| p99 {e['du_p99_um']:.3f} um, "
               f"|dv| p99 {e['dv_p99_um']:.3f} um, |dcotB| p99 {e['dcotB_p99']:.2e}, "
@@ -4543,8 +4549,9 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
         "  every module it overlaps, residuals in the cluster's module frame\n"
         "  (disc: u = r-phi, v = radius).\n"
         f"OT fit pull widths (MAD; 1 = honest): {pull_txt}\n"
-        f"Cross-check vs refit projOT*: {V['n_compared']:,} crossings, per surface\n"
-        f"  on page 1 of spix_ot_projection.pdf")
+        + (f"Cross-check vs refit projOT*: {V['n_compared']:,} crossings, per surface\n"
+           f"  on page 1 of spix_ot_projection.pdf" if V is not None else
+           "NOT cross-checked against CMSSW on this input (no Kalman refit hit table)"))
     ax.text(0.0, 1.0, legend_txt, fontsize=5.6, va="top", ha="left", family="monospace",
             transform=ax.transAxes)
 
@@ -4554,7 +4561,7 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
     defs = _glossary_text(width=58, terms=PROJ_TERMS)
     with PdfPages(pdf_path) as pdf:
         OSU.table_pages(
-            pdf, "Study 19: cross-check of the OT-only projection against the producer's projOT*",
+            pdf, "Naive projection (OT track alone): cross-check of the OT-only projection against the producer's projOT*",
             ["surface", "crossings", "|du| p99 [um]", "|dv| p99 [um]", "|dcotA| p99", "|dcotB| p99",
              "sigma_u ratio med", "sigma_v ratio med", "ratio p1", "ratio p99"],
             [[nm, f"{e['n']:,}", OSU.fmt(e["du_p99_um"]), OSU.fmt(e["dv_p99_um"]),
@@ -4562,8 +4569,10 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
               OSU.fmt(e["sigU_ratio_median"], "{:.4f}"), OSU.fmt(e["sigV_ratio_median"], "{:.4f}"),
               OSU.fmt(e["sig_ratio_p1_p99"][0], "{:.3f}"), OSU.fmt(e["sig_ratio_p1_p99"][1], "{:.3f}")]
              for nm, e in per_val.items()],
-            notes=[f"{r['n_events']:,} events; validation refit table {refit}; {V['n_compared']:,} of "
-                   f"{V['n_refit']:,} crossings with projOT* compared (same module as the producer).",
+            notes=[f"{r['n_events']:,} events; "
+                   + (f"validation refit table {refit}; {V['n_compared']:,} of {V['n_refit']:,} crossings with "
+                      "projOT* compared (same module as the producer)." if V is not None else
+                      "NOT CROSS-CHECKED: the input has no Kalman refit hit table (projOT*)."),
                    "Limits: |du|,|dv| p99 < 1 um, |dcotA| p99 < 2e-3, |dcotB| p99 < 5e-3, width-ratio "
                    "medians within 2%. Widths: ours central differences (disc perturbations refined",
                    "past the 1 um Newton stop), the producer's one-sided. Disc u = r-phi, v = radius.",
@@ -4580,7 +4589,7 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
                               OSU.fmt(e["mean_nB1_per_covered"], "{:.2f}"), OSU.fmt(e["mean_nB2_per_covered"], "{:.2f}"),
                               OSU.fmt(e["mean_nB3_per_covered"], "{:.2f}"),
                               OSU.fmt(e["median_su"] * 1e4, "{:.0f}"), OSU.fmt(e["median_sv"] * 1e4, "{:.0f}")])
-        OSU.table_pages(pdf, "Study 19: containment and background per class and surface",
+        OSU.table_pages(pdf, "Naive projection (OT track alone): containment and background per class and surface",
                         ["class", "surface", "projections", "A exists", "containment", "B per covered",
                          "B1", "B2", "B3", "median sigma_u [um]", "median sigma_v [um]"], crows,
                         notes=["containment = A-in / A exists (majority-owner cluster inside the 4-sigma "
@@ -4657,7 +4666,7 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
                     rows_t.append([cname, OPJ.CATEGORIES[c], f"{rr['du']['n']:,}"]
                                   + [OSU.fmt(rr[q]["mad"] * sc, "{:.1f}" if sc > 1 else "{:.3f}")
                                      for q, _, sc in PROJ_QTY])
-            OSU.table_pages(pdf, f"Study 19, {SNAME[L]}: clusters and robust widths (MAD x 1.4826) "
+            OSU.table_pages(pdf, f"Naive projection, {SNAME[L]}: clusters and robust widths (MAD x 1.4826) "
                                  f"per class and category",
                             ["class", "category", "n clusters", "du [um]", "dv [um]", "d [sigma]",
                              "dcotA", "dcotB"], rows_t,
@@ -4682,7 +4691,7 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
                     for cat, e in cats.items():
                         rows_c.append([nm, blk, cat, f"{e['n_with_both_angles']:,}", f"{e['n_after_cut']:,}",
                                        OSU.fmt(e["kept_fraction"]), OSU.fmt(e["mad"]), OSU.fmt(e["rms"])])
-            OSU.table_pages(pdf, "Study 19: perfect tracks, angle residuals after the other-angle cut"
+            OSU.table_pages(pdf, "Naive projection (OT track alone): perfect tracks, angle residuals after the other-angle cut"
                             + title, ["surface", "panel", "category", "n (both angles)", "n after cut",
                                       "kept", "MAD width", "RMS"], rows_c)
     for cname in classes:
@@ -4868,10 +4877,10 @@ def _refit_explain_page(res, rep, mask, nsig, cfg):
         "PATH order along the OT helix, OUTERMOST FIRST, as the producer does (e.g. IL4, IL3, IL2, IL1 for a\n"
         "central track; ID4, ID3, ID2, ID1, IL1 for a forward one; a disc is on the path when the helix\n"
         "meets its plane within its radial extent). At each surface the track is projected onto every\n"
-        f"module its {nsig:g}-sigma ellipse overlaps (study 19's code; a disc: the side the track heads to),\n"
+        f"module its {nsig:g}-sigma ellipse overlaps (the naive-projection study's code; a disc: the side the track heads to),\n"
         "every cluster is labelled A-in / A-out / B1 / B2 / B3, the variant's metric picks the best\n"
         "in-ellipse cluster, and the track is UPDATED on it before the next surface is projected. The first\n"
-        f"visited surface has had no update, so it equals study 19. At most {cfg['maxKFUpdates']} updates.\n\n"
+        f"visited surface has had no update, so it equals the naive projection. At most {cfg['maxKFUpdates']} updates.\n\n"
         "UPDATE (mirrors the seedlessRefit producer term for term)\n"
         "Sequential scalar Kalman updates in local x, y, then cotAlpha, cotBeta, linearised about the\n"
         "pre-update state (the projection, and so the Jacobian, is recomputed at every surface); a scalar\n"
@@ -4889,12 +4898,12 @@ def _refit_explain_page(res, rep, mask, nsig, cfg):
            "since the last constraint (layers within their |z|, discs within their radius, +-1 cm), kink at\n"
            "the last constraint's radius (the same for a disc); the seed is the reported covariance.\n\n")
         + "THE FOUR RANKING METRICS, and the baseline\n"
-        "  none        no update at all: study 19's OT-only projection to every surface.\n"
+        "  none        no update at all: the naive (OT-only) projection to every surface.\n"
         "  innovation  d^2 = r^T (J C J^T + R)^-1 r over (du, dv, dcotAlpha, dcotBeta), nothing tuned;\n"
         "              a missing angle is dropped from the form and replaced by its mean, 1.\n"
         "  producer    seedlessRefit's selection: (du/sigX)^2 + (dv/sigY)^2 + (dcotA/sigA)^2 + (dcotB/sigB)^2,\n"
         "              each term over the CLUSTER'S error only, unit weights; a missing angle adds 0.\n"
-        "  tuned       the same terms weighted (1, 2, 16384, 16384) (study 6, STALE: pre-Q covariance).\n"
+        "  tuned       the same terms weighted (1, 2, 16384, 16384) (the retired chi2 weight scan; STALE: pre-Q covariance).\n"
         "  oracle      truth: the majority-owner TP's cluster when inside the ellipse, else no update.\n"
         "All variants choose among the SAME candidates: every cluster inside the ellipse on every\n"
         "overlapping module (the producer: a box on ONE module, the first 8 in readout order).\n\n"
@@ -4912,9 +4921,10 @@ def _refit_explain_page(res, rep, mask, nsig, cfg):
         f"{'/'.join(f'{x:g}' for x in cfg['windowDiscRPhi'])} x {'/'.join(f'{x:g}' for x in cfg['windowDiscR'])} cm), "
         f"the first {cfg['maxHitsPerWindow']} in readout order and its metric re-derive\n"
         "its pick, window multiplicity and truncation from the cluster table.\n\n"
-        f"path: {rep['path']['n_rows']:,} recorded crossings, {rep['path']['off_path']} off the emulated path, "
-        f"{rep['path']['order_bad']} out of order; cluster/module mismatches {rep['n_bad_det']}.\n\n"
-        "EXCLUDED TRACKS are as in study 19 (tie / no-owner / unjoined / covariance absent); track\n"
+        + (f"path: {rep['path']['n_rows']:,} recorded crossings, {rep['path']['off_path']} off the emulated path, "
+           f"{rep['path']['order_bad']} out of order; cluster/module mismatches {rep['n_bad_det']}.\n\n" if rep else
+           "THIS INPUT HAS NO KALMAN REFIT HIT TABLE: the replay was not made on it.\n\n")
+        + "EXCLUDED TRACKS are as in the naive projection (tie / no-owner / unjoined / covariance absent); track\n"
         "classes, A and B categories are defined on the study-19 pages and in spix_glossary.txt.")
     fig.text(0.04, 0.93, txt, fontsize=7.8, va="top", family="monospace")
     return fig
@@ -5034,10 +5044,13 @@ def study_ot_refit_projection(X, K, P, ax_row, out):
         return _skip("no module geometry JSON (--geometry)")
     # this page's variant: its mask drives the emulated visit order, its refit
     # table the replay of the producer's own selections
-    v = out["_variant"]
+    v = out.get("_variant")
+    if v is None:
+        return _skip("the input has no Kalman refit variant: give the detector mask to emulate with --emulated-mask")
     mask = v.mask
+    replay = v.hit is not None        # an emulated-only mask (--emulated-mask) has no table to replay
     try:
-        OPJ.check_inputs(files[0], with_refit=True, refit=v.hit)
+        OPJ.check_inputs(files[0], with_refit=replay, refit=v.hit)
     except SystemExit as e:
         return _skip(str(e))
     cfg = dict(RPJ.PRODUCER_DEFAULTS, **out["_refit_config"].get(v.name, {}))
@@ -5049,24 +5062,28 @@ def study_ot_refit_projection(X, K, P, ax_row, out):
         if step[0] % 10 == 0:
             print(msg)
     res = RPJ.run(files, geom, mask=mask, use_angles=out.get("_refit_use_angles", "alphaBeta"), nsig=nsig,
-                  chunk=out.get("_proj_chunk", 10), nev=out.get("_proj_nev"), replay=True, log=_log,
+                  chunk=out.get("_proj_chunk", 10), nev=out.get("_proj_nev"), replay=replay, log=_log,
                   calibration=out.get("_refit_calibration"), refit=v.hit, producer=cfg)
     variants = list(res["variants"])
     classes = OPJ.TRACK_CLASSES
 
     # ---- replay gate --------------------------------------------------------
-    V = res["replay"]
-    rep, bad = _replay_closure(V, REFIT_REPLAY_LIMITS)
-    for nm, e in rep["per_surface"].items():
-        print(f"    replay {nm}: |du| p50 {e['du_p50_um']:.2f} p99 {e['du_p99_um']:.1f} um ({e['du_over_sigma_p50']:.3f}/"
-              f"{e['du_over_sigma_p99']:.2f} sigma), width ratio {e['sigu_ratio_median']:.4f}/{e['sigv_ratio_median']:.4f} "
-              f"(q05 {e['sig_ratio_q05']:.3f}, q95 {e['sig_ratio_q95']:.3f}; within 2% {100 * e['within_2pct']:.1f}%), "
-              f"selection {e['selection_agreement']:.4f}, mult {e['window_mult_agreement']:.4f}")
-    print(f"    replay path: {rep['path']}, bad-det {rep['n_bad_det']}")
-    if bad or rep["n_bad_det"]:
-        raise SystemExit(f"refit replay DISAGREES with the producer on {bad} "
-                         f"(bad-det {rep['n_bad_det']}): {rep}. Do not trust study 20.")
-    decomp = _replay_decomposition(V)
+    rep, decomp = None, {}
+    if replay:
+        V = res["replay"]
+        rep, bad = _replay_closure(V, REFIT_REPLAY_LIMITS)
+        for nm, e in rep["per_surface"].items():
+            print(f"    replay {nm}: |du| p50 {e['du_p50_um']:.2f} p99 {e['du_p99_um']:.1f} um ({e['du_over_sigma_p50']:.3f}/"
+                  f"{e['du_over_sigma_p99']:.2f} sigma), width ratio {e['sigu_ratio_median']:.4f}/{e['sigv_ratio_median']:.4f} "
+                  f"(q05 {e['sig_ratio_q05']:.3f}, q95 {e['sig_ratio_q95']:.3f}; within 2% {100 * e['within_2pct']:.1f}%), "
+                  f"selection {e['selection_agreement']:.4f}, mult {e['window_mult_agreement']:.4f}")
+        print(f"    replay path: {rep['path']}, bad-det {rep['n_bad_det']}")
+        if bad or rep["n_bad_det"]:
+            raise SystemExit(f"refit replay DISAGREES with the producer on {bad} "
+                             f"(bad-det {rep['n_bad_det']}): {rep}. Do not trust this study.")
+        decomp = _replay_decomposition(V)
+    else:
+        print("    NOT replayed against CMSSW: this input has no Kalman refit hit table")
 
     tab = _refit_tables(res, classes)
     tbc = res["tracks_by_class"]
@@ -5097,10 +5114,12 @@ def study_ot_refit_projection(X, K, P, ax_row, out):
                 + "\n".join(f"  {vv}: {RPJ.VARIANT_DEF[vv]}" for vv in variants)
                 + f"\nUpdate: sequential x, y, cotA, cotB (angles: {res['use_angles']}),"
                   "\n  producer Q (nTraversed rule), candidates = the 4-sigma ellipse, all modules."
-                  f"\nReplay vs CMSSW (producer's selections, useAngles {cfg['useAngles']}):\n"
-                + "\n".join(f"  {L}: |du|/sig p50 {e['du_over_sigma_p50']:.3f}, width {e['sigu_ratio_median']:.3f}, "
-                            f"sel {e['selection_agreement']:.3f}"
-                            for L, e in rep["per_surface"].items()),
+                + (f"\nReplay vs CMSSW (producer's selections, useAngles {cfg['useAngles']}):\n"
+                   + "\n".join(f"  {L}: |du|/sig p50 {e['du_over_sigma_p50']:.3f}, width {e['sigu_ratio_median']:.3f}, "
+                               f"sel {e['selection_agreement']:.3f}"
+                               for L, e in rep["per_surface"].items()) if rep else
+                   "\nNOT replayed against CMSSW on this input (no Kalman refit hit table):"
+                   "\n  a Python emulation of the Kalman refit, last replayed 2026-10."),
                 fontsize=5.6, va="top", family="monospace", transform=ax.transAxes)
 
     # ---- the PDF ---------------------------------------------------------------
@@ -5111,57 +5130,7 @@ def study_ot_refit_projection(X, K, P, ax_row, out):
         fig = _refit_explain_page(res, rep, mask, nsig, cfg)
         pdf.savefig(fig)
         plt.close(fig)
-        OSU.table_pages(
-            pdf, f"Study 20 ({mask}): replay of the producer's refit, closure per surface",
-            ["surface", "crossings", "|du| p50/p99 [um]", "|dv| p50/p99 [um]", "|du|/sig p50/p99",
-             "|dv|/sig p50/p99", "width ratio med u/v", "ratio q05/q95", "within 2%/5%", "first visits",
-             "first p99 [um]", "selection", "mult / trunc"],
-            [[nm, f"{e['n']:,}", f"{e['du_p50_um']:.2f}/{e['du_p99_um']:.1f}", f"{e['dv_p50_um']:.2f}/{e['dv_p99_um']:.1f}",
-              f"{e['du_over_sigma_p50']:.3f}/{e['du_over_sigma_p99']:.2f}",
-              f"{e['dv_over_sigma_p50']:.3f}/{e['dv_over_sigma_p99']:.2f}",
-              f"{e['sigu_ratio_median']:.4f}/{e['sigv_ratio_median']:.4f}",
-              f"{e['sig_ratio_q05']:.3f}/{e['sig_ratio_q95']:.3f}",
-              f"{100 * e['within_2pct']:.1f}/{100 * e['within_5pct']:.1f}%", f"{e['n_first_visit']:,}",
-              OSU.fmt(e["first_visit_pos_p99_um"], "{:.3f}"), OSU.fmt(e["selection_agreement"], "{:.4f}"),
-              f"{OSU.fmt(e['window_mult_agreement'], '{:.4f}')} / {OSU.fmt(e['truncation_agreement'], '{:.4f}')}"]
-             for nm, e in rep["per_surface"].items()],
-            notes=[f"{res['n_events']:,} events; refit table {v.hit}; producer useAngles {cfg['useAngles']}, "
-                   f"maxKFUpdates {cfg['maxKFUpdates']}, maxHitsPerWindow {cfg['maxHitsPerWindow']}.",
-                   f"path: {rep['path']['n_rows']:,} recorded crossings, {rep['path']['off_path']} off the "
-                   f"emulated visit sequence, {rep['path']['order_bad']} out of order; bad-det {rep['n_bad_det']}.",
-                   "Gate: |du|/sigma and |dv|/sigma p50 < 0.1 (sigma = the recorded projSigX/Y); width-ratio medians",
-                   "within 1%, q05 >= 0.93, q95 <= 1.07; first visits p99 < 0.1 um; selection and window "
-                   "multiplicity >= 99%.",
-                   "Later surfaces carry the producer's float32 crossing noise (see the explain page)."])
-        drows = []
-        for nm, e in decomp.items():
-            for ang in ("alpha", "beta"):
-                if ang not in e:
-                    continue
-                d = e[ang]
-                drows.append([nm, ang, f"{e['n']:,}",
-                              OSU.fmt(d["measurement_vs_truth"]["core_rms"]), OSU.fmt(d["measurement_vs_truth"]["width68"]),
-                              OSU.fmt(d["track_prediction_vs_truth"]["core_rms"]),
-                              OSU.fmt(d["track_prediction_vs_truth"]["width68"]),
-                              OSU.fmt(d["innovation"]["core_rms"]), OSU.fmt(d["innovation"]["width68"]),
-                              OSU.fmt(d["median_sigma_meas"], "{:.4f}"), OSU.fmt(d["median_sigma_track"], "{:.4f}")])
-            drows.append([nm, "u / v", f"{e['n']:,}", "-", "-", "-", "-",
-                          f"{OSU.fmt(e['innovation_pull_u']['core_rms'])} / {OSU.fmt(e['innovation_pull_v']['core_rms'])}",
-                          "-", "-", "-"])
-        OSU.table_pages(
-            pdf, f"Study 20 ({mask}): which part of the KF pull is short -- the cluster sigma or the track's",
-            ["surface", "angle", "correct hits", "meas-truth / sigma_table core", "w68",
-             "pred-truth / sigma_track core", "w68", "innovation pull core", "w68",
-             "median sigma_table", "median sigma_track"], drows,
-            notes=["On the producer's CORRECT accepted hits (cluster of the OT track's TP), with the replayed "
-                   "prediction (= the producer's to float precision).",
-                   "meas-truth / sigma_table: emitted angle against the TP's true local angle (helix, no "
-                   "scattering) over the cluster's sigma = the sigma table's honesty;",
-                   "pred-truth / sigma_track: the track's predicted angle against the same truth over its own "
-                   "projected sigma sqrt(J C J^T) = the projection covariance's honesty;",
-                   "innovation: (emitted - predicted) / sqrt(sigma_track^2 + sigma_table^2) = the KF pull. "
-                   "core = the project's 3-sigma-clipped RMS; w68 = (q84 - q16)/2.",
-                   "u / v: position innovation pulls (CPE sigma + track sigma)."])
+        _replay_table_pages(pdf, res, rep, decomp, v, mask, cfg)
         fig = _refit_summary_page(tab, res, classes, variants)
         pdf.savefig(fig)
         plt.close(fig)
@@ -5189,7 +5158,7 @@ def study_ot_refit_projection(X, K, P, ax_row, out):
     mon.update({"n_events": res["n_events"],
                 "replay": {nm: {k: e[k] for k in ("du_over_sigma_p50", "sigu_ratio_median", "sig_ratio_q05",
                                                     "sig_ratio_q95", "within_2pct", "selection_agreement")}
-                           for nm, e in rep["per_surface"].items()},
+                           for nm, e in rep["per_surface"].items()} if rep else None,
                 "containment_perfect": {vv: {SNAME[L]: tab[vv]["perfect"][SNAME[L]]["containment"] for L in Ls}
                                         for vv in variants},
                 "purity_perfect": {vv: {SNAME[L]: tab[vv]["perfect"][SNAME[L]].get("chosen_A-in_given_A_in")
@@ -5197,7 +5166,65 @@ def study_ot_refit_projection(X, K, P, ax_row, out):
                 "pull_decomposition": decomp})
 
 
-# ---- (F) the refit monitor: R1-R5 -------------------------------------------
+def _replay_table_pages(pdf, res, rep, decomp, v, mask, cfg):
+    """The two table pages of the replay against CMSSW (closure per surface; which part of the Kalman pull is
+    short); nothing where the input had no refit hit table to replay."""
+    if rep is None:
+        return
+    OSU.table_pages(
+        pdf, f"Informed projection ({mask}): replay of the producer's refit, closure per surface",
+        ["surface", "crossings", "|du| p50/p99 [um]", "|dv| p50/p99 [um]", "|du|/sig p50/p99",
+         "|dv|/sig p50/p99", "width ratio med u/v", "ratio q05/q95", "within 2%/5%", "first visits",
+         "first p99 [um]", "selection", "mult / trunc"],
+        [[nm, f"{e['n']:,}", f"{e['du_p50_um']:.2f}/{e['du_p99_um']:.1f}", f"{e['dv_p50_um']:.2f}/{e['dv_p99_um']:.1f}",
+          f"{e['du_over_sigma_p50']:.3f}/{e['du_over_sigma_p99']:.2f}",
+          f"{e['dv_over_sigma_p50']:.3f}/{e['dv_over_sigma_p99']:.2f}",
+          f"{e['sigu_ratio_median']:.4f}/{e['sigv_ratio_median']:.4f}",
+          f"{e['sig_ratio_q05']:.3f}/{e['sig_ratio_q95']:.3f}",
+          f"{100 * e['within_2pct']:.1f}/{100 * e['within_5pct']:.1f}%", f"{e['n_first_visit']:,}",
+          OSU.fmt(e["first_visit_pos_p99_um"], "{:.3f}"), OSU.fmt(e["selection_agreement"], "{:.4f}"),
+          f"{OSU.fmt(e['window_mult_agreement'], '{:.4f}')} / {OSU.fmt(e['truncation_agreement'], '{:.4f}')}"]
+         for nm, e in rep["per_surface"].items()],
+        notes=[f"{res['n_events']:,} events; refit table {v.hit}; producer useAngles {cfg['useAngles']}, "
+               f"maxKFUpdates {cfg['maxKFUpdates']}, maxHitsPerWindow {cfg['maxHitsPerWindow']}.",
+               f"path: {rep['path']['n_rows']:,} recorded crossings, {rep['path']['off_path']} off the "
+               f"emulated visit sequence, {rep['path']['order_bad']} out of order; bad-det {rep['n_bad_det']}.",
+               "Gate: |du|/sigma and |dv|/sigma p50 < 0.1 (sigma = the recorded projSigX/Y); width-ratio medians",
+               "within 1%, q05 >= 0.93, q95 <= 1.07; first visits p99 < 0.1 um; selection and window "
+               "multiplicity >= 99%.",
+               "Later surfaces carry the producer's float32 crossing noise (see the explain page)."])
+    drows = []
+    for nm, e in decomp.items():
+        for ang in ("alpha", "beta"):
+            if ang not in e:
+                continue
+            d = e[ang]
+            drows.append([nm, ang, f"{e['n']:,}",
+                          OSU.fmt(d["measurement_vs_truth"]["core_rms"]), OSU.fmt(d["measurement_vs_truth"]["width68"]),
+                          OSU.fmt(d["track_prediction_vs_truth"]["core_rms"]),
+                          OSU.fmt(d["track_prediction_vs_truth"]["width68"]),
+                          OSU.fmt(d["innovation"]["core_rms"]), OSU.fmt(d["innovation"]["width68"]),
+                          OSU.fmt(d["median_sigma_meas"], "{:.4f}"), OSU.fmt(d["median_sigma_track"], "{:.4f}")])
+        drows.append([nm, "u / v", f"{e['n']:,}", "-", "-", "-", "-",
+                      f"{OSU.fmt(e['innovation_pull_u']['core_rms'])} / {OSU.fmt(e['innovation_pull_v']['core_rms'])}",
+                      "-", "-", "-"])
+    OSU.table_pages(
+        pdf, f"Informed projection ({mask}): which part of the KF pull is short -- the cluster sigma or the track's",
+        ["surface", "angle", "correct hits", "meas-truth / sigma_table core", "w68",
+         "pred-truth / sigma_track core", "w68", "innovation pull core", "w68",
+         "median sigma_table", "median sigma_track"], drows,
+        notes=["On the producer's CORRECT accepted hits (cluster of the OT track's TP), with the replayed "
+               "prediction (= the producer's to float precision).",
+               "meas-truth / sigma_table: emitted angle against the TP's true local angle (helix, no "
+               "scattering) over the cluster's sigma = the sigma table's honesty;",
+               "pred-truth / sigma_track: the track's predicted angle against the same truth over its own "
+               "projected sigma sqrt(J C J^T) = the projection covariance's honesty;",
+               "innovation: (emitted - predicted) / sqrt(sigma_track^2 + sigma_table^2) = the KF pull. "
+               "core = the project's 3-sigma-clipped RMS; w68 = (q84 - q16)/2.",
+               "u / v: position innovation pulls (CPE sigma + track sigma)."])
+
+
+# ---- the monitor studies: track parameters, cluster selection, angle estimates, covariance, track MVAs -------------------------------------------
 # Studies meant to run CONTINUOUSLY as the SmartPixels cluster estimate (today the
 # emulator's angles and sigma table) is replaced by better simulation: each reads
 # its inputs whole, is parametrised by the emulator/sigma-table inputs it finds in
@@ -5291,7 +5318,7 @@ def _binned_stats(R, eta, pt, sel):
 
 
 def study_track_parameters(X, K, P, ax_row, out):
-    """(R1) Final track-parameter performance: resolution and pulls of d0, z0, pT,
+    """Final track-parameter performance: resolution and pulls of d0, z0, pT,
     phi0 and cotTheta, refit (SmartPixels) vs OT, per variant, against true pT
     and |eta| (< 1.1, 1.1-1.8, 1.8-2.4).
 
@@ -5371,7 +5398,7 @@ def study_track_parameters(X, K, P, ax_row, out):
                     label=pn.replace(" SP (OT link)", " SP"))
         ax.set_xticks(xs, R_ETA_LABELS); ax.set_xlabel("true |eta|"); ax.set_yscale("log")
         ax.set_ylabel(lab); ax.grid(alpha=.3, which="both")
-        ax.set_title(f"(R1) {lab}, true pT >= 2, OT vs refit", fontsize=9)
+        ax.set_title(f"{lab}, true pT >= 2, OT vs refit", fontsize=9)
         ax.legend(fontsize=6, ncol=2)
 
     # ---- PDF: curves vs true pT per |eta| bin, pulls, tables ----------------
@@ -5408,7 +5435,7 @@ def study_track_parameters(X, K, P, ax_row, out):
                         ax.set_xlabel("true pT [GeV]", fontsize=8)
             fig.legend([Line2D([0], [0], **styles[p]) for p in show], show, loc="lower center",
                        bbox_to_anchor=(0.5, 0.0), ncol=min(5, len(show)), fontsize=7, frameon=False)
-            fig.suptitle(f"(R1) track-parameter {what} vs true pT and |eta|: OT tracks (own link) vs "
+            fig.suptitle(f"track-parameter {what} vs true pT and |eta|: OT tracks (own link) vs "
                          f"SmartPixels tracks (OT link); {D['_n_events']} events", fontsize=11)
             fig.tight_layout(rect=(0, 0.06, 1, 0.97))
             pdf.savefig(fig)
@@ -5422,7 +5449,7 @@ def study_track_parameters(X, K, P, ax_row, out):
                                f"{OSU.fmt(st[k]['full_rms'], '{:.1f}' if sc > 1 else '{:.4f}')}"
                                for k, _, _, sc in R1_PARAMS]
                             + [f"{OSU.fmt(st[k]['pull_core'], '{:.2f}')}" for k, _, _, _ in R1_PARAMS])
-        OSU.table_pages(pdf, "(R1) resolution core / full RMS and pull core width, true pT >= 2 GeV",
+        OSU.table_pages(pdf, "resolution core / full RMS and pull core width, true pT >= 2 GeV",
                         ["population", "true |eta|", "N", "d0 [um]", "z0 [um]", "pT/pT", "phi0 [mrad]",
                          "cotTheta", "pull d0", "pull z0", "pull q/pT", "pull phi0", "pull cotTheta"], rows,
                         notes=["core RMS = RMS about zero of the iterative 3-sigma-clipped core (bias "
@@ -5440,7 +5467,7 @@ def study_track_parameters(X, K, P, ax_row, out):
                                 + [OSU.fmt(st[k]["core_rms"], "{:.1f}" if sc > 1 else "{:.4f}") for k, _, _, sc in R1_PARAMS]
                                 + [OSU.fmt(st[k]["pull_core"], "{:.2f}") for k, _, _, _ in R1_PARAMS]
                                 + [OSU.fmt(st["d0"].get("pull_lt1"), "{:.3f}"), OSU.fmt(st["z0"].get("pull_lt1"), "{:.3f}")])
-            OSU.table_pages(pdf, f"(R1) {pn}: core RMS and pull core width per true |eta| x pT bin",
+            OSU.table_pages(pdf, f"{pn}: core RMS and pull core width per true |eta| x pT bin",
                             ["true |eta|", "true pT", "N", "d0 [um]", "z0 [um]", "pT/pT", "phi0 [mrad]",
                              "cotTheta", "pull d0", "pull z0", "pull q/pT", "pull phi0", "pull cotTh",
                              "d0 |pull|<1", "z0 |pull|<1"], rows,
@@ -5453,7 +5480,7 @@ def study_track_parameters(X, K, P, ax_row, out):
                             "pull_core": b[el]["all"][k]["pull_core"]} for k, _, _, _ in R1_PARAMS}
                    for el in R_ETA_LABELS}
     mon["refit_fraction_pt_ge_2"] = refit_frac
-    print("   (R1) core RMS d0/z0 [um], pT>=2, per |eta| bin:")
+    print("   core RMS d0/z0 [um], pT>=2, per |eta| bin:")
     for pn in show:
         print(f"       {pn:28s} " + "  ".join(
             f"{el}: {OSU.fmt(pops[pn][el]['all']['d0']['core_rms'], '{:.0f}')}/"
@@ -5461,7 +5488,7 @@ def study_track_parameters(X, K, P, ax_row, out):
 
 
 def study_hit_selection(X, K, P, ax_row, out):
-    """(R2) Hit selection per SURFACE (IL1-IL4, ID1-ID4), and per the OT track's
+    """Hit selection per SURFACE (IL1-IL4, ID1-ID4), and per the OT track's
     |eta| and pT. Per recorded refit crossing (one per visited surface with a
     valid crossing; NB tracks the refit left without any accepted hit are passed
     through and record NO crossing, so these rates are over the refitted tracks):
@@ -5535,7 +5562,7 @@ def study_hit_selection(X, K, P, ax_row, out):
         for k in keys:
             ax.plot(xp, [_nan(res["per_surface"][SNAME[S]]["all"][k]) for S in present], "o-", label=k)
         surface_axis(ax, present); ax.set_ylabel("fraction"); ax.grid(alpha=.3)
-        ax.set_title(f"(R2) {title}", fontsize=9); ax.legend(fontsize=6)
+        ax.set_title(f"{title}", fontsize=9); ax.legend(fontsize=6)
     ax = ax_row[2]
     for i, el in enumerate(R_ETA_LABELS):
         bins = [res["per_surface"][SNAME[S]]["eta"][el] for S in present]
@@ -5544,7 +5571,7 @@ def study_hit_selection(X, K, P, ax_row, out):
         ax.errorbar(xp + 0.08 * (i - 1), p, yerr=np.sqrt(p * (1 - p) / nb), fmt="o-", ms=4, capsize=2,
                     label=f"acceptance {el}")
     surface_axis(ax, present); ax.set_ylabel("fraction"); ax.grid(alpha=.3); ax.legend(fontsize=6)
-    ax.set_title(f"(R2) acceptance per OT-track |eta| (binomial errors; bins < {R_MIN_N} omitted)", fontsize=9)
+    ax.set_title(f"acceptance per OT-track |eta| (binomial errors; bins < {R_MIN_N} omitted)", fontsize=9)
 
     pdf_path = os.path.join(out["_outdir"], "spix_refit_hit_selection.pdf")
     cols = ["n_crossings", "n_correct_exists", "correct_in_window", "acceptance", "wrong_hit_rate",
@@ -5570,8 +5597,8 @@ def study_hit_selection(X, K, P, ax_row, out):
                  "correct = a cluster of the OT track's TP (L1TTrack_tpIdx); acceptance = P(accepted hit is it | it exists"
                  " on the module); wrong hits = P(accepted hit of another / no TP | accepted), OT-matched tracks.",
                  "|eta| and pT bins: the OT track's."]
-        OSU.table_pages(pdf, f"(R2) hit selection per surface, |eta| and pT ({out['_variant'].label})", hdr, rows, notes)
-        OSU.table_pages(pdf, "(R2) folded in: cone containment (study 5, q95 refit-order cone) and metric "
+        OSU.table_pages(pdf, f"hit selection per surface, |eta| and pT ({out['_variant'].label})", hdr, rows, notes)
+        OSU.table_pages(pdf, "folded in: cone containment (study 5, q95 refit-order cone) and metric "
                              "purity (study 6, unit weights)",
                         ["surface", "acceptance", "correct in window", "cone containment q95 (5)", "metric purity (6)"],
                         [[SNAME[S], OSU.fmt(res["per_surface"][SNAME[S]]["all"]["acceptance"]),
@@ -5589,7 +5616,7 @@ def study_hit_selection(X, K, P, ax_row, out):
                                                   "empty_window", "truncation")}
         mon[SNAME[S]]["acceptance_by_eta"] = {el: e["eta"][el]["acceptance"] if e["eta"][el]["n_correct_exists"]
                                               >= R_MIN_N else None for el in R_ETA_LABELS}
-    print("   (R2) acceptance / wrong / empty / truncated per surface: " + "  ".join(
+    print("   acceptance / wrong / empty / truncated per surface: " + "  ".join(
         f"{SNAME[S]} {OSU.fmt(res['per_surface'][SNAME[S]]['all']['acceptance'])}/"
         f"{OSU.fmt(res['per_surface'][SNAME[S]]['all']['wrong_hit_rate'])}/"
         f"{OSU.fmt(res['per_surface'][SNAME[S]]['all']['empty_window'])}/"
@@ -5610,7 +5637,7 @@ def _sigma_table(out):
 
 
 def study_angle_monitor(X, K, P, ax_row, out):
-    """(R3) Angle-estimate monitor: the SmartPixels angles the refit is given,
+    """Angle-estimate monitor: the SmartPixels angles the refit is given,
     against the truth and against the sigma table it is told they have, per
     SURFACE (IL1-IL4 and ID1-ID4), angle and emulator class.
 
@@ -5715,7 +5742,7 @@ def study_angle_monitor(X, K, P, ax_row, out):
     cols = ["layer", "hitAccepted", "selHitClass", "pullAlpha", "pullBeta", "recoCotAlpha", "recoCotBeta",
             "sigAlpha", "sigBeta", "tpLocalCotAlpha", "tpLocalCotBeta", "projCotAlpha", "projCotBeta",
             "hasAlpha", "hasBeta"]
-    D = _flat_tables(files, {v.hit: cols for v in out["_variants"]})
+    D = _flat_tables(files, {v.hit: cols for v in out["_variants"]}) if out["_variants"] else {}
     rows_k = []
     for v in out["_variants"]:
         H = D[v.hit]
@@ -5782,17 +5809,18 @@ def study_angle_monitor(X, K, P, ax_row, out):
         for cl, mk in (("T", "o"), ("T+C", "^")):
             ax.plot(xp, [res["clusters"][ang][SNAME[S]][cl]["ratio_weighted"] for S in present], marker=mk,
                     label=f"cluster w68/table, class {cl}")
-        v0 = out["_variants"][0].name
-        ax.plot(xp, [res["kf"].get(v0, {}).get(SNAME[S], {}).get(ang, {}).get("kf_pull_width68", np.nan)
-                     for S in present], "k*--", label=f"KF pull w68 ({v0})")
-        ax.plot(xp, [res["kf"].get(v0, {}).get(SNAME[S], {}).get(ang, {}).get("meas_vs_truth_pull_width68", np.nan)
-                     for S in present], "rs:", label=f"(emitted-true)/sigma w68, KF hits ({v0})")
+        if out["_variants"]:
+            v0 = out["_variants"][0].name
+            ax.plot(xp, [res["kf"].get(v0, {}).get(SNAME[S], {}).get(ang, {}).get("kf_pull_width68", np.nan)
+                         for S in present], "k*--", label=f"KF pull w68 ({v0})")
+            ax.plot(xp, [res["kf"].get(v0, {}).get(SNAME[S], {}).get(ang, {}).get("meas_vs_truth_pull_width68", np.nan)
+                         for S in present], "rs:", label=f"(emitted-true)/sigma w68, KF hits ({v0})")
         ax.axhspan(*R_FLAG_BAND, color="#dddddd", alpha=0.5, lw=0)
         surface_axis(ax, present); ax.set_ylabel("ratio / pull width"); ax.grid(alpha=.3)
-        ax.set_title(f"(R3) cot{ang} estimate vs its sigma table", fontsize=9); ax.legend(fontsize=6)
+        ax.set_title(f"cot{ang} estimate vs its sigma table", fontsize=9); ax.legend(fontsize=6)
     ax = ax_row[2]
     ax.axis("off")
-    ax.text(0.0, 1.0, "R3 FLAGS (outside [0.85, 1.15]):\n" + ("\n".join(textwrap.fill(f, 80) for f in res["flags"][:20])
+    ax.text(0.0, 1.0, "FLAGS (outside [0.85, 1.15]):\n" + ("\n".join(textwrap.fill(f, 80) for f in res["flags"][:20])
                                                          or "none")
             + f"\n\nsigma table: {prov.get('emuSigmaSet', '?')}\n  {prov.get('table_path', prov.get('table_status', ''))}"
             + (f"\n  sha256 {prov['table_sha256'][:16]}" if "table_sha256" in prov else ""),
@@ -5823,12 +5851,12 @@ def study_angle_monitor(X, K, P, ax_row, out):
             fig.legend([Line2D([0], [0], marker=m, ls=l, color=c) for m, l, c in
                         (("o", "-", "C0"), ("s", "--", "C1"), ("^", "-", "C2"), ("", "-", "k"))],
                        ["class T", "class C", "T + C", "sigma table"], loc="lower center", ncol=4, frameon=False)
-            fig.suptitle(f"(R3) emitted - true cot{ang}: width vs the emulator sigma table, per surface "
+            fig.suptitle(f"emitted - true cot{ang}: width vs the emulator sigma table, per surface "
                          f"(clusters linked to a TP)", fontsize=11)
             fig.tight_layout(rect=(0, 0.04, 1, 0.97))
             pdf.savefig(fig)
             plt.close(fig)
-        OSU.table_pages(pdf, "(R3) cluster angle residual widths vs the sigma table, per surface x class x |cot| bin",
+        OSU.table_pages(pdf, "cluster angle residual widths vs the sigma table, per surface x class x |cot| bin",
                         ["angle", "surface", "class", "|cot| bin", "n", "width68", "core RMS", "full RMS",
                          "table sigma", "w68/table", "pull w68"], rows_t,
                         notes=[f"sigma table: {prov.get('emuSigmaSet', '?')} -> {prov.get('table_path', prov.get('table_status'))}",
@@ -5837,7 +5865,7 @@ def study_angle_monitor(X, K, P, ax_row, out):
                                f"stored sigma vs table: {res.get('stored_sigma_vs_table')}"],
                         highlight=lambda r: r[2] == "T+C" and r[9] not in ("-",) and
                         not (R_FLAG_BAND[0] <= float(r[9]) <= R_FLAG_BAND[1]))
-        OSU.table_pages(pdf, "(R3) KF angle pulls on the refit's correct accepted hits",
+        OSU.table_pages(pdf, "KF angle pulls on the refit's correct accepted hits",
                         ["variant", "surface", "angle", "n", "KF pull core", "KF pull w68", "meas-truth pull w68",
                          "pred-truth w68", "innovation w68", "median sigma table",
                          "meas-truth w68 |true|<25 / >=25 deg"], rows_k,
@@ -5848,7 +5876,7 @@ def study_angle_monitor(X, K, P, ax_row, out):
                                "Track-side sigma (projection covariance) per crossing: study 20's pull decomposition.",
                                "Last column: the emulator's beta PLATEAU -- a true |angle| < 25 deg is emitted near 0, "
                                "so the residual there is ~ -true whatever the |emitted cot| key of the table says."])
-        OSU.table_pages(pdf, "(R3) flags", ["flag"], [[f] for f in res["flags"]] or [["none"]])
+        OSU.table_pages(pdf, "flags", ["flag"], [[f] for f in res["flags"]] or [["none"]])
     res["pdf"] = pdf_path
     out["angle_monitor"] = res
     mon = out["_monitor"].setdefault("R3_angle_monitor", {})
@@ -5869,11 +5897,11 @@ def study_angle_monitor(X, K, P, ax_row, out):
     mon["kf_pull_width68"] = {vn: {s: {ang: e[ang]["kf_pull_width68"] for ang in ("alpha", "beta") if ang in e}
                                    for s, e in d.items()} for vn, d in res["kf"].items()}
     mon["flags"] = res["flags"]
-    print(f"   (R3) {len(res['flags'])} flag(s): " + "; ".join(res["flags"][:12]))
+    print(f"   {len(res['flags'])} flag(s): " + "; ".join(res["flags"][:12]))
 
 
 def study_covariance_check(X, K, P, ax_row, out):
-    """(R4) Refit covariance calibration check: the pulls and coverage of the
+    """Refit covariance calibration check: the pulls and coverage of the
     quantities the refit-calibration scripts tune, per SURFACE and overall.
 
       innovation pulls  the producer's position pulls pullX / pullY on its correct
@@ -5883,7 +5911,7 @@ def study_covariance_check(X, K, P, ax_row, out):
                         update; pullY follows it), core / full width and coverage
                         of |pull| < 1, 2, 3 against the Gaussian 0.683 / 0.954 /
                         0.997, per surface and true-pT bin of the OT track;
-      final state       the refit track parameters' pulls against truth (from R1,
+      final state       the refit track parameters' pulls against truth (from the track-parameter study,
                         SP tracks with the OT link): coverage per parameter and
                         |eta| bin.
 
@@ -5892,6 +5920,11 @@ def study_covariance_check(X, K, P, ax_row, out):
     pipeline; what a full recalibration with the discs needs is listed on the PDF.
     """
     from matplotlib.backends.backend_pdf import PdfPages
+    if not out["_variants"]:
+        out["covariance_check"] = {"skipped": "needs the Kalman refit hit table (innovation pulls), absent from this input"}
+        for a in ax_row:
+            a.axis("off")
+        return
     files = out["_inputs"]
     cols = ["layer", "trackIdx", "hitAccepted", "selHitClass", "pullX", "pullY"]
     spec = {v.hit: cols for v in out["_variants"]}
@@ -5941,24 +5974,24 @@ def study_covariance_check(X, K, P, ax_row, out):
             ax.plot(xp, [d.get(SNAME[S], {}).get(axn, {}).get("core", np.nan) for S in present], "o-", ms=3, label=vn)
         ax.axhline(1.0, color="k", lw=0.8, ls=":")
         surface_axis(ax, present); ax.set_ylabel(f"innovation pull {axn} core RMS"); ax.grid(alpha=.3)
-        ax.set_title(f"(R4) position innovation pull {axn} (1 = calibrated)", fontsize=9); ax.legend(fontsize=6)
+        ax.set_title(f"position innovation pull {axn} (1 = calibrated)", fontsize=9); ax.legend(fontsize=6)
     ax = ax_row[2]
     ax.axis("off")
-    ax.text(0.0, 1.0, "(R4) final-state pull core / coverage |pull|<1 (0.683)\n"
+    ax.text(0.0, 1.0, "final-state pull core / coverage |pull|<1 (0.683)\n"
             + "\n".join("  ".join(str(c) for c in r) for r in frows[:18]),
             fontsize=5.4, va="top", family="monospace", transform=ax.transAxes)
     pdf_path = os.path.join(out["_outdir"], "spix_refit_covariance_check.pdf")
     with PdfPages(pdf_path) as pdf:
-        OSU.table_pages(pdf, "(R4) innovation pulls on the correct accepted hits, per variant and surface",
+        OSU.table_pages(pdf, "innovation pulls on the correct accepted hits, per variant and surface",
                         ["variant", "surface", "axis", "n", "core RMS", "frac out", "full RMS", "|p|<1", "|p|<2",
                          "|p|<3"] + [f"core pT {pl}" for pl in R_PT_LABELS], rows,
                         notes=["Gaussian: |p|<1 0.683, |p|<2 0.954, |p|<3 0.997; core = 3-sigma-clipped RMS about 0.",
                                "Disc u = r-phi, v = radius. pT = the OT track's."])
-        OSU.table_pages(pdf, "(R4) final-state pulls (core RMS / coverage |pull|<1) against truth",
+        OSU.table_pages(pdf, "final-state pulls (core RMS / coverage |pull|<1) against truth",
                         ["population", "true |eta|"] + [f"{nm}" for _, nm, _, _ in R1_PARAMS], frows,
-                        notes=["From R1 (true pT >= 2): OT tracks (own link) and SP tracks (OT link)."])
+                        notes=["From the track-parameter study (true pT >= 2): OT tracks (own link) and SP tracks (OT link)."])
         fig = plt.figure(figsize=(11.7, 8.3))
-        fig.text(0.04, 0.95, "(R4) what a full refit-covariance recalibration with the discs needs", fontsize=12,
+        fig.text(0.04, 0.95, "what a full refit-covariance recalibration with the discs needs", fontsize=12,
                  fontweight="bold", va="top")
         fig.text(0.04, 0.9, "\n".join([
             "The calibration pipeline (refit_calibration.py extraction + refit_calibration_fit.py joint fits; v3 JSON",
@@ -5972,7 +6005,7 @@ def study_covariance_check(X, K, P, ax_row, out):
             "     |eta| > 1.2 service shell (1.7-1.9x the barrel gap, tkLayout / D121 scan) in the 'planes' list,",
             "     keyed by z for discs;",
             "  4. R tables: rebuild the CPE / angle error lookup on the emulator clusters, per surface incl. discs",
-            "     (disc local y = radius; the emu disc beta has no Gaussian core, see R3);",
+            "     (disc local y = radius; the emu disc beta has no Gaussian core, see the angle-estimate monitor);",
             "  5. export a v4 JSON with disc planes and groups; then study 20's calibrated mode can visit discs",
             "     (today it is restricted to IL1-IL4 when a calibration is given).",
             "The monitoring here (innovation pulls per surface and pT, final-state coverage) is what such a",
@@ -5991,7 +6024,7 @@ def study_covariance_check(X, K, P, ax_row, out):
 
 
 def study_track_mva(X, K, P, ax_row, out):
-    """(R5) Track-MVA performance per variant (ngtagger.train.trackmva, the
+    """Track-MVA performance per variant (ngtagger.train.trackmva, the
     canonical/prompt family): the clean head's AUC and the sigma_hat(d0) head's
     68% coverage against |eta|. A frozen bundle is used when --trackmva-bundle
     holds the variant's (trackmva_<family>_<mask>), otherwise the heads are
@@ -6004,7 +6037,7 @@ def study_track_mva(X, K, P, ax_row, out):
         out["track_mva"] = {"skipped": msg}
         for a in ax_row:
             a.axis("off")
-        ax_row[0].text(0.02, 0.5, "(R5) track MVA SKIPPED:\n" + msg, fontsize=7, va="center")
+        ax_row[0].text(0.02, 0.5, "track MVA SKIPPED:\n" + msg, fontsize=7, va="center")
         return
     from sklearn.metrics import roc_auc_score
     from ngtagger.train import trackmva as TM
@@ -6041,7 +6074,7 @@ def study_track_mva(X, K, P, ax_row, out):
                                 "auc_clean": float(roc_auc_score(clean[m], outer[m, 0])) if len(set(clean[m])) == 2 else None,
                                 "sd0_coverage_68": float(cov)}
         res[v.name] = e
-        print(f"   (R5) {v.label} [{how}] AUC(clean) / sigma_hat(d0) 68% coverage per |eta|: " + "  ".join(
+        print(f"   {v.label} [{how}] AUC(clean) / sigma_hat(d0) 68% coverage per |eta|: " + "  ".join(
             f"{el} {OSU.fmt(d['auc_clean'])}/{OSU.fmt(d['sd0_coverage_68'])}" for el, d in e["per_eta"].items()))
     out["track_mva"] = res
     out["_monitor"]["R5_track_mva"] = {vn: e["per_eta"] for vn, e in res.items()}
@@ -6050,13 +6083,13 @@ def study_track_mva(X, K, P, ax_row, out):
     for vn, e in res.items():
         ax.plot(xs, [_nan(e["per_eta"][el]["auc_clean"]) for el in R_ETA_LABELS], "o-", label=vn)
     ax.set_xticks(xs, R_ETA_LABELS); ax.set_ylabel("AUC P(clean)"); ax.grid(alpha=.3); ax.legend(fontsize=6)
-    ax.set_title("(R5) clean-head AUC vs |eta|", fontsize=9)
+    ax.set_title("clean-head AUC vs |eta|", fontsize=9)
     ax = ax_row[1]
     for vn, e in res.items():
         ax.plot(xs, [e["per_eta"][el]["sd0_coverage_68"] for el in R_ETA_LABELS], "o-", label=vn)
     ax.axhline(0.683, color="k", ls=":"); ax.set_xticks(xs, R_ETA_LABELS)
     ax.set_ylabel("sigma_hat(d0) 68% coverage"); ax.grid(alpha=.3); ax.legend(fontsize=6)
-    ax.set_title("(R5) d0 width-head coverage vs |eta|", fontsize=9)
+    ax.set_title("d0 width-head coverage vs |eta|", fontsize=9)
 
 
 # --------------------------------------------------------------------------
@@ -6341,8 +6374,7 @@ def study_angle_response(X, K, P, ax_row, out):
 
     INPUTS. The study reads its own list, file by file and only its columns (--response-inputs; default
     -i): equal-population bins need every value of a panel, so it keeps those few compact columns of the
-    selected clusters, not per-file summaries. Run it on canon_v3 AAAA files 3-10 (files 1-2 hold the
-    CNN's training events).
+    selected clusters, not per-file summaries.
 
     MONITOR (spix_monitor_summary.json, "G_angle_response"): per pT set x surface x angle x class x |eta| bin,
     the mean slope of emitted vs true (_ar_summary) and the median sd, so emulator versions can be compared."""
@@ -6424,80 +6456,108 @@ def study_angle_response(X, K, P, ax_row, out):
     print(f"   (G) wrote {pdf_path}")
 
 
-VARIANT, SHARED = "variant", "shared"
+# A study's scope: VARIANT reads one Kalman refit variant's per-crossing table (one page per variant); SHARED
+# reads its own inputs; MASK needs a detector mask and reads the table only to replay CMSSW (a variant's page
+# where one exists, else the shared page with --emulated-mask).
+VARIANT, SHARED, MASK = "variant", "shared", "mask"
 
 SECTIONS = [
-    ("A. Cluster cones: how much is in reach of a track?",
-     "Occupancy and containment around a projected track, per surface (IL1-IL4, ID1-ID4)"
-     " -- the raw material every later stage draws on, and the cost floor nothing can go below.",
-     [("cone occupancy", study_cone_occupancy, 3, VARIANT),
-      ("refit-order cone", study_refit_cone_occupancy, 3, VARIANT),
-      ("cone containment + size", study_cone_containment, 2, VARIANT)]),
+    ("0. Common opening: the clusters' angles and the OT track every refit starts from",
+     "The emitted local angle against the true one per surface, angle and class, in panels of the cluster"
+     " position's |eta| (T: emulated from truth; C: the stand-in network). The angles are PLACEHOLDERS for the"
+     " SmartPixels sensor: no detector conclusion is drawn from them. Then the track-parameter resolution and"
+     " pulls of the OT track (and of the Kalman refit where its tables exist).",
+     [("angle response by class", study_angle_response, 3, SHARED),
+      ("track-parameter resolution and pulls", study_track_parameters, 3, SHARED)]),
 
-    ("B. What the SmartPixels angles buy",
-     "Whether the per-cluster alpha/beta angles and the charge readout actually"
-     " discriminate, and what the longitudinal angle delivers as a z0 estimate.",
-     [("angle discrimination", study_angle_discrimination, 2, VARIANT),
-      ("charge readout gate", study_charge_gate, 2, VARIANT),
+    ("1a. seedlessRefit (OT track + IT clusters), first variant: the Kalman refit",
+     "What the OT track alone offers on every surface (its helix and covariance projected with no update),"
+     " what it offers after Kalman updates surface by surface, outside-in, and how the Kalman refit then"
+     " selects and weighs its clusters.",
+     [("naive projection: OT track alone, own vs other clusters", study_ot_projection_targets, 3, SHARED),
+      ("informed projection: after Kalman updates", study_ot_refit_projection, 4, MASK),
       ("unbiased containment", study_true_containment, 2, VARIANT),
-      ("z0 resolution (seeding)", study_z0_resolution, 2, SHARED),
-      ("cluster angles per layer", study_cluster_angles_by_layer, 2, SHARED),
-      ("MVA score correlation per build", study_mva_score_correlation, 2, SHARED)]),
+      ("cluster selection per surface", study_hit_selection, 3, VARIANT),
+      ("refit covariance check", study_covariance_check, 3, SHARED)]),
 
-    ("C. Fitting and cluster-combination choices",
-     "How hits should be weighted in the refit, and which activeSP combinations"
-     " are worth reading out.",
-     [("chi2 weight scan", study_chi2_weight_scan, 2, VARIANT),
-      ("combination sweep (activeSP)", study_combination_sweep, 3, SHARED)]),
-
-    ("D. Seeding: binning, transforms, and which seeds to build",
-     "The seeding design itself -- sector sizing (barrel + discs), the Hough picture (barrel +"
-     " discs), and, BARREL-ONLY BY DESIGN (no disc seed is implemented), what each seed mode"
-     " recovers, whether the doublets can aim at the triplet's failures, and the seed menus.",
-     [("sector bin sizing", study_sector_binning, 2, VARIANT),
-      ("hough examples", study_hough_examples, 2, SHARED),
+    ("2. parallelFit: IT-only seeds and fits matched to OT tracks",
+     "The IT-only seeding studies, BARREL-ONLY BY DESIGN (no disc seed is implemented) and unchanged since"
+     " seeding development was put on hold: the Hough picture, what each seed type recovers, whether the"
+     " pairs can aim at the triplet's failures, and the seed menus.",
+     [("hough examples", study_hough_examples, 2, SHARED),
       ("seed-mode confusion", study_seed_mode_confusion, 3, SHARED),
       ("seed composition", study_seed_composition, 3, SHARED),
-      ("combined IT+OT seeding", study_combined_it_ot, 3, SHARED),
       ("seed menu per build", study_seed_menu_by_build, 3, SHARED)]),
 
-    ("E. OT-only projection: what a refit is offered, by track class",
-     "The OT track's own helix and covariance projected onto every IT module (layers and"
-     " discs) its 4-sigma ellipse overlaps, with no KF update, and then updated surface by"
-     " surface as the refit does (replayed against CMSSW), per surface.",
-     [("OT-only projection targets vs background", study_ot_projection_targets, 3, SHARED),
-      ("OT refit-update projection", study_ot_refit_projection, 4, VARIANT)]),
+    ("3. jointFit: IT + OT seeding, then a fit",
+     "Seed pairs across the inner and outer tracker (barrel only): what each pair measures and what its"
+     " projection costs. Unchanged since seeding development was put on hold.",
+     [("combined IT+OT seeding", study_combined_it_ot, 3, SHARED)]),
 
-    ("F. Refit monitor: what the refit delivers, tracked run to run",
-     "Track-parameter resolution and pulls (R1), hit selection per surface (R2), the angle"
-     " estimates against their sigma table (R3), the covariance calibration (R4) and the"
-     " track MVAs (R5, optional); key numbers into spix_monitor_summary.json.",
-     [("R1 track-parameter resolution and pulls", study_track_parameters, 3, SHARED),
-      ("R2 hit selection per surface", study_hit_selection, 3, VARIANT),
-      ("R3 angle-estimate monitor", study_angle_monitor, 3, SHARED),
-      ("R4 refit covariance check", study_covariance_check, 3, SHARED),
-      ("R5 track MVA performance", study_track_mva, 2, SHARED)]),
+    ("Appendix A. Kalman variant: sigma cones around the projection",
+     "Clusters inside a cone of 1.00 or 1.96 sigma of the OT covariance, before and after the Kalman"
+     " updates, per surface. Supporting detail: the production variant uses measured windows instead.",
+     [("cone occupancy", study_cone_occupancy, 3, VARIANT),
+      ("refit-order cone", study_refit_cone_occupancy, 3, VARIANT)]),
 
-    ("G. Angle response: emitted vs true local angle, per class and detector |eta|",
-     "The SmartPixels emulator's angle response per surface, angle and class (T: emulated from truth; C: the"
-     " CNN), in panels of the cluster position's |eta|, for TP pT 1-2 GeV and >= 2 GeV. Class C's folded mean"
-     " near 0 is mainly a sign effect: its emitted alpha sign agrees with the linked particle's only ~50 % of"
-     " the time (class T 84-98 %); whether the CNN or the reference is wrong cannot be decided from the nano"
-     " (closed). Its 24 x 16 crop truncates only 0.5 % of clusters.",
-     [("angle response by class", study_angle_response, 3, SHARED)]),
+    ("Appendix B. Seeding support",
+     "The z0 a single cluster gives from its position and direction (circular on today's emulation, by the"
+     " study's own account), and the sizing of a fixed eta-phi grid for a refit-only design.",
+     [("z0 resolution (seeding)", study_z0_resolution, 2, SHARED),
+      ("sector bin sizing", study_sector_binning, 2, VARIANT)]),
+
+    ("Appendix C. The stand-in's angle estimates against their sigma table",
+     "A calibration check of the emulated angles, per surface: the residual width against the sigma the refit"
+     " is told, and the residuals of the old barrel seed census.",
+     [("angle-estimate monitor", study_angle_monitor, 3, SHARED),
+      ("cluster angles per layer", study_cluster_angles_by_layer, 2, SHARED)]),
+
+    ("Appendix D. Retired: kept until their removal is confirmed",
+     "Studies the design no longer needs (OMNIBUS_REVIEW.md, section 3): a containment biased by construction,"
+     " a bound from unsmeared true angles, a readout gate on charge, scores of the old seed census, the weights"
+     " of the Kalman selection chi2, combinations for 15 detector builds, and gradient-boosted track heads on"
+     " Kalman-refit tracks.",
+     [("cone containment + size", study_cone_containment, 2, VARIANT),
+      ("angle discrimination", study_angle_discrimination, 2, VARIANT),
+      ("charge readout gate", study_charge_gate, 2, VARIANT),
+      ("MVA score correlation per build", study_mva_score_correlation, 2, SHARED),
+      ("chi2 weight scan", study_chi2_weight_scan, 2, VARIANT),
+      ("combination sweep (activeSP)", study_combination_sweep, 3, SHARED),
+      ("track MVA performance (Kalman-refit tracks)", study_track_mva, 2, SHARED)]),
 ]
 
-# Flat view, kept because the figure is still one grid and several studies index
-# their row directly.
-STUDIES = [t for _, _, group in SECTIONS for t in group]
+# A study that folds another's numbers into its own table runs after it, whatever the page order.
+RUN_AFTER = {study_true_containment: (study_cone_containment,),
+             study_hit_selection: (study_true_containment, study_chi2_weight_scan),
+             study_covariance_check: (study_track_parameters,)}
+
+
+def _run_order(sections):
+    """(section index, index in its group) of every study, in page order except where RUN_AFTER moves one."""
+    slots = [(si, ri) for si, (_, _, group) in enumerate(sections) for ri in range(len(group))]
+    fn_of = {slot: sections[slot[0]][2][slot[1]][1] for slot in slots}
+    done, order = set(), []
+
+    def visit(slot):
+        if slot in done:
+            return
+        done.add(slot)
+        for dep in RUN_AFTER.get(fn_of[slot], ()):
+            for other in slots:
+                if fn_of[other] is dep:
+                    visit(other)
+        order.append(slot)
+    for slot in slots:
+        visit(slot)
+    return order
 
 
 def run_page(sections, X, K, P, out, title):
     """One report: the studies of `sections` on one set of inputs, ONE PDF PAGE PER
     SECTION (vector; legends below the panels), with its JSON sidecar, into
-    out["_outdir"]. Each study's outcome (ran / skipped, why / FAILED, why), time
-    and memory go into out["_status"]; a failing study (an exception, or a
-    validation gate's SystemExit) does not stop the others."""
+    out["_outdir"]. The studies run in _run_order. Each study's outcome (ran /
+    skipped, why / FAILED, why), time and memory go into out["_status"]; a failing
+    study (an exception, or a validation gate's SystemExit) does not stop the others."""
     import traceback
     from matplotlib.backends.backend_pdf import PdfPages
     od = out["_outdir"]
@@ -6509,35 +6569,37 @@ def run_page(sections, X, K, P, out, title):
     footer = ("qX = cone WIDTH chosen (input; k = Phi^-1((1+X/100)/2), nominal, assumes unit pulls)   |   "
               "pXX = percentile over TRACKS (output)   |   containment = MEASURED, conditional on the "
               "hit existing   |   surfaces IL1-IL4, ID1-ID4   |   see spix_glossary.txt")
+    pages = []
+    for stitle, sdesc, group in sections:
+        ncols = max(2, max(n for _, _, n, _ in group))
+        pages.append(plt.subplots(len(group), ncols, figsize=(5.4 * ncols, 4.9 * len(group) + 1.4), squeeze=False))
+    for si, row in _run_order(sections):
+        name, fn, n, _ = sections[si][2][row]
+        axes = pages[si][1]
+        print(f"\n{sections[si][0]}\n  study: {name}")
+        keys0 = set(out)
+        t0 = time.time()
+        try:
+            fn(X, K, P, axes[row], out)
+            new = [out[k] for k in set(out) - keys0 if isinstance(out[k], dict)]
+            skip = next((d["skipped"] for d in new if "skipped" in d), None)
+            status = ("skipped: " + str(skip)) if skip else "ran"
+        except (Exception, SystemExit) as exc:                 # noqa: BLE001 (reported, run goes on)
+            status = f"FAILED: {type(exc).__name__}: {exc}"
+            print(f"  *** study {name} FAILED:\n" + traceback.format_exc())
+            for a in axes[row]:
+                a.cla(); a.axis("off")
+            axes[row][0].text(0.02, 0.5, textwrap.fill(f"{name} FAILED: {exc}", 90)[:900],
+                              fontsize=7, color="#b1524f", va="center")
+        rss, foot = OSU.peak_memory_gb()
+        out["_status"].append({"page": page, "study": name, "status": status,
+                               "seconds": round(time.time() - t0, 1), "max_rss_gb_so_far": round(rss, 2),
+                               "max_footprint_gb_so_far": None if foot is None else round(foot, 2)})
+        OSU.legends_outside(axes[row][:n])
+        for c in range(n, axes.shape[1]):
+            axes[row][c].axis("off")
     with PdfPages(pdf_path) as pdf:
-        for stitle, sdesc, group in sections:
-            print(f"\n{stitle}\n    {sdesc}")
-            ncols = max(2, max(n for _, _, n, _ in group))
-            fig, axes = plt.subplots(len(group), ncols, figsize=(5.4 * ncols, 4.9 * len(group) + 1.4),
-                                     squeeze=False)
-            for row, (name, fn, n, _) in enumerate(group):
-                print(f"  study: {name}")
-                keys0 = set(out)
-                t0 = time.time()
-                try:
-                    fn(X, K, P, axes[row], out)
-                    new = [out[k] for k in set(out) - keys0 if isinstance(out[k], dict)]
-                    skip = next((d["skipped"] for d in new if "skipped" in d), None)
-                    status = ("skipped: " + str(skip)) if skip else "ran"
-                except (Exception, SystemExit) as exc:                 # noqa: BLE001 (reported, run goes on)
-                    status = f"FAILED: {type(exc).__name__}: {exc}"
-                    print(f"  *** study {name} FAILED:\n" + traceback.format_exc())
-                    for a in axes[row]:
-                        a.cla(); a.axis("off")
-                    axes[row][0].text(0.02, 0.5, textwrap.fill(f"{name} FAILED: {exc}", 90)[:900],
-                                      fontsize=7, color="#b1524f", va="center")
-                rss, foot = OSU.peak_memory_gb()
-                out["_status"].append({"page": page, "study": name, "status": status,
-                                       "seconds": round(time.time() - t0, 1), "max_rss_gb_so_far": round(rss, 2),
-                                       "max_footprint_gb_so_far": None if foot is None else round(foot, 2)})
-                OSU.legends_outside(axes[row][:n])
-                for c in range(n, ncols):
-                    axes[row][c].axis("off")
+        for (stitle, sdesc, _), (fig, _) in zip(sections, pages):
             top = 1.0 - 0.9 / fig.get_figheight()          # inches -> figure fraction
             fig.suptitle(f"{title}\n{stitle}", fontsize=13, fontweight="bold", y=0.998, va="top")
             fig.text(0.5, top, textwrap.fill(sdesc, 160), ha="center", va="top", fontsize=9, color="#52514e")
@@ -6610,6 +6672,10 @@ def main():
                          "per-variant studies write one page each into <outdir>/<variant>/ and "
                          "the shared studies (incl. the sweep over the selected set) one page "
                          "into <outdir>")
+    ap.add_argument("--emulated-mask", default=None,
+                    help="detector mask (e.g. AAAA) for the Kalman-updated projection on an input without "
+                         "any Kalman refit hit table: the study then runs as a Python emulation, not replayed "
+                         "against CMSSW. Ignored where the input carries a refit variant")
     ap.add_argument("--canonical-mask", default=None,
                     help="activeSP mask of the canonical tables (e.g. AAAI); read from the "
                          "input's ParameterSets when omitted, and checked against it when given")
@@ -6677,19 +6743,18 @@ def main():
                     help="CMSSW src directory to resolve the nano's data paths (the emulator sigma "
                          "table emuSigmaSet) against; default $CMSSW_BASE/src")
     ap.add_argument("--emu-sigma-table", default=None,
-                    help="the emulator sigma-table JSON (R3), overriding the nano's emuSigmaSet path")
+                    help="the emulator sigma-table JSON (angle-estimate monitor), overriding the nano's emuSigmaSet path")
     ap.add_argument("--with-trackmva", action="store_true",
-                    help="run R5 (track MVAs per variant: trains HGB heads with event cross-fitting "
+                    help="run the track MVAs on Kalman-refit tracks (per variant: trains HGB heads with event cross-fitting "
                          "unless --trackmva-bundle holds the variant's frozen bundle)")
     ap.add_argument("--trackmva-bundle", default=None,
-                    help="directory of frozen trackmva bundles (trackmva_<family>_<mask>) for R5")
-    ap.add_argument("--train-only", nargs="*", default=["_f01_", "_f02_"],
-                    help="R5: files (substring of the basename) whose events only train, never "
-                         "evaluate (f01/f02 are in-sample for the cluster CNN)")
+                    help="directory of frozen trackmva bundles (trackmva_<family>_<mask>) for that study")
+    ap.add_argument("--train-only", nargs="*", default=[],
+                    help="track MVAs on Kalman-refit tracks: files (substring of the basename) whose events "
+                         "only train, never evaluate")
     ap.add_argument("--response-inputs", default=None,
                     help="comma-separated files/globs for the angle-response study (G), which reads "
-                         "its own list file by file (only its columns); defaults to -i. Use canon_v3 "
-                         "AAAA files 3-10 (files 1-2 hold the cluster CNN's training events)")
+                         "its own list file by file (only its columns); defaults to -i")
     ap.add_argument("--proj-chunk", type=int, default=10,
                     help="events per chunk for study 19 (~0.35 GB RSS at 10)")
     ap.add_argument("--angle-cap-reference", default=ANGLE_CAP_REFERENCE,
@@ -6702,14 +6767,25 @@ def main():
     MAX_EVENTS = args.max_events
     if args.proj_nev is None:
         args.proj_nev = args.max_events
-    files = [f for p in args.inputs for f in (sorted(_glob.glob(p)) or [p])]
+    files = OSU.expand_inputs(args.inputs)
+    if not files:
+        raise SystemExit("no input file left (-i)")
     if args.write_angle_cap_reference:
         write_angle_cap_reference(files, args.angle_cap_reference)
         return
     os.makedirs(args.outdir, exist_ok=True)
 
     variants = select_variants(files, args.variants, args.canonical_mask)
-    print(f"  refit variants: {', '.join(f'{v.label} [{v.hit}]' for v in variants)}")
+    emulated = None
+    if variants:
+        print(f"  refit variants: {', '.join(f'{v.label} [{v.hit}]' for v in variants)}")
+    else:
+        print(f"  no Kalman refit hit table ({CANONICAL_HIT}[SeedlessRefit<mask>]) in the input: the studies "
+              "that read it are skipped")
+        if args.emulated_mask:
+            if not MASK_RE.match(args.emulated_mask):
+                raise SystemExit(f"--emulated-mask must be 4 characters of A/I, got {args.emulated_mask!r}")
+            emulated = Variant(f"emulated {args.emulated_mask}", args.emulated_mask, None)
 
     prov, refit_config = provenance(files, variants, args)
     monitor, status = {"provenance": prov}, []
@@ -6740,10 +6816,9 @@ def main():
             "_with_trackmva": args.with_trackmva, "_trackmva_bundle": args.trackmva_bundle,
             "_train_only": args.train_only,
             "_monitor": monitor, "_status": status, "_status_root": args.outdir,
-            "_proj_inputs": ([f for g in args.proj_inputs.split(",") for f in
-                              (sorted(_glob.glob(g)) or [g])] if args.proj_inputs else None),
-            "_response_inputs": ([f for g in args.response_inputs.split(",") for f in
-                                  (sorted(_glob.glob(g)) or [g])] if args.response_inputs else None)}
+            "_proj_inputs": OSU.expand_inputs(args.proj_inputs.split(",")) if args.proj_inputs else None,
+            "_response_inputs": (OSU.expand_inputs(args.response_inputs.split(","))
+                                 if args.response_inputs else None)}
 
     gp = write_glossary(args.outdir)
     print(f"  glossary: {gp}  (defines crossing, cone, qX vs pXX, containment, max)")
@@ -6751,13 +6826,19 @@ def main():
     def skipped_by(name):
         return next((p for p in args.skip if p in name), None)
 
+    def wanted(g):
+        return (not args.only or args.only in g[0]) and not skipped_by(g[0])
+
     def pick(scopes):
-        sel = [(t, d, [g for g in grp if g[3] in scopes and (not args.only or args.only in g[0])
-                       and not skipped_by(g[0])])
-               for t, d, grp in SECTIONS]
+        sel = [(t, d, [g for g in grp if g[3] in scopes and wanted(g)]) for t, d, grp in SECTIONS]
         return [(t, d, g) for t, d, g in sel if g]
-    if not pick((VARIANT, SHARED)):
+    if not pick((VARIANT, SHARED, MASK)):
         raise SystemExit(f"--only {args.only!r} / --skip {args.skip} left no study")
+    if not variants:
+        no_table = f"needs the Kalman refit hit table ({CANONICAL_HIT}), which this input does not carry"
+        status.extend({"page": ".", "study": g[0], "status": f"skipped: {no_table}", "seconds": 0.0,
+                       "max_rss_gb_so_far": None, "max_footprint_gb_so_far": None}
+                      for _, _, grp in SECTIONS for g in grp if g[3] == VARIANT and wanted(g))
     status.extend({"page": ".", "study": g[0], "status": f"skipped: --skip {skipped_by(g[0])!r}",
                    "seconds": 0.0, "max_rss_gb_so_far": None, "max_footprint_gb_so_far": None}
                   for _, _, grp in SECTIONS for g in grp
@@ -6765,11 +6846,13 @@ def main():
     # PAGES. One variant: a single page with every study, as before. Several: the
     # shared studies once on <outdir>'s page, the variant studies on one page per
     # variant in <outdir>/<variant>/ -- one grid per build stays readable.
-    if len(variants) == 1:
-        pages = [(args.outdir, variants[0], pick((VARIANT, SHARED)))]
+    if not variants:
+        pages = [(args.outdir, None, pick((SHARED, MASK)))]
+    elif len(variants) == 1:
+        pages = [(args.outdir, variants[0], pick((VARIANT, SHARED, MASK)))]
     else:
         pages = ([(args.outdir, None, pick((SHARED,)))]
-                 + [(os.path.join(args.outdir, v.name), v, pick((VARIANT,))) for v in variants])
+                 + [(os.path.join(args.outdir, v.name), v, pick((VARIANT, MASK))) for v in variants])
     for od, v, sections in pages:
         if not sections:
             continue
@@ -6777,8 +6860,11 @@ def main():
         if v is None:
             X = P = None
             out["variants"] = [v_.label for v_ in variants]
-            title = (f"SmartPixels combinatorics omnibus — shared studies, variants "
-                     f"{','.join(v_.name for v_ in variants)}, {n_ev} events")
+            if emulated:
+                out["_variant"] = emulated
+            title = ("SmartPixels omnibus — " + (f"shared studies, variants {','.join(v_.name for v_ in variants)}"
+                                                 if variants else "no Kalman refit table in the input")
+                     + f", {n_ev} events")
         else:
             print(f"\n######## refit variant {v.label}")
             X = load_crossings(files, v, T)
@@ -6786,7 +6872,7 @@ def main():
             out.update({"config": v.mask, "n_crossings": int(len(X["layer"])), "_variant": v,
                         "variant": {"name": v.name, "mask": v.mask, "hit_table": v.hit,
                                     "track_table": v.track}})
-            title = f"SmartPixels combinatorics omnibus — {v.label}, {n_ev} events"
+            title = f"SmartPixels omnibus — {v.label}, {n_ev} events"
         run_page(sections, X, K, P, out, title)
         del X, P
     monitor["status"] = status

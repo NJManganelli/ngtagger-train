@@ -15,7 +15,7 @@ one() {
   local extra=()
   [ "$model" = cal ] && extra=(--refit-calibration $S/results/refit_calibration/refit_calibration_v3.json)
   mkdir -p "$out"
-  $PY -u $S/spix_combinatorics_omnibus.py -i $D/itot_tp_f01_100ev.root --only refit-update \
+  $PY -u $S/spix_combinatorics_omnibus.py -i $D/itot_tp_f01_100ev.root --only "informed projection" \
       --geometry $D/spix_module_geometry_D121.json --proj-inputs "$D/itot_tp_f*_100ev.root" \
       --refit-mask "$mask" -o "$out" ${extra[@]+"${extra[@]}"} > "$out/run.log" 2>&1
   echo "[$(date +%H:%M)] $model $mask rc=$?"

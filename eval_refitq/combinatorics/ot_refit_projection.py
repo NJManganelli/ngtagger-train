@@ -701,20 +701,21 @@ def run(files, geometry, mask="AAAA", use_angles="alphaBeta", variants=VARIANTS,
     (the producer's selections are only meaningful for the build being replayed).
     producer: the producer configuration of that table (PRODUCER_DEFAULTS keys;
     omitted keys keep the defaults): the replay uses ITS useAngles, windows and
-    update cap; `use_angles` is the emulated variants' choice."""
+    update cap; `use_angles` is the emulated variants' choice. replay=False reads no
+    refit hit table at all (an input that carries none): the emulation alone."""
     if use_angles not in USE_ANGLES:
         raise SystemExit(f"use_angles {use_angles!r} not in {USE_ANGLES}")
     cfg = dict(PRODUCER_DEFAULTS, **(producer or {}))
     refit = refit or f"L1TSmartPixelsRefitHitSeedlessRefit{mask}"
     cal = load_calibration(calibration) if calibration else None
     geo = OP.load_geometry(geometry)
-    OP.check_inputs(files[0], with_refit=True, refit=refit)
-    extra = [f"{refit}_{c}" for c in REPLAY_COLS]
+    OP.check_inputs(files[0], with_refit=replay, refit=refit)
+    extra = [f"{refit}_{c}" for c in REPLAY_COLS] if replay else []
     acc = {v: {"rows": [], "proj": [], "sel": [], "gated": 0} for v in variants}
     rep = []
     ncls = np.zeros(10, np.int64)
     done = 0
-    for A in uproot.iterate([f"{f}:Events" for f in files], OP.branches(True, files[0], refit=refit) + extra,
+    for A in uproot.iterate([f"{f}:Events" for f in files], OP.branches(replay, files[0], refit=refit) + extra,
                             step_size=chunk):
         if nev is not None and done >= nev:
             break

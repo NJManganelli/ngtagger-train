@@ -35,7 +35,7 @@ one() {
   mkdir -p "$out"
   local prog=$S/spix_combinatorics_omnibus.py
   [ "$model" = cal ] && [ "$FOLD" = 1 ] && prog=$S/results/refit_calibration_cnn/omnibus_signfold.py
-  $PY -u $prog -i $D/itot_cnn_f01_100ev.root --only refit-update \
+  $PY -u $prog -i $D/itot_cnn_f01_100ev.root --only "informed projection" \
       --geometry $GEO --proj-inputs "$D/itot_cnn_f*_100ev.root" \
       --refit-mask "$mask" -o "$out" ${extra[@]+"${extra[@]}"} > "$out/run.log" 2>&1
   echo "[$(date +%H:%M)] $tag $mask rc=$?"
