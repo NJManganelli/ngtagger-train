@@ -135,7 +135,7 @@ def main():
     prepare(point, a.work, quant, files)
     FX = environment(a.work, a.chain_code, collection)
     import numpy as np
-    AC, drb, partb, WO, FP, rank = FX.AC, FX.drb, FX.partb, FX.WO, FX.FP, FX.rank
+    AC, drb, partb, WO, FP = FX.AC, FX.drb, FX.partb, FX.WO, FX.FP
     ln = f"brgbl_four_surface_integer_{quant}"
     FX.set_quant(FX.LINES[ln]["quant"])
     # as fixchain.line, without the build (the point's saved model and tables) and without any output of its own
@@ -301,7 +301,6 @@ def main():
                 np.savez_compressed(os.path.join(a.out, f"track__{ex['name']}.npz"), **rec)
                 print("  track", ex["name"], "row", i, flush=True)
             n0 += len(ttp)
-        del K, out, out1, c, X
 
 
 if __name__ == "__main__":

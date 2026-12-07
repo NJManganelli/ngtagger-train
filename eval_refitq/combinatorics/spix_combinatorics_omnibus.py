@@ -54,7 +54,8 @@ r-phi and local y the RADIUS.
 MONITOR. Every run writes spix_monitor_summary.json (key numbers + provenance) into <outdir>;
 compare two runs with monitor_diff.py.
 
-FIGURES are vector PDF (legends off the data, statistics on table pages).
+FIGURES: one per section, returned by main() for the notebooks (make_notebooks.py); a study's own figures and tables
+are collected beside it (omnibus_support.Pages). From the command line they are written as PNG and JSON files.
 """
 from __future__ import annotations
 
@@ -474,42 +475,8 @@ def _fmt_frac(f):
     return "-" if f is None else f"{100 * f:.3f}%"
 
 
-def _angle_cap_pdf(rows, head, pdf_path, per_page=34):
-    """Vector table pages: one block of rows per angle."""
-    from matplotlib.backends.backend_pdf import PdfPages
-    cols = ["group", "N total", "N valid", "N pass", "N fail", "frac fail",
-            "N flag set", "N dropped by cap", "ref frac fail", "band", "status"]
-    with PdfPages(pdf_path) as pdf:
-        for ang in dict.fromkeys(r["angle"] for r in rows):
-            sel = [r for r in rows if r["angle"] == ang]
-            for p0 in range(0, len(sel), per_page):
-                part = sel[p0:p0 + per_page]
-                fig = plt.figure(figsize=(11.7, 8.3))
-                fig.text(0.03, 0.97, f"Angle-cap sentinel: {ang}  (|cot| <= {SPN.MEAS_ANGLE_MAX_ABS:g})",
-                         fontsize=13, fontweight="bold", va="top")
-                fig.text(0.03, 0.935, head, fontsize=7.5, va="top", family="monospace")
-                cell = [[r["group"], f"{r['n_total']:,}", f"{r['n_valid']:,}", f"{r['n_pass']:,}",
-                         f"{r['n_fail']:,}", _fmt_frac(r["frac_fail"]),
-                         f"{r.get('n_flag_set', 0):,}", f"{r.get('n_dropped_by_cap', 0):,}",
-                         _fmt_frac(r["ref_frac_fail"]), _fmt_frac(r["band"]), r["status"]]
-                        for r in part]
-                ax = fig.add_axes([0.03, 0.03, 0.94, 0.80])
-                ax.axis("off")
-                tb = ax.table(cellText=cell, colLabels=cols, loc="upper left", cellLoc="right")
-                tb.auto_set_font_size(False)
-                tb.set_fontsize(7)
-                tb.scale(1.0, 1.15)
-                for i, r in enumerate(part, start=1):
-                    tb[i, 0].set_text_props(ha="left")
-                    if r["status"] == "WARNING":
-                        for j in range(len(cols)):
-                            tb[i, j].set_facecolor("#f6d2cc")
-                pdf.savefig(fig)
-                plt.close(fig)
-
-
 def angle_cap_sentinel(files, outdir, ref_path=ANGLE_CAP_REFERENCE):
-    """Count, print, compare with the reference band, and write the table PDF.
+    """Count, print, compare with the reference band, and return the table (its header in "head").
     Returns the JSON block."""
     census, era, n_ev = angle_cap_census_files(files)
     rows, n_warn, meta = _angle_cap_compare(census, era, ref_path)
@@ -531,7 +498,6 @@ def angle_cap_sentinel(files, outdir, ref_path=ANGLE_CAP_REFERENCE):
                   "The input's angle population differs from the reference: check the producer.")
     if n_warn:
         print(f"WARNING *** ANGLE-CAP SENTINEL: {n_warn} cell(s) outside the band")
-    pdf_path = os.path.join(outdir, "spix_angle_cap_sentinel.pdf")
     ref = meta["reference"] or {}
     head = (f"input: {', '.join(os.path.basename(f) for f in files)}   events {n_ev}   era {era} "
             f"(emu = every cluster has both flags set)\n"
@@ -542,10 +508,8 @@ def angle_cap_sentinel(files, outdir, ref_path=ANGLE_CAP_REFERENCE):
             f"band = {meta['factor']:g} x max(ref frac fail, 1/ref N valid);  reference: "
             f"{ref.get('source', 'none for this era')}  ({ref.get('n_events', '-')} events)\n"
             f"cells outside the band: {n_warn}")
-    _angle_cap_pdf(rows, head, pdf_path)
-    print(f"  wrote {pdf_path}")
     return {"max_abs": census["max_abs"], "era": era, "n_events": n_ev, "n_warnings": n_warn,
-            "band": meta, "cells": rows, "pdf": pdf_path}
+            "band": meta, "cells": rows, "head": head}
 
 
 def write_angle_cap_reference(files, ref_path=ANGLE_CAP_REFERENCE):
@@ -1236,7 +1200,65 @@ def study_true_containment(X, K, P, ax_row, out):
     ax.plot(range(len(SURFACES)), mt, marker="o", color="C0")
     surface_axis(ax); ax.set_ylabel("true clusters on crossed module [count]")
     ax.set_title("(5) how many are there to find"); ax.grid(alpha=.3)
+    res["after_outer_updates"] = _containment_after_updates(X, P, is_true, ax_row[2], ax_row[3])
     out["true_containment"] = res
+
+
+OUTER_UPDATES = 3            # accepted Kalman updates before the inner surface: IL4, IL3 and IL2 for a barrel track
+ELLIPSE_K = 4.0              # the glossary's 4-sigma ellipse
+
+
+def _containment_after_updates(X, P, is_true, ax_pt, ax_eta):
+    """Own-cluster containment on IL1 once the Kalman refit has accepted a cluster on OUTER_UPDATES surfaces before
+    it, against the OT track's pT and |eta|: is an own cluster inside the 4-sigma ellipse of (a) the OT-only
+    projection (projOT*, projOTSig*) and (b) the running projection the producer stored for that crossing (proj*,
+    projSig*: the state after those updates and the multiple-scattering term, before IL1's own update).
+    Everything is read from the producer's per-crossing table: nothing is emulated. Physics: each accepted outer
+    cluster shortens the extrapolation and shrinks the covariance; the ellipse holds the own cluster only as long
+    as that covariance still covers the true scatter of the projection."""
+    xi = P["xi"]
+    n = len(X["layer"])
+    # accepted updates of the same track on the crossings recorded before this one (the table is in visit order)
+    key = X["event"].astype(np.int64) * 100_000 + X["trackIdx"]
+    order = np.argsort(key, kind="stable")
+    acc = X["hitAccepted"][order].astype(np.int64)
+    start = np.r_[0, np.flatnonzero(np.diff(key[order])) + 1]
+    before = np.cumsum(acc) - acc
+    prior = np.empty(n, np.int64)
+    prior[order] = before - np.repeat(before[start], np.diff(np.r_[start, n]))
+    ell = lambda sx, sy, ok: ok & (sx ** 2 + sy ** 2 < ELLIPSE_K ** 2)      # noqa: E731
+    has = np.bincount(xi[is_true], minlength=n) > 0
+    arms = (("OT-only projection (no update)", "#52514e", ":", np.bincount(xi[is_true & ell(P["nsigx"], P["nsigy"], P["good"])], minlength=n) > 0),
+            (f"running projection after {OUTER_UPDATES} accepted outer updates (stored by the producer)", "#2a78d6", "-",
+             np.bincount(xi[is_true & ell(P["nsigx_rf"], P["nsigy_rf"], P["good_rf"])], minlength=n) > 0))
+    SHORT = ("OT-only projection", "running projection")
+    sel = has & (X["layer"] == 1) & (prior == OUTER_UPDATES)
+    res = {"surface": "IL1", "outer_updates": OUTER_UPDATES, "ellipse_k": ELLIPSE_K, "n_crossings": int(sel.sum()),
+           "by_prior_updates": {}}
+    for k in range(4):                       # the same two containments for every number of prior updates, as numbers
+        m = has & (X["layer"] == 1) & (prior == k)
+        res["by_prior_updates"][str(k)] = {"n": int(m.sum()), **{short: (float(ins[m].mean()) if m.any() else None)
+                                                                 for short, (_, _, _, ins) in zip(SHORT, arms)}}
+    for ax, var, edges, xlabel in ((ax_pt, X["trk_pt"], np.array([2, 3, 4, 6, 10, 100.0]), "OT track pT [GeV]"),
+                                   (ax_eta, np.abs(X["trk_eta"]), np.linspace(0, 1.6, 5), "OT track |η|")):
+        xc = np.sqrt(edges[:-1] * edges[1:]) if ax is ax_pt else (edges[:-1] + edges[1:]) / 2
+        for lab, col, ls, ins in arms:
+            v = np.array([BRG.boot_stat(np.mean, ins[m].astype(float), X["event"][m], nboot=60) if m.sum() >= 30 else (np.nan,) * 3
+                          for m in (sel & (var >= lo) & (var < hi) for lo, hi in zip(edges[:-1], edges[1:]))])
+            ax.fill_between(xc, v[:, 1], v[:, 2], color=col, alpha=0.25, lw=0)
+            ax.plot(xc, v[:, 0], color=col, ls=ls, marker="o", lw=1.8, label=f"{lab}: {ins[sel].mean():.3f}" if sel.any() else lab)
+            res.setdefault(SHORT[lab.startswith("running")], {})["pt" if ax is ax_pt else "abs_eta"] = v[:, 0].tolist()
+        if ax is ax_pt:
+            ax.set_xscale("log")
+            ax.set_xticks([2, 3, 5, 10, 20, 50], ["2", "3", "5", "10", "20", "50"])
+            ax.minorticks_off()
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel("own cluster inside the 4σ ellipse (higher is better)")
+        ax.set_title(f"IL1 after {OUTER_UPDATES} accepted outer updates: own cluster in the ellipse\n"
+                     f"(stored refit table; {int(sel.sum()):,} crossings; bands 68 %)", fontsize=8)
+        ax.grid(alpha=.3)
+        ax.legend(fontsize=6)
+    return res
 
 
 def study_chi2_weight_scan(X, K, P, ax_row, out):
@@ -2308,11 +2330,8 @@ def study_combination_sweep(X, K, P, ax_row, out):
     f2.suptitle("(10) refit search space: combinations over the instrumented surfaces (IL + ID) "
                 "vs cone quantile, per activeSP configuration" + (f"\n{partial}" if partial else ""), y=1.002)
     f2.tight_layout()
-    p2 = os.path.join(out["_outdir"], "spix_combination_sweep.pdf")
-    f2.savefig(p2, bbox_inches="tight")
+    OSU.Pages(out, "spix_combination_sweep").savefig(f2, bbox_inches="tight")
     plt.close(f2)
-    print(f"   (10) wrote {p2}")
-    res["_figure"] = os.path.basename(p2)
 
     # ---- summary panels in the omnibus figure -------------------------------
     order = [s for s in SWEEP_ORDER if s in sfx] + [s for s in sfx if s not in SWEEP_ORDER]
@@ -2823,7 +2842,6 @@ def study_hough_examples(X, K, P, ax_row, out):
     They are also drawn from a truth angle that neglects multiple scattering --
     see the CIRCULAR note in study (7).
     """
-    from matplotlib.backends.backend_pdf import PdfPages
     need = ("globalR", "globalZ", "globalPhi", "gClPhi", "gClCotTheta",
             "gSigPhi", "gSigCotTheta", "tpGClPhi", "tpGClCotTheta")
     if not all(k in K for k in need):
@@ -2920,7 +2938,7 @@ def study_hough_examples(X, K, P, ax_row, out):
             cone = same_ev & (np.abs(dphi) < CONE_DPHI) & \
                    (np.abs(clu_eta - tp_eta[idx]) < CONE_DETA)
             sect = same_ev & (np.abs(dphi) < 0.5 * SECTOR_DPHI)
-            if sect.sum() > SECTOR_DRAW_CAP:      # keep the PDF finite
+            if sect.sum() > SECTOR_DRAW_CAP:      # keep the figure finite
                 keep = np.zeros(sect.sum(), bool)
                 keep[np.random.default_rng(0).choice(sect.sum(), SECTOR_DRAW_CAP, False)] = True
                 si = np.flatnonzero(sect); sect = np.zeros_like(sect); sect[si[keep]] = True
@@ -2937,8 +2955,7 @@ def study_hough_examples(X, K, P, ax_row, out):
             pages.append((cell, (idx, truth, cone, sect)))
 
     # ---- render -------------------------------------------------------------
-    pdf_path = os.path.join(out["_outdir"], "spix_hough_examples.pdf")
-    with PdfPages(pdf_path) as pdf:
+    with OSU.Pages(out, "spix_hough_examples") as pdf:
         for cell, payload in pages:
             fig, axs = plt.subplots(2, 3, figsize=(16.5, 9))
             if payload is None:
@@ -2997,11 +3014,9 @@ def study_hough_examples(X, K, P, ax_row, out):
             fig.tight_layout()
             pdf.savefig(fig, dpi=110)
             plt.close(fig)
-    res["pdf"] = pdf_path
     res["n_pages"] = len(pages)
     res["n_cells_found"] = sum(1 for v in res["cells"].values() if v.get("found"))
-    print(f"   (8) wrote {pdf_path} ({len(pages)} cells, "
-          f"{res['n_cells_found']} with a TP)")
+    print(f"   (8) {len(pages)} cells, {res['n_cells_found']} with a TP")
 
     # inline: one representative cell, before and after z0 slicing
     shown = next((c for c in ("pt2_eta0.4", "pt2_eta0", "pt5_eta0.4")
@@ -3227,8 +3242,7 @@ def _confusion_side_artifacts(out, labels, mats, res):
     f2.suptitle("Seed-mode complementarity: fraction of each column mode's "
                 "TrackingParticles also recovered by the row mode", fontsize=11)
     f2.tight_layout()
-    p = os.path.join(od, "spix_seed_mode_confusion.pdf")
-    f2.savefig(p, facecolor="#fcfcfb", bbox_inches="tight")
+    OSU.Pages(out, "spix_seed_mode_confusion").savefig(f2, facecolor="#fcfcfb", bbox_inches="tight")
     _plt.close(f2)
     t = os.path.join(od, "spix_seed_mode_confusion.txt")
     with open(t, "w") as fh:
@@ -3247,7 +3261,7 @@ def _confusion_side_artifacts(out, labels, mats, res):
                 fh.write(f"{l:<28}" + "".join(f"{lost[i,k]:>11,d}"
                                               for k in range(len(labels))) + "\n")
             fh.write("\n")
-    print(f"    wrote {p}\n    wrote {t}")
+    print(f"    wrote {t}")
 
 
 SEED_COMPOSITION_CHUNK_EV = 10   # events per seeding pass in study (13)
@@ -3500,7 +3514,7 @@ def study_seed_menu_by_build(X, K, P, ax_row, out):
                      masks=SEED_MENU_MASKS,
                      budget_gb=float(out.get("_menu_budget_gb", 0.4)),
                      rss_gb=float(out.get("_menu_rss_gb", 8.0)),
-                     export_tracks=int(out.get("_menu_export_tracks", 0)))
+                     export_tracks=int(out.get("_menu_export_tracks", 0)), cuts_open=True)
     except Exception as exc:
         for a in ax_row:
             a.axis("off")
@@ -3611,7 +3625,7 @@ def study_seed_menu_by_build(X, K, P, ax_row, out):
                         "eff_3": menu[2]["cum_eff"] if len(menu) > 2 else
                                  (menu[-1]["cum_eff"] if menu else 0.0),
                         "cand_3": sum(m["cand"] for m in menu[:3])}
-    out["seed_menu_by_build"] = {"n_events": nev, "pt_min": PTMIN,
+    out["seed_menu_by_build"] = {"n_events": nev, "pt_min": PTMIN, "angle_cuts": "cuts open (no calibrated cut set)",
                                  "inputs": spec,
                                  "n_tp_census": int(len(C["key"])),
                                  "n_seeds_run": len(C["seed_tags"]),
@@ -3637,7 +3651,7 @@ def _draw_menu_by_build(ax_row, builds):
                 label=k if b["n_it_layers"] in (1, 4) else None)
     ax.set_xlabel("seeds in the menu [count]", fontsize=8)
     ax.set_ylabel("cumulative efficiency [fraction]", fontsize=8)
-    ax.set_title("what each build's menu reaches\n(colour = instrumented IT layers)",
+    ax.set_title("what each build's menu reaches; cuts open (no calibrated cut set)\n(colour = instrumented IT layers)",
                  fontsize=9)
     ax.grid(alpha=0.25, lw=0.6); ax.legend(fontsize=6); ax.tick_params(labelsize=7)
     ax = ax_row[1]
@@ -3646,7 +3660,7 @@ def _draw_menu_by_build(ax_row, builds):
            color=[C[ok[k]["n_it_layers"]] for k in order])
     ax.set_xticks(xs); ax.set_xticklabels(order, rotation=90, fontsize=6.5)
     ax.set_ylabel("efficiency of the best three seeds [fraction]", fontsize=8)
-    ax.set_title("three-seed menu, per build", fontsize=9)
+    ax.set_title("three-seed menu, per build\ncuts open (no calibrated cut set)", fontsize=9)
     ax.grid(alpha=0.25, axis="y", lw=0.6); ax.tick_params(labelsize=7)
     ax = ax_row[2]
     for k in order:
@@ -3725,6 +3739,9 @@ def _menu_by_build_table(out, builds):
 IT_DESIGNS = {"baseline doublets": 0.0, "recovery doublets": 0.35}
 
 
+ITOT_EVENTS = 40             # default event cap of the IT+OT seeding study (it peaked at 6.7 GB on 100 events)
+
+
 def study_combined_it_ot(X, K, P, ax_row, out):
     """A combined IT+OT tracker: which seeds, and what does projection cost?
 
@@ -3758,11 +3775,7 @@ def study_combined_it_ot(X, K, P, ax_row, out):
     M = _ttc()
     srcs = out.get("_inputs") or []
     need = ("globalR", "globalZ", "globalPhi", "tpIdx", "tpPt")
-    if MAX_EVENTS is not None:
-        for a in ax_row:
-            a.axis("off")
-        out["combined_it_ot"] = {"skipped": "--max-events set: this study reads its inputs whole"}
-        return
+    cap = int(out.get("_itot_nev") or ITOT_EVENTS)       # its own cap: the pair tables grow fast with the events read
     if not srcs or any(c not in K for c in need):
         for a in ax_row:
             a.axis("off")
@@ -3773,8 +3786,8 @@ def study_combined_it_ot(X, K, P, ax_row, out):
     try:
         I, nev, _ = M.load_flat(src, M.IT_TABLE,
                                 ["layer", "globalR", "globalZ", "globalPhi",
-                                 "tpIdx", "tpPt"], None, tp=("tp_z0", "tp_tanL"))
-        O, onev, _ = M.load_ot(src, None)
+                                 "tpIdx", "tpPt"], cap, tp=("tp_z0", "tp_tanL"))
+        O, onev, _ = M.load_ot(src, cap)
     except Exception as exc:
         for a in ax_row:
             a.axis("off")
@@ -4078,10 +4091,8 @@ def study_cluster_angles_by_layer(X, K, P, ax_row, out):
                 "wrong-hit count, dashed is a cluster from a different "
                 "TrackingParticle", fontsize=10)
     f2.tight_layout(rect=(0, 0, 1, 0.96))
-    p2 = os.path.join(out["_outdir"], "spix_cluster_angles_by_layer.pdf")
-    f2.savefig(p2, bbox_inches="tight")
+    OSU.Pages(out, "spix_cluster_angles_by_layer").savefig(f2, bbox_inches="tight")
     plt.close(f2)
-    summary["figure"] = p2
     out["cluster_angles_by_layer"] = summary
 
 
@@ -4232,11 +4243,9 @@ def study_mva_score_correlation(X, K, P, ax_row, out):
                 label=r"$\rho_{\rm Spearman}$ [unitless]")
     f2.suptitle("(18) full rank-correlation matrix of the shipped "
                 "discriminants, per activeSP build", fontsize=10)
-    p2 = os.path.join(od, "spix_mva_score_correlation.pdf")
-    f2.savefig(p2, bbox_inches="tight")
+    OSU.Pages(out, "spix_mva_score_correlation").savefig(f2, bbox_inches="tight")
     plt.close(f2)
-    out["mva_score_correlation"] = {"scores": names, "n_sampled": int(take),
-                                    "figure": p2, "per_build": res}
+    out["mva_score_correlation"] = {"scores": names, "n_sampled": int(take), "per_build": res}
 
 # ---- (19) OT-only projection: targets vs background, per track class --------
 PROJ_TERMS = ["OT-only projection", "surface projection", "4-sigma ellipse",
@@ -4410,7 +4419,6 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
     classes says whether that trap is visible in position or angle.
     """
     import ot_projection as OPJ
-    from matplotlib.backends.backend_pdf import PdfPages
 
     def _skip(msg):
         for a in ax_row:
@@ -4554,18 +4562,16 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
         "  (disc: u = r-phi, v = radius).\n"
         f"OT fit pull widths (MAD; 1 = honest): {pull_txt}\n"
         + (f"Cross-check vs refit projOT*: {V['n_compared']:,} crossings, per surface\n"
-           f"  on page 1 of spix_ot_projection.pdf" if V is not None else
+           f"  in this study's first table" if V is not None else
            "NOT cross-checked against CMSSW on this input (no Kalman refit hit table)"))
     ax.text(0.0, 1.0, legend_txt, fontsize=5.6, va="top", ha="left", family="monospace",
             transform=ax.transAxes)
 
-    # ---- the PDF: validation + class counts, then per surface ------------
-    od = out["_outdir"]
-    pdf_path = os.path.join(od, "spix_ot_projection.pdf")
+    # ---- the study's own pages: validation + class counts, then per surface
     defs = _glossary_text(width=58, terms=PROJ_TERMS)
-    with PdfPages(pdf_path) as pdf:
-        OSU.table_pages(
-            pdf, "Naive projection (OT track alone): cross-check of the OT-only projection against the producer's projOT*",
+    with OSU.Pages(out, "spix_ot_projection") as pdf:
+        pdf.table(
+            "Naive projection (OT track alone): cross-check of the OT-only projection against the producer's projOT*",
             ["surface", "crossings", "|du| p99 [um]", "|dv| p99 [um]", "|dcotA| p99", "|dcotB| p99",
              "sigma_u ratio med", "sigma_v ratio med", "ratio p1", "ratio p99"],
             [[nm, f"{e['n']:,}", OSU.fmt(e["du_p99_um"]), OSU.fmt(e["dv_p99_um"]),
@@ -4593,7 +4599,7 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
                               OSU.fmt(e["mean_nB1_per_covered"], "{:.2f}"), OSU.fmt(e["mean_nB2_per_covered"], "{:.2f}"),
                               OSU.fmt(e["mean_nB3_per_covered"], "{:.2f}"),
                               OSU.fmt(e["median_su"] * 1e4, "{:.0f}"), OSU.fmt(e["median_sv"] * 1e4, "{:.0f}")])
-        OSU.table_pages(pdf, "Naive projection (OT track alone): containment and background per class and surface",
+        pdf.table("Naive projection (OT track alone): containment and background per class and surface",
                         ["class", "surface", "projections", "A exists", "containment", "B per covered",
                          "B1", "B2", "B3", "median sigma_u [um]", "median sigma_v [um]"], crows,
                         notes=["containment = A-in / A exists (majority-owner cluster inside the 4-sigma "
@@ -4670,7 +4676,7 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
                     rows_t.append([cname, OPJ.CATEGORIES[c], f"{rr['du']['n']:,}"]
                                   + [OSU.fmt(rr[q]["mad"] * sc, "{:.1f}" if sc > 1 else "{:.3f}")
                                      for q, _, sc in PROJ_QTY])
-            OSU.table_pages(pdf, f"Naive projection, {SNAME[L]}: clusters and robust widths (MAD x 1.4826) "
+            pdf.table(f"Naive projection, {SNAME[L]}: clusters and robust widths (MAD x 1.4826) "
                                  f"per class and category",
                             ["class", "category", "n clusters", "du [um]", "dv [um]", "d [sigma]",
                              "dcotA", "dcotB"], rows_t,
@@ -4695,7 +4701,7 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
                     for cat, e in cats.items():
                         rows_c.append([nm, blk, cat, f"{e['n_with_both_angles']:,}", f"{e['n_after_cut']:,}",
                                        OSU.fmt(e["kept_fraction"]), OSU.fmt(e["mad"]), OSU.fmt(e["rms"])])
-            OSU.table_pages(pdf, "Naive projection (OT track alone): perfect tracks, angle residuals after the other-angle cut"
+            pdf.table("Naive projection (OT track alone): perfect tracks, angle residuals after the other-angle cut"
                             + title, ["surface", "panel", "category", "n (both angles)", "n after cut",
                                       "kept", "MAD width", "RMS"], rows_c)
     for cname in classes:
@@ -4708,7 +4714,7 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
         "tracks_by_class": tbc, "excluded": excl,
         "ot_fit_pulls": pulls, "validation_vs_refit": val, "validation_refit_table": refit,
         "candidate_bound_ratio_max": r["bound_ratio_max"], "per_class_surface": table,
-        "perfect_crosscut": crosscut, "figures": [pdf_path]}
+        "perfect_crosscut": crosscut}
     mon = out["_monitor"].setdefault("study19_ot_projection", {})
     mon.update({"n_events": r["n_events"],
                 "containment_perfect": {SNAME[L]: table["perfect"][SNAME[L]]["containment"] for L in Ls},
@@ -5032,7 +5038,6 @@ def study_ot_refit_projection(X, K, P, ax_row, out):
     """
     import ot_refit_projection as RPJ
     import ot_projection as OPJ
-    from matplotlib.backends.backend_pdf import PdfPages
 
     def _skip(msg):
         for a in ax_row:
@@ -5114,7 +5119,7 @@ def study_ot_refit_projection(X, K, P, ax_row, out):
     if len(ax_row) > 3:
         ax = ax_row[3]
         ax.axis("off")
-        ax.text(0.0, 1.0, "VARIANTS (full text: page 1 of spix_ot_refit_projection_" + mask + ".pdf)\n"
+        ax.text(0.0, 1.0, "VARIANTS (full text: this study's first page)\n"
                 + "\n".join(f"  {vv}: {RPJ.VARIANT_DEF[vv]}" for vv in variants)
                 + f"\nUpdate: sequential x, y, cotA, cotB (angles: {res['use_angles']}),"
                   "\n  producer Q (nTraversed rule), candidates = the 4-sigma ellipse, all modules."
@@ -5126,11 +5131,9 @@ def study_ot_refit_projection(X, K, P, ax_row, out):
                    "\n  a Python emulation of the Kalman refit, last replayed 2026-10."),
                 fontsize=5.6, va="top", family="monospace", transform=ax.transAxes)
 
-    # ---- the PDF ---------------------------------------------------------------
-    od = out["_outdir"]
-    pdf_path = os.path.join(od, f"spix_ot_refit_projection_{mask}.pdf")
+    # ---- the study's own pages
     contaminated = [ci for ci, c in enumerate(classes) if c != "perfect"]
-    with PdfPages(pdf_path) as pdf:
+    with OSU.Pages(out, f"spix_ot_refit_projection_{mask}") as pdf:
         fig = _refit_explain_page(res, rep, mask, nsig, cfg)
         pdf.savefig(fig)
         plt.close(fig)
@@ -5156,8 +5159,7 @@ def study_ot_refit_projection(X, K, P, ax_row, out):
         "calibration": res.get("calibration"), "n_events": res["n_events"],
         "nsig": nsig, "tracks_by_class": tbc, "replay_vs_cmssw": rep, "pull_decomposition": decomp,
         "gated_scalar_updates": {vv: res["variants"][vv]["gated"] for vv in variants},
-        "variant_definitions": RPJ.VARIANT_DEF, "per_variant_class_surface": tab,
-        "figures": [pdf_path]}
+        "variant_definitions": RPJ.VARIANT_DEF, "per_variant_class_surface": tab}
     mon = out["_monitor"].setdefault("study20_refit_projection", {}).setdefault(v.name, {})
     mon.update({"n_events": res["n_events"],
                 "replay": {nm: {k: e[k] for k in ("du_over_sigma_p50", "sigu_ratio_median", "sig_ratio_q05",
@@ -5175,8 +5177,8 @@ def _replay_table_pages(pdf, res, rep, decomp, v, mask, cfg):
     short); nothing where the input had no refit hit table to replay."""
     if rep is None:
         return
-    OSU.table_pages(
-        pdf, f"Informed projection ({mask}): replay of the producer's refit, closure per surface",
+    pdf.table(
+        f"Informed projection ({mask}): replay of the producer's refit, closure per surface",
         ["surface", "crossings", "|du| p50/p99 [um]", "|dv| p50/p99 [um]", "|du|/sig p50/p99",
          "|dv|/sig p50/p99", "width ratio med u/v", "ratio q05/q95", "within 2%/5%", "first visits",
          "first p99 [um]", "selection", "mult / trunc"],
@@ -5212,8 +5214,8 @@ def _replay_table_pages(pdf, res, rep, decomp, v, mask, cfg):
         drows.append([nm, "u / v", f"{e['n']:,}", "-", "-", "-", "-",
                       f"{OSU.fmt(e['innovation_pull_u']['core_rms'])} / {OSU.fmt(e['innovation_pull_v']['core_rms'])}",
                       "-", "-", "-"])
-    OSU.table_pages(
-        pdf, f"Informed projection ({mask}): which part of the KF pull is short -- the cluster sigma or the track's",
+    pdf.table(
+        f"Informed projection ({mask}): which part of the KF pull is short -- the cluster sigma or the track's",
         ["surface", "angle", "correct hits", "meas-truth / sigma_table core", "w68",
          "pred-truth / sigma_track core", "w68", "innovation pull core", "w68",
          "median sigma_table", "median sigma_track"], drows,
@@ -5343,7 +5345,6 @@ def study_track_parameters(X, K, P, ax_row, out):
     its PULL is that of q/pT (rInv / cov_rInv_rInv). PULLS use each track's own
     covariance (L1TTrack_cov_*, the OT KF's; the refit's KF posterior).
     """
-    from matplotlib.backends.backend_pdf import PdfPages
     files = out["_inputs"]
     variants = out["_variants"]
     spec = {REF: R_TRK, SPN.TP_TABLE: R_TP}
@@ -5405,15 +5406,13 @@ def study_track_parameters(X, K, P, ax_row, out):
         ax.set_title(f"{lab}, true pT >= 2, OT vs refit", fontsize=9)
         ax.legend(fontsize=6, ncol=2)
 
-    # ---- PDF: curves vs true pT per |eta| bin, pulls, tables ----------------
-    od = out["_outdir"]
-    pdf_path = os.path.join(od, "spix_refit_track_parameters.pdf")
+    # ---- own pages: curves vs true pT per |eta| bin, pulls, tables
     show = [p for p in pops if "SP link" not in p]
     cmap = plt.get_cmap("tab10" if len(show) <= 11 else "tab20")
     styles = {p: dict(color="k", ls="-", marker="o") if p == "OT" else
               dict(color=cmap((i - 1) % cmap.N), ls="--", marker="s") for i, p in enumerate(show)}
     from matplotlib.lines import Line2D
-    with PdfPages(pdf_path) as pdf:
+    with OSU.Pages(out, "spix_refit_track_parameters") as pdf:
         for what, key, ylab in (("resolution", "core_rms", "core RMS"), ("resolution (full)", "full_rms", "full RMS"),
                                 ("pull width", "pull_core", "pull core RMS")):
             fig, axs = plt.subplots(len(R1_PARAMS), len(R_ETA_LABELS), figsize=(14, 3.0 * len(R1_PARAMS) + 1.8),
@@ -5453,7 +5452,7 @@ def study_track_parameters(X, K, P, ax_row, out):
                                f"{OSU.fmt(st[k]['full_rms'], '{:.1f}' if sc > 1 else '{:.4f}')}"
                                for k, _, _, sc in R1_PARAMS]
                             + [f"{OSU.fmt(st[k]['pull_core'], '{:.2f}')}" for k, _, _, _ in R1_PARAMS])
-        OSU.table_pages(pdf, "resolution core / full RMS and pull core width, true pT >= 2 GeV",
+        pdf.table("resolution core / full RMS and pull core width, true pT >= 2 GeV",
                         ["population", "true |eta|", "N", "d0 [um]", "z0 [um]", "pT/pT", "phi0 [mrad]",
                          "cotTheta", "pull d0", "pull z0", "pull q/pT", "pull phi0", "pull cotTheta"], rows,
                         notes=["core RMS = RMS about zero of the iterative 3-sigma-clipped core (bias "
@@ -5471,12 +5470,11 @@ def study_track_parameters(X, K, P, ax_row, out):
                                 + [OSU.fmt(st[k]["core_rms"], "{:.1f}" if sc > 1 else "{:.4f}") for k, _, _, sc in R1_PARAMS]
                                 + [OSU.fmt(st[k]["pull_core"], "{:.2f}") for k, _, _, _ in R1_PARAMS]
                                 + [OSU.fmt(st["d0"].get("pull_lt1"), "{:.3f}"), OSU.fmt(st["z0"].get("pull_lt1"), "{:.3f}")])
-            OSU.table_pages(pdf, f"{pn}: core RMS and pull core width per true |eta| x pT bin",
+            pdf.table(f"{pn}: core RMS and pull core width per true |eta| x pT bin",
                             ["true |eta|", "true pT", "N", "d0 [um]", "z0 [um]", "pT/pT", "phi0 [mrad]",
                              "cotTheta", "pull d0", "pull z0", "pull q/pT", "pull phi0", "pull cotTh",
                              "d0 |pull|<1", "z0 |pull|<1"], rows,
                             notes=["Gaussian coverage |pull| < 1 = 0.683."])
-    res["pdf"] = pdf_path
     out["track_parameters"] = res
     mon = out["_monitor"].setdefault("R1_track_parameters", {})
     for pn, b in pops.items():
@@ -5511,7 +5509,6 @@ def study_hit_selection(X, K, P, ax_row, out):
     q95) and the selection purity of the chi2 metric (the chi2 weight scan study baseline) per
     surface, from this page's earlier studies.
     """
-    from matplotlib.backends.backend_pdf import PdfPages
     xi, ci = P["xi"], P["ci"]
     n = len(X["layer"])
     cfg = dict(out["_refit_config"].get(out["_variant"].name, {}))
@@ -5577,7 +5574,6 @@ def study_hit_selection(X, K, P, ax_row, out):
     surface_axis(ax, present); ax.set_ylabel("fraction"); ax.grid(alpha=.3); ax.legend(fontsize=6)
     ax.set_title(f"acceptance per OT-track |eta| (binomial errors; bins < {R_MIN_N} omitted)", fontsize=9)
 
-    pdf_path = os.path.join(out["_outdir"], "spix_refit_hit_selection.pdf")
     cols = ["n_crossings", "n_correct_exists", "correct_in_window", "acceptance", "wrong_hit_rate",
             "empty_window", "truncation", "mean_window_mult"]
     hdr = ["surface", "bin", "crossings", "correct exists", "in window", "acceptance", "wrong hits",
@@ -5586,7 +5582,7 @@ def study_hit_selection(X, K, P, ax_row, out):
     def cells(e):
         return [f"{e['n_crossings']:,}", f"{e['n_correct_exists']:,}"] + \
             [OSU.fmt(e[c]) for c in cols[2:7]] + [OSU.fmt(e["mean_window_mult"], "{:.2f}")]
-    with PdfPages(pdf_path) as pdf:
+    with OSU.Pages(out, "spix_refit_hit_selection") as pdf:
         rows = []
         for S in present:
             e = res["per_surface"][SNAME[S]]
@@ -5601,8 +5597,8 @@ def study_hit_selection(X, K, P, ax_row, out):
                  "correct = a cluster of the OT track's TP (L1TTrack_tpIdx); acceptance = P(accepted hit is it | it exists"
                  " on the module); wrong hits = P(accepted hit of another / no TP | accepted), OT-matched tracks.",
                  "|eta| and pT bins: the OT track's."]
-        OSU.table_pages(pdf, f"hit selection per surface, |eta| and pT ({out['_variant'].label})", hdr, rows, notes)
-        OSU.table_pages(pdf, "folded in: cone containment (the unbiased containment study, q95 refit-order cone) and metric "
+        pdf.table(f"hit selection per surface, |eta| and pT ({out['_variant'].label})", hdr, rows, notes)
+        pdf.table("folded in: cone containment (the unbiased containment study, q95 refit-order cone) and metric "
                              "purity (the chi2 weight scan study, unit weights)",
                         ["surface", "acceptance", "correct in window", "cone containment q95 (5)", "metric purity (6)"],
                         [[SNAME[S], OSU.fmt(res["per_surface"][SNAME[S]]["all"]["acceptance"]),
@@ -5611,7 +5607,6 @@ def study_hit_selection(X, K, P, ax_row, out):
                           OSU.fmt(res["per_surface"][SNAME[S]]["metric_purity_study6"])] for S in present],
                         notes=["The unbiased containment study truth = the SP track's cluster-majority TP; the chi2 weight scan study purity = the unit-weight "
                                "chi2 picks the true cluster when it is in the seed cone."])
-    res["pdf"] = pdf_path
     out["hit_selection"] = res
     mon = out["_monitor"].setdefault("R2_hit_selection", {}).setdefault(out["_variant"].name, {})
     for S in present:
@@ -5673,7 +5668,6 @@ def study_angle_monitor(X, K, P, ax_row, out):
     or when the KF pull is off but within 5% of that ratio (it only follows the
     table); "TRACK" when the KF pull is off on its own (the projection covariance).
     """
-    from matplotlib.backends.backend_pdf import PdfPages
     need = ("clLocalCotAlpha", "clLocalCotBeta", "clSigAlpha", "clSigBeta", "clHasAlpha", "clHasBeta")
     if not all(c in K for c in need):
         out["angle_monitor"] = {"skipped": "cluster table lacks the sensor angle columns"}
@@ -5830,8 +5824,7 @@ def study_angle_monitor(X, K, P, ax_row, out):
             + (f"\n  sha256 {prov['table_sha256'][:16]}" if "table_sha256" in prov else ""),
             fontsize=5.6, va="top", family="monospace", transform=ax.transAxes)
 
-    pdf_path = os.path.join(out["_outdir"], "spix_refit_angle_monitor.pdf")
-    with PdfPages(pdf_path) as pdf:
+    with OSU.Pages(out, "spix_refit_angle_monitor") as pdf:
         # residual-width / table curves per surface
         for ang in ("alpha", "beta"):
             present = [S for S in SURFACES if SNAME[S] in res["clusters"][ang]]
@@ -5860,7 +5853,7 @@ def study_angle_monitor(X, K, P, ax_row, out):
             fig.tight_layout(rect=(0, 0.04, 1, 0.97))
             pdf.savefig(fig)
             plt.close(fig)
-        OSU.table_pages(pdf, "cluster angle residual widths vs the sigma table, per surface x class x |cot| bin",
+        pdf.table("cluster angle residual widths vs the sigma table, per surface x class x |cot| bin",
                         ["angle", "surface", "class", "|cot| bin", "n", "width68", "core RMS", "full RMS",
                          "table sigma", "w68/table", "pull w68"], rows_t,
                         notes=[f"sigma table: {prov.get('emuSigmaSet', '?')} -> {prov.get('table_path', prov.get('table_status'))}",
@@ -5869,7 +5862,7 @@ def study_angle_monitor(X, K, P, ax_row, out):
                                f"stored sigma vs table: {res.get('stored_sigma_vs_table')}"],
                         highlight=lambda r: r[2] == "T+C" and r[9] not in ("-",) and
                         not (R_FLAG_BAND[0] <= float(r[9]) <= R_FLAG_BAND[1]))
-        OSU.table_pages(pdf, "KF angle pulls on the refit's correct accepted hits",
+        pdf.table("KF angle pulls on the refit's correct accepted hits",
                         ["variant", "surface", "angle", "n", "KF pull core", "KF pull w68", "meas-truth pull w68",
                          "pred-truth w68", "innovation w68", "median sigma table",
                          "meas-truth w68 |true|<25 / >=25 deg"], rows_k,
@@ -5880,8 +5873,7 @@ def study_angle_monitor(X, K, P, ax_row, out):
                                "Track-side sigma (projection covariance) per crossing: the informed projection study's pull decomposition.",
                                "Last column: the emulator's beta PLATEAU -- a true |angle| < 25 deg is emitted near 0, "
                                "so the residual there is ~ -true whatever the |emitted cot| key of the table says."])
-        OSU.table_pages(pdf, "flags", ["flag"], [[f] for f in res["flags"]] or [["none"]])
-    res["pdf"] = pdf_path
+        pdf.table("flags", ["flag"], [[f] for f in res["flags"]] or [["none"]])
     out["angle_monitor"] = res
     mon = out["_monitor"].setdefault("R3_angle_monitor", {})
     mon["sigma_table"] = {k: prov.get(k) for k in ("emuSigmaSet", "table_sha256", "angleSource", "emuInflation",
@@ -5923,7 +5915,6 @@ def study_covariance_check(X, K, P, ax_row, out):
     refit_calibration_fit.py joint fits) are a multi-hour, barrel-only
     pipeline; what a full recalibration with the discs needs is listed on the PDF.
     """
-    from matplotlib.backends.backend_pdf import PdfPages
     if not out["_variants"]:
         out["covariance_check"] = {"skipped": "needs the Kalman refit hit table (innovation pulls), absent from this input"}
         for a in ax_row:
@@ -5984,14 +5975,13 @@ def study_covariance_check(X, K, P, ax_row, out):
     ax.text(0.0, 1.0, "final-state pull core / coverage |pull|<1 (0.683)\n"
             + "\n".join("  ".join(str(c) for c in r) for r in frows[:18]),
             fontsize=5.4, va="top", family="monospace", transform=ax.transAxes)
-    pdf_path = os.path.join(out["_outdir"], "spix_refit_covariance_check.pdf")
-    with PdfPages(pdf_path) as pdf:
-        OSU.table_pages(pdf, "innovation pulls on the correct accepted hits, per variant and surface",
+    with OSU.Pages(out, "spix_refit_covariance_check") as pdf:
+        pdf.table("innovation pulls on the correct accepted hits, per variant and surface",
                         ["variant", "surface", "axis", "n", "core RMS", "frac out", "full RMS", "|p|<1", "|p|<2",
                          "|p|<3"] + [f"core pT {pl}" for pl in R_PT_LABELS], rows,
                         notes=["Gaussian: |p|<1 0.683, |p|<2 0.954, |p|<3 0.997; core = 3-sigma-clipped RMS about 0.",
                                "Disc u = r-phi, v = radius. pT = the OT track's."])
-        OSU.table_pages(pdf, "final-state pulls (core RMS / coverage |pull|<1) against truth",
+        pdf.table("final-state pulls (core RMS / coverage |pull|<1) against truth",
                         ["population", "true |eta|"] + [f"{nm}" for _, nm, _, _ in R1_PARAMS], frows,
                         notes=["From the track-parameter study (true pT >= 2): OT tracks (own link) and SP tracks (OT link)."])
         fig = plt.figure(figsize=(11.7, 8.3))
@@ -6017,7 +6007,6 @@ def study_covariance_check(X, K, P, ax_row, out):
                  fontsize=9, va="top", family="monospace")
         pdf.savefig(fig)
         plt.close(fig)
-    res["pdf"] = pdf_path
     out["covariance_check"] = res
     mon = out["_monitor"].setdefault("R4_covariance_check", {})
     mon["innovation_pull_core"] = {vn: {s: {a: e[a]["core"] for a in e} for s, e in d.items()}
@@ -6353,7 +6342,7 @@ def study_angle_response(X, K, P, ax_row, out):
     angle, emulator class and DETECTOR |eta| (of the cluster position: asinh(globalZ / globalR)); the
     physicist's design of 2026-10-14 (prototype doc-archive/sketches/angle_byclass_deteta.py).
 
-    PAGES (spix_angle_response.pdf): one per surface x angle, 16 in all, each with 12 panels of |eta|
+    PAGES (the study's own, after the section figure): one per surface x angle, 16 in all, each with 12 panels of |eta|
     (edges AR_ETA_EDGES; a panel without clusters says whether the surface has no sensors there). x =
     |true local angle| [deg], y = sign(true) x emitted local angle [deg] (signs folded), module-frame angles
     atan(localCot*) and atan(tpLocalCot*). Class T (blue: emulated from truth) and linked class C (orange: the
@@ -6382,13 +6371,11 @@ def study_angle_response(X, K, P, ax_row, out):
 
     MONITOR (spix_monitor_summary.json, "G_angle_response"): per pT set x surface x angle x class x |eta| bin,
     the mean slope of emitted vs true (_ar_summary) and the median sd, so emulator versions can be compared."""
-    from matplotlib.backends.backend_pdf import PdfPages
     files = out.get("_response_inputs") or out["_inputs"]
     d, tf, n_all, n_ev = _ar_load(files)
     summ = {}
-    pdf_path = os.path.join(out["_outdir"], "spix_angle_response.pdf")
     rows = []
-    with PdfPages(pdf_path) as pdf:
+    with OSU.Pages(out, "spix_angle_response") as pdf:
         fig = plt.figure(figsize=(17, 11.5))
         fig.text(0.04, 0.95, "(G) Angle response: emitted vs true local angle, per surface, class and detector |η|",
                  fontsize=15, fontweight="bold", va="top")
@@ -6424,13 +6411,13 @@ def study_angle_response(X, K, P, ax_row, out):
                                          OSU.fmt(v["mean_slope"], "{:.3f}"), OSU.fmt(v["median_sd_deg"], "{:.2f}")])
             for S in SURFACES:
                 _ar_size_page(pdf, S, tf[key], files, title)
-        OSU.table_pages(pdf, "(G) angle response per pT set x surface x angle x class x detector |η| bin",
+        pdf.table("(G) angle response per pT set x surface x angle x class x detector |η| bin",
                         ["pT set", "surface", "angle", "class", "|η| bin", "n", "bins", "mean slope", "median sd [deg]"],
                         rows,
                         notes=["mean slope = count-weighted least-squares slope of the bin means of sign(true) x emitted "
                                "against |true| (1 = unbiased, 0 = flat); median sd = median over bins of the emitted sd.",
                                f"Linked clusters, TP pT >= 1 GeV in two sets; {len(files)} inputs, {n_ev} events."])
-    res = {"pdf": pdf_path, "inputs": files, "n_events": n_ev,
+    res = {"inputs": files, "n_events": n_ev,
            "pt_sets": {k: {"title": t, "pt_min": lo, "pt_max": None if not np.isfinite(hi) else hi}
                        for k, t, lo, hi in AR_PT_SETS},
            "population": "linked clusters, TP pT >= 1 GeV, split into the pt_sets", "eta_edges": AR_ETA_EDGES.tolist(),
@@ -6455,9 +6442,8 @@ def study_angle_response(X, K, P, ax_row, out):
         ax.set_title(f"(G) {ang} response per surface (1 = unbiased, 0 = flat)", fontsize=9); ax.legend(fontsize=6)
     ax = ax_row[2]
     ax.axis("off")
-    ax.text(0.0, 1.0, "\n\n".join(textwrap.fill(p, 72) for p in AR_CONTEXT) + f"\n\npages: {pdf_path}",
+    ax.text(0.0, 1.0, "\n\n".join(textwrap.fill(p, 72) for p in AR_CONTEXT) + "\n\nthe pages follow this figure",
             fontsize=6.5, va="top", transform=ax.transAxes)
-    print(f"   (G) wrote {pdf_path}")
 
 
 # A study's scope: VARIANT reads one Kalman refit variant's per-crossing table (one page per variant); SHARED
@@ -6480,7 +6466,7 @@ SECTIONS = [
      " selects and weighs its clusters.",
      [("naive projection: OT track alone, own vs other clusters", study_ot_projection_targets, 3, SHARED),
       ("informed projection: after Kalman updates", study_ot_refit_projection, 4, MASK),
-      ("unbiased containment", study_true_containment, 2, VARIANT),
+      ("unbiased containment; own cluster after the outer updates", study_true_containment, 4, VARIANT),
       ("cluster selection per surface", study_hit_selection, 3, VARIANT),
       ("refit covariance check", study_covariance_check, 3, SHARED)]),
 
@@ -6569,17 +6555,18 @@ def _run_order(sections):
 
 
 def run_page(sections, X, K, P, out, title):
-    """One report: the studies of `sections` on one set of inputs, ONE PDF PAGE PER
-    SECTION (vector; legends below the panels), with its JSON sidecar, into
-    out["_outdir"]. The studies run in _run_order. Each study's outcome (ran /
-    skipped, why / FAILED, why), time and memory go into out["_status"]; a failing
-    study (an exception, or a validation gate's SystemExit) does not stop the others."""
+    """One report: the studies of `sections` on one set of inputs, ONE FIGURE PER
+    SECTION (legends below the panels), returned as a list of
+    {"section", "description", "figure", "pages"} for a notebook to show ("pages":
+    {study name: its own figures and tables, omnibus_support.Pages}); the numbers go
+    into the JSON sidecar in out["_outdir"]. The studies run in _run_order. Each
+    study's outcome (ran / skipped, why / FAILED, why), time and memory go into
+    out["_status"]; a failing study (an exception, or a validation gate's SystemExit)
+    does not stop the others."""
     import traceback
-    from matplotlib.backends.backend_pdf import PdfPages
     od = out["_outdir"]
     os.makedirs(od, exist_ok=True)
     page = os.path.relpath(od, out["_status_root"]) if out.get("_status_root") else od
-    pdf_path = os.path.join(od, "spix_combinatorics_omnibus.pdf")
     footer = ("surfaces IL1-IL4 (barrel layers), ID1-ID4 (discs)   |   terms: spix_glossary.txt   |   SmartPixels angles "
               "are placeholders from a stand-in for the sensor: no detector conclusion")
     pages = []
@@ -6602,7 +6589,7 @@ def run_page(sections, X, K, P, out, title):
             print(f"  *** study {name} FAILED:\n" + traceback.format_exc())
             for a in axes[row]:
                 a.cla(); a.axis("off")
-            axes[row][0].text(0.02, 0.5, textwrap.fill(f"{name} FAILED: {exc}", 90)[:900],
+            axes[row][0].text(0.02, 0.5, textwrap.fill(f"{name} FAILED: {str(exc)[:330]} ... (full text in the run's status)", 90),
                               fontsize=7, color="#b1524f", va="center")
         rss, foot = OSU.peak_memory_gb()
         out["_status"].append({"page": page, "study": name, "status": status,
@@ -6611,19 +6598,51 @@ def run_page(sections, X, K, P, out, title):
         OSU.legends_outside(axes[row][:n])
         for c in range(n, axes.shape[1]):
             axes[row][c].axis("off")
-    with PdfPages(pdf_path) as pdf:
-        for (stitle, sdesc, _), (fig, _) in zip(sections, pages):
-            top = 1.0 - 0.9 / fig.get_figheight()          # inches -> figure fraction
-            fig.suptitle(f"{title}\n{stitle}", fontsize=13, fontweight="bold", y=0.998, va="top")
-            fig.text(0.5, top, textwrap.fill(sdesc, 160), ha="center", va="top", fontsize=9, color="#52514e")
-            fig.text(0.5, 0.004, footer, ha="center", va="bottom", fontsize=7)
-            fig.tight_layout(rect=(0, 0.02, 1, top - 0.5 / fig.get_figheight()))
-            pdf.savefig(fig)
-            plt.close(fig)
+    report = []
+    for (stitle, sdesc, group), (fig, _) in zip(sections, pages):
+        top = 1.0 - 0.9 / fig.get_figheight()          # inches -> figure fraction
+        fig.suptitle(f"{title}{out.get('_label') and ' — ' + out['_label'] or ''}\n{stitle}", fontsize=13, fontweight="bold", y=0.998,
+                     va="top")
+        fig.text(0.5, top, textwrap.fill(sdesc, 160), ha="center", va="top", fontsize=9, color="#52514e")
+        fig.text(0.5, 0.004, footer, ha="center", va="bottom", fontsize=7)
+        fig.tight_layout(rect=(0, 0.02, 1, top - 0.5 / fig.get_figheight()))
+        report.append({"section": stitle, "description": sdesc, "figure": fig, "outdir": od,
+                       "studies": [g[0] for g in group], "pages": dict(out.get("_pages", {}))})
     js = os.path.join(od, "spix_combinatorics_omnibus.json")
     with open(js, "w") as fh:
         json.dump(OSU.jsonable({k: v for k, v in out.items() if not k.startswith("_")}), fh, indent=2)
-    print(f"\nwrote {pdf_path}\nwrote {js}")
+    print(f"\nwrote {js}")
+    return report
+
+
+def section_key(title):
+    """'1a' of '1a. seedlessRefit ...', 'A' of 'Appendix A. ...'."""
+    return title.split(".")[0].replace("Appendix ", "")
+
+
+def save_report(report):
+    """The command line's output: each section figure as <outdir>/section_<key>.png, each study's own pages as
+    <outdir>/pages/<name>_<nn>.png and its tables in <outdir>/pages/<name>_tables.json. Returns the paths."""
+    paths, done = [], set()
+    for r in report:
+        paths.append(os.path.join(r["outdir"], f"section_{section_key(r['section'])}.png"))
+        r["figure"].savefig(paths[-1], dpi=110, facecolor="white")
+        for name, items in r["pages"].items():
+            if (r["outdir"], name) in done:
+                continue
+            done.add((r["outdir"], name))
+            pd_ = os.path.join(r["outdir"], "pages")
+            os.makedirs(pd_, exist_ok=True)
+            for k, it in enumerate(x for x in items if "png" in x):
+                paths.append(os.path.join(pd_, f"{name}_{k:02d}.png"))
+                with open(paths[-1], "wb") as fh:
+                    fh.write(it["png"])
+            tables = [x["table"] for x in items if "table" in x]
+            if tables:
+                paths.append(os.path.join(pd_, f"{name}_tables.json"))
+                with open(paths[-1], "w") as fh:
+                    json.dump(tables, fh, indent=1)
+    return paths
 
 
 def provenance(files, variants, args):
@@ -6673,7 +6692,8 @@ def provenance(files, variants, args):
     return prov, refit_config
 
 
-def main():
+def main(argv=None):
+    """Run the studies; return the report (run_page's records, every page of the run) for a notebook."""
     ap = argparse.ArgumentParser()
     ap.add_argument("-i", "--inputs", nargs="+", default=[],
                     help="nanos; may be omitted to run only the BR-GBL studies that read a point folder (--brgbl-point)")
@@ -6690,9 +6710,15 @@ def main():
                     help="a point folder of the BR-GBL chain's Python reference (e.g. br_gbl_pre4/matrix/points/"
                          "AAAA_prompt_notruncfloat) for the BR-GBL studies; repeat for more (the first is drawn on "
                          "the page, every one gets its figures)")
-    ap.add_argument("--brgbl-payload", default=None,
-                    help="the BR-GBL payload folder the nanos of -i were made with (its window tables), for the "
-                         "BR-GBL projection study; events from --proj-nev (default 40)")
+    ap.add_argument("--brgbl-chain", default=None,
+                    help="the output folder of extract_chain_tracks.py (the Python chain's per-file arrays, each "
+                         "checked against its matrix point), for the BR-GBL projection study")
+    ap.add_argument("--itot-nev", type=int, default=ITOT_EVENTS,
+                    help="events read by the IT + OT seeding study (its own cap, whatever --max-events says)")
+    ap.add_argument("--label", default=None,
+                    help="a note on the input written on every figure (e.g. the CMSSW build of an older sample)")
+    ap.add_argument("--sections", default=None,
+                    help="run only these sections: a comma list of their keys (0, 1a, 1b, 2, 3, A, B, C, D)")
     ap.add_argument("--figdir", default=None,
                     help="where the BR-GBL studies write one SVG + PNG per panel, in a folder per point "
                          "(default <outdir>/figures)")
@@ -6786,7 +6812,7 @@ def main():
     ap.add_argument("--write-angle-cap-reference", action="store_true",
                     help="measure the angle-cap census on -i, store it as the reference "
                          "of the input's era in --angle-cap-reference, and exit")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
     global MAX_EVENTS
     MAX_EVENTS = args.max_events
     if args.proj_nev is None:
@@ -6796,10 +6822,10 @@ def main():
         if args.inputs or not args.brgbl_point:
             raise SystemExit("no input file (-i); without nanos only the BR-GBL point studies run (--brgbl-point)")
         sections = [(t, d, [g for g in grp if g[1] in BRG.POINT_STUDIES]) for t, d, grp in SECTIONS]
-        run_page([x for x in sections if x[2]], None, None, None,
-                 {"_outdir": args.outdir, "_brgbl_points": args.brgbl_point, "_figdir": args.figdir, "_status": [],
-                  "_status_root": args.outdir}, "SmartPixels omnibus — BR-GBL point studies")
-        return
+        return run_page([x for x in sections if x[2]], None, None, None,
+                        {"_outdir": args.outdir, "_brgbl_points": args.brgbl_point, "_brgbl_chain": args.brgbl_chain,
+                         "_figdir": args.figdir, "_status": [], "_status_root": args.outdir},
+                        "SmartPixels omnibus — BR-GBL point studies")
     if args.write_angle_cap_reference:
         write_angle_cap_reference(files, args.angle_cap_reference)
         return
@@ -6836,7 +6862,7 @@ def main():
             "_seed_budget_gb": args.seed_budget_gb, "_seed_rss_gb": args.seed_rss_gb,
             "_menu_rss_gb": args.menu_rss_gb, "_menu_cache": args.menu_cache,
             "_site": args.site, "_brgbl_points": args.brgbl_point, "_figdir": args.figdir,
-            "_brgbl_payload": args.brgbl_payload,
+            "_brgbl_chain": args.brgbl_chain, "_label": args.label, "_itot_nev": args.itot_nev,
             "_menu_cache_mode": args.menu_cache_mode,
             "_menu_export_tracks": args.menu_export_tracks,
             "_geometry": args.geometry, "_proj_nev": args.proj_nev,
@@ -6860,16 +6886,20 @@ def main():
     def wanted(g):
         return (not args.only or args.only in g[0]) and not skipped_by(g[0])
 
+    keys = args.sections.split(",") if args.sections else None
+
     def pick(scopes):
-        sel = [(t, d, [g for g in grp if g[3] in scopes and wanted(g)]) for t, d, grp in SECTIONS]
+        sel = [(t, d, [g for g in grp if g[3] in scopes and wanted(g)]) for t, d, grp in SECTIONS
+               if keys is None or section_key(t) in keys]
         return [(t, d, g) for t, d, g in sel if g]
     if not pick((VARIANT, SHARED, MASK)):
-        raise SystemExit(f"--only {args.only!r} / --skip {args.skip} left no study")
+        raise SystemExit(f"--only {args.only!r} / --skip {args.skip} / --sections {args.sections} left no study")
     if not variants:
         no_table = f"needs the Kalman refit hit table ({CANONICAL_HIT}), which this input does not carry"
         status.extend({"page": ".", "study": g[0], "status": f"skipped: {no_table}", "seconds": 0.0,
                        "max_rss_gb_so_far": None, "max_footprint_gb_so_far": None}
-                      for _, _, grp in SECTIONS for g in grp if g[3] == VARIANT and wanted(g))
+                      for t, _, grp in SECTIONS for g in grp
+                      if g[3] == VARIANT and wanted(g) and (keys is None or section_key(t) in keys))
     status.extend({"page": ".", "study": g[0], "status": f"skipped: --skip {skipped_by(g[0])!r}",
                    "seconds": 0.0, "max_rss_gb_so_far": None, "max_footprint_gb_so_far": None}
                   for _, _, grp in SECTIONS for g in grp
@@ -6884,6 +6914,7 @@ def main():
     else:
         pages = ([(args.outdir, None, pick((SHARED,)))]
                  + [(os.path.join(args.outdir, v.name), v, pick((VARIANT, MASK))) for v in variants])
+    report = []
     for od, v, sections in pages:
         if not sections:
             continue
@@ -6904,7 +6935,7 @@ def main():
                         "variant": {"name": v.name, "mask": v.mask, "hit_table": v.hit,
                                     "track_table": v.track}})
             title = f"SmartPixels omnibus — {v.label}, {n_ev} events"
-        run_page(sections, X, K, P, out, title)
+        report += run_page(sections, X, K, P, out, title)
         del X, P
     monitor["status"] = status
     mp = os.path.join(args.outdir, "spix_monitor_summary.json")
@@ -6918,8 +6949,10 @@ def main():
               + ("" if foot is None else f"footprint<={foot:5.2f}GB  ") + e["status"][:140])
     failed = [e for e in status if e["status"].startswith("FAILED")]
     if failed:
-        raise SystemExit(f"{len(failed)} study(ies) FAILED (see above)")
+        print(f"{len(failed)} study(ies) FAILED (see above)")
+    return report
 
 
 if __name__ == "__main__":
-    main()
+    for path in save_report(main()):
+        print("wrote", path)

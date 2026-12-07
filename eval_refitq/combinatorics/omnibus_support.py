@@ -14,7 +14,7 @@ THE SIGMA TABLE. ``SigmaTable`` evaluates the emulator's angle-resolution tables
 clamped at the top edge), so a study can compare measured widths with the
 sigma the refit was given, bin by bin.
 
-REPORT HELPERS. ``table_pages`` (vector table pages), ``legend_below`` /
+REPORT HELPERS. ``Pages`` (a study's own figures and tables, collected), ``legend_below`` /
 ``legends_outside`` (legends moved off the data, per the figure format), and the
 project's resolution convention ``core_rms`` / ``full_rms`` (eval_refitq/sub2gev).
 """
@@ -356,38 +356,63 @@ def legends_outside(axes, fontsize=None):
         legend_below(ax, ncol=min(ncol, max(1, n)), fontsize=fs)
 
 
-def table_pages(pdf, title, header, rows, notes=(), per_page=36, fontsize=6.8, highlight=None):
-    """Vector table page(s) into an open PdfPages: `rows` (lists of cells, already
-    formatted), a title, and notes under the title. highlight(row) -> bool shades a row."""
+class Pages:
+    """A study's own pages beyond its row on the section figure, collected in out["_pages"][study] for the notebook
+    (or the command line, which writes them as files): a figure is rendered to PNG at once, so it can be closed; a
+    table is kept as data."""
+
+    def __init__(self, out, study):
+        self.items = out.setdefault("_pages", {}).setdefault(study, [])
+        self.label = out.get("_label")          # the input's note (--label), stamped on every figure
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def savefig(self, fig, dpi=110, **kw):
+        import io
+        buf = io.BytesIO()
+        if self.label:
+            fig.text(0.004, 0.003, self.label, fontsize=6.5, color="#52514e", ha="left", va="bottom")
+        fig.savefig(buf, format="png", dpi=dpi, **kw)
+        self.items.append({"png": buf.getvalue()})
+
+    def table(self, title, header, rows, notes=(), highlight=None):
+        """`rows`: lists of cells, already formatted; highlight(row) -> bool marks a row."""
+        rows = [[str(c) for c in r] for r in rows]
+        self.items.append({"table": {"title": title, "header": list(header), "rows": rows, "notes": list(notes),
+                                     "highlight": [bool(highlight(r)) for r in rows] if highlight else None}})
+
+
+def show_report(report):
+    """In a notebook: each section figure of the omnibus's report, then every study's own figures and tables."""
+    import html
+
     import matplotlib.pyplot as plt
-    rows = list(rows) or [["(no rows)"] + [""] * (len(header) - 1)]
-    for p0 in range(0, len(rows), per_page):
-        part = rows[p0:p0 + per_page]
-        fig = plt.figure(figsize=(11.7, 8.3))
-        fig.text(0.03, 0.975, title + (f"   (page {p0 // per_page + 1})" if len(rows) > per_page else ""),
-                 fontsize=11.5, fontweight="bold", va="top")
-        if notes:
-            fig.text(0.03, 0.945, "\n".join(notes), fontsize=6.6, va="top", family="monospace")
-        top = 0.93 - 0.0125 * len(notes)
-        ax = fig.add_axes([0.03, 0.03, 0.94, max(top - 0.04, 0.2)])
-        ax.axis("off")
-        cells = [[str(c) for c in r] for r in part]
-        tb = ax.table(cellText=cells, colLabels=header, loc="upper left", cellLoc="right")
-        tb.auto_set_font_size(False)
-        tb.set_fontsize(fontsize)
-        tb.scale(1.0, 1.12)
-        # column widths in proportion to the longest entry, filling the page width
-        chars = [max([len(str(header[j]))] + [len(r[j]) for r in cells if j < len(r)]) + 2
-                 for j in range(len(header))]
-        for (i, j), cell in tb.get_celld().items():
-            cell.set_width(chars[j] / sum(chars))
-        for i, r in enumerate(part, start=1):
-            tb[i, 0].set_text_props(ha="left")
-            if highlight is not None and highlight(r):
-                for j in range(len(header)):
-                    tb[i, j].set_facecolor("#f6d2cc")
-        pdf.savefig(fig)
-        plt.close(fig)
+    from IPython.display import HTML, Image, display
+    shown = set()
+    for r in report:
+        display(r["figure"])
+        plt.close(r["figure"])
+        for name, items in r["pages"].items():
+            if (r["outdir"], name) in shown:
+                continue
+            shown.add((r["outdir"], name))
+            display(HTML(f"<h4>{html.escape(name)}: {sum('png' in x for x in items)} figure(s), "
+                         f"{sum('table' in x for x in items)} table(s)</h4>"))
+            for it in items:
+                if "png" in it:
+                    display(Image(data=it["png"]))
+                    continue
+                t = it["table"]
+                mark = t["highlight"] or [False] * len(t["rows"])
+                rows = "".join("<tr%s>%s</tr>" % (' style="background:#f6d2cc"' if hl else "",
+                                                  "".join(f"<td>{html.escape(c)}</td>" for c in row))
+                               for row, hl in zip(t["rows"], mark))
+                display(HTML(f"<b>{html.escape(t['title'])}</b><pre>{html.escape(chr(10).join(t['notes']))}</pre>"
+                             f"<table><tr>{''.join(f'<th>{html.escape(str(h))}</th>' for h in t['header'])}</tr>{rows}</table>"))
 
 
 def fmt(v, f="{:.3f}"):

@@ -1,17 +1,27 @@
-"""Build the live version of the omnibus's BR-GBL section: a Jupyter notebook that calls the study functions.
+"""Build the live version of the omnibus: Jupyter notebooks that call the study functions.
 
-    <python> make_notebooks.py <out folder> --brgbl-point <point> [--brgbl-point <point> ...]
+    <python> make_notebooks.py <out folder> --brgbl-point <point> [--brgbl-point <point> ...] \
+        --pre4-nano <nano> --kalman-nano <v2p6pre2 nano> --geometry <module geometry JSON> --work <scratch folder>
 
-Writes <out folder>/brgbl_companion.ipynb (not executed). Each figure cell calls one Panel of omnibus_brgbl (the
-same drawing code as the omnibus page and the SVG export), under a markdown cell with the question, the input and
-the caption; each walk-through cell builds one example track's animation with omnibus_walkthrough (play, pause and
-step controls; every frame held HOLD_SECONDS). Execute it with
-    <python> -m jupyter nbconvert --to notebook --execute --inplace <out folder>/brgbl_companion.ipynb
-and read it without a kernel: the outputs are saved in the file.
+Writes into <out folder>, not executed:
+  omnibus_0_common_opening.ipynb   section 0 on the pre4 nano
+  omnibus_1a_kalman.ipynb          section 1a (and section 0's resolution and pulls, appendix A) on the one older
+                                   v2p6pre2 sample that still carries the Kalman refit's per-crossing table
+  brgbl_companion.ipynb            section 1b: the example tracks' walk-throughs, the BR-GBL studies per point, the
+                                   projection and angle study, the full-precision against trunc4744 comparison
+  omnibus_2_parallelFit.ipynb      section 2 (seed menu with the cuts open)
+  omnibus_3_jointFit.ipynb         section 3 (its own event cap)
+  omnibus_appendices.ipynb         appendices B, C and D
+A runner notebook's cell calls spix_combinatorics_omnibus.main with the listed arguments and shows what it returns:
+one figure per section, then each study's own figures and tables. A BR-GBL figure cell calls one Panel of
+omnibus_brgbl; a walk-through cell animates one track record of extract_chain_tracks.py. Execute with
+    <python> -m jupyter nbconvert --to notebook --execute --inplace <out folder>/<name>.ipynb
+and read without a kernel: the outputs are saved in the file.
 """
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import os
 
@@ -36,35 +46,106 @@ STUDIES = (
 )
 
 
-def build(points, out, nanos=(), payload=None, events=40):
+
+md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
+RULES = ("- **Samples.** Elements 16Aug26-v3 only. The four sealed files are refused by name.\n"
+         "- **Angles.** The SmartPixels angles are placeholders from a stand-in for the sensor: nothing here is a "
+         "conclusion about the real detector.\n"
+         "- **Reading it.** The outputs are saved in the file: no kernel is needed. Nothing is drawn by code in this "
+         "notebook: every cell calls the committed study code.")
+
+
+def write(cells, out, stem):
     nb = nbf.v4.new_notebook()
-    md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
+    nb["cells"] = cells
+    nb.metadata["kernelspec"] = {"display_name": "Python 3", "language": "python", "name": "python3"}
+    os.makedirs(out, exist_ok=True)
+    path = os.path.join(out, f"{stem}.ipynb")
+    nbf.write(nb, path)
+    return path
+
+
+def runner(out, stem, title, intro, runs):
+    """A notebook of omnibus runs: `runs` = [(heading, text, argv)]; each cell runs main(argv) and shows the report."""
+    cells = [md(f"# {title}\n\n{intro}\n\n{RULES}"),
+             code(f"import sys\nsys.path.insert(0, {HERE!r})\nimport matplotlib\nmatplotlib.use('Agg')\n"
+                  "import spix_combinatorics_omnibus as OM\nimport omnibus_support as OSU")]
+    for heading, text, argv in runs:
+        cells.append(md(f"## {heading}\n\n{text}\n\nArguments: `{' '.join(argv)}`"))
+        cells.append(code(f"report = OM.main({argv!r})\nOSU.show_report(report)"))
+    return write(cells, out, stem)
+
+
+def build_runners(out, pre4, kalman, geometry, work):
+    w = lambda name: os.path.join(work, name)            # noqa: E731
+    build = "CMSSW v2p6pre2 (older build; the one sample that still has the Kalman refit hit table)"
+    kal = ["-i", kalman, "--variants", "canonical", "--geometry", geometry, "--label", build]
+    return [
+        runner(out, "omnibus_0_common_opening", "Omnibus section 0: the common opening",
+               "The clusters' angles against the true ones, and the OT track every refit starts from. Input: one "
+               f"validation-role TTbar nano of CMSSW v2p6pre4, `{pre4}`.",
+               [("0. Angle response and the OT track's resolution and pulls",
+                 "The pre4 nano carries no Kalman refit table, so the track-parameter study shows the OT track alone here; "
+                 "the Kalman variant's own resolution and pulls are in the 1a notebook.",
+                 ["-i", pre4, "-o", w("nb_0"), "--sections", "0"])]),
+        runner(out, "omnibus_1a_kalman", "Omnibus section 1a: seedlessRefit, first variant (the Kalman refit)",
+               f"**Older build.** Every figure here is from ONE sample of {build}: `{kalman}` (TTbar, validation role, "
+               "100 events). The pre4 nanos no longer carry this variant's per-crossing table "
+               "(`L1TSmartPixelsRefitHit`). Every figure is stamped with the build.\n\n"
+               "**Own cluster after the outer updates.** The panels 'IL1 after 3 accepted outer updates' read the "
+               "producer's own stored projections and widths: nothing is emulated. The Python replay of the Kalman "
+               "updates does NOT reproduce this build's stored refit (its gate fails on every surface; the informed "
+               "projection row says so), so no emulated containment is shown and none should be quoted.",
+               [("Resolution and pulls of the Kalman variant (section 0's study on this sample)",
+                 "The OT track and the Kalman refit against the truth.", kal + ["-o", w("nb_1a_0"), "--sections", "0",
+                                                                              "--only", "track-parameter"]),
+                ("1a. Projections, containment, cluster selection, covariance",
+                 "The naive projection, the replay gate of the informed projection, the own-cluster containment before and "
+                 "after the outer updates (stored refit table), the cluster selection per surface, the covariance check.",
+                 kal + ["-o", w("nb_1a"), "--sections", "1a"]),
+                ("Appendix A. Sigma cones around the projection", "Supporting detail of the Kalman variant.",
+                 kal + ["-o", w("nb_1a_A"), "--sections", "A"])]),
+        runner(out, "omnibus_2_parallelFit", "Omnibus section 2: parallelFit (IT-only seeds)",
+               "Seeding is on hold: these studies are maintained, not developed. Barrel only by design. The seed menu runs "
+               "with the **cuts open (no calibrated cut set)**: deriving a cut set is a design input, not done here. Input: "
+               f"`{pre4}`.",
+               [("2. Hough examples, seed-mode confusion, seed composition, seed menu per build", "",
+                 ["-i", pre4, "-o", w("nb_2"), "--sections", "2", "--menu-nev", "50", "--menu-cache", w("nb_2/cache")])]),
+        runner(out, "omnibus_3_jointFit", "Omnibus section 3: jointFit (IT + OT seeding)",
+               f"Seeding is on hold: maintained, not developed. Barrel only by design. Input: `{pre4}`. The study reads its "
+               "own stated number of events (40), which fits in memory beside the other jobs; it peaked at 6.7 GB on 100.",
+               [("3. Combined IT + OT seeding", "", ["-i", pre4, "-o", w("nb_3"), "--sections", "3", "--itot-nev", "40"])]),
+        runner(out, "omnibus_appendices", "Omnibus appendices B, C and D",
+               f"Supporting and retired studies. B and C run on the pre4 nano `{pre4}`; the studies that need the Kalman "
+               f"refit's per-crossing table (sector bin sizing in B, most of D) run on the one sample of {build}, `{kalman}`, "
+               "and are stamped with it. Appendix A is in the 1a notebook.",
+               [("Appendix B and C on the pre4 nano", "Studies that need the Kalman table are recorded as skipped here.",
+                 ["-i", pre4, "-o", w("nb_BC"), "--sections", "B,C"]),
+                ("Appendix B (sector bin sizing) and D on the older sample",
+                 "Appendix D: the 7 retired studies, kept until their removal is confirmed.",
+                 kal + ["-o", w("nb_BD_kalman"), "--sections", "B,D", "--skip", "z0 resolution"])])]
+
+
+def build(points, out, chain, compare=None):
     cells = [md(
         "# BR-GBL companion plots (live version of the omnibus, section 1b)\n\n"
         "seedlessRefit, production variant: OT track + SmartPixels clusters, ranked by forests and fitted by a "
         "table-driven broken-line fit. Detector scenario AAAA. The chain is described in "
         "`doc-archive/br-gbl/ALGORITHM.md`; the plan of these plots in `doc-archive/br-gbl/OMNIBUS_REVIEW.md`.\n\n"
-        "- **One code path.** Every figure cell calls a study function of `omnibus_brgbl.py` or "
-        "`omnibus_walkthrough.py`; nothing is drawn by code in this notebook.\n"
-        "- **Reading it.** The outputs are saved in the file: no kernel is needed. Each figure answers one question; "
-        "its title states the answer and the cell above gives the input and the caption.\n"
+        "- **Source: the Python chain, full precision.** Every number is the Python BR-GBL chain's own, from the matrix "
+        "points `AAAA_prompt_notruncfloat` and `AAAA_extended_notruncfloat`.\n"
         "- **Baseline.** The same quantity on the OT track the chain started from. Bands are 68 % intervals from a "
-        "bootstrap over events.\n"
-        "- **Samples.** Elements 16Aug26-v3 only; the points' evaluation files (validation role). The four sealed files "
-        "are refused by name.\n"
-        "- **Angles.** The SmartPixels angles are placeholders from a stand-in for the sensor: nothing here is a "
-        "conclusion about the real detector.\n\n"
-        "Contents: 1. example tracks, stage by stage (animated); then per point: the windows, the ranking "
-        "forests, the fit, the track MVAs; last, from the nano: clusters in the naive and informed projections and "
-        "cluster angle against the projected track's angle."),
-        code("import os, sys, json\nimport matplotlib\nimport matplotlib.pyplot as plt\nfrom IPython.display import HTML, display\n"
+        "bootstrap over events.\n" + RULES + "\n\n"
+        "Contents: 1. example tracks, stage by stage (animated); then per point: the windows, the ranking forests, the "
+        "fit, the track MVAs; then clusters in the naive and informed projections and cluster angle against the "
+        "projected track's angle; last, one comparison of full precision against trunc4744."),
+        code("import glob, os, sys, json\nimport matplotlib\nimport matplotlib.pyplot as plt\nfrom IPython.display import HTML, display\n"
              f"sys.path.insert(0, {HERE!r})\nimport omnibus_brgbl as BRG\nimport omnibus_walkthrough as WT\n"
              "matplotlib.rcParams['animation.embed_limit'] = 80\n\n"
-             "def show(panel):\n    fig, ax = plt.subplots(figsize=(7.6, 4.8))\n    panel.draw(ax)\n    plt.show()\n\n"
-             "def play(ev, pay, i, scores=True):\n    fig, anim = WT.walkthrough(ev, pay, i, recomputed_scores=scores)\n"
-             "    html = anim.to_jshtml(default_mode='loop')\n    plt.close(fig)\n    return HTML(html)")]
-    # ---- the walk-throughs
-    cfg = json.load(open(WT.EXAMPLES))
+             "def show(panel):\n    fig = panel.figure()\n    for t in list(fig.texts):\n        t.remove()      # the caption is the cell above\n    plt.show()\n\n"
+             f"def play(name):\n    rec = WT.load_track(WT.track_file(name, {chain!r}))\n    print(WT.describe(rec))\n    print(rec['meta']['exactness'])\n"
+             "    fig, anim = WT.walkthrough(rec)\n    html = anim.to_jshtml(default_mode='loop')\n    plt.close(fig)\n    return HTML(html)")]
+    exact = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(chain, "exactness__*.json")))]
     cells.append(md(
         "## 1. Example tracks, stage by stage\n\n"
         f"Each animation holds every frame {WT.HOLD_SECONDS:g} s and has play, pause and step controls. Frame 1 shows the "
@@ -72,32 +153,25 @@ def build(points, out, nanos=(), payload=None, events=40):
         "millimetres about the OT track**: the horizontal axis is a cluster's distance from the OT helix (r Δφ in the "
         "r-φ view; Δz on a barrel layer or Δr on a disc in the r-z view), the vertical axis the radius. The OT track "
         "is the dotted vertical line; a window is a bar; a refitted track is a line that leaves the dotted one.\n\n"
-        "**Where the numbers come from** (each frame says which):\n"
-        "- *stored in the nano* (CMSSW v2p6pre4, set Trunc4744): the OT track, the clusters, the kept cluster per "
-        "surface, the top and second score, the window count, the disc pair ranker's choice and score, the step-1 "
-        "correction and χ², the fit, the χ² word, the kept combination, the track MVAs;\n"
-        "- *recomputed (Python emulation)*: the window sizes (the payload's window tables), which clusters are in a "
-        "window, and each candidate's score (the payload's forests on inputs formed as ALGORITHM.md stages 2 and 6 "
-        "describe). The disc pair ranker is not emulated: ID3 and ID4 candidates carry no single score.\n\n"
-        "**The emulation approximates CMSSW**: it reads the nano's full-float cluster values, where the Trunc4744 chain "
-        "uses quantized ones. On 2 TTbar events (about 450 tracks) its highest-scored candidate is the nano's top "
-        "cluster on 96-98 % of barrel surfaces and 74-82 % of inner-disc surfaces, and its window count equals the "
-        "nano's on 93-99 % of surfaces (IL1: 70 %). **Every example below was chosen only among tracks where, on every "
-        "surface, the emulated window count and top choice equal the nano's and the emulated top score is within 0.02 "
-        "of the stored one**; the cell refuses to draw otherwise and prints the comparison. One exception is marked: "
-        "no displaced track met the score rule, so that example shows stored scores only (the kept cluster's).\n\n"
-        "Truth (the particle's own clusters, starred; its helix in the last frame) is for the reader only."))
-    cells.append(code("cfg = json.load(open(WT.EXAMPLES))\nexamples = {ex['name']: ex for ex in cfg['tracks']}\n\n"
-                      "def example(name):\n    ev, pay, i, rec = WT.load_example(examples[name], cfg)\n"
-                      "    scores = examples[name].get('recomputed_scores', True)\n    assert WT.matches(rec, scores), rec\n    print(WT.describe(ev, i))\n"
-                      "    for surface, e in rec.items():\n        print(f'  {surface}: ' + ', '.join(f'{k} {v:.3g}' if isinstance(v, float) else f'{k} {v}' for k, v in e.items()))\n"
-                      "    return play(ev, pay, i, scores)"))
-    for ex in cfg["tracks"]:
+        "**Where the numbers come from: the Python chain, full precision.** `extract_chain_tracks.py` re-runs the chain "
+        "on the example tracks' files with every stage's intermediates kept (windows, the clusters in them, their "
+        "differences, every ranker score, the step-1 fit, the 27 combinations, the final fit) and compares the re-run "
+        "with the matrix point's stored arrays, bit for bit, before anything is written:\n\n"
+        + "\n".join(f"- {os.path.basename(e['point'])}, {e['file']} ({e['tracks']:,} tracks): stage 1-2 "
+                    f"{e['stage 1-2 against the stored fetch cache']['equal']}/{e['stage 1-2 against the stored fetch cache']['arrays compared']} "
+                    f"arrays equal, stages 3-8 {e['stages 3-8 against the stored chain output']['equal']}/"
+                    f"{e['stages 3-8 against the stored chain output']['arrays compared']}, the 27 combinations "
+                    f"{e.get('the 27 combinations against the stored ones', {}).get('equal', '-')}/"
+                    f"{e.get('the 27 combinations against the stored ones', {}).get('arrays compared', '-')}: **{e['verdict']}**"
+                    for e in exact)
+        + "\n\nNothing is recomputed in the drawing code. The track MVAs' numbers are the point's stored evaluation of "
+        "the same track. Truth (the particle's own clusters, starred; its helix in the last frame) is for the reader "
+        "only."))
+    for ex in json.load(open(WT.EXAMPLES))["tracks"]:
         cells.append(md(f"### {ex['name'].replace('_', ' ')}\n\n**Why this track:** {ex['reason']}.\n\n"
                         f"**Which:** sample {ex['sample']}, file {ex['file']}, run {ex['run']}, lumi {ex['lumi']}, event "
-                        f"{ex['event']}, BR-GBL track index {ex['track']} ({ex['collection']} collection)."))
-        cells.append(code(f"example({ex['name']!r})"))
-    # ---- the studies, per point
+                        f"{ex['event']}, OT track index {ex['ot_track']} ({ex['collection']} collection)."))
+        cells.append(code(f"play({ex['name']!r})"))
     n = 2
     for folder in points:
         P = BRG.load_point(folder)
@@ -114,36 +188,43 @@ def build(points, out, nanos=(), payload=None, events=40):
                 cells.append(md(f"**{pn.name.replace('_', ' ')}.** {pn.caption}"))
                 cells.append(code(f"show(panels[{k}])"))
             n += 1
-    if nanos and payload:
-        D = BRG.collect_projections(nanos, payload, max_events=len(nanos))        # one event per file: names and captions
-        cells.append(md(f"# Projections and angles, from the nano (set Trunc4744, prompt collection)\n\n## {n}. Clusters in "
-                        "the naive and the informed projection; cluster angle against the projected track's angle\n\n"
-                        "**Question:** is the particle's own cluster inside the window, and how many other clusters share "
-                        "it, before the step-1 fit (the OT track's projection) and after it; and how do a cluster's two "
-                        "angles compare with the projected track's, for own and for other clusters?\n\n"
-                        "The Kalman variant's counterpart (own cluster inside a 4 σ ellipse before and after Kalman updates, "
-                        "per surface) is on the omnibus page of section 1a, from its Python emulation.\n\n"
-                        f"Input: {len(nanos)} validation-role TTbar nanos, {events} events; payload `{payload}`."))
-        cells.append(code(f"D = BRG.collect_projections({nanos!r},\n    {payload!r}, max_events={events})\n"
-                          "panels = BRG.projection_panels(D, numbers)"))
-        for k, pn in enumerate(BRG.projection_panels(D, {})):
-            cells.append(md(f"**{pn.name.replace('_', ' ')}.** {pn.caption}"))
-            cells.append(code(f"show(panels[{k}])"))
-    nb["cells"] = cells
-    nb.metadata["kernelspec"] = {"display_name": "Python 3", "language": "python", "name": "python3"}
-    os.makedirs(out, exist_ok=True)
-    path = os.path.join(out, "brgbl_companion.ipynb")
-    nbf.write(nb, path)
-    return path
+    files = sorted(f for f in glob.glob(os.path.join(chain, "AAAA_prompt_notruncfloat__*.npz")))
+    cells.append(md(f"# Projections and angles, from the Python chain (full precision, prompt collection)\n\n## {n}. Clusters "
+                    "in the naive and the informed projection; cluster angle against the projected track's angle\n\n"
+                    "**Question:** is the particle's own cluster inside the window, and how many other clusters share "
+                    "it, before the step-1 fit (the OT track's projection) and after it; and how do a cluster's two "
+                    "angle inputs (direction azimuth in the bending plane, cot θ) compare with the projected track's, for "
+                    "own and for other clusters?\n\nThe Kalman variant's counterpart (own cluster inside a 4 σ ellipse "
+                    "before and after the outer updates) is in the 1a notebook, from the stored refit of an older build."))
+    cells.append(code(f"D = BRG.load_projections({files!r})\npanels = BRG.projection_panels(D, numbers)"))
+    for k, pn in enumerate(BRG.projection_panels(BRG.load_projections(files), {})):
+        cells.append(md(f"**{pn.name.replace('_', ' ')}.** {pn.caption}"))
+        cells.append(code(f"show(panels[{k}])"))
+    if compare:
+        pn = BRG.quantization_panel(BRG.load_point(points[0]), BRG.load_point(compare), {})
+        cells.append(md(f"# Full precision against trunc4744\n\n## {n + 1}. The same window and selection quantities at "
+                        f"both precisions\n\n**Question:** what do quantized cluster values change in what the windows "
+                        f"hold and what the chain keeps?\n\n{pn.caption}"))
+        cells.append(code(f"show(BRG.quantization_panel(BRG.load_point({points[0]!r}), BRG.load_point({compare!r}), numbers))"))
+    return write(cells, out, "brgbl_companion")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
-    ap.add_argument("--brgbl-point", action="append", required=True)
-    ap.add_argument("--nanos", nargs="*", default=[], help="nanos for the projection and angle section")
-    ap.add_argument("--brgbl-payload", default=None, help="the payload folder those nanos were made with")
-    ap.add_argument("--events", type=int, default=40)
+    ap.add_argument("--brgbl-point", action="append", default=[])
+    ap.add_argument("--brgbl-chain", default=WT.TRACKS, help="the output folder of extract_chain_tracks.py")
+    ap.add_argument("--brgbl-compare", default=None, help="a quantization-scenario point to compare the first point with")
+    ap.add_argument("--pre4-nano", default=None)
+    ap.add_argument("--kalman-nano", default=None)
+    ap.add_argument("--geometry", default=None)
+    ap.add_argument("--work", default=None, help="where the runner notebooks' studies write their JSON and caches")
     a = ap.parse_args()
-    import omnibus_support as OSU
-    print(build(a.brgbl_point, a.out, OSU.expand_inputs(a.nanos), a.brgbl_payload, a.events))
+    if a.brgbl_point:
+        print(build(a.brgbl_point, a.out, a.brgbl_chain, a.brgbl_compare))
+    if a.pre4_nano:
+        import omnibus_support as OSU
+        if OSU.is_sealed(a.pre4_nano) or OSU.is_sealed(a.kalman_nano):
+            raise SystemExit("a sealed file")
+        for p in build_runners(a.out, a.pre4_nano, a.kalman_nano, a.geometry, a.work):
+            print(p)
