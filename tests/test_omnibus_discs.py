@@ -291,3 +291,27 @@ def test_brgbl_statistics_and_panel(tmp_path):
         ax.plot(grid, mid)
     path = BRG.Panel("smoke", draw, "caption").save(str(tmp_path))
     assert path.endswith("smoke.svg") and (tmp_path / "smoke.png").stat().st_size > 1000
+
+
+def test_walkthrough_helix_and_forest():
+    """The walk-through's helix (exact in d0), its cluster differences, and the payload forest evaluator."""
+    WT = _load("omnibus_walkthrough")
+    h = {"d0": 0.02, "z0": 1.0, "rInv": 0.003, "phi0": 0.4, "tanL": 0.5}
+    r = np.array([3.0, 10.0])
+    s = WT.s_at_r(r, h)
+    # a point of the helix has zero differences against it, on a barrel layer and on a disc
+    phi, z = WT.phi_at_r(r, h), h["z0"] + h["tanL"] * s
+    u, v, dct, dph = WT.differences(0, r, phi, z, np.full(2, 0.5), h["phi0"] - h["rInv"] * s, h)
+    assert np.allclose([u, v, dct, dph], 0, atol=1e-12)
+    assert np.allclose(WT.r_at_z(z, h), r, atol=1e-9)
+    assert np.allclose(WT.differences(4, r, phi, z, np.full(2, 0.5), h["phi0"] - h["rInv"] * s, h)[1], 0, atol=1e-9)
+    assert np.isnan(WT.s_at_r(np.array([0.01]), h)[0])          # inside |d0|: not reached
+    # one depth-1 tree: x0 < 0.5 -> -1, else +2, on top of an offset of 0.25
+    pay = WT.Payload.__new__(WT.Payload)
+    pay.forest = {2: {"init_predict": [0.25], "max_depth": 1, "trees": [[{
+        "feature": [0, -2, -2], "threshold": [0.5, -2.0, -2.0], "value": [0.0, -1.0, 2.0],
+        "children_left": [1, -1, -1], "children_right": [2, -1, -1]}]]}}
+    got = pay.score(2, np.array([[0.0], [0.5], [1.0]]))
+    assert np.allclose(got, 1 / (1 + np.exp(-np.array([-0.75, 2.25, 2.25]))))
+    assert WT.matches({"IL1": {"window count stored": 2, "window count recomputed": 2, "same top cluster": True}})
+    assert not WT.matches({"IL1": {"window count stored": 2, "window count recomputed": 3}})

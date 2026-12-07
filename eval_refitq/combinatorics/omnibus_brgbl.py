@@ -17,6 +17,9 @@ files are refused by name (omnibus_support.is_sealed). Truth enters labels and r
 TRACK TYPE. Every MVA here takes BR-GBL chain tracks (_BRGBL). The baseline in every figure is the same quantity
 on the OT track the chain started from (prompt collection: L1TTrack; extended: L1TExtTrack).
 
+STUDIES. windows_panels, rankers_panels, fit_panels and track_mva_panels each return the Panel objects of one
+study for a loaded point (a notebook draws them one by one); the study_* wrappers register them with the omnibus.
+
 FIGURES. Each study draws its panels on the omnibus page and writes every panel as its own figure
 (<figdir>/<point>/<name>.svg and .png), with a caption: one question per figure, the answer in the title, the OT
 baseline marked, at most four curves. Bands are 68 % intervals from a bootstrap over events.
@@ -280,412 +283,424 @@ def _hist(ax, x, lo, hi, color, label, nbins=80, ls="-", lw=1.6):
 
 
 # ------------------------------------------------------------------------------------------------ 1. the windows
-def study_brgbl_windows(X, K, P_, ax_row, out):
+def windows_panels(P, num):
     """What the search is offered. Stage 1 fetches the clusters in a measured rectangle around the OT helix's
     crossing (the naive projection); after the step-1 fit of the outer clusters, the inner surfaces are searched in
     a narrowed rectangle around the step-1 projection (the informed one). Physics: the OT track has no measurement
     inside 20 cm, so at 3-6 cm its error is the lever arm times its direction error plus multiple scattering; two
     clusters at 10-15 cm shorten that lever arm several times."""
-    def panels_of(P, num):
-        m = P["meta"]
-        gen = P["genuine"]
-        naive, informed = P["stage1_nwin"].astype(float), P["nwin"].astype(float)
-        crossed = P["cross"] & gen[:, None]
-        mean = lambda a, s: float(a[crossed[:, s], s].mean()) if crossed[:, s].any() else np.nan       # noqa: E731
-        num["clusters in the window, mean"] = {SURF[s]: {"OT-only window": mean(naive, s),
-                                                         "window after step 1": mean(informed, s) if s in INNER else None}
-                                               for s in range(8)}
-        kept = np.where(P["has_own"] & P["cross"], np.isfinite(P["stage1_tU"]).astype(float), np.nan)
-        pt_edges = np.array([2, 3, 4, 6, 10, 20, 100.0])
+    m = P["meta"]
+    gen = P["genuine"]
+    naive, informed = P["stage1_nwin"].astype(float), P["nwin"].astype(float)
+    crossed = P["cross"] & gen[:, None]
+    mean = lambda a, s: float(a[crossed[:, s], s].mean()) if crossed[:, s].any() else np.nan       # noqa: E731
+    num["clusters in the window, mean"] = {SURF[s]: {"OT-only window": mean(naive, s),
+                                                     "window after step 1": mean(informed, s) if s in INNER else None}
+                                           for s in range(8)}
+    kept = np.where(P["has_own"] & P["cross"], np.isfinite(P["stage1_tU"]).astype(float), np.nan)
+    pt_edges = np.array([2, 3, 4, 6, 10, 20, 100.0])
 
-        def counts(ax):
-            style(ax)
-            x = np.arange(8)
-            ax.plot(x, [mean(naive, s) for s in range(8)], "o-", color=C_OT, lw=2, ms=7,
-                    label="OT-only window (naive projection)")
-            ax.plot(INNER[:2], [mean(informed, s) for s in INNER[:2]], "s-", color=C_FIT, lw=2, ms=7,
-                    label="window after the step-1 fit (informed projection)")
-            ax.plot(INNER[2:], [mean(informed, s) for s in INNER[2:]], "s-", color=C_FIT, lw=2, ms=7)
-            ax.set_yscale("log")
-            _plain_log(ax.yaxis, [1, 2, 5, 10, 20, 50])
-            ax.set_xticks(x, SURF)
-            ax.set_ylabel("clusters in the window, mean per crossed surface\n(fewer is better)", fontsize=8)
-            a, b = mean(naive, 0), mean(informed, 0)
-            _title(ax, f"Two outer clusters cut the IL1 search from {a:.0f} to {b:.0f} clusters per track")
-            ax.legend(fontsize=7.5, loc="upper right", frameon=False)
+    def counts(ax):
+        style(ax)
+        x = np.arange(8)
+        ax.plot(x, [mean(naive, s) for s in range(8)], "o-", color=C_OT, lw=2, ms=7,
+                label="OT-only window (naive projection)")
+        ax.plot(INNER[:2], [mean(informed, s) for s in INNER[:2]], "s-", color=C_FIT, lw=2, ms=7,
+                label="window after the step-1 fit (informed projection)")
+        ax.plot(INNER[2:], [mean(informed, s) for s in INNER[2:]], "s-", color=C_FIT, lw=2, ms=7)
+        ax.set_yscale("log")
+        _plain_log(ax.yaxis, [1, 2, 5, 10, 20, 50])
+        ax.set_xticks(x, SURF)
+        ax.set_ylabel("clusters in the window, mean per crossed surface\n(fewer is better)", fontsize=8)
+        a, b = mean(naive, 0), mean(informed, 0)
+        _title(ax, f"Two outer clusters cut the IL1 search from {a:.0f} to {b:.0f} clusters per track")
+        ax.legend(fontsize=7.5, loc="upper right", frameon=False)
 
-        def kept_vs_pt(ax):
-            style(ax)
-            xc = np.sqrt(pt_edges[:-1] * pt_edges[1:])
-            for sis, col, mk, lab in ((INNER, C_FIT, "o", "inner surfaces IL1, IL2, ID1, ID2"),
-                                      (OUTER, C_CORR, "s", "outer surfaces IL3, IL4, ID3, ID4")):
-                ys = []
-                for a, b in zip(pt_edges[:-1], pt_edges[1:]):
-                    v = kept[gen & (P["pt"] >= a) & (P["pt"] < b)][:, list(sis)].ravel()
-                    v = v[np.isfinite(v)]
-                    ys.append(v.mean() if len(v) > 50 else np.nan)
-                ax.plot(xc, ys, marker=mk, color=col, lw=2, ms=7, label=lab)
-                num[f"own cluster kept at stage 1, {lab}"] = [None if y != y else float(y) for y in ys]
-            ax.set_xscale("log")
-            _plain_log(ax.xaxis, [2, 3, 5, 10, 20, 50])
-            ax.set_ylim(0.9, 1.003)
-            ax.set_xlabel("OT track pT [GeV]", fontsize=8)
-            ax.set_ylabel("own cluster inside the OT-only window and its slots\n(higher is better)", fontsize=8)
-            v = kept[gen][:, list(INNER)].ravel()
-            _title(ax, f"The OT-only window keeps {100 * np.nanmean(v):.1f} % of the inner own clusters")
-            ax.legend(fontsize=7.5, loc="lower right", frameon=False)
+    def kept_vs_pt(ax):
+        style(ax)
+        xc = np.sqrt(pt_edges[:-1] * pt_edges[1:])
+        for sis, col, mk, lab in ((INNER, C_FIT, "o", "inner surfaces IL1, IL2, ID1, ID2"),
+                                  (OUTER, C_CORR, "s", "outer surfaces IL3, IL4, ID3, ID4")):
+            ys = []
+            for a, b in zip(pt_edges[:-1], pt_edges[1:]):
+                v = kept[gen & (P["pt"] >= a) & (P["pt"] < b)][:, list(sis)].ravel()
+                v = v[np.isfinite(v)]
+                ys.append(v.mean() if len(v) > 50 else np.nan)
+            ax.plot(xc, ys, marker=mk, color=col, lw=2, ms=7, label=lab)
+            num[f"own cluster kept at stage 1, {lab}"] = [None if y != y else float(y) for y in ys]
+        ax.set_xscale("log")
+        _plain_log(ax.xaxis, [2, 3, 5, 10, 20, 50])
+        ax.set_ylim(0.9, 1.003)
+        ax.set_xlabel("OT track pT [GeV]", fontsize=8)
+        ax.set_ylabel("own cluster inside the OT-only window and its slots\n(higher is better)", fontsize=8)
+        v = kept[gen][:, list(INNER)].ravel()
+        _title(ax, f"The OT-only window keeps {100 * np.nanmean(v):.1f} % of the inner own clusters")
+        ax.legend(fontsize=7.5, loc="lower right", frameon=False)
 
-        sel = (f"Genuine {m['ot_table']} tracks ({int(gen.sum()):,}); a surface counts where the OT helix crosses it. "
-               "Window counts are not capped by the slots. ")
-        return [Panel("windows_clusters_per_surface", counts, _context(
-                    P, sel + "The OT-only window holds 98 % (inner) or 99 % (outer) of own clusters by construction; "
-                    "the window after step 1 is centred on the helix fitted to the kept outer clusters.")),
-                Panel("windows_own_cluster_kept_vs_pt", kept_vs_pt, _context(
-                    P, sel + "Own cluster kept: the particle left a cluster on the crossed surface and it is among the "
-                    "candidates stage 1 stores."))]
-    _run(panels_of, "brgbl_windows", ax_row, out)
+    sel = (f"Genuine {m['ot_table']} tracks ({int(gen.sum()):,}); a surface counts where the OT helix crosses it. "
+           "Window counts are not capped by the slots. ")
+    return [Panel("windows_clusters_per_surface", counts, _context(
+                P, sel + "The OT-only window holds 98 % (inner) or 99 % (outer) of own clusters by construction; "
+                "the window after step 1 is centred on the helix fitted to the kept outer clusters.")),
+            Panel("windows_own_cluster_kept_vs_pt", kept_vs_pt, _context(
+                P, sel + "Own cluster kept: the particle left a cluster on the crossed surface and it is among the "
+                "candidates stage 1 stores."))]
+
+
+def study_brgbl_windows(X, K, P_, ax_row, out):
+    """Omnibus study: windows_panels on every --brgbl-point."""
+    _run(windows_panels, "brgbl_windows", ax_row, out)
 
 
 # ------------------------------------------------------------------------------------------------ 2. the rankers
-def study_brgbl_rankers(X, K, P_, ax_row, out):
+def rankers_panels(P, num):
     """The ranking forests score each candidate "this is the track's own cluster" from its position and direction
     differences to the projection and the OT track's quantities. Shown per barrel layer and inner disc for the
     cluster the chain keeps (its score, own or not), and for IL3 and IL4 for the top choice before the 0.1
     threshold. ID3 and ID4 are chosen as a pair by one forest; their members carry no single score."""
     grid = np.logspace(-3, 0, 121)
 
-    def panels_of(P, num):
-        m = P["meta"]
-        ok = P["truth"][:, 0] > 0                       # matched tracks: own is defined
-        ev = P["event_id"]
+    m = P["meta"]
+    ok = P["truth"][:, 0] > 0                       # matched tracks: own is defined
+    ev = P["event_id"]
 
-        def scores(ax):
-            style(ax)
-            for sis, col, lab in ((INNER, C_FIT, "inner surfaces"), ((2, 3), C_CORR, "IL3, IL4")):
-                s = P["score"][ok][:, list(sis)].ravel()
-                o = P["own"][ok][:, list(sis)].ravel()
-                f = np.isfinite(s)
-                _hist(ax, s[f & o], 0, 1, col, f"{lab}: own cluster ({int((f & o).sum()):,})", nbins=50)
-                _hist(ax, s[f & ~o], 0, 1, col, f"{lab}: another cluster ({int((f & ~o).sum()):,})", nbins=50, ls="--")
-            ax.set_yscale("log")
-            ax.axvline(0.1, color=INK2, lw=0.8, ls=":")
-            ax.text(0.11, ax.get_ylim()[1] * 0.5, "threshold 0.1", fontsize=7, color=INK2, va="top")
-            ax.set_xlabel("ranker score of the kept cluster", fontsize=8)
-            ax.set_ylabel("share of kept clusters per bin", fontsize=8)
-            _title(ax, "Kept own clusters score near 1; kept wrong clusters spread over all scores")
-            ax.legend(fontsize=7, loc="upper center", frameon=False, ncol=1)
+    def scores(ax):
+        style(ax)
+        for sis, col, lab in ((INNER, C_FIT, "inner surfaces"), ((2, 3), C_CORR, "IL3, IL4")):
+            s = P["score"][ok][:, list(sis)].ravel()
+            o = P["own"][ok][:, list(sis)].ravel()
+            f = np.isfinite(s)
+            _hist(ax, s[f & o], 0, 1, col, f"{lab}: own cluster ({int((f & o).sum()):,})", nbins=50)
+            _hist(ax, s[f & ~o], 0, 1, col, f"{lab}: another cluster ({int((f & ~o).sum()):,})", nbins=50, ls="--")
+        ax.set_yscale("log")
+        ax.axvline(0.1, color=INK2, lw=0.8, ls=":")
+        ax.text(0.11, ax.get_ylim()[1] * 0.5, "threshold 0.1", fontsize=7, color=INK2, va="top")
+        ax.set_xlabel("ranker score of the kept cluster", fontsize=8)
+        ax.set_ylabel("share of kept clusters per bin", fontsize=8)
+        _title(ax, "Kept own clusters score near 1; kept wrong clusters spread over all scores")
+        ax.legend(fontsize=7, loc="upper center", frameon=False, ncol=1)
 
-        def roc_panel(surfaces, name, word):
-            def draw(ax):
-                style(ax)
-                rec = {}
-                for s, col, ls in zip(surfaces, (C_FIT, C_CORR, C_ALT, "#6250d6"), ("-", "--", "-.", ":")):
-                    sc, own = P["score"][ok, s], P["own"][ok, s]
-                    f = np.isfinite(sc)
-                    if f.sum() < 200 or own[f].all() or not own[f].any():
-                        continue
-                    mid, lo, hi, auc, alo, ahi = roc_band(sc[f], own[f], ev[ok][f], grid)
-                    ax.fill_between(grid, lo, hi, color=col, alpha=0.25, lw=0)
-                    ax.plot(grid, mid, color=col, ls=ls, lw=2,
-                            label=f"{SURF[s]}: AUC {auc:.3f} [{alo:.3f}, {ahi:.3f}]; {int((f & ~own).sum()):,} wrong")
-                    rec[SURF[s]] = {"AUC": auc, "AUC 68 %": [alo, ahi], "own": int((f & own).sum()),
-                                    "wrong": int((f & ~own).sum())}
-                num[f"kept-cluster score ROC, {word}"] = rec
-                ax.set_xscale("log")
-                ax.set_xlim(1e-3, 1)
-                ax.set_ylim(0, 1.02)
-                ax.set_xlabel("kept wrong clusters passing a score cut (lower is better)", fontsize=8)
-                ax.set_ylabel("kept own clusters passing it (higher is better)", fontsize=8)
-                _title(ax, f"The score separates own from wrong kept clusters on the {word}")
-                _legend_below(ax)
-            return Panel(name, draw, _context(
-                P, f"Matched {m['ot_table']} tracks; the cluster the chain keeps on each surface, labelled own or not. "
-                "A cut on the score is what a downstream user could apply; the board itself only applies 0.1. "
-                "Bands: 68 %, bootstrap over events."))
-
-        def top_choice(ax):
+    def roc_panel(surfaces, name, word):
+        def draw(ax):
             style(ax)
             rec = {}
-            for s, col, ls, dy in ((2, C_FIT, "-", -30), (3, C_CORR, "--", -62)):
-                sc, own = P["stage1_oS"][ok, s].astype(float), P["stage1_oO"][ok, s]
+            for s, col, ls in zip(surfaces, (C_FIT, C_CORR, C_ALT, "#6250d6"), ("-", "--", "-.", ":")):
+                sc, own = P["score"][ok, s], P["own"][ok, s]
                 f = np.isfinite(sc)
+                if f.sum() < 200 or own[f].all() or not own[f].any():
+                    continue
                 mid, lo, hi, auc, alo, ahi = roc_band(sc[f], own[f], ev[ok][f], grid)
                 ax.fill_between(grid, lo, hi, color=col, alpha=0.25, lw=0)
-                ax.plot(grid, mid, color=col, ls=ls, lw=2, label=f"{SURF[s]}: AUC {auc:.3f} [{alo:.3f}, {ahi:.3f}]")
-                at = f & (sc >= 0.1)
-                x, y = (at & ~own).sum() / max((f & ~own).sum(), 1), (at & own).sum() / max((f & own).sum(), 1)
-                ax.plot([x], [y], "o", color=col, ms=8, mec="white", mew=1.5)
-                ax.annotate(f"{SURF[s]} at 0.1: keeps {100 * y:.1f} % own, {100 * x:.0f} % wrong", (x, y), xytext=(-8, dy),
-                            textcoords="offset points", fontsize=7, color=INK2, ha="right")
-                rec[SURF[s]] = {"AUC": auc, "AUC 68 %": [alo, ahi], "own top choices kept at 0.1": float(y),
-                                "wrong top choices kept at 0.1": float(x), "top choices": int(f.sum()),
-                                "own share of top choices": float(own[f].mean())}
-            num["outer top choice against the threshold"] = rec
+                ax.plot(grid, mid, color=col, ls=ls, lw=2,
+                        label=f"{SURF[s]}: AUC {auc:.3f} [{alo:.3f}, {ahi:.3f}]; {int((f & ~own).sum()):,} wrong")
+                rec[SURF[s]] = {"AUC": auc, "AUC 68 %": [alo, ahi], "own": int((f & own).sum()),
+                                "wrong": int((f & ~own).sum())}
+            num[f"kept-cluster score ROC, {word}"] = rec
             ax.set_xscale("log")
             ax.set_xlim(1e-3, 1)
             ax.set_ylim(0, 1.02)
-            ax.set_xlabel("wrong top choices kept (lower is better)", fontsize=8)
-            ax.set_ylabel("own top choices kept (higher is better)", fontsize=8)
-            _title(ax, "Outer ranking: the 0.1 threshold keeps nearly every own top choice")
+            ax.set_xlabel("kept wrong clusters passing a score cut (lower is better)", fontsize=8)
+            ax.set_ylabel("kept own clusters passing it (higher is better)", fontsize=8)
+            _title(ax, f"The score separates own from wrong kept clusters on the {word}")
             _legend_below(ax)
+        return Panel(name, draw, _context(
+            P, f"Matched {m['ot_table']} tracks; the cluster the chain keeps on each surface, labelled own or not. "
+            "A cut on the score is what a downstream user could apply; the board itself only applies 0.1. "
+            "Bands: 68 %, bootstrap over events."))
 
-        return [Panel("rankers_score_distributions", scores, _context(
-                    P, f"Matched {m['ot_table']} tracks; the cluster the chain keeps on each surface. Inner surfaces: "
-                    "IL1, IL2, ID1, ID2 (ranked in the window after step 1).")),
-                roc_panel((0, 1, 2, 3), "rankers_roc_barrel", "barrel layers"),
-                roc_panel((4, 5), "rankers_roc_inner_discs", "inner discs"),
-                Panel("rankers_outer_top_choice_threshold", top_choice, _context(
-                    P, f"Matched {m['ot_table']} tracks; the highest-scored of the nearest 5 (IL3) or 3 (IL4) clusters "
-                    "in the OT-only window, before the threshold. The dot is the board's working point, score >= 0.1. "
-                    "Bands: 68 %, bootstrap over events."))]
-    _run(panels_of, "brgbl_rankers", ax_row, out)
+    def top_choice(ax):
+        style(ax)
+        rec = {}
+        for s, col, ls, dy in ((2, C_FIT, "-", -30), (3, C_CORR, "--", -62)):
+            sc, own = P["stage1_oS"][ok, s].astype(float), P["stage1_oO"][ok, s]
+            f = np.isfinite(sc)
+            mid, lo, hi, auc, alo, ahi = roc_band(sc[f], own[f], ev[ok][f], grid)
+            ax.fill_between(grid, lo, hi, color=col, alpha=0.25, lw=0)
+            ax.plot(grid, mid, color=col, ls=ls, lw=2, label=f"{SURF[s]}: AUC {auc:.3f} [{alo:.3f}, {ahi:.3f}]")
+            at = f & (sc >= 0.1)
+            x, y = (at & ~own).sum() / max((f & ~own).sum(), 1), (at & own).sum() / max((f & own).sum(), 1)
+            ax.plot([x], [y], "o", color=col, ms=8, mec="white", mew=1.5)
+            ax.annotate(f"{SURF[s]} at 0.1: keeps {100 * y:.1f} % own, {100 * x:.0f} % wrong", (x, y), xytext=(-8, dy),
+                        textcoords="offset points", fontsize=7, color=INK2, ha="right")
+            rec[SURF[s]] = {"AUC": auc, "AUC 68 %": [alo, ahi], "own top choices kept at 0.1": float(y),
+                            "wrong top choices kept at 0.1": float(x), "top choices": int(f.sum()),
+                            "own share of top choices": float(own[f].mean())}
+        num["outer top choice against the threshold"] = rec
+        ax.set_xscale("log")
+        ax.set_xlim(1e-3, 1)
+        ax.set_ylim(0, 1.02)
+        ax.set_xlabel("wrong top choices kept (lower is better)", fontsize=8)
+        ax.set_ylabel("own top choices kept (higher is better)", fontsize=8)
+        _title(ax, "Outer ranking: the 0.1 threshold keeps nearly every own top choice")
+        _legend_below(ax)
+
+    return [Panel("rankers_score_distributions", scores, _context(
+                P, f"Matched {m['ot_table']} tracks; the cluster the chain keeps on each surface. Inner surfaces: "
+                "IL1, IL2, ID1, ID2 (ranked in the window after step 1).")),
+            roc_panel((0, 1, 2, 3), "rankers_roc_barrel", "barrel layers"),
+            roc_panel((4, 5), "rankers_roc_inner_discs", "inner discs"),
+            Panel("rankers_outer_top_choice_threshold", top_choice, _context(
+                P, f"Matched {m['ot_table']} tracks; the highest-scored of the nearest 5 (IL3) or 3 (IL4) clusters "
+                "in the OT-only window, before the threshold. The dot is the board's working point, score >= 0.1. "
+                "Bands: 68 %, bootstrap over events."))]
+
+
+def study_brgbl_rankers(X, K, P_, ax_row, out):
+    """Omnibus study: rankers_panels on every --brgbl-point."""
+    _run(rankers_panels, "brgbl_rankers", ax_row, out)
 
 
 # ------------------------------------------------------------------------------------------------ 3. the fit
-def study_brgbl_fit(X, K, P_, ax_row, out):
+def fit_panels(P, num):
     """The broken-line fit: residuals of the five parameters for the OT track (the input), the fit and the fit plus
     the correction network; pulls with the fit's table variance; resolution against pT and |eta|. Physics: d0 and
     z0 are measured where the innermost clusters are (3-6 cm against 20 cm and more for the OT), so they gain most;
     1/R and phi0 stay dominated by the OT lever arm."""
-    def panels_of(P, num):
-        m = P["meta"]
-        gen = P["genuine"] & P["has_fit"]
-        cls = {c: gen & (P["cls"] == k) for k, c in enumerate(CLASSES)}
-        est = (("OT track (input)", "resid_ot", C_OT, ":"), ("BR-GBL fit", "resid_fit", C_FIT, "-"),
-               ("fit + correction network", "resid_corr", C_CORR, "--"))
-        num["core and 95 % half-width"] = {
-            c: {PAR[j]: {lab: [core(P[key][cm, j]), half95(P[key][cm, j])] for lab, key, _, _ in est} for j in range(5)}
-            for c, cm in cls.items()}
-        num["tracks"] = {c: int(cm.sum()) for c, cm in cls.items()}
+    m = P["meta"]
+    gen = P["genuine"] & P["has_fit"]
+    cls = {c: gen & (P["cls"] == k) for k, c in enumerate(CLASSES)}
+    est = (("OT track (input)", "resid_ot", C_OT, ":"), ("BR-GBL fit", "resid_fit", C_FIT, "-"),
+           ("fit + correction network", "resid_corr", C_CORR, "--"))
+    num["core and 95 % half-width"] = {
+        c: {PAR[j]: {lab: [core(P[key][cm, j]), half95(P[key][cm, j])] for lab, key, _, _ in est} for j in range(5)}
+        for c, cm in cls.items()}
+    num["tracks"] = {c: int(cm.sum()) for c, cm in cls.items()}
 
-        def residual(j, c):
-            cm = cls[c]
+    def residual(j, c):
+        cm = cls[c]
 
-            def draw(ax):
-                style(ax)
-                lim = max(6 * core(P["resid_fit"][cm, j]), 2.5 * core(P["resid_ot"][cm, j]))
-                for lab, key, col, ls in est:
-                    x = P[key][cm, j]
-                    _hist(ax, x, -lim, lim, col, f"{lab}: core {core(x):.3g}, 95 % {half95(x):.3g} {PAR_UNIT[j]}", ls=ls,
-                          nbins=160)
-                ax.set_yscale("log")
-                ax.set_xlabel(f"{PAR[j]} estimate − true [{PAR_UNIT[j]}]  (edge bins hold the overflow)", fontsize=8)
-                ax.set_ylabel("share of tracks per bin", fontsize=8)
-                r = core(P["resid_fit"][cm, j]) / core(P["resid_ot"][cm, j])
-                verb = (f"narrows the {PAR[j]} core {1 / r:.1f} times" if r < 0.9 else
-                        f"widens the {PAR[j]} core {r:.2f} times" if r > 1.1 else f"leaves the {PAR[j]} core within 10 %")
-                _title(ax, f"{c}: the fit {verb} against the OT track")
-                _legend_below(ax)
-            return Panel(f"fit_residual_{PAR_FILE[j]}_{c.split()[0].replace('/', '')}", draw, _context(
-                P, f"Genuine {m['ot_table']} tracks with at least one fitted cluster, class {c} ({int(cm.sum()):,}); the same "
-                "tracks for every curve. Narrower is better."))
+        def draw(ax):
+            style(ax)
+            lim = max(6 * core(P["resid_fit"][cm, j]), 2.5 * core(P["resid_ot"][cm, j]))
+            for lab, key, col, ls in est:
+                x = P[key][cm, j]
+                _hist(ax, x, -lim, lim, col, f"{lab}: core {core(x):.3g}, 95 % {half95(x):.3g} {PAR_UNIT[j]}", ls=ls,
+                      nbins=160)
+            ax.set_yscale("log")
+            ax.set_xlabel(f"{PAR[j]} estimate − true [{PAR_UNIT[j]}]  (edge bins hold the overflow)", fontsize=8)
+            ax.set_ylabel("share of tracks per bin", fontsize=8)
+            r = core(P["resid_fit"][cm, j]) / core(P["resid_ot"][cm, j])
+            verb = (f"narrows the {PAR[j]} core {1 / r:.1f} times" if r < 0.9 else
+                    f"widens the {PAR[j]} core {r:.2f} times" if r > 1.1 else f"leaves the {PAR[j]} core within 10 %")
+            _title(ax, f"{c}: the fit {verb} against the OT track")
+            _legend_below(ax)
+        return Panel(f"fit_residual_{PAR_FILE[j]}_{c.split()[0].replace('/', '')}", draw, _context(
+            P, f"Genuine {m['ot_table']} tracks with at least one fitted cluster, class {c} ({int(cm.sum()):,}); the same "
+            "tracks for every curve. Narrower is better."))
 
-        def pulls(ax):
+    def pulls(ax):
+        style(ax)
+        cm = cls["prompt"]
+        pull = (P["fit"] - P["truth"][:, list(TRUTH_PAR)])
+        pull[:, 3] = (pull[:, 3] + np.pi) % (2 * np.pi) - np.pi
+        pull = pull / np.sqrt(P["var_tab"])
+        rec = {}
+        for j, col, ls in zip(range(5), (C_FIT, C_CORR, C_ALT, "#6250d6", C_OT), ("-", "--", "-.", ":", "-")):
+            x = pull[cm, j]
+            rec[PAR[j]] = core(x)
+            _hist(ax, x, -6, 6, col, f"{PAR[j]}: core {core(x):.2f}", nbins=60, ls=ls, lw=1.4)
+        num["pull core, table variance, prompt"] = rec
+        g = np.linspace(-6, 6, 241)
+        ax.plot(g, np.exp(-g * g / 2) / np.sqrt(2 * np.pi) * 0.2, color=INK, lw=0.8, label="unit Gaussian")
+        ax.set_yscale("log")
+        ax.set_ylim(1e-5, 0.3)
+        ax.set_xlabel("(fit − true) / σ from the fit's table  (edge bins hold the overflow)", fontsize=8)
+        ax.set_ylabel("share of tracks per bin", fontsize=8)
+        _title(ax, f"Prompt tracks: the table σ is right within {100 * max(abs(v - 1) for v in rec.values()):.0f} % "
+                   "in the core; the tails are wider than Gaussian")
+        ax.legend(fontsize=7, loc="upper right", frameon=False)
+
+    def versus(j, var, edges, xlabel, name):
+        def draw(ax):
             style(ax)
             cm = cls["prompt"]
-            pull = (P["fit"] - P["truth"][:, list(TRUTH_PAR)])
-            pull[:, 3] = (pull[:, 3] + np.pi) % (2 * np.pi) - np.pi
-            pull = pull / np.sqrt(P["var_tab"])
+            xc = np.sqrt(edges[:-1] * edges[1:]) if var == "pt" else (edges[:-1] + edges[1:]) / 2
             rec = {}
-            for j, col, ls in zip(range(5), (C_FIT, C_CORR, C_ALT, "#6250d6", C_OT), ("-", "--", "-.", ":", "-")):
-                x = pull[cm, j]
-                rec[PAR[j]] = core(x)
-                _hist(ax, x, -6, 6, col, f"{PAR[j]}: core {core(x):.2f}", nbins=60, ls=ls, lw=1.4)
-            num["pull core, table variance, prompt"] = rec
-            g = np.linspace(-6, 6, 241)
-            ax.plot(g, np.exp(-g * g / 2) / np.sqrt(2 * np.pi) * 0.2, color=INK, lw=0.8, label="unit Gaussian")
+            for lab, key, col, ls in est:
+                vals = [boot_stat(core, P[key][cm & (P[var] >= a) & (P[var] < b), j],
+                                  P["event_id"][cm & (P[var] >= a) & (P[var] < b)], nboot=40)
+                        if (cm & (P[var] >= a) & (P[var] < b)).sum() > 100 else (np.nan,) * 3
+                        for a, b in zip(edges[:-1], edges[1:])]
+                v = np.array(vals)
+                ax.fill_between(xc, v[:, 1], v[:, 2], color=col, alpha=0.25, lw=0)
+                ax.plot(xc, v[:, 0], color=col, ls=ls, marker="o", ms=5, lw=2, label=lab)
+                rec[lab] = v[:, 0].tolist()
+            num[f"{PAR[j]} core against {var}, prompt"] = rec
+            if var == "pt":
+                ax.set_xscale("log")
+                _plain_log(ax.xaxis, [2, 3, 5, 10, 20, 50])
             ax.set_yscale("log")
-            ax.set_ylim(1e-5, 0.3)
-            ax.set_xlabel("(fit − true) / σ from the fit's table  (edge bins hold the overflow)", fontsize=8)
-            ax.set_ylabel("share of tracks per bin", fontsize=8)
-            _title(ax, f"Prompt tracks: the table σ is right within {100 * max(abs(v - 1) for v in rec.values()):.0f} % "
-                       "in the core; the tails are wider than Gaussian")
-            ax.legend(fontsize=7, loc="upper right", frameon=False)
+            ax.set_xlabel(xlabel, fontsize=8)
+            ax.set_ylabel(f"{PAR[j]} core width [{PAR_UNIT[j]}]  (lower is better)", fontsize=8)
+            gain = np.array(rec["OT track (input)"]) / np.array(rec["BR-GBL fit"])
+            _title(ax, f"Prompt tracks: the fit's {PAR[j]} core is {np.nanmin(gain):.0f} to {np.nanmax(gain):.0f} times "
+                       f"narrower than the OT track's across {xlabel.split(' [')[0].replace('OT track ', '')}")
+            _legend_below(ax)
+        return Panel(name, draw, _context(
+            P, f"Genuine prompt {m['ot_table']} tracks with at least one fitted cluster ({int(cls['prompt'].sum()):,}); "
+            "bins with fewer than 100 tracks are left out. Bands: 68 %, bootstrap over events."))
 
-        def versus(j, var, edges, xlabel, name):
-            def draw(ax):
-                style(ax)
-                cm = cls["prompt"]
-                xc = np.sqrt(edges[:-1] * edges[1:]) if var == "pt" else (edges[:-1] + edges[1:]) / 2
-                rec = {}
-                for lab, key, col, ls in est:
-                    vals = [boot_stat(core, P[key][cm & (P[var] >= a) & (P[var] < b), j],
-                                      P["event_id"][cm & (P[var] >= a) & (P[var] < b)], nboot=40)
-                            if (cm & (P[var] >= a) & (P[var] < b)).sum() > 100 else (np.nan,) * 3
-                            for a, b in zip(edges[:-1], edges[1:])]
-                    v = np.array(vals)
-                    ax.fill_between(xc, v[:, 1], v[:, 2], color=col, alpha=0.25, lw=0)
-                    ax.plot(xc, v[:, 0], color=col, ls=ls, marker="o", ms=5, lw=2, label=lab)
-                    rec[lab] = v[:, 0].tolist()
-                num[f"{PAR[j]} core against {var}, prompt"] = rec
-                if var == "pt":
-                    ax.set_xscale("log")
-                    _plain_log(ax.xaxis, [2, 3, 5, 10, 20, 50])
-                ax.set_yscale("log")
-                ax.set_xlabel(xlabel, fontsize=8)
-                ax.set_ylabel(f"{PAR[j]} core width [{PAR_UNIT[j]}]  (lower is better)", fontsize=8)
-                gain = np.array(rec["OT track (input)"]) / np.array(rec["BR-GBL fit"])
-                _title(ax, f"Prompt tracks: the fit's {PAR[j]} core is {np.nanmin(gain):.0f} to {np.nanmax(gain):.0f} times "
-                           f"narrower than the OT track's across {xlabel.split(' [')[0].replace('OT track ', '')}")
-                _legend_below(ax)
-            return Panel(name, draw, _context(
-                P, f"Genuine prompt {m['ot_table']} tracks with at least one fitted cluster ({int(cls['prompt'].sum()):,}); "
-                "bins with fewer than 100 tracks are left out. Bands: 68 %, bootstrap over events."))
+    pt_edges, eta_edges = np.array([2, 3, 4, 6, 10, 20, 100.0]), np.linspace(0, 2.4, 9)
+    panels = [residual(0, "prompt"), residual(1, "prompt"), residual(0, "displaced"),
+              Panel("fit_pulls_prompt", pulls, _context(
+                  P, f"Genuine prompt {m['ot_table']} tracks with at least one fitted cluster. σ is the variance the "
+                  "fit's table entry stores for the track's surfaces; a core of 1 means it is right."))]
+    panels += [versus(0, "pt", pt_edges, "OT track pT [GeV]", "fit_d0_core_vs_pt"),
+               versus(1, "pt", pt_edges, "OT track pT [GeV]", "fit_z0_core_vs_pt"),
+               versus(0, "eta", eta_edges, "OT track |η|", "fit_d0_core_vs_eta"),
+               versus(1, "eta", eta_edges, "OT track |η|", "fit_z0_core_vs_eta")]
+    panels += [residual(j, c) for c in CLASSES for j in range(5) if (j, c) not in ((0, "prompt"), (1, "prompt"),
+                                                                                     (0, "displaced"))]
+    return panels
 
-        pt_edges, eta_edges = np.array([2, 3, 4, 6, 10, 20, 100.0]), np.linspace(0, 2.4, 9)
-        panels = [residual(0, "prompt"), residual(1, "prompt"), residual(0, "displaced"),
-                  Panel("fit_pulls_prompt", pulls, _context(
-                      P, f"Genuine prompt {m['ot_table']} tracks with at least one fitted cluster. σ is the variance the "
-                      "fit's table entry stores for the track's surfaces; a core of 1 means it is right."))]
-        panels += [versus(0, "pt", pt_edges, "OT track pT [GeV]", "fit_d0_core_vs_pt"),
-                   versus(1, "pt", pt_edges, "OT track pT [GeV]", "fit_z0_core_vs_pt"),
-                   versus(0, "eta", eta_edges, "OT track |η|", "fit_d0_core_vs_eta"),
-                   versus(1, "eta", eta_edges, "OT track |η|", "fit_z0_core_vs_eta")]
-        panels += [residual(j, c) for c in CLASSES for j in range(5) if (j, c) not in ((0, "prompt"), (1, "prompt"),
-                                                                                         (0, "displaced"))]
-        return panels
-    _run(panels_of, "brgbl_fit", ax_row, out)
+
+def study_brgbl_fit(X, K, P_, ax_row, out):
+    """Omnibus study: fit_panels on every --brgbl-point."""
+    _run(fit_panels, "brgbl_fit", ax_row, out)
 
 
 # ------------------------------------------------------------------------------------------------ 4. the track MVAs
-def study_brgbl_track_mvas(X, K, P_, ax_row, out):
+def track_mva_panels(P, num):
     """Every track MVA the board sends with a BR-GBL track (inputs: BR-GBL chain tracks, _BRGBL), on all tracks:
     nothing is gated on the board. The clean score (forest; no wrong cluster in the fit, per window of |fit d0|),
     with the OT track's trkMVA1 as the baseline; the start-radius outputs (network and forest; label: production
     radius beyond 1 mm); the five width outputs (pulls); the correction network (true against regressed)."""
     grid = np.logspace(-3, 0, 121)
 
-    def panels_of(P, num):
-        m = P["meta"]
-        ev = P["event_id"]
-        trk1 = P["ot_feat"][:, OT_TRKMVA1]
+    m = P["meta"]
+    ev = P["event_id"]
+    trk1 = P["ot_feat"][:, OT_TRKMVA1]
 
-        def roc_fig(name, curves, label, sel, title, xlabel, ylabel, caption):
-            def draw(ax):
-                style(ax)
-                rec = {}
-                for lab, score, col, ls in curves:
-                    mid, lo, hi, auc, alo, ahi = roc_band(score[sel], label[sel], ev[sel], grid)
-                    ax.fill_between(grid, lo, hi, color=col, alpha=0.25, lw=0)
-                    ax.plot(grid, mid, color=col, ls=ls, lw=2, label=f"{lab}: AUC {auc:.3f} [{alo:.3f}, {ahi:.3f}]")
-                    rec[lab] = {"AUC": auc, "AUC 68 %": [alo, ahi], "true-positive rate at 1 % and 10 %":
-                                [float(np.interp(0.01, grid, mid)), float(np.interp(0.1, grid, mid))]}
-                rec["positives"], rec["negatives"] = int(label[sel].sum()), int((~label[sel]).sum())
-                num[name] = rec
-                ax.set_xscale("log")
-                ax.set_xlim(1e-3, 1)
-                ax.set_ylim(0, 1.02)
-                ax.set_xlabel(xlabel + " (lower is better)", fontsize=8)
-                ax.set_ylabel(ylabel + " (higher is better)", fontsize=8)
-                _title(ax, title(rec))
-                _legend_below(ax)
-            return Panel(name, draw, _context(P, caption + " Bands: 68 %, bootstrap over events."))
-
-        def clean(w, word):
-            sel = P["win"] == w
-            y = P["y_clean"]
-            return roc_fig(
-                f"mva_clean_roc_{word}_window",
-                (("clean score _BRGBL", P["board"], C_FIT, "-"), ("OT track's trkMVA1 (baseline)", trk1, C_OT, ":")),
-                y, sel,
-                lambda r: (f"{word.capitalize()} window: the clean score finds clean tracks far better than trkMVA1 "
-                           f"(AUC {r['clean score _BRGBL']['AUC']:.3f} against "
-                           f"{r["OT track's trkMVA1 (baseline)"]['AUC']:.3f})"),
-                "tracks that are not clean, passing the cut", "clean tracks passing the cut",
-                f"Every {m['ot_table']} track of the {word} window (|fit d0| inside / beyond the payload's window): "
-                f"{int(sel.sum()):,} tracks, {int((sel & y).sum()):,} clean. Clean: matched, and no wrong cluster in the fit. "
-                "The score is the forest where a cluster is fitted and the passthrough tree otherwise.")
-
-        def clean_scores(ax):
+    def roc_fig(name, curves, label, sel, title, xlabel, ylabel, caption):
+        def draw(ax):
             style(ax)
-            sel = P["win"] == 0
-            lo, hi = np.percentile(P["board"][sel], [0.2, 99.8])
-            _hist(ax, P["board"][sel & P["y_clean"]], lo, hi, C_FIT, f"clean ({int((sel & P['y_clean']).sum()):,})", nbins=70)
-            _hist(ax, P["board"][sel & ~P["y_clean"]], lo, hi, C_CORR, f"not clean ({int((sel & ~P['y_clean']).sum()):,})",
-                  nbins=70, ls="--")
-            ax.set_yscale("log")
-            ax.set_xlabel("clean score _BRGBL (logit; higher = cleaner)", fontsize=8)
-            ax.set_ylabel("share of tracks per bin", fontsize=8)
-            _title(ax, "Prompt window: clean tracks pile up at high score; the rest spread to low scores")
-            ax.legend(fontsize=7.5, loc="upper left", frameon=False)
-
-        has_t = P["has_t"]
-        far = P["r_prod"] > 0.1
-        start = roc_fig(
-            "mva_start_radius_roc",
-            (("six-output network _BRGBL", P["start_net"], C_FIT, "-"), ("start-radius forest _BRGBL", P["start_tree"], C_CORR, "--")),
-            far, has_t,
-            lambda r: (f"Start radius beyond 1 mm: network AUC {r['six-output network _BRGBL']['AUC']:.3f}, forest "
-                       f"{r['start-radius forest _BRGBL']['AUC']:.3f}"),
-            "tracks produced within 1 mm, passing the cut", "tracks produced beyond 1 mm, passing the cut",
-            f"{m['ot_table']} tracks with a matched particle ({int(has_t.sum()):,}; {int((has_t & far).sum()):,} produced beyond "
-            "1 mm). No OT baseline exists for this output: the OT track carries no start-radius estimate.")
-
-        nofit = ~P["has_fit"] & np.isfinite(P["passthrough"])
-        passthrough = roc_fig(
-            "mva_passthrough_roc",
-            (("passthrough tree _BRGBL", P["passthrough"], C_FIT, "-"), ("OT track's trkMVA1 (baseline)", trk1, C_OT, ":")),
-            P["genuine"], nofit,
-            lambda r: (f"Tracks without a fitted cluster ({r['positives'] + r['negatives']:,}): passthrough tree AUC "
-                       f"{r['passthrough tree _BRGBL']['AUC']:.3f}, trkMVA1 "
-                       f"{r["OT track's trkMVA1 (baseline)"]['AUC']:.3f}"),
-            "tracks that are not genuine, passing the cut", "genuine tracks passing the cut",
-            f"{m['ot_table']} tracks with no cluster in the fit ({int(nofit.sum()):,}, {100 * nofit.mean():.1f} % of all): they "
-            "keep the OT parameters and get this score. Label: genuine. Few tracks: read the bands.")
-
-        def width_pulls(ax):
-            style(ax)
-            cm = P["genuine"] & P["has_fit"] & (P["cls"] == 0)
             rec = {}
-            for k, col, ls in zip(range(5), (C_FIT, C_CORR, C_ALT, "#6250d6", C_OT), ("-", "--", "-.", ":", "-")):
-                x = P["six_pull"][cm, k]
-                rec[PAR[WIDTH_HEAD_PAR[k]]] = core(x)
-                _hist(ax, x, -6, 6, col, f"{PAR[WIDTH_HEAD_PAR[k]]}: core {core(x):.2f}", nbins=60, ls=ls, lw=1.4)
-            num["pull core, predicted width, prompt"] = rec
-            g = np.linspace(-6, 6, 241)
-            ax.plot(g, np.exp(-g * g / 2) / np.sqrt(2 * np.pi) * 0.2, color=INK, lw=0.8, label="unit Gaussian")
-            ax.set_yscale("log")
-            ax.set_ylim(1e-5, 0.3)
-            ax.set_xlabel("(fit − true) / width predicted by the six-output network  (edge bins hold the overflow)", fontsize=8)
-            ax.set_ylabel("share of tracks per bin", fontsize=8)
-            _title(ax, f"Prompt tracks: the predicted widths give pull cores of {min(rec.values()):.2f} to {max(rec.values()):.2f}")
-            ax.legend(fontsize=7, loc="upper right", frameon=False)
+            for lab, score, col, ls in curves:
+                mid, lo, hi, auc, alo, ahi = roc_band(score[sel], label[sel], ev[sel], grid)
+                ax.fill_between(grid, lo, hi, color=col, alpha=0.25, lw=0)
+                ax.plot(grid, mid, color=col, ls=ls, lw=2, label=f"{lab}: AUC {auc:.3f} [{alo:.3f}, {ahi:.3f}]")
+                rec[lab] = {"AUC": auc, "AUC 68 %": [alo, ahi], "true-positive rate at 1 % and 10 %":
+                            [float(np.interp(0.01, grid, mid)), float(np.interp(0.1, grid, mid))]}
+            rec["positives"], rec["negatives"] = int(label[sel].sum()), int((~label[sel]).sum())
+            num[name] = rec
+            ax.set_xscale("log")
+            ax.set_xlim(1e-3, 1)
+            ax.set_ylim(0, 1.02)
+            ax.set_xlabel(xlabel + " (lower is better)", fontsize=8)
+            ax.set_ylabel(ylabel + " (higher is better)", fontsize=8)
+            _title(ax, title(rec))
+            _legend_below(ax)
+        return Panel(name, draw, _context(P, caption + " Bands: 68 %, bootstrap over events."))
 
-        def correction(j, c):
-            k = CLASSES.index(c)
-            cm = P["genuine"] & P["has_fit"] & (P["cls"] == k)
+    def clean(w, word):
+        sel = P["win"] == w
+        y = P["y_clean"]
+        return roc_fig(
+            f"mva_clean_roc_{word}_window",
+            (("clean score _BRGBL", P["board"], C_FIT, "-"), ("OT track's trkMVA1 (baseline)", trk1, C_OT, ":")),
+            y, sel,
+            lambda r: (f"{word.capitalize()} window: the clean score finds clean tracks far better than trkMVA1 "
+                       f"(AUC {r['clean score _BRGBL']['AUC']:.3f} against "
+                       f"{r["OT track's trkMVA1 (baseline)"]['AUC']:.3f})"),
+            "tracks that are not clean, passing the cut", "clean tracks passing the cut",
+            f"Every {m['ot_table']} track of the {word} window (|fit d0| inside / beyond the payload's window): "
+            f"{int(sel.sum()):,} tracks, {int((sel & y).sum()):,} clean. Clean: matched, and no wrong cluster in the fit. "
+            "The score is the forest where a cluster is fitted and the passthrough tree otherwise.")
 
-            def draw(ax):
-                style(ax)
-                need = -P["resid_fit"][cm, j]                              # true - fit
-                given = P["resid_corr"][cm, j] - P["resid_fit"][cm, j]     # corrected - fit
-                lim = np.percentile(np.abs(need), 98)
-                edges = np.linspace(-lim, lim, 25)
-                xc = (edges[:-1] + edges[1:]) / 2
-                q = np.array([np.percentile(given[(need >= a) & (need < b)], [16, 50, 84]) if ((need >= a) & (need < b)).sum() > 30
-                              else [np.nan] * 3 for a, b in zip(edges[:-1], edges[1:])])
-                ax.plot([-lim, lim], [-lim, lim], color=INK, lw=0.8, ls=":", label="perfect correction")
-                ax.axhline(0, color=INK2, lw=0.6)
-                ax.fill_between(xc, q[:, 0], q[:, 2], color=C_CORR, alpha=0.25, lw=0, label="16-84 % of tracks")
-                ax.plot(xc, q[:, 1], color=C_CORR, lw=2, marker="o", ms=4, label="median correction applied")
-                slope = np.polyfit(need[np.abs(need) < lim], given[np.abs(need) < lim], 1)[0]
-                num[f"correction slope, {PAR[j]}, {c}"] = float(slope)
-                ax.set_xlabel(f"correction needed: true − fit, {PAR[j]} [{PAR_UNIT[j]}]", fontsize=8)
-                ax.set_ylabel(f"correction applied [{PAR_UNIT[j]}]", fontsize=8)
-                _title(ax, f"{c}: a straight line through the applied {PAR[j]} corrections has slope {slope:.2f} "
-                           "(1 would be exact)")
-                ax.legend(fontsize=7.5, loc="upper left", frameon=False)
-            return Panel(f"mva_correction_true_vs_regressed_{PAR_FILE[j]}_{c.split()[0].replace('/', '')}", draw, _context(
-                P, f"Genuine {m['ot_table']} tracks with at least one fitted cluster, class {c} ({int(cm.sum()):,}). The "
-                "correction network sees the fit's outputs and adds a correction; on the dotted line it would be exact. "
-                "Bins of the needed correction with fewer than 30 tracks are left out."))
+    def clean_scores(ax):
+        style(ax)
+        sel = P["win"] == 0
+        lo, hi = np.percentile(P["board"][sel], [0.2, 99.8])
+        _hist(ax, P["board"][sel & P["y_clean"]], lo, hi, C_FIT, f"clean ({int((sel & P['y_clean']).sum()):,})", nbins=70)
+        _hist(ax, P["board"][sel & ~P["y_clean"]], lo, hi, C_CORR, f"not clean ({int((sel & ~P['y_clean']).sum()):,})",
+              nbins=70, ls="--")
+        ax.set_yscale("log")
+        ax.set_xlabel("clean score _BRGBL (logit; higher = cleaner)", fontsize=8)
+        ax.set_ylabel("share of tracks per bin", fontsize=8)
+        _title(ax, "Prompt window: clean tracks pile up at high score; the rest spread to low scores")
+        ax.legend(fontsize=7.5, loc="upper left", frameon=False)
 
-        return [clean(0, "prompt"),
-                Panel("mva_clean_score_distributions", clean_scores, _context(
-                    P, f"Every {m['ot_table']} track of the prompt window. Clean: matched, and no wrong cluster in the fit.")),
-                start, clean(1, "displaced"), passthrough,
-                Panel("mva_width_pulls_prompt", width_pulls, _context(
-                    P, f"Genuine prompt {m['ot_table']} tracks with at least one fitted cluster. The six-output network "
-                    "predicts a log width per parameter; a core of 1 means the width is right.")),
-                correction(0, "displaced"), correction(1, "displaced"), correction(0, "prompt"), correction(1, "prompt")]
-    _run(panels_of, "brgbl_track_mvas", ax_row, out)
+    has_t = P["has_t"]
+    far = P["r_prod"] > 0.1
+    start = roc_fig(
+        "mva_start_radius_roc",
+        (("six-output network _BRGBL", P["start_net"], C_FIT, "-"), ("start-radius forest _BRGBL", P["start_tree"], C_CORR, "--")),
+        far, has_t,
+        lambda r: (f"Start radius beyond 1 mm: network AUC {r['six-output network _BRGBL']['AUC']:.3f}, forest "
+                   f"{r['start-radius forest _BRGBL']['AUC']:.3f}"),
+        "tracks produced within 1 mm, passing the cut", "tracks produced beyond 1 mm, passing the cut",
+        f"{m['ot_table']} tracks with a matched particle ({int(has_t.sum()):,}; {int((has_t & far).sum()):,} produced beyond "
+        "1 mm). No OT baseline exists for this output: the OT track carries no start-radius estimate.")
+
+    nofit = ~P["has_fit"] & np.isfinite(P["passthrough"])
+    passthrough = roc_fig(
+        "mva_passthrough_roc",
+        (("passthrough tree _BRGBL", P["passthrough"], C_FIT, "-"), ("OT track's trkMVA1 (baseline)", trk1, C_OT, ":")),
+        P["genuine"], nofit,
+        lambda r: (f"Tracks without a fitted cluster ({r['positives'] + r['negatives']:,}): passthrough tree AUC "
+                   f"{r['passthrough tree _BRGBL']['AUC']:.3f}, trkMVA1 "
+                   f"{r["OT track's trkMVA1 (baseline)"]['AUC']:.3f}"),
+        "tracks that are not genuine, passing the cut", "genuine tracks passing the cut",
+        f"{m['ot_table']} tracks with no cluster in the fit ({int(nofit.sum()):,}, {100 * nofit.mean():.1f} % of all): they "
+        "keep the OT parameters and get this score. Label: genuine. Few tracks: read the bands.")
+
+    def width_pulls(ax):
+        style(ax)
+        cm = P["genuine"] & P["has_fit"] & (P["cls"] == 0)
+        rec = {}
+        for k, col, ls in zip(range(5), (C_FIT, C_CORR, C_ALT, "#6250d6", C_OT), ("-", "--", "-.", ":", "-")):
+            x = P["six_pull"][cm, k]
+            rec[PAR[WIDTH_HEAD_PAR[k]]] = core(x)
+            _hist(ax, x, -6, 6, col, f"{PAR[WIDTH_HEAD_PAR[k]]}: core {core(x):.2f}", nbins=60, ls=ls, lw=1.4)
+        num["pull core, predicted width, prompt"] = rec
+        g = np.linspace(-6, 6, 241)
+        ax.plot(g, np.exp(-g * g / 2) / np.sqrt(2 * np.pi) * 0.2, color=INK, lw=0.8, label="unit Gaussian")
+        ax.set_yscale("log")
+        ax.set_ylim(1e-5, 0.3)
+        ax.set_xlabel("(fit − true) / width predicted by the six-output network  (edge bins hold the overflow)", fontsize=8)
+        ax.set_ylabel("share of tracks per bin", fontsize=8)
+        _title(ax, f"Prompt tracks: the predicted widths give pull cores of {min(rec.values()):.2f} to {max(rec.values()):.2f}")
+        ax.legend(fontsize=7, loc="upper right", frameon=False)
+
+    def correction(j, c):
+        k = CLASSES.index(c)
+        cm = P["genuine"] & P["has_fit"] & (P["cls"] == k)
+
+        def draw(ax):
+            style(ax)
+            need = -P["resid_fit"][cm, j]                              # true - fit
+            given = P["resid_corr"][cm, j] - P["resid_fit"][cm, j]     # corrected - fit
+            lim = np.percentile(np.abs(need), 98)
+            edges = np.linspace(-lim, lim, 25)
+            xc = (edges[:-1] + edges[1:]) / 2
+            q = np.array([np.percentile(given[(need >= a) & (need < b)], [16, 50, 84]) if ((need >= a) & (need < b)).sum() > 30
+                          else [np.nan] * 3 for a, b in zip(edges[:-1], edges[1:])])
+            ax.plot([-lim, lim], [-lim, lim], color=INK, lw=0.8, ls=":", label="perfect correction")
+            ax.axhline(0, color=INK2, lw=0.6)
+            ax.fill_between(xc, q[:, 0], q[:, 2], color=C_CORR, alpha=0.25, lw=0, label="16-84 % of tracks")
+            ax.plot(xc, q[:, 1], color=C_CORR, lw=2, marker="o", ms=4, label="median correction applied")
+            slope = np.polyfit(need[np.abs(need) < lim], given[np.abs(need) < lim], 1)[0]
+            num[f"correction slope, {PAR[j]}, {c}"] = float(slope)
+            ax.set_xlabel(f"correction needed: true − fit, {PAR[j]} [{PAR_UNIT[j]}]", fontsize=8)
+            ax.set_ylabel(f"correction applied [{PAR_UNIT[j]}]", fontsize=8)
+            _title(ax, f"{c}: a straight line through the applied {PAR[j]} corrections has slope {slope:.2f} "
+                       "(1 would be exact)")
+            ax.legend(fontsize=7.5, loc="upper left", frameon=False)
+        return Panel(f"mva_correction_true_vs_regressed_{PAR_FILE[j]}_{c.split()[0].replace('/', '')}", draw, _context(
+            P, f"Genuine {m['ot_table']} tracks with at least one fitted cluster, class {c} ({int(cm.sum()):,}). The "
+            "correction network sees the fit's outputs and adds a correction; on the dotted line it would be exact. "
+            "Bins of the needed correction with fewer than 30 tracks are left out."))
+
+    return [clean(0, "prompt"),
+            Panel("mva_clean_score_distributions", clean_scores, _context(
+                P, f"Every {m['ot_table']} track of the prompt window. Clean: matched, and no wrong cluster in the fit.")),
+            start, clean(1, "displaced"), passthrough,
+            Panel("mva_width_pulls_prompt", width_pulls, _context(
+                P, f"Genuine prompt {m['ot_table']} tracks with at least one fitted cluster. The six-output network "
+                "predicts a log width per parameter; a core of 1 means the width is right.")),
+            correction(0, "displaced"), correction(1, "displaced"), correction(0, "prompt"), correction(1, "prompt")]
+
+
+def study_brgbl_track_mvas(X, K, P_, ax_row, out):
+    """Omnibus study: track_mva_panels on every --brgbl-point."""
+    _run(track_mva_panels, "brgbl_track_mvas", ax_row, out)
