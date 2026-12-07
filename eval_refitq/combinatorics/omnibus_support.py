@@ -386,25 +386,29 @@ class Pages:
                                      "highlight": [bool(highlight(r)) for r in rows] if highlight else None}})
 
 
-def show_report(report):
-    """In a notebook: each section figure of the omnibus's report, then every study's own figures and tables."""
+def show_report(report, supporting=False):
+    """In a notebook: per study of the omnibus's report, its figures (one question each) under its name and
+    caption; a study that did not run gets one plain sentence. With supporting=True also the study's own further
+    figures and tables (the detail an appendix shows)."""
     import html
     import io
 
     import matplotlib.pyplot as plt
     from IPython.display import HTML, Image, display
-    shown = set()
+    section = None
     for r in report:
-        buf = io.BytesIO()                       # as PNG: the kernel's backend may have no figure formatter
-        r["figure"].savefig(buf, format="png", dpi=100, facecolor="white")
-        display(Image(data=buf.getvalue()))
-        plt.close(r["figure"])
-        for name, items in r["pages"].items():
-            if (r["outdir"], name) in shown:
-                continue
-            shown.add((r["outdir"], name))
-            display(HTML(f"<h4>{html.escape(name)}: {sum('png' in x for x in items)} figure(s), "
-                         f"{sum('table' in x for x in items)} table(s)</h4>"))
+        if r["section"] != section:
+            section = r["section"]
+            display(HTML(f"<h3>{html.escape(section)}</h3><p>{html.escape(r['description'])}</p>"))
+        note = "" if r["status"] == "ran" else " <b>Not shown:</b> " + html.escape(r["status"].split(": ", 2)[-1][:400]) + "."
+        display(HTML(f"<h4>{html.escape(r['study'][0].upper() + r['study'][1:])}</h4><p>{html.escape(r['caption'])}{note}</p>"))
+        for fig in r["figures"] if r["status"] == "ran" else []:
+            buf = io.BytesIO()                   # as PNG: the kernel's backend may have no figure formatter
+            fig.savefig(buf, format="png", dpi=100, facecolor="white")
+            display(Image(data=buf.getvalue()))
+        for fig in r["figures"]:
+            plt.close(fig)
+        for name, items in r["pages"].items() if supporting else ():
             for it in items:
                 if "png" in it:
                     display(Image(data=it["png"]))

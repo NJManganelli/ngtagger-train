@@ -11,6 +11,7 @@ Writes into <out folder>, not executed:
                                    projection and angle study, the full-precision against trunc4744 comparison
   omnibus_2_parallelFit.ipynb      section 2 (seed menu with the cuts open)
   omnibus_3_jointFit.ipynb         section 3 (its own event cap)
+  omnibus_appendix_detail.ipynb    each study's own further figures and tables for sections 0, 1a and 2
   omnibus_appendices.ipynb         appendices B, C and D
 A runner notebook's cell calls spix_combinatorics_omnibus.main with the listed arguments and shows what it returns:
 one figure per section, then each study's own figures and tables. A BR-GBL figure cell calls one Panel of
@@ -66,14 +67,14 @@ def write(cells, out, stem):
     return path
 
 
-def runner(out, stem, title, intro, runs):
+def runner(out, stem, title, intro, runs, supporting=False):
     """A notebook of omnibus runs: `runs` = [(heading, text, argv)]; each cell runs main(argv) and shows the report."""
     cells = [md(f"# {title}\n\n{intro}\n\n{RULES}"),
              code(f"import sys\nsys.path[:0] = [{HERE!r}, {PACKAGE!r}]      # this worktree's studies and its ngtagger package\nimport matplotlib\nmatplotlib.use('Agg')\n"
                   "import spix_combinatorics_omnibus as OM\nimport omnibus_support as OSU")]
     for heading, text, argv in runs:
         cells.append(md(f"## {heading}\n\n{text}\n\nArguments: `{' '.join(argv)}`"))
-        cells.append(code(f"report = OM.main({argv!r})\nOSU.show_report(report)"))
+        cells.append(code(f"report = OM.main({argv!r})\nOSU.show_report(report, supporting={supporting})"))
     return write(cells, out, stem)
 
 
@@ -97,13 +98,13 @@ def build_runners(out, pre4, kalman, geometry, work):
                "producer's own stored projections and widths: nothing is emulated. The Python replay of the Kalman "
                "updates does NOT reproduce this build's stored refit (its gate fails on every surface; the informed "
                "projection row says so), so no emulated containment is shown and none should be quoted.",
-               [("Resolution and pulls of the Kalman variant (section 0's study on this sample)",
-                 "The OT track and the Kalman refit against the truth.", kal + ["-o", w("nb_1a_0"), "--sections", "0",
-                                                                              "--only", "track-parameter"]),
-                ("1a. Projections, containment, cluster selection, covariance",
-                 "The naive projection, the replay gate of the informed projection, the own-cluster containment before and "
-                 "after the outer updates (stored refit table), the cluster selection per surface, the covariance check.",
-                 kal + ["-o", w("nb_1a"), "--sections", "1a"]),
+               [("Resolution and pulls of the Kalman variant; 1a. projections, containment, cluster selection, covariance",
+                 "The OT track and the Kalman refit against the truth; the naive projection; the own-cluster containment on IL1 "
+                 "before and after the outer updates (stored refit table): **after the 3 outer updates the running projection "
+                 "contains the own cluster on IL1 almost always (99.9 %), while the OT-only projection's ellipse misses about "
+                 "12 %** — each accepted outer cluster shortens the extrapolation and the stored covariance still covers the "
+                 "projection's true scatter; then the cluster selection per surface and the covariance check.",
+                 kal + ["-o", w("nb_1a"), "--sections", "0,1a", "--skip", "angle response"]),
                 ("Appendix A. Sigma cones around the projection", "Supporting detail of the Kalman variant.",
                  kal + ["-o", w("nb_1a_A"), "--sections", "A"])]),
         runner(out, "omnibus_2_parallelFit", "Omnibus section 2: parallelFit (IT-only seeds)",
@@ -118,6 +119,15 @@ def build_runners(out, pre4, kalman, geometry, work):
                f"Seeding is on hold: maintained, not developed. Barrel only by design. Input: `{pre4}`. The study reads its "
                "own stated number of events (40), which fits in memory beside the other jobs; it peaked at 6.7 GB on 100.",
                [("3. Combined IT + OT seeding", "", ["-i", pre4, "-o", w("nb_3"), "--sections", "3", "--itot-nev", "40"])]),
+        runner(out, "omnibus_appendix_detail", "Omnibus appendix: supporting detail of sections 0, 1a and 2",
+               "The same studies as the section notebooks, here with each study's own further figures and tables: the angle "
+               "response per surface and angle, the naive projection per class and surface, the replay tables, resolution "
+               f"tables, the first Hough cells. Sections 0 and 2 on the pre4 nano `{pre4}`; 1a on the one sample of {build}.",
+               [("Section 0 in detail (pre4 nano)", "", ["-i", pre4, "-o", w("nb_d0"), "--sections", "0"]),
+                ("Sections 0 (track parameters) and 1a in detail (older sample)", "",
+                 kal + ["-o", w("nb_d1a"), "--sections", "0,1a", "--skip", "angle response"]),
+                ("Section 2 in detail: Hough cells", "", ["-i", pre4, "-o", w("nb_d2"), "--sections", "2", "--only", "hough",
+                                                         "--max-events", "20"])], supporting=True),
         runner(out, "omnibus_appendices", "Omnibus appendices B, C and D",
                f"Supporting and retired studies. B and C run on the pre4 nano `{pre4}`; the studies that need the Kalman "
                f"refit's per-crossing table (sector bin sizing in B, most of D) run on the one sample of {build}, `{kalman}`, "

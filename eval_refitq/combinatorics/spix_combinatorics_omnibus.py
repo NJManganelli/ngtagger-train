@@ -1003,7 +1003,7 @@ def study_cone_occupancy(X, K, P, ax_row, out):
     tot = np.bincount(P["xi"], minlength=len(xs)).astype(float)
     ax.plot(xpos, _surface_means(tot, xs), marker="s", ls="--", color="k", label="all on module")
     ax.set_yscale("log"); surface_axis(ax); ax.set_ylabel("clusters per crossing [count]")
-    ax.set_title("(1) candidates per crossing"); ax.legend(fontsize=7); ax.grid(alpha=.3)
+    ax.set_title("candidates per crossing"); ax.legend(fontsize=7); ax.grid(alpha=.3)
     res["all_on_module_per_surface"] = per_surface(_surface_means(tot, xs))
 
     for ax, var, edges, lab in ((ax_row[1], "trk_pt", PT_EDGES, r"track $p_T$ [GeV]"),
@@ -1021,7 +1021,7 @@ def study_cone_occupancy(X, K, P, ax_row, out):
                 res.setdefault(f"vs_{var}", {}).setdefault(cname, {"bin_centres": [float(c) for c in ctr]})[reg] = \
                     [float(y) for y in ys]
         ax.set_xlabel(lab); ax.set_ylabel("clusters in cone per crossing [count]")
-        ax.set_title(f"(1) cone occupancy vs {lab}"); ax.legend(fontsize=6); ax.grid(alpha=.3)
+        ax.set_title(f"cone occupancy vs {lab}"); ax.legend(fontsize=6); ax.grid(alpha=.3)
     out["cone_occupancy"] = res
 
 
@@ -1057,7 +1057,7 @@ def study_cone_containment(X, K, P, ax_row, out):
         ax.axhline(ideal, color=c, ls=":", lw=1, label=f"ideal box {ideal:.3f} (k={k:.2f})")
         res.setdefault("ideal_box_containment", {})[f"k={k:.2f}"] = float(ideal)
     surface_axis(ax); ax.set_ylabel("containment efficiency [fraction]")
-    ax.set_title("(2) correct hit inside the seed cone"); ax.legend(fontsize=7); ax.grid(alpha=.3)
+    ax.set_title("correct hit inside the seed cone"); ax.legend(fontsize=7); ax.grid(alpha=.3)
     ax.set_ylim(0, 1.05)
 
     # cone size itself, the thing that drives (1) and (2) together
@@ -1068,7 +1068,7 @@ def study_cone_containment(X, K, P, ax_row, out):
         ax.plot(range(len(SURFACES)), v, marker="o", label=nm)
         res.setdefault("cone_sigma_um", {})[key] = per_surface(v)
     ax.set_yscale("log"); surface_axis(ax); ax.set_ylabel(r"median cone $\sigma$ [$\mu$m]")
-    ax.set_title("(2) seed cone size"); ax.legend(fontsize=7); ax.grid(alpha=.3)
+    ax.set_title("seed cone size"); ax.legend(fontsize=7); ax.grid(alpha=.3)
     out["cone_containment"] = res
 
 
@@ -1105,7 +1105,7 @@ def study_angle_discrimination(X, K, P, ax_row, out):
                     e[f"keep{int(q*100)}_cut"] = float(cut)
                     e[f"keep{int(q*100)}_bkg_rejected"] = float(np.mean(np.abs(a_bkg) > cut))
         ax.set_xlabel(nm + " [unitless]"); ax.set_ylabel("density [1/bin]"); ax.legend(fontsize=6); ax.grid(alpha=.3)
-        ax.set_title(f"(3) {nm} vs track expectation")
+        ax.set_title(f"{nm} vs track expectation")
     out["angle_discrimination"] = res
 
 
@@ -1134,7 +1134,7 @@ def study_charge_gate(X, K, P, ax_row, out):
         ax.hist(r, bins=np.arange(0, max(maxr, 8) + 1) - 0.5, histtype="stepfilled", alpha=.7)
         ax.set_xlabel("charge rank within module [index, 0 = highest]")
         ax.set_ylabel("truth-correct hits [count]")
-        ax.set_title("(4) where the needed cluster sits in charge order")
+        ax.set_title("where the needed cluster sits in charge order")
         ax.grid(alpha=.3)
         keep = {N: float(np.mean(r < N)) for N in (1, 2, 4, 8, 16, 32)}
         res["survival_vs_topN"] = keep
@@ -1150,7 +1150,7 @@ def study_charge_gate(X, K, P, ax_row, out):
                 ax2.plot(Ns, [kr[N] for N in Ns], marker=".", ls=ls, label=reg)
         ax2.set_xscale("log", base=2); ax2.set_xlabel("clusters read out per module, top-N by charge [count]")
         ax2.set_ylabel("needed clusters kept [fraction]"); ax2.legend(fontsize=6)
-        ax2.set_title("(4) readout gate efficiency"); ax2.grid(alpha=.3); ax2.set_ylim(0, 1.05)
+        ax2.set_title("readout gate efficiency"); ax2.grid(alpha=.3); ax2.set_ylim(0, 1.05)
     out["charge_gate"] = res
 
 
@@ -1189,7 +1189,7 @@ def study_true_containment(X, K, P, ax_row, out):
             ax.plot(range(len(SURFACES)), [_nan(bc[cname]["per_surface_eff"][SNAME[S]]) for S in SURFACES],
                     marker="s", ls="--", alpha=.6, label=f"{cname} (window-conditioned)")
     surface_axis(ax); ax.set_ylabel("containment efficiency [fraction]")
-    ax.set_title("(5) TRUE containment vs window-conditioned")
+    ax.set_title("Own clusters on the crossed module inside the OT-only cone\n(1σ and 1.96σ of the OT covariance, per axis)", fontsize=9)
     ax.legend(fontsize=6); ax.grid(alpha=.3); ax.set_ylim(0, 1.05)
 
     # how many true clusters does a track even have on the module it crosses?
@@ -1199,7 +1199,7 @@ def study_true_containment(X, K, P, ax_row, out):
     res["mean_true_clusters_on_module"] = per_surface(mt)
     ax.plot(range(len(SURFACES)), mt, marker="o", color="C0")
     surface_axis(ax); ax.set_ylabel("true clusters on crossed module [count]")
-    ax.set_title("(5) how many are there to find"); ax.grid(alpha=.3)
+    ax.set_title("Own clusters on the crossed module, mean per crossing", fontsize=9); ax.grid(alpha=.3)
     res["after_outer_updates"] = _containment_after_updates(X, P, is_true, ax_row[2], ax_row[3])
     out["true_containment"] = res
 
@@ -1472,7 +1472,7 @@ def study_chi2_weight_scan(X, K, P, ax_row, out):
     ax.set_xscale("symlog", linthresh=0.1)
     ax.set_xlabel(r"$w_\alpha$ [unitless]   ($w_{r\phi}\equiv1$, $w_\beta=0$)")
     ax.set_ylabel("hit-selection purity [fraction]")
-    ax.set_title("(6) 3D scan: position terms NOT frozen")
+    ax.set_title("3D scan: position terms NOT frozen")
     ax.legend(fontsize=6, ncol=2); ax.grid(alpha=.3)
 
     ax = ax_row[1]
@@ -1481,7 +1481,7 @@ def study_chi2_weight_scan(X, K, P, ax_row, out):
     ax.set_xticks(range(len(wgrid))); ax.set_xticklabels(wgrid, rotation=45, fontsize=7)
     ax.set_yticks(range(len(wgrid))); ax.set_yticklabels(wgrid, fontsize=7)
     ax.set_xlabel(r"$w_\beta$ [unitless]"); ax.set_ylabel(r"$w_\alpha$ [unitless]")
-    ax.set_title("(6) angle-weight scan (1D = bottom row)"); plt.colorbar(im2, ax=ax)
+    ax.set_title("angle-weight scan (1D = bottom row)"); plt.colorbar(im2, ax=ax)
 
 
 
@@ -1527,7 +1527,7 @@ def study_refit_cone_occupancy(X, K, P, ax_row, out):
             marker="^", ls=":", color="k", label="all on module")
     ax.set_yscale("log"); surface_axis(ax)
     ax.set_ylabel("candidates per crossing [count]")
-    ax.set_title("(9) seed cone vs refit-order cone")
+    ax.set_title("seed cone vs refit-order cone")
     ax.legend(fontsize=7); ax.grid(alpha=.3)
 
     # cone half-width itself, in microns: the mechanism behind the count above
@@ -1541,7 +1541,7 @@ def study_refit_cone_occupancy(X, K, P, ax_row, out):
     ax.plot(xpos, hs, marker="o", ls="--", label="seed sigma_x")
     ax.plot(xpos, hr, marker="s", label="refit-order sigma_x")
     surface_axis(ax); ax.set_ylabel(r"median projected $\sigma_x$ (r-phi) [$\mu$m]")
-    ax.set_title("(9) projection cone half-width"); ax.legend(fontsize=7); ax.grid(alpha=.3)
+    ax.set_title("projection cone half-width"); ax.legend(fontsize=7); ax.grid(alpha=.3)
     res["median_sigma_x_um"] = {"seed": per_surface(hs), "refit": per_surface(hr)}
 
     # does the gain survive at low pT, where scattering is worst?
@@ -1566,7 +1566,7 @@ def study_refit_cone_occupancy(X, K, P, ax_row, out):
             res.setdefault("reduction_vs_pt", {}).setdefault(cname, {"bin_centres": [float(c) for c in ctr]})[reg] = ratio
     ax.axhline(1.0, color="k", lw=.8, ls=":")
     ax.set_xlabel(r"track $p_T$ [GeV]"); ax.set_ylabel("seed / refit-order candidates [ratio, unitless]")
-    ax.set_title("(9) combinatorics reduction vs $p_T$"); ax.legend(fontsize=6); ax.grid(alpha=.3)
+    ax.set_title("combinatorics reduction vs $p_T$"); ax.legend(fontsize=6); ax.grid(alpha=.3)
 
     print("\n=== (9) refit-order cone vs naive seed cone ===")
     print("  median projected sigma_x [um] by surface " + " ".join(f"{SNAME[S]:>7}" for S in SURFACES))
@@ -1803,6 +1803,7 @@ BAND_ALPHA = (0.95, 0.40, 0.10)      # |d| < 1 sigma, 1-3 sigma, > 3 sigma
 CONE_DPHI, CONE_DETA = 0.20, 0.20
 SECTOR_DPHI = 2.0 * np.pi / 9.0
 Z0_SLICE_NSIG = 2.0
+HOUGH_PAGES = 6             # (pT, eta) cells drawn as own pages; every cell stays in the numbers
 SECTOR_DRAW_CAP = 3000
 
 
@@ -2327,7 +2328,7 @@ def study_combination_sweep(X, K, P, ax_row, out):
         a.text(0.0, 1.0, _glossary_text(width=52, terms=[
             "activeSP  /  A  /  I", "qX  (cone quantile)", "combinations / track"]),
             transform=a.transAxes, va="top", ha="left", fontsize=5.4, family="monospace")
-    f2.suptitle("(10) refit search space: combinations over the instrumented surfaces (IL + ID) "
+    f2.suptitle("refit search space: combinations over the instrumented surfaces (IL + ID) "
                 "vs cone quantile, per activeSP configuration" + (f"\n{partial}" if partial else ""), y=1.002)
     f2.tight_layout()
     OSU.Pages(out, "spix_combination_sweep").savefig(f2, bbox_inches="tight")
@@ -2343,7 +2344,7 @@ def study_combination_sweep(X, K, P, ax_row, out):
                    color=cmap(i / max(len(order) - 1, 1)), label=s)
         a.set_yscale("log"); a.set_xlabel("cone quantile qX [unitless]")
         a.set_ylabel(f"{lab} combinations per track [count]")
-        a.set_title(f"(10) {lab} search space vs cone")
+        a.set_title(f"{lab} search space vs cone")
         a.grid(alpha=.3)
         a.legend(fontsize=5, ncol=3)
     a = ax_row[2]
@@ -2353,7 +2354,7 @@ def study_combination_sweep(X, K, P, ax_row, out):
                marker=mk, ms=4, label=f"$\\geq${j} hits")
     a.set_xticks(xs); a.set_xticklabels(order, rotation=90, fontsize=6)
     a.set_ylabel("tracks [fraction]"); a.set_ylim(0, 1.02)
-    a.set_title("(10) can this build even refit?" + ("\n" + partial if partial else ""),
+    a.set_title("can this build even refit?" + ("\n" + partial if partial else ""),
                 **({"fontsize": 7} if partial else {}))
     a.grid(alpha=.3); a.legend(fontsize=7)
     res["variants"] = {s: vmap[s].hit for s in sfx}
@@ -2707,7 +2708,7 @@ def study_sector_binning(X, K, P, ax_row, out):
             a_.set_yscale("log")
             a_.set_xlabel("containment of the desired cluster [%]")
             a_.set_ylabel("combinations per track refit [count]")
-            a_.set_title(f"(11) {lab}")
+            a_.set_title(f"{lab}")
             a_.grid(alpha=.3)
             a_.legend(fontsize=6)
     _write_sector_table(res, out)
@@ -2956,7 +2957,7 @@ def study_hough_examples(X, K, P, ax_row, out):
 
     # ---- render -------------------------------------------------------------
     with OSU.Pages(out, "spix_hough_examples") as pdf:
-        for cell, payload in pages:
+        for cell, payload in pages[:HOUGH_PAGES]:
             fig, axs = plt.subplots(2, 3, figsize=(16.5, 9))
             if payload is None:
                 for a in axs.ravel():
@@ -3034,7 +3035,8 @@ def study_hough_examples(X, K, P, ax_row, out):
             a.plot(truth["kap"], 0.0, "k*", ms=10, zorder=5)
             a.set_ylim(-0.30, 0.30); a.grid(alpha=.25)
             a.set_xlabel(r"$q/p_T$ [GeV$^{-1}$]"); a.set_ylabel(r"$\phi_0-\phi_0^{\rm true}$ [rad]")
-            a.set_title(f"(8) {shown} {lab} ({int(s.sum())})", fontsize=9)
+            a.set_title(f"Hough lines of the clusters in the {lab} around a true particle\n"
+                        f"(pT {shown[2:].replace('_eta', ' GeV, η ')}; {int(s.sum())} clusters; star: the true track)", fontsize=9)
     else:
         for a in ax_row:
             a.axis("off")
@@ -4051,7 +4053,7 @@ def study_cluster_angles_by_layer(X, K, P, ax_row, out):
         ax.set_ylabel("density [1/bin]")
         ax.legend(fontsize=6)
         ax.grid(alpha=.3)
-        ax.set_title("(17) %s per layer" % nm)
+        ax.set_title("%s per layer" % nm)
 
     f2, axs = plt.subplots(2, len(LAYERS), figsize=(4.3 * len(LAYERS), 7.4),
                            squeeze=False)
@@ -4089,7 +4091,7 @@ def study_cluster_angles_by_layer(X, K, P, ax_row, out):
             ax.legend(fontsize=5)
             ax.set_title("IL%d: %s residual" % (L, "alpha" if side == "a"
                                                 else "beta"), fontsize=9)
-    f2.suptitle("(17) cluster angle residual per layer -- colour is the TRACK's "
+    f2.suptitle("cluster angle residual per layer -- colour is the TRACK's "
                 "wrong-hit count, dashed is a cluster from a different "
                 "TrackingParticle", fontsize=10)
     f2.tight_layout(rect=(0, 0, 1, 0.96))
@@ -4195,7 +4197,7 @@ def study_mva_score_correlation(X, K, P, ax_row, out):
     ax.axhline(0.95, color="crimson", ls=":", lw=1)
     ax.legend(fontsize=6)
     ax.grid(alpha=.3)
-    ax.set_title("(18) score redundancy per activeSP build", fontsize=9)
+    ax.set_title("score redundancy per activeSP build", fontsize=9)
 
     # and the spread of each pair across builds: a pair that is redundant
     # everywhere is a drop candidate, one that varies is not
@@ -4219,7 +4221,7 @@ def study_mva_score_correlation(X, K, P, ax_row, out):
     ax.set_xlim(0, 1)
     ax.axvline(0.95, color="crimson", ls=":", lw=1)
     ax.grid(alpha=.3)
-    ax.set_title("(18) most correlated pairs, min-max over builds", fontsize=9)
+    ax.set_title("most correlated pairs, min-max over builds", fontsize=9)
 
     # extra figure: the full matrix for every build
     nb = len(ok)
@@ -4243,7 +4245,7 @@ def study_mva_score_correlation(X, K, P, ax_row, out):
         axs[i // nc][i % nc].axis("off")
     f2.colorbar(im, ax=axs, shrink=0.5,
                 label=r"$\rho_{\rm Spearman}$ [unitless]")
-    f2.suptitle("(18) full rank-correlation matrix of the shipped "
+    f2.suptitle("full rank-correlation matrix of the shipped "
                 "discriminants, per activeSP build", fontsize=10)
     OSU.Pages(out, "spix_mva_score_correlation").savefig(f2, bbox_inches="tight")
     plt.close(f2)
@@ -4528,7 +4530,7 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
         ax.plot(xp, y, "o-", color=cols_[ci], label=f"{cname} ({tbc[cname]:,} trk)")
     surface_axis(ax, Ls)
     ax.set_ylabel("target containment  [fraction of surface projections]")
-    ax.set_title("A-in / (A exists): majority-owner cluster\ninside the 4-sigma OT-only ellipse",
+    ax.set_title("Where the particle left a cluster on the surface:\nit is inside the 4σ ellipse of the OT-only projection",
                  fontsize=9)
     ax.set_ylim(0, 1.02)
     ax.grid(alpha=.3)
@@ -4543,7 +4545,7 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
     surface_axis(ax, Ls)
     ax.set_yscale("log")
     ax.set_ylabel("background clusters per covered surface projection  [count]")
-    ax.set_title("B1+B2+B3 inside the ellipse (solid)\nB1 alone, foreign classes (dotted)", fontsize=9)
+    ax.set_title("Other clusters inside that ellipse (solid);\nof those, clusters of a particle that owns a foreign stub (dotted)", fontsize=9)
     ax.grid(alpha=.3, which="both")
     ax.legend(fontsize=6)
     ax = ax_row[2]
@@ -5090,8 +5092,9 @@ def study_ot_refit_projection(X, K, P, ax_row, out):
                   f"selection {e['selection_agreement']:.4f}, mult {e['window_mult_agreement']:.4f}")
         print(f"    replay path: {rep['path']}, bad-det {rep['n_bad_det']}")
         if bad or rep["n_bad_det"]:
-            raise SystemExit(f"refit replay DISAGREES with the producer on {bad} "
-                             f"(bad-det {rep['n_bad_det']}): {rep}. Do not trust this study.")
+            out["refit_replay_gate"] = {"disagrees_on": bad, "replay": rep}
+            raise SystemExit("the Python replay of the Kalman updates disagrees with the producer on this build "
+                             f"(on {', '.join(bad)}), so the emulated informed projection is not shown")
         decomp = _replay_decomposition(V)
     else:
         print("    NOT replayed against CMSSW: this input has no Kalman refit hit table")
@@ -6441,7 +6444,7 @@ def study_angle_response(X, K, P, ax_row, out):
         ax.axhline(1.0, color="0.5", ls="--", lw=0.9)
         ax.axhline(0.0, color="0.5", ls=":", lw=0.9)
         surface_axis(ax); ax.set_ylabel("mean slope of emitted vs |true| (over |η| bins)"); ax.grid(alpha=.3)
-        ax.set_title(f"(G) {ang} response per surface (1 = unbiased, 0 = flat)", fontsize=9); ax.legend(fontsize=6)
+        ax.set_title(f"{ang} response per surface (1 = unbiased, 0 = flat)", fontsize=9); ax.legend(fontsize=6)
     ax = ax_row[2]
     ax.axis("off")
     ax.text(0.0, 1.0, "\n\n".join(textwrap.fill(p, 72) for p in AR_CONTEXT) + "\n\nthe pages follow this figure",
@@ -6557,64 +6560,62 @@ def _run_order(sections):
 
 
 def run_page(sections, X, K, P, out, title):
-    """One report: the studies of `sections` on one set of inputs, ONE FIGURE PER
-    SECTION (legends below the panels), returned as a list of
-    {"section", "description", "figure", "pages"} for a notebook to show ("pages":
-    {study name: its own figures and tables, omnibus_support.Pages}); the numbers go
-    into the JSON sidecar in out["_outdir"]. The studies run in _run_order. Each
-    study's outcome (ran / skipped, why / FAILED, why), time and memory go into
-    out["_status"]; a failing study (an exception, or a validation gate's SystemExit)
-    does not stop the others."""
+    """One report: the studies of `sections` on one set of inputs, ONE FIGURE PER PANEL (one question each;
+    legends below), returned as a list of records, one per study:
+    {"section", "description", "study", "status", "caption", "figures", "pages", "outdir"}; "figures" are the
+    study's panels that hold data (a panel of text only is not a figure), "pages" its own further figures and
+    tables (omnibus_support.Pages). The numbers go into the JSON sidecar in out["_outdir"]. The studies run in
+    _run_order. Each study's outcome (ran / skipped, why / FAILED, why), time and memory go into out["_status"];
+    a failing study (an exception, or a validation gate's SystemExit) does not stop the others."""
     import traceback
     od = out["_outdir"]
     os.makedirs(od, exist_ok=True)
     page = os.path.relpath(od, out["_status_root"]) if out.get("_status_root") else od
-    footer = ("surfaces IL1-IL4 (barrel layers), ID1-ID4 (discs)   |   terms: spix_glossary.txt   |   SmartPixels angles "
-              "are placeholders from a stand-in for the sensor: no detector conclusion")
-    pages = []
-    for stitle, sdesc, group in sections:
-        ncols = max(2, max(n for _, _, n, _ in group))
-        pages.append(plt.subplots(len(group), ncols, figsize=(5.4 * ncols, 4.9 * len(group) + 1.4), squeeze=False))
+    inputs = ", ".join(os.path.basename(f) for f in out.get("_inputs") or []) or "the BR-GBL point folders"
+    records = {}
     for si, row in _run_order(sections):
         name, fn, n, _ = sections[si][2][row]
-        axes = pages[si][1]
+        panels = [plt.subplots(figsize=(7.2, 5.4)) for _ in range(n)]
+        axes = np.array([ax for _, ax in panels])
         print(f"\n{sections[si][0]}\n  study: {name}")
         keys0 = set(out)
+        seen = {k: len(v) for k, v in out.get("_pages", {}).items()}
         t0 = time.time()
         try:
-            fn(X, K, P, axes[row], out)
+            fn(X, K, P, axes, out)
             new = [out[k] for k in set(out) - keys0 if isinstance(out[k], dict)]
             skip = next((d["skipped"] for d in new if "skipped" in d), None)
             status = ("skipped: " + str(skip)) if skip else "ran"
+            events = next((d["n_events"] for d in new if isinstance(d.get("n_events"), int)), out.get("n_events"))
         except (Exception, SystemExit) as exc:                 # noqa: BLE001 (reported, run goes on)
-            status = f"FAILED: {type(exc).__name__}: {exc}"
+            status, events = f"FAILED: {type(exc).__name__}: {exc}", out.get("n_events")
             print(f"  *** study {name} FAILED:\n" + traceback.format_exc())
-            for a in axes[row]:
-                a.cla(); a.axis("off")
-            axes[row][0].text(0.02, 0.5, textwrap.fill(f"{name} FAILED: {str(exc)[:330]} ... (full text in the run's status)", 90),
-                              fontsize=7, color="#b1524f", va="center")
+            for a in axes:
+                a.cla()
         rss, foot = OSU.peak_memory_gb()
         out["_status"].append({"page": page, "study": name, "status": status,
                                "seconds": round(time.time() - t0, 1), "max_rss_gb_so_far": round(rss, 2),
                                "max_footprint_gb_so_far": None if foot is None else round(foot, 2)})
-        OSU.legends_outside(axes[row][:n])
-        for c in range(n, axes.shape[1]):
-            axes[row][c].axis("off")
-    report = []
-    for (stitle, sdesc, group), (fig, _) in zip(sections, pages):
-        top = 1.0 - 0.9 / fig.get_figheight()          # inches -> figure fraction
-        fig.suptitle(f"{title}{out.get('_label') and ' — ' + out['_label'] or ''}\n{stitle}", fontsize=13, fontweight="bold", y=0.998,
-                     va="top")
-        fig.text(0.5, top, textwrap.fill(sdesc, 160), ha="center", va="top", fontsize=9, color="#52514e")
-        fig.text(0.5, 0.004, footer, ha="center", va="bottom", fontsize=7)
-        fig.tight_layout(rect=(0, 0.02, 1, top - 0.5 / fig.get_figheight()))
-        report.append({"section": stitle, "description": sdesc, "figure": fig, "outdir": od,
-                       "studies": [g[0] for g in group], "pages": dict(out.get("_pages", {}))})
+        OSU.legends_outside(axes)
+        figures = []
+        for fig, ax in panels:
+            if ax.has_data() or ax.images or ax.collections or ax.patches:
+                if out.get("_label"):
+                    fig.text(0.004, 0.003, out["_label"], fontsize=6.5, color="#52514e", ha="left", va="bottom")
+                fig.tight_layout(rect=(0, 0.02, 1, 1))
+                figures.append(fig)
+            else:
+                plt.close(fig)
+        caption = (f"Input: {inputs}; {events} events" + (f"; {out['_label']}" if out.get("_label") else "") + f". {title.split(' — ')[-1].split(', ')[0].capitalize()}. "
+                   "SmartPixels angles are placeholders from a stand-in for the sensor: no detector conclusion.")
+        records[(si, row)] = {"section": sections[si][0], "description": sections[si][1], "study": name, "status": status,
+                              "caption": caption, "figures": figures, "outdir": od,
+                              "pages": {k: v[seen.get(k, 0):] for k, v in out.get("_pages", {}).items() if len(v) > seen.get(k, 0)}}
     js = os.path.join(od, "spix_combinatorics_omnibus.json")
     with open(js, "w") as fh:
         json.dump(OSU.jsonable({k: v for k, v in out.items() if not k.startswith("_")}), fh, indent=2)
     print(f"\nwrote {js}")
-    return report
+    return [records[k] for k in sorted(records)]
 
 
 def section_key(title):
@@ -6623,25 +6624,25 @@ def section_key(title):
 
 
 def save_report(report):
-    """The command line's output: each section figure as <outdir>/section_<key>.png, each study's own pages as
+    """The command line's output: each panel as <outdir>/figures/<study>_<n>.png, each study's own pages as
     <outdir>/pages/<name>_<nn>.png and its tables in <outdir>/pages/<name>_tables.json. Returns the paths."""
-    paths, done = [], set()
+    paths = []
     for r in report:
-        paths.append(os.path.join(r["outdir"], f"section_{section_key(r['section'])}.png"))
-        r["figure"].savefig(paths[-1], dpi=110, facecolor="white")
+        slug = re.sub(r"[^a-z0-9]+", "_", r["study"].lower()).strip("_")
+        os.makedirs(os.path.join(r["outdir"], "figures"), exist_ok=True)
+        for k, fig in enumerate(r["figures"]):
+            paths.append(os.path.join(r["outdir"], "figures", f"{slug}_{k + 1}.png"))
+            fig.savefig(paths[-1], dpi=120, facecolor="white")
         for name, items in r["pages"].items():
-            if (r["outdir"], name) in done:
-                continue
-            done.add((r["outdir"], name))
             pd_ = os.path.join(r["outdir"], "pages")
             os.makedirs(pd_, exist_ok=True)
-            for k, it in enumerate(x for x in items if "png" in x):
-                paths.append(os.path.join(pd_, f"{name}_{k:02d}.png"))
+            for it in (x for x in items if "png" in x):
+                paths.append(os.path.join(pd_, f"{name}_{sum(p.startswith(os.path.join(pd_, name + '_')) for p in paths):02d}.png"))
                 with open(paths[-1], "wb") as fh:
                     fh.write(it["png"])
             tables = [x["table"] for x in items if "table" in x]
             if tables:
-                paths.append(os.path.join(pd_, f"{name}_tables.json"))
+                paths.append(os.path.join(pd_, f"{name}_{slug}_tables.json"))
                 with open(paths[-1], "w") as fh:
                     json.dump(tables, fh, indent=1)
     return paths

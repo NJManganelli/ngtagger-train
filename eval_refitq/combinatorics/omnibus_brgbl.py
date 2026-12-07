@@ -898,7 +898,8 @@ def projection_panels(D, num):
             _title(ax, f"{SURF[si]}, {label.split(' (')[0]}: own clusters peak at the projected track's angle; other clusters "
                        "in the window do not")
             _legend_below(ax)
-        return Panel(f"angle_distribution_{key}_{SURF[si]}", draw, ctx + f" {label[0].upper() + label[1:]}. Surface {SURF[si]}.")
+        return Panel(f"angle_distribution_{key}_{SURF[si]}", draw, ctx + f" {label[0].upper() + label[1:]}. Surface {SURF[si]}. On a disc the track "
+                     "is close to the sensor's normal, so the azimuth of its direction is poorly defined there.")
 
     for key, label, unit, scale in ANGLES:
         panels += [resolution(key, label, unit, scale), distribution(key, label, unit, scale)]

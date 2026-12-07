@@ -42,8 +42,8 @@
    "collection": "prompt"
   },
   {
-   "name": "wrong_cluster",
-   "reason": "a prompt track that loses its innermost cluster: the particle's own cluster is in the IL1 window and is the top choice (score 0.54), but the final fit leaves IL1 empty (kept combination 6): fitted d0 -36 um against a true +6 um",
+   "name": "il1_left_empty",
+   "reason": "a prompt track that loses its innermost cluster: the particle's own cluster is in the IL1 window and is the top choice (score 0.54), but with it the fit's χ² is 347, so the price rule leaves IL1 empty (kept combination 6): fitted d0 -36 um against a true +6 um",
    "sample": "ttbar",
    "file": 11,
    "run": 1,
@@ -51,6 +51,18 @@
    "event": 5231,
    "entry": 30,
    "ot_track": 207,
+   "collection": "prompt"
+  },
+  {
+   "name": "wrong_kept_cluster",
+   "reason": "a prompt track on which the chain keeps another particle's cluster: two clusters in the IL1 window, the particle's own among them, and the final fit takes the other one (kept combination 3): fitted d0 +147 um against a true +5 um",
+   "sample": "ttbar",
+   "file": 39,
+   "run": 1,
+   "lumi": 47,
+   "event": 4665,
+   "entry": 64,
+   "ot_track": 67,
    "collection": "prompt"
   },
   {
