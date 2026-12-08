@@ -441,6 +441,25 @@ class Pages:
                                      "highlight": [bool(highlight(r)) for r in rows] if highlight else None}})
 
 
+# internal names that reach a table cell, and the words shown instead (the JSON keeps the names: monitor_diff keys)
+TABLE_WORDS = (("canonical SP (OT link)", "Kalman refit (truth: the OT track's link)"),
+               ("canonical SP (SP link)", "Kalman refit (truth: its own clusters' majority)"),
+               ("canonical", "Kalman refit"), ("TP pT", "particle pT"), ("A-in", "own cluster, inside the ellipse"),
+               ("A-out", "own cluster, outside the ellipse"), ("B1", "inside: of a particle that gave the track a stub"),
+               ("B2", "inside: of another particle"), ("B3", "inside: of no particle"),
+               ("perfect", "all stubs from one particle"), ("foreign-1", "one stub from another particle"),
+               ("foreign-2+", "two or more stubs from other particles"), ("fake-1", "one stub from no particle"),
+               ("fake-2+", "two or more stubs from no particle"), ("foreign-fake", "stubs from another particle and from none"))
+
+
+def plain(cell):
+    """A table cell in words: an internal name alone in a cell, or the start of one, is replaced (TABLE_WORDS)."""
+    for name, words in TABLE_WORDS:
+        if cell == name or cell.startswith(name + " ") and name in ("TP pT", "canonical SP (OT link)", "canonical SP (SP link)"):
+            return words + cell[len(name):]
+    return cell
+
+
 def figure_png(f, with_caption, dpi=110):
     """One figure record of the report as PNG bytes: with its caption written below the plot (a file that is read
     alone), or without (a notebook, where the caption is text above it)."""
@@ -479,7 +498,8 @@ def show_report(report, supporting=False, figdir=None):
             section = r["section"]
             display(HTML(f"<h3>{html.escape(section)}</h3><p>{html.escape(r['description'])}</p>"))
         note = "" if r["status"] == "ran" else " <b>Not shown:</b> " + html.escape(r["status"].split(": ", 2)[-1][:400]) + "."
-        display(HTML(f"<h4>{html.escape(r['study'][0].upper() + r['study'][1:])}</h4>" + (f"<p>{note}</p>" if note else "")))
+        head = r.get("heading") or r["study"]
+        display(HTML(f"<h4>{html.escape(head[0].upper() + head[1:])}</h4>" + (f"<p>{note}</p>" if note else "")))
         for f in r["figures"] if r["status"] == "ran" and not supporting else []:
             display(HTML(f"<p><b>{html.escape(f['name'].replace('_', ' '))}.</b> {html.escape(f['caption'])}</p>"))
             display(Image(data=figure_png(f, False, dpi=100)))
@@ -499,7 +519,7 @@ def show_report(report, supporting=False, figdir=None):
                 t = it["table"]
                 mark = t["highlight"] or [False] * len(t["rows"])
                 rows = "".join("<tr%s>%s</tr>" % (' style="background:#f6d2cc"' if hl else "",
-                                                  "".join(f"<td>{html.escape(c)}</td>" for c in row))
+                                                  "".join(f"<td>{html.escape(plain(c))}</td>" for c in row))
                                for row, hl in zip(t["rows"], mark))
                 display(HTML(f"<b>{html.escape(t['title'])}</b><pre>{html.escape(chr(10).join(t['notes']))}</pre>"
                              f"<table><tr>{''.join(f'<th>{html.escape(str(h))}</th>' for h in t['header'])}</tr>{rows}</table>"))

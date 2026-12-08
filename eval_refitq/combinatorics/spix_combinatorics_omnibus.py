@@ -54,8 +54,10 @@ r-phi and local y the RADIUS.
 MONITOR. Every run writes spix_monitor_summary.json (key numbers + provenance) into <outdir>;
 compare two runs with monitor_diff.py.
 
-FIGURES: one per section, returned by main() for the notebooks (make_notebooks.py); a study's own figures and tables
-are collected beside it (omnibus_support.Pages). From the command line they are written as PNG and JSON files.
+FIGURES: one per panel, each with a title that states the result and its own caption (omnibus_support.say), returned
+by main() for the notebooks (make_notebooks.py); a study's own further pages and tables are collected beside them
+(omnibus_support.Pages). From the command line they are written as PNG and JSON files. One style for all of it
+(omnibus_support.STYLE, the BR-GBL section's).
 """
 from __future__ import annotations
 
@@ -1336,8 +1338,8 @@ def _containment_after_updates(X, P, is_true, ax_pt, ax_eta):
                     "from the refit's stored per-crossing table: nothing is emulated. Baseline (dotted): the OT "
                     "track's projection with no update. Bands: 68 %, bootstrap over events. Physical reason: each "
                     "accepted outer cluster shortens the extrapolation, and the stored covariance still covers "
-                    "the projection's true scatter. Read: the informed projection loses almost no own cluster, "
-                    "where the naive one loses about one in eight.")
+                    "the projection's true scatter. Read: how much of the naive projection's loss the outer "
+                    "updates win back.")
     return res
 
 
@@ -7020,6 +7022,26 @@ SECTIONS = [
       ("track MVA performance (Kalman-refit tracks)", study_track_mva, 2, SHARED)]),
 ]
 
+# What a reader sees above a study's figures where the study's name (the key of --only / --skip and of the figure
+# files) is a working name.
+STUDY_HEADING = {"hough examples": "the Hough picture of one particle", "seed-mode confusion": "overlap of the seed types",
+                 "seed composition": "what the pair seeds add to the triplet",
+                 "seed menu per build": "seed menus of the 15 detector scenarios",
+                 "combined IT+OT seeding": "seed pairs across the inner and outer tracker",
+                 "cone occupancy": "clusters inside a box of the OT projection's σ",
+                 "refit-order cone": "the same box for the Kalman state: clusters and size",
+                 "sector bin sizing": "sizing a fixed η-φ grid",
+                 "cone containment + size": "accepted own clusters inside the OT projection's box",
+                 "charge readout gate": "the own cluster in its module's charge order",
+                 "angle discrimination": "separation by the true angles (an upper bound)",
+                 "MVA score correlation per build": "correlation between the old seed census's scores, per detector scenario",
+                 "chi2 weight scan": "weights of the Kalman refit's cluster-selection χ²",
+                 "combination sweep (activeSP)": "cluster combinations per detector scenario",
+                 "angle response by class": "angle resolution and response, by kind of estimate",
+                 "angle-estimate monitor": "the emulated angles against the σ the refit is told",
+                 "unbiased containment; own cluster after the outer updates":
+                     "own cluster inside the projection: the OT track alone and after the outer updates"}
+
 # A study that folds another's numbers into its own table runs after it, whatever the page order.
 RUN_AFTER = {study_true_containment: (study_cone_containment,),
              study_hit_selection: (study_true_containment, study_chi2_weight_scan),
@@ -7049,7 +7071,7 @@ def _run_order(sections):
 def run_page(sections, X, K, P, out):
     """One report: the studies of `sections` on one set of inputs, ONE FIGURE PER PANEL (one question each;
     legends below), returned as a list of records, one per study:
-    {"section", "description", "study", "status", "figures", "pages", "outdir"}; "figures" are the study's panels
+    {"section", "description", "study", "heading", "status", "figures", "pages", "outdir"}; "figures" are the study's panels
     that hold data (a panel of text only is not a figure), each {"fig", "name", "caption"} with the caption the
     study gave the panel (omnibus_support.say) and the input; "pages" its own further figures and
     tables (omnibus_support.Pages). The numbers go into the JSON sidecar in out["_outdir"]. The studies run in
@@ -7102,7 +7124,8 @@ def run_page(sections, X, K, P, out):
             fig.tight_layout()
             figures.append({"fig": fig, "name": f"{slug}_{len(figures) + 1}",
                             "caption": (said["caption"] + " " if said["caption"] else "") + context})
-        records[(si, row)] = {"section": sections[si][0], "description": sections[si][1], "study": name, "status": status,
+        records[(si, row)] = {"section": sections[si][0], "description": sections[si][1], "study": name,
+                              "heading": STUDY_HEADING.get(name, name), "status": status,
                               "figures": figures, "outdir": od,
                               "pages": {k: v[seen.get(k, 0):] for k, v in out.get("_pages", {}).items() if len(v) > seen.get(k, 0)}}
     js = os.path.join(od, "spix_combinatorics_omnibus.json")

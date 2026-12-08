@@ -76,8 +76,13 @@ def runner(out, stem, title, intro, runs, supporting=False):
              code(f"import sys\nsys.path[:0] = [{HERE!r}, {PACKAGE!r}]      # this worktree's studies and its ngtagger package\nimport matplotlib\nmatplotlib.use('Agg')\n"
                   "import spix_combinatorics_omnibus as OM\nimport omnibus_support as OSU")]
     for heading, text, argv, figdir in runs:
-        cells.append(md(f"## {heading}\n\n{text}\n\nArguments: `{' '.join(argv)}`"))
-        cells.append(code(f"report = OM.main({argv!r})\nOSU.show_report(report, supporting={supporting}, figdir={figdir!r})"))
+        log = os.path.join(argv[argv.index("-o") + 1], "run.log")
+        cells.append(md(f"## {heading}\n\n{text}\n\nArguments: `{' '.join(argv)}`\n\nThe studies' printed log: `{log}`"))
+        cells.append(code("import contextlib, os\n"
+                          f"os.makedirs(os.path.dirname({log!r}), exist_ok=True)\n"
+                          f"with open({log!r}, 'w') as log, contextlib.redirect_stdout(log):      # the page shows figures, not the log\n"
+                          f"    report = OM.main({argv!r})\n"
+                          f"OSU.show_report(report, supporting={supporting}, figdir={figdir!r})"))
     return write(cells, out, stem)
 
 
