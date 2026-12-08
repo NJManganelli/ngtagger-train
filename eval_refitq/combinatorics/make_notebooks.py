@@ -109,14 +109,19 @@ def build_runners(out, pre4, kalman, geometry, work, figures, sample):
                f"**Older build.** Every figure here is from ONE sample: {sample}, {build}: `{kalman}` (100 events). The "
                "pre4 nanos no longer carry this variant's per-crossing table (`L1TSmartPixelsRefitHit`). Every caption "
                f"names the build. {how}\n\n"
-               "**Own cluster after the outer updates.** The figures 'After 3 outer clusters ...' read the producer's "
+               "**What the stored table holds.** A module and projections only for crossings where the refit accepted a "
+               "cluster, and the OT track's projection only where it lands on that same module. Every figure built on "
+               "the table says so in its caption, and the figures give the number with and without those crossings "
+               "where it can be counted (the cluster selection; the containment on IL1).\n\n"
+               "**Own cluster after the outer updates.** The figures 'IL1 after 3 outer clusters ...' read the producer's "
                "own stored projections and widths: nothing is emulated. The Python replay of the Kalman updates does "
                "NOT reproduce this build's stored refit (its check fails on every surface; the informed projection "
                "study says so and shows nothing), so no emulated containment is shown and none should be quoted.",
                [("Resolution of the Kalman variant; 1a. projections, containment, cluster selection, covariance",
                  "In order: the Kalman refit against the OT track it starts from; the naive projection (the OT track "
-                 "alone); the own-cluster containment on IL1 before and after the outer updates; the cluster selection "
-                 "per surface; whether the stated σ can be trusted.",
+                 "alone); the own-cluster containment on IL1 before and after the outer updates; naive against informed "
+                 "projection on every surface and the cluster's angles against the projected track's; the cluster "
+                 "selection per surface; whether the stated σ can be trusted.",
                  kal + ["-o", w("nb_1a"), "--sections", "0,1a", "--skip", "angle response"], fk),
                 ("Appendix A. Clusters inside a box of the projection's σ, before and after the Kalman updates",
                  "Supporting detail of the Kalman variant: the number of candidate clusters and the size of the "

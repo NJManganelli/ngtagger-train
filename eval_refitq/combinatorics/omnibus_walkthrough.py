@@ -279,6 +279,22 @@ def draw_frame(fig, rec, stage):
             f"{' and '.join(pair) or 'neither disc'}" if rec["pair_type"] == 1 else ""))
         notes.append(f"a top choice is kept at {m['score threshold']:g} or more; IL3 ranks its nearest 5 clusters, IL4 its nearest 3; ID3 and "
                      "ID4 are chosen as a pair (a disc cluster is coloured by the best score of a pair it belongs to)")
+        if rec["pair_type"] == 1 and len(rec.get("pair_scores", ())) and 6 in c1 and 7 in c1:
+            # the disc pair ranker's own picture: every ranked ID3-ID4 pair as a segment coloured by its score, the best one thick
+            a, b, sc = c1[6], c1[7], rec["pair_scores"].astype(float)
+            both = (rec["pair_a"] >= 0) & (rec["pair_b"] >= 0)
+            for j in np.argsort(sc):                                        # the best pair is drawn last, on top
+                ia, ib = np.flatnonzero(a["cidx"] == rec["pair_a"][j]), np.flatnonzero(b["cidx"] == rec["pair_b"][j])
+                if both[j] and len(ia) and len(ib):
+                    top = sc[j] == sc.max()
+                    for ax, q in ((axu, "u"), (axv, "v")):
+                        ax.plot([10 * a[q][ia[0]], 10 * b[q][ib[0]]], [a["r"][ia[0]], b["r"][ib[0]]], color=cmap(norm(sc[j])),
+                                lw=2.8 if top else 1.0, alpha=1.0 if top else 0.75, zorder=3.6 if top else 3.4,
+                                label="a ranked ID3–ID4 pair (colour: its score; thick: the best)" if top and ax is axu else None)
+            ranked = np.sort(sc)[::-1]
+            notes.append(f"disc pair ranker: {int(both.sum())} ID3–ID4 pairs and {int((~both).sum())} choices with one disc left empty "
+                         f"are ranked together; best {ranked[0]:.2f}" + (f", second {ranked[1]:.2f}, third {ranked[2]:.2f}" if len(ranked) > 2 else "")
+                         + "; each segment joins the two clusters of one pair")
     if stage >= 3:
         line(h_s1, color=C_STEP1, lw=1.8, ls=(0, (4, 3)), zorder=4, label="step-1 fit (informed projection)")
     if stage == 3:

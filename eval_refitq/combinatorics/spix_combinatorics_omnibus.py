@@ -1015,7 +1015,7 @@ def study_cone_occupancy(X, K, P, ax_row, out):
                 f"{OSU.span(allm, '{:.2g}')} on the whole module",
             "Mean number of SmartPixels clusters per recorded crossing inside a box of 1σ or 1.96σ (on both local "
             "axes) around the OT track's projection, σ from the OT covariance with no update, per surface; "
-            "dotted: every cluster on the crossed module; log scale. Read: how many candidates a search sized by "
+            "dotted: every cluster on the crossed module; log scale. " + ACCEPTED_ONLY + "Read: how many candidates a search sized by "
             "the OT track's stated σ would hand to the selection. Supporting detail: the production variant uses "
             "measured windows instead.")
 
@@ -1171,7 +1171,15 @@ def study_charge_gate(X, K, P, ax_row, out):
     correct = (X["hitAccepted"] > 0) & (X["selHitClass"] == 0)
     match = P["is_selected"] & correct[xi]
     r = rank[ci][match]
-    res = {"n_matched": int(match.sum())}
+    q_own, q_all = K["charge"][ci][match], K["charge"]
+    res = {"n_matched": int(match.sum()),
+           "charge_electrons_p10_p50_p90": {"own accepted clusters": np.percentile(q_own, [10, 50, 90]).tolist() if len(q_own) else None,
+                                            "all clusters": np.percentile(q_all, [10, 50, 90]).tolist()}}
+    charge_note = ("The charge is the cluster charge in electrons (SiPixelCluster::charge) with coarse digitization "
+                   f"steps: median {np.median(q_all):,.0f} e over all clusters"
+                   + (f" and {np.median(q_own):,.0f} e for the tracks' own clusters" if len(q_own) else "")
+                   + ", so a track's cluster is an ordinary one in charge and many clusters tie; the study is not "
+                   "broken, its answer is that charge order does not favour the track's cluster. ")
     ax = ax_row[0]
     if len(r) > 10:
         maxr = int(np.quantile(r, 0.99)) + 1
@@ -1182,7 +1190,7 @@ def study_charge_gate(X, K, P, ax_row, out):
         res["survival_vs_topN"] = keep
         OSU.say(ax, f"The track's own cluster is the highest-charge cluster of its module in {OSU.pct(keep[1], 0)} of cases "
                     f"and among the top four in {OSU.pct(keep[4], 0)}",
-                RETIRED + "For each accepted own cluster, its position when the clusters of its module are ordered by "
+                RETIRED + charge_note + "For each accepted own cluster, its position when the clusters of its module are ordered by "
                 "charge (0 = highest); the highest 1 % of positions are cut off. Question it answered: if a module "
                 "could send only its N highest-charge clusters to the trigger, would the track's cluster be among "
                 "them?")
@@ -1203,7 +1211,7 @@ def study_charge_gate(X, K, P, ax_row, out):
         n99 = next((N for N in Ns if keep[N] >= 0.99), None)
         OSU.say(ax2, (f"Sending the {n99} highest-charge clusters per module keeps 99 % of the tracks' own clusters"
                       if n99 else f"Even {Ns[-1]} clusters per module keep only {OSU.pct(keep[Ns[-1]])} of the tracks' own clusters"),
-                RETIRED + "Fraction of the accepted own clusters that are among the N highest-charge clusters of their "
+                RETIRED + charge_note + "Fraction of the accepted own clusters that are among the N highest-charge clusters of their "
                 "module, against N; all surfaces, barrel layers and discs. Read: the smallest per-module budget "
                 "that loses no track cluster.")
     out["charge_gate"] = res
@@ -1255,7 +1263,7 @@ def study_true_containment(X, K, P, ax_row, out):
             "Fraction of the particle's own clusters on the crossed module that lie within k σ of the OT track's "
             "projection on both local axes, σ from the OT covariance carried to the surface with no update, per "
             "surface. Own cluster: made by the particle the OT track is matched to, found through the truth link "
-            "and not through what a search window offered. Read: how far the stated σ is from covering the true "
+            "and not through what a search window offered. " + ACCEPTED_ONLY + "Read: how far the stated σ is from covering the true "
             "scatter, surface by surface; it is why the production variant uses measured windows.")
 
     # how many true clusters does a track even have on the module it crosses?
@@ -1268,18 +1276,35 @@ def study_true_containment(X, K, P, ax_row, out):
     ax.set_ylim(0, None)
     OSU.say(ax, f"A track finds {OSU.span(mt, '{:.2f}')} own clusters on the module it crosses, depending on the surface",
             "Mean number of the particle's own clusters on the module the OT track's projection crosses, per "
-            "recorded crossing and surface. Below 1: the particle left no cluster there, or left it on a "
+            "recorded crossing and surface. " + ACCEPTED_ONLY + "Below 1: the particle left no cluster there, or left it on a "
             "neighbouring module; above 1: overlaps and split clusters. Read: the ceiling of any cluster search "
             "that looks only at the crossed module.")
-    res["after_outer_updates"] = _containment_after_updates(X, P, is_true, ax_row[2], ax_row[3])
+    res["after_outer_updates"] = _containment_after_updates(X, K, P, is_true, ax_row[2], ax_row[3])
     out["true_containment"] = res
 
 
+ACCEPTED_ONLY = ("The stored table names a module, and holds projections, only for crossings where the refit accepted a "
+                 "cluster; the others are not in this figure. ")
+
+
+def own_on_surface(X, K, tp):
+    """Per recorded crossing: the particle `tp` (a truth link per crossing) left at least one cluster anywhere on the
+    crossing's surface. The stored table has no module for a crossing without an accepted cluster, so this is the
+    only way to count the crossings where a cluster was there and nothing was accepted."""
+    lk = SPN.tp_matched(K["tpIdx"])
+    ck = np.unique(K["event"][lk].astype(np.int64) * (1 << 40) + K["tpIdx"][lk].astype(np.int64) * 64
+                   + K["surface"][lk].astype(np.int64))
+    ok = SPN.tp_matched(tp)
+    xk = X["event"].astype(np.int64) * (1 << 40) + np.where(ok, tp, 0).astype(np.int64) * 64 + X["layer"].astype(np.int64)
+    return ok & np.isin(xk, ck)
+
+
+SELECTION_GATE_NSIG = 4.0    # the Kalman refit accepts no cluster beyond this many stored sigma of its running projection
 OUTER_UPDATES = 3            # accepted Kalman updates before the inner surface: IL4, IL3 and IL2 for a barrel track
 ELLIPSE_K = 4.0              # the glossary's 4-sigma ellipse
 
 
-def _containment_after_updates(X, P, is_true, ax_pt, ax_eta):
+def _containment_after_updates(X, K, P, is_true, ax_pt, ax_eta):
     """Own-cluster containment on IL1 once the Kalman refit has accepted a cluster on OUTER_UPDATES surfaces before
     it, against the OT track's pT and |eta|: is an own cluster inside the 4-sigma ellipse of (a) the OT-only
     projection (projOT*, projOTSig*) and (b) the running projection the producer stored for that crossing (proj*,
@@ -1299,13 +1324,22 @@ def _containment_after_updates(X, P, is_true, ax_pt, ax_eta):
     prior[order] = before - np.repeat(before[start], np.diff(np.r_[start, n]))
     ell = lambda sx, sy, ok: ok & (sx ** 2 + sy ** 2 < ELLIPSE_K ** 2)      # noqa: E731
     has = np.bincount(xi[is_true], minlength=n) > 0
+    stored = (X["projOTSigX"] > 0) & (X["projOTLocalX"] > SENTINEL)      # the OT-only projection lands on the same module
     arms = (("OT track's projection, no update", OSU.C_OT, ":", np.bincount(xi[is_true & ell(P["nsigx"], P["nsigy"], P["good"])], minlength=n) > 0),
             (f"Kalman state after {OUTER_UPDATES} outer clusters, projected to IL1", OSU.C_FIT, "-",
              np.bincount(xi[is_true & ell(P["nsigx_rf"], P["nsigy_rf"], P["good_rf"])], minlength=n) > 0))
     SHORT = ("OT-only projection", "running projection")
     sel = has & (X["layer"] == 1) & (prior == OUTER_UPDATES)
+    # the same crossings plus those where the particle left a cluster on IL1 and the refit accepted nothing (no
+    # module, no projection stored): counted as not contained, they give a lower bound
+    every = own_on_surface(X, K, X["trk_tpIdx"]) & (X["layer"] == 1) & (prior == OUTER_UPDATES)
+    kal_in, ot_in = arms[1][3], arms[0][3]
+    bound = float((kal_in & sel).sum() / max((every | sel).sum(), 1))
+    ot_where = float(ot_in[sel & stored].mean()) if (sel & stored).any() else float("nan")
     res = {"surface": "IL1", "outer_updates": OUTER_UPDATES, "ellipse_k": ELLIPSE_K, "n_crossings": int(sel.sum()),
-           "by_prior_updates": {}}
+           "n_crossings_with_a_cluster_on_the_surface": int((every | sel).sum()), "kalman_lower_bound": bound,
+           "ot_projection_on_the_module": float(stored[sel].mean()) if sel.any() else None,
+           "ot_contained_where_on_the_module": ot_where, "by_prior_updates": {}}
     for k in range(4):                       # the same two containments for every number of prior updates, as numbers
         m = has & (X["layer"] == 1) & (prior == k)
         res["by_prior_updates"][str(k)] = {"n": int(m.sum()), **{short: (float(ins[m].mean()) if m.any() else None)
@@ -1328,15 +1362,22 @@ def _containment_after_updates(X, P, is_true, ax_pt, ax_eta):
         ax.legend()
         if sel.any():
             a, b = (ins[sel].mean() for *_, ins in arms)
-            OSU.say(ax, f"After {OUTER_UPDATES} outer clusters the Kalman projection holds the own cluster on IL1 in "
-                        f"{OSU.pct(b)} of crossings, against {OSU.pct(a)} for the OT track alone"
-                        + (" (against pT)" if ax is ax_pt else " (against |η|)"),
+            OSU.say(ax, f"IL1 after {OUTER_UPDATES} outer clusters, against {'pT' if ax is ax_pt else '|η|'}: the Kalman projection "
+                        f"holds the own cluster in {OSU.pct(b)} of crossings with an accepted cluster (at least {OSU.pct(bound)} "
+                        f"of all); the OT track's in {OSU.pct(a)} ({OSU.pct(ot_where)} where it points to the same module)",
                     f"Fraction of IL1 crossings whose own cluster lies inside the {ELLIPSE_K:g}σ ellipse of the "
                     f"projection, against the OT track's {'pT' if ax is ax_pt else '|η|'}; crossings with an own "
                     f"cluster on the module and exactly {OUTER_UPDATES} accepted clusters on the surfaces before "
                     f"({int(sel.sum()):,} crossings; bins under 30 left out). Both projections and their σ are read "
                     "from the refit's stored per-crossing table: nothing is emulated. Baseline (dotted): the OT "
-                    "track's projection with no update. Bands: 68 %, bootstrap over events. Physical reason: each "
+                    "track's projection with no update. Bands: 68 %, bootstrap over events. TWO CONDITIONS on these "
+                    "numbers. (1) The table holds a module and projections only where the refit accepted a cluster "
+                    f"on IL1; adding the {int((every | sel).sum() - sel.sum()):,} crossings where the particle left a "
+                    f"cluster on IL1 and nothing was accepted, counted as misses, the Kalman number is at least "
+                    f"{OSU.pct(bound)}. (2) The OT track's projection is stored on that module for "
+                    f"{OSU.pct(stored[sel].mean())} of the crossings; where it is not (it points to another module), the "
+                    f"crossing counts as a miss here; where it is, its ellipse holds the own cluster in {OSU.pct(ot_where)}. "
+                    "Physical reason: each "
                     "accepted outer cluster shortens the extrapolation, and the stored covariance still covers "
                     "the projection's true scatter. Read: how much of the naive projection's loss the outer "
                     "updates win back.")
@@ -1629,7 +1670,7 @@ def study_refit_cone_occupancy(X, K, P, ax_row, out):
             "Mean number of clusters per recorded crossing inside a box of 1σ or 1.96σ around the projection, per "
             "surface, for two projections read from the refit's stored table: the OT track's with no update "
             "(dotted, the baseline) and the Kalman state after the clusters accepted on the surfaces visited "
-            "before, outside-in (solid). Dashed: every cluster on the crossed module. Log scale. Read: where a "
+            "before, outside-in (solid). Dashed: every cluster on the crossed module. Log scale. " + ACCEPTED_ONLY + "Read: where a "
             "solid line is below its dotted one, the updates have narrowed the search; where it is above, the Kalman "
             "state's stated σ (which includes a scattering term) is the wider one.")
 
@@ -5855,8 +5896,8 @@ def study_hit_selection(X, K, P, ax_row, out):
 
       correct exists   a cluster of the OT track's TP (L1TTrack_tpIdx, the TP the
                        producer's selHitClass refers to) on the crossed module
-      in window        that cluster inside the producer's box window around the
-                       running projection (barrel / disc half-widths from the nano)
+      within the gate  that cluster within SELECTION_GATE_NSIG stored sigma of the running
+                       projection on both axes: the ceiling of the selection (see below)
       acceptance       P(the accepted hit IS that TP's | it exists on the module)
       wrong-hit rate   P(the accepted hit is another TP's or no TP's | a hit was
                        accepted), OT-matched tracks only (selHitClass 1 or 2)
@@ -5876,13 +5917,16 @@ def study_hit_selection(X, K, P, ax_row, out):
     is_c = otm[xi] & SPN.tp_matched(K["tpIdx"][ci]) & (K["tpIdx"][ci] == X["ot_tpIdx"][xi])
     exists = np.zeros(n, bool)
     exists[xi[is_c]] = True
-    wr = np.array([RPJ.window(cfg, int(s))[0] for s in X["layer"]])
-    wz = np.array([RPJ.window(cfg, int(s))[1] for s in X["layer"]])
-    inw = is_c & (np.abs(K["localX"][ci] - X["projLocalX"][xi]) <= wr[xi]) \
-        & (np.abs(K["localY"][ci] - X["projLocalY"][xi]) <= wz[xi])
+    # The ceiling of the selection: the own cluster within SELECTION_GATE_NSIG of the running projection on both
+    # axes. The configured fixed box (windowRPhi/Z) is NOT what this refit selects from: on the v2p6pre2 sample
+    # accepted clusters lie up to 1.4 cm from the projection where the box is 0.2 cm, while none lies beyond 4.0
+    # stored sigma; res["accepted_outside_gate"] re-measures that on every run.
+    gate = P["good_rf"] & (np.abs(P["nsigx_rf"]) < SELECTION_GATE_NSIG) & (np.abs(P["nsigy_rf"]) < SELECTION_GATE_NSIG)
     in_window = np.zeros(n, bool)
-    in_window[xi[inw]] = True
+    in_window[xi[is_c & gate]] = True
     acc = X["hitAccepted"] > 0
+    picked = P["is_selected"] & acc[xi]
+    outside = float(np.mean(~gate[picked])) if picked.any() else float("nan")
     correct = acc & (X["selHitClass"] == 0)
     wrong = acc & otm & (X["selHitClass"] > 0)
     empty = X["windowMult"] == 0
@@ -5891,17 +5935,23 @@ def study_hit_selection(X, K, P, ax_row, out):
     s5 = out.get("true_containment", {}).get("q95", {}).get("per_surface_eff", {})
     s6 = out.get("chi2_weight_scan", {}).get("baseline_all_unit_weights", {}).get("per_surface", {})
 
+    on_surf = own_on_surface(X, K, X["ot_tpIdx"])
+
     def rates(m):
         e = m & exists
         a = m & acc & otm
+        s = m & (on_surf | exists)
         return {"n_crossings": int(m.sum()), "n_correct_exists": int(e.sum()),
-                "correct_in_window": float(in_window[e].mean()) if e.any() else None,
+                "own_within_gate": float(in_window[e].mean()) if e.any() else None,
                 "acceptance": float(correct[e].mean()) if e.any() else None,
+                "n_cluster_on_surface": int(s.sum()),
+                "acceptance_of_all": float(correct[s].mean()) if s.any() else None,
                 "wrong_hit_rate": float(wrong[a].mean()) if a.any() else None,
                 "empty_window": float(empty[m].mean()) if m.any() else None,
                 "truncation": float(trunc[m].mean()) if m.any() else None,
                 "mean_window_mult": float(X["windowMult"][m].mean()) if m.any() else None}
-    res = {"definitions": "see the docstring / PDF notes", "per_surface": {}}
+    res = {"definitions": "see the docstring / PDF notes", "selection_gate_nsig": SELECTION_GATE_NSIG,
+           "accepted_outside_gate": outside, "per_surface": {}}
     for S in SURFACES:
         ms = X["layer"] == S
         if not ms.any():
@@ -5916,34 +5966,46 @@ def study_hit_selection(X, K, P, ax_row, out):
         res["per_surface"][SNAME[S]] = e
     present = [S for S in SURFACES if SNAME[S] in res["per_surface"]]
     xp = np.arange(len(present))
-    words = {"acceptance": "the refit accepts the own cluster", "correct_in_window": "the own cluster is inside the search window",
-             "wrong_hit_rate": "accepted cluster is not the particle's own", "empty_window": "no cluster in the window",
-             "truncation": "more clusters in the window than the refit reads"}
+    words = {"acceptance": "the refit accepts the own cluster (crossings where it accepted a cluster)",
+             "acceptance_of_all": "the same, counting crossings where the particle left a cluster and nothing was accepted", "own_within_gate": f"the own cluster is within {SELECTION_GATE_NSIG:g}σ of the Kalman projection (the ceiling)",
+             "wrong_hit_rate": "accepted cluster is not the particle's own",
+             "empty_window": "the refit found no candidate cluster (its stored count is 0)",
+             "truncation": "more candidates than the refit reads (its stored flag)"}
     per = lambda k: np.array([_nan(res["per_surface"][SNAME[S]]["all"][k]) for S in present], float)      # noqa: E731
     ax = ax_row[0]
-    for k, col, ls in (("correct_in_window", OSU.C_OT, ":"), ("acceptance", OSU.C_FIT, "-")):
+    for k, col, ls in (("own_within_gate", OSU.C_OT, ":"), ("acceptance", OSU.C_FIT, "-"), ("acceptance_of_all", OSU.C_CORR, "--")):
         ax.plot(xp, per(k), marker="o", ms=5, color=col, ls=ls, label=words[k])
     surface_axis(ax, present); ax.set_ylabel("fraction of crossings with an own cluster on the module  (higher is better)")
     ax.legend()
-    OSU.say(ax, f"Where the own cluster is on the crossed module, the Kalman refit accepts it in "
-                f"{OSU.span(100 * per('acceptance'), '{:.1f}')} % of crossings, lowest on {SNAME[present[int(np.nanargmin(per('acceptance')))]]}",
+    OSU.say(ax, f"Where it accepts a cluster, the Kalman refit accepts the own one in {OSU.span(100 * per('acceptance'), '{:.1f}')} % "
+                f"of crossings; counting the crossings where the particle left a cluster and nothing was accepted, "
+                f"{OSU.span(100 * per('acceptance_of_all'), '{:.1f}')} %, lowest on "
+                f"{SNAME[present[int(np.nanargmin(per('acceptance_of_all')))]]}",
             "Per recorded crossing of the Kalman refit that has an own cluster on the crossed module (own: made by "
             "the particle the OT track is matched to), per surface: solid, the accepted cluster is the own one; "
-            "dotted, the own cluster lies inside the refit's fixed search window, the most the selection could "
-            "reach on that surface. Tracks left without any accepted cluster record no crossing and are not "
-            "counted. Read: the gap between the two curves is what the selection loses once the window holds the "
-            "right cluster.")
+            f"dotted, the own cluster lies within {SELECTION_GATE_NSIG:g}σ of the Kalman state's projection on both local "
+            "axes (σ as stored by the refit), the most the selection can reach: on this sample "
+            + ("no accepted cluster lies beyond it" if outside == 0 else f"{OSU.pct(outside, 2)} of the accepted clusters lie beyond it")
+            + ". These two curves have the same denominator. The configured fixed box in cm is not used as the "
+            "ceiling: this refit accepts clusters well outside it. The stored table names a module only where a "
+            "cluster was accepted, so those two curves leave out the crossings with nothing accepted; dashed: the "
+            "accepted-own fraction of ALL recorded crossings where the particle left a cluster anywhere on the "
+            "surface. Tracks left without any accepted cluster record no crossing and are not counted. Read: the gap between the two curves is what the selection loses although the own cluster "
+            "is within its reach.")
     ax = ax_row[1]
     for k, col in (("wrong_hit_rate", OSU.C_CORR), ("empty_window", OSU.C_OT), ("truncation", OSU.C_ALT)):
-        ax.plot(xp, per(k), marker="o", ms=5, color=col, label=words[k])
+        if k != "truncation" or np.nanmax(per(k)) > 0:            # a flag that is never set is said in the caption, not drawn
+            ax.plot(xp, per(k), marker="o", ms=5, color=col, label=words[k])
     surface_axis(ax, present); ax.set_ylabel("fraction of crossings  (lower is better)")
     ax.legend()
     OSU.say(ax, f"{OSU.span(100 * per('wrong_hit_rate'), '{:.1f}')} % of the accepted clusters are not the particle's own; "
-                f"the window is empty on {OSU.span(100 * per('empty_window'), '{:.0f}')} % of crossings",
+                f"the refit finds no candidate on {OSU.span(100 * per('empty_window'), '{:.0f}')} % of crossings",
             "Per surface: the fraction of accepted clusters that belong to another particle or to none (of crossings "
-            "with an accepted cluster, tracks matched to a particle); the fraction of all recorded crossings with no "
-            "cluster in the search window; and the fraction where the window held more clusters than the refit "
-            "reads. Read: how often the refit is pulled by a wrong cluster, and how often it has nothing to pick.")
+            "with an accepted cluster, tracks matched to a particle); and the fraction of all recorded crossings "
+            "where the refit's own stored candidate count is 0. "
+            + ("The refit's stored flag for more candidates than it reads is never set on this sample. "
+               if not np.nanmax(per("truncation")) > 0 else "Green: the refit's stored flag for more candidates than it reads. ")
+            + "Read: how often the refit is pulled by a wrong cluster, and how often it has nothing to pick.")
     ax = ax_row[2]
     low = (2.0, "", "")
     for i, el in enumerate(R_ETA_LABELS):
@@ -5962,9 +6024,9 @@ def study_hit_selection(X, K, P, ax_row, out):
             f"than {R_MIN_N} crossings are left out, so a surface a |η| range does not reach has no point. Read: "
             "which surface and |η| range carries the losses.")
 
-    cols = ["n_crossings", "n_correct_exists", "correct_in_window", "acceptance", "wrong_hit_rate",
+    cols = ["n_crossings", "n_correct_exists", "own_within_gate", "acceptance", "wrong_hit_rate",
             "empty_window", "truncation", "mean_window_mult"]
-    hdr = ["surface", "bin", "crossings", "correct exists", "in window", "acceptance", "wrong hits",
+    hdr = ["surface", "bin", "crossings", "own cluster exists", "own within gate", "own accepted", "wrong accepted",
            "empty", "truncated", "<mult>"]
 
     def cells(e):
@@ -5977,10 +6039,12 @@ def study_hit_selection(X, K, P, ax_row, out):
             rows.append([SNAME[S], "all"] + cells(e["all"]))
             rows += [[SNAME[S], el] + cells(e["eta"][el]) for el in R_ETA_LABELS]
             rows += [[SNAME[S], f"pT {pl}"] + cells(e["pt"][pl]) for pl in R_PT_LABELS]
-        notes = [f"variant {out['_variant'].label}; windows barrel "
-                 f"{'/'.join(f'{x:g}' for x in cfg['windowRPhi'])} x {'/'.join(f'{x:g}' for x in cfg['windowZ'])} cm, "
-                 f"discs {'/'.join(f'{x:g}' for x in cfg['windowDiscRPhi'])} x "
-                 f"{'/'.join(f'{x:g}' for x in cfg['windowDiscR'])} cm (r-phi x z|r), max {cfg['maxHitsPerWindow']} per window.",
+        notes = [f"variant {out['_variant'].label}; 'within gate' = the own cluster within {SELECTION_GATE_NSIG:g} stored sigma "
+                 f"of the running projection on both axes; accepted clusters beyond it on this input: {OSU.fmt(outside, '{:.5f}')}. "
+                 "The configured fixed box (barrel "
+                 f"{'/'.join(f'{x:g}' for x in cfg['windowRPhi'])} x {'/'.join(f'{x:g}' for x in cfg['windowZ'])} cm, discs "
+                 f"{'/'.join(f'{x:g}' for x in cfg['windowDiscRPhi'])} x {'/'.join(f'{x:g}' for x in cfg['windowDiscR'])} cm) "
+                 "is not what this refit selects from.",
                  "Per recorded crossing; tracks with NO accepted hit are passed through and record no crossing.",
                  "correct = a cluster of the OT track's TP (L1TTrack_tpIdx); acceptance = P(accepted hit is it | it exists"
                  " on the module); wrong hits = P(accepted hit of another / no TP | accepted), OT-matched tracks.",
@@ -5989,10 +6053,10 @@ def study_hit_selection(X, K, P, ax_row, out):
         pdf.table("Beside the acceptance: own clusters within 1.96 sigma of the OT projection (the unbiased "
                   "containment study) and the right-choice rate of the selection chi2 at unit weights (the chi2 "
                   "weight scan, where it ran)",
-                        ["surface", "own cluster accepted", "own cluster in window", "own within 1.96 sigma",
+                        ["surface", "own cluster accepted", "own within the gate", "own within 1.96 sigma",
                          "chi2 picks the own cluster"],
                         [[SNAME[S], OSU.fmt(res["per_surface"][SNAME[S]]["all"]["acceptance"]),
-                          OSU.fmt(res["per_surface"][SNAME[S]]["all"]["correct_in_window"]),
+                          OSU.fmt(res["per_surface"][SNAME[S]]["all"]["own_within_gate"]),
                           OSU.fmt(res["per_surface"][SNAME[S]]["cone_containment_q95_study5"]),
                           OSU.fmt(res["per_surface"][SNAME[S]]["metric_purity_study6"])] for S in present],
                         notes=["The unbiased containment study truth = the SP track's cluster-majority TP; the chi2 weight scan study purity = the unit-weight "
@@ -6001,7 +6065,7 @@ def study_hit_selection(X, K, P, ax_row, out):
     mon = out["_monitor"].setdefault("R2_hit_selection", {}).setdefault(out["_variant"].name, {})
     for S in present:
         e = res["per_surface"][SNAME[S]]
-        mon[SNAME[S]] = {k: e["all"][k] for k in ("acceptance", "correct_in_window", "wrong_hit_rate",
+        mon[SNAME[S]] = {k: e["all"][k] for k in ("acceptance", "own_within_gate", "wrong_hit_rate",
                                                   "empty_window", "truncation")}
         mon[SNAME[S]]["acceptance_by_eta"] = {el: e["eta"][el]["acceptance"] if e["eta"][el]["n_correct_exists"]
                                               >= R_MIN_N else None for el in R_ETA_LABELS}
@@ -6939,6 +7003,123 @@ def study_angle_response(X, K, P, ax_row, out):
                 "where an estimate stops following the true angle. The title's range is for pT ≥ 2 GeV.")
 
 
+def study_kalman_projection_angles(X, K, P, ax_row, out):
+    """The Kalman variant's counterpart of the BR-GBL projection study, from the refit's stored per-crossing table
+    (nothing emulated): per surface, the own cluster and the other clusters inside the 4-sigma ellipse of the naive
+    projection (the OT track's, no update) and of the informed one (the Kalman state after the clusters accepted on
+    the surfaces before); and the cluster's two local angles against the projected track's, as a resolution (core
+    and full RMS against the angle) and as distributions for own and other clusters.
+
+    WHAT THE TABLE HOLDS. A module and projections only for crossings where the refit accepted a cluster; the
+    OT-only projection only where it lands on that same module. Every panel says which crossings it counts."""
+    xi, ci = P["xi"], P["ci"]
+    n = len(X["layer"])
+    have = SPN.tp_matched(X["trk_tpIdx"][xi]) & SPN.tp_matched(K["tpIdx"][ci])
+    own = have & (K["tpIdx"][ci] == X["trk_tpIdx"][xi])
+    has = np.bincount(xi[own], minlength=n) > 0
+    stored = (X["projOTSigX"] > 0) & (X["projOTLocalX"] > SENTINEL)
+    in_ot = P["good"] & (P["nsigx"] ** 2 + P["nsigy"] ** 2 < ELLIPSE_K ** 2)
+    in_kal = P["good_rf"] & (P["nsigx_rf"] ** 2 + P["nsigy_rf"] ** 2 < ELLIPSE_K ** 2)
+    own_ot, own_kal = (np.bincount(xi[own & m], minlength=n) > 0 for m in (in_ot, in_kal))
+    oth_ot, oth_kal = (np.bincount(xi[~own & m], minlength=n).astype(float) for m in (in_ot, in_kal))
+    present = [S for S in SURFACES if (has & (X["layer"] == S)).sum() >= R_MIN_N]
+    xp = np.arange(len(present))
+    per = lambda fn: np.array([fn(X["layer"] == S) for S in present], float)      # noqa: E731
+    c_kal = per(lambda m: own_kal[m & has].mean())
+    c_ot = per(lambda m: own_ot[m & has & stored].mean() if (m & has & stored).any() else np.nan)
+    c_all = per(lambda m: own_ot[m & has].mean())
+    f_st = per(lambda m: stored[m & has].mean())
+    res = {"ellipse_k": ELLIPSE_K, "surfaces": [SNAME[S] for S in present],
+           "own_inside": {"kalman": c_kal.tolist(), "ot_where_on_the_module": c_ot.tolist(), "ot_all": c_all.tolist()},
+           "ot_projection_on_the_module": f_st.tolist()}
+    ax = ax_row[0]
+    ax.plot(xp, c_all, marker="o", ms=4, ls=":", color=OSU.C_OT,
+            label="naive: OT track's projection; a crossing where it points to another module counts as a miss")
+    ax.plot(xp, c_ot, marker="o", ms=5, ls="--", color=OSU.C_OT, label="naive: OT track's projection, where it points to the same module")
+    ax.plot(xp, c_kal, marker="o", ms=5, color=OSU.C_FIT, label="informed: Kalman state after the clusters accepted before")
+    surface_axis(ax, present); ax.set_ylabel(f"own cluster inside the {ELLIPSE_K:g}σ ellipse  (higher is better)"); ax.legend()
+    OSU.say(ax, f"Own cluster inside the {ELLIPSE_K:g}σ ellipse, per surface: {OSU.span(100 * c_kal, '{:.1f}')} % for the Kalman "
+                f"state, {OSU.span(100 * c_ot, '{:.1f}')} % for the OT track where it points to the same module, which it does "
+                f"on {OSU.span(100 * f_st, '{:.0f}')} % of crossings",
+            f"Naive against informed projection, all surfaces. Fraction of crossings with an own cluster on the module "
+            f"whose own cluster lies inside the {ELLIPSE_K:g}σ ellipse of the projection (σ as stored by the refit), per "
+            "surface. " + ACCEPTED_ONLY + "The OT track's projection is stored only where it lands on the same module "
+            "as the Kalman state's: dashed counts those crossings alone, dotted counts the others as misses. Read: "
+            "solid against dashed is the gain of the updates where both projections point to the same module; "
+            "dashed against dotted is what the naive projection loses by pointing to another module.")
+    o_kal = per(lambda m: oth_kal[m & has].mean())
+    o_ot = per(lambda m: oth_ot[m & has & stored].mean() if (m & has & stored).any() else np.nan)
+    res["others_inside_mean"] = {"kalman": o_kal.tolist(), "ot_where_on_the_module": o_ot.tolist()}
+    ax = ax_row[1]
+    ax.plot(xp, o_ot, marker="o", ms=5, ls="--", color=OSU.C_OT, label="naive: OT track's projection, where it points to the same module")
+    ax.plot(xp, o_kal, marker="o", ms=5, color=OSU.C_FIT, label="informed: Kalman state after the clusters accepted before")
+    ax.set_yscale("log"); surface_axis(ax, present)
+    ax.set_ylabel(f"other clusters inside the {ELLIPSE_K:g}σ ellipse, mean per crossing  (lower is better)"); ax.legend()
+    OSU.say(ax, f"Other clusters inside the same ellipse, per crossing: {OSU.span(o_kal, '{:.2g}')} for the Kalman state, "
+                f"{OSU.span(o_ot, '{:.2g}')} for the OT track",
+            f"Mean number of clusters that are not the particle's own inside the {ELLIPSE_K:g}σ ellipse of each projection, "
+            "per crossing with an own cluster on the module and per surface; log scale. " + ACCEPTED_ONLY
+            + "Read: the number of wrong candidates each projection offers; on the first surface visited no "
+            "cluster has been used yet and the Kalman state's σ only adds the scattering term.")
+
+    deg = lambda c: np.degrees(np.arctan(c.astype(np.float64)))      # noqa: E731
+    edges = np.array([0, 5, 10, 15, 20, 30, 45, 60, 90.0])
+    mid = 0.5 * (edges[:-1] + edges[1:])
+    res["angle_resolution_deg"] = {}
+    for k, (ang, g, ccol, hcol, pk, pot) in enumerate((("alpha", "α", "clLocalCotAlpha", "clHasAlpha", "projCotAlpha", "projOTCotAlpha"),
+                                                    ("beta", "β", "clLocalCotBeta", "clHasBeta", "projCotBeta", "projOTCotBeta"))):
+        usable = (K[hcol][ci] > 0) & (K[ccol][ci] > SENTINEL)
+        cl = deg(K[ccol][ci])
+        note = {}
+        ax = ax_row[2 + k]
+        for nm, pc, col in (("naive: OT track's projection", pot, OSU.C_OT), ("informed: Kalman state", pk, OSU.C_FIT)):
+            m = own & usable & (X[pc][xi] > SENTINEL)
+            pr = deg(X[pc][xi][m])
+            d = cl[m] - pr
+            which = np.digitize(np.abs(pr), edges) - 1
+            core = [BRG.core_rms(d[which == i]) if (which == i).sum() >= AR_MIN_PANEL else np.nan for i in range(len(mid))]
+            full = [BRG.full_rms(d[which == i]) if (which == i).sum() >= AR_MIN_PANEL else np.nan for i in range(len(mid))]
+            ax.plot(mid, core, marker="o", ms=4, color=col, label=f"{nm}: core RMS ({int(m.sum()):,} own clusters)")
+            ax.plot(mid, full, marker="s", ms=3, ls="--", color=col, label=f"{nm}: full RMS")
+            note[nm.split(":")[0]] = (BRG.core_rms(d), BRG.full_rms(d))
+        ax.set_xlabel(f"|projected track angle {g}| [deg]"); ax.set_ylim(0, None)
+        ax.set_ylabel(f"RMS of cluster {g} − projected track {g} [deg]  (lower is better)"); ax.legend()
+        res["angle_resolution_deg"][ang] = {a: {"core_rms": c, "full_rms": f} for a, (c, f) in note.items()}
+        OSU.say(ax, f"Cluster angle {g} against the projected track's, own clusters: core RMS {note['informed'][0]:.1f}° "
+                    f"(full {note['informed'][1]:.1f}°) with the Kalman state's projection, {note['naive'][0]:.1f}° "
+                    f"(full {note['naive'][1]:.1f}°) with the OT track's",
+                f"Core RMS (solid; RMS about zero of the 3σ-clipped core) and full RMS (dashed) of the cluster's emitted "
+                f"local angle {g} minus the angle the projected track has at the module, for the particle's own "
+                f"clusters with a usable angle, in bins of the projected angle; all surfaces together; bins under "
+                f"{AR_MIN_PANEL} clusters left out. Module-frame angles, atan of the stored cotangents. " + ACCEPTED_ONLY
+                + "Read: this width is what an angle term in the cluster selection works with; where the two colours "
+                "coincide it is set by the cluster's angle error and not by the projection. The cluster angles are "
+                "emulated placeholders.")
+        ax = ax_row[4 + k]
+        m = usable & (X[pk][xi] > SENTINEL) & (X["layer"][xi] == 1)
+        d = cl - deg(X[pk][xi])
+        lim = 60.0
+        width = {}
+        for lab, mm, col in (("the particle's own cluster", m & own, OSU.C_FIT), ("other clusters on the module", m & ~own, OSU.C_CORR)):
+            if mm.sum() < AR_MIN_PANEL:
+                continue
+            ax.hist(np.clip(d[mm], -lim, lim), bins=np.linspace(-lim, lim, 81), histtype="step", density=True, color=col, lw=1.6,
+                    label=f"{lab} ({int(mm.sum()):,})")
+            width[lab] = (BRG.core_rms(d[mm]), BRG.full_rms(d[mm]))
+        ax.set_yscale("log")
+        ax.set_xlabel(f"cluster {g} − projected track {g} on IL1 [deg]"); ax.set_ylabel("density"); ax.legend()
+        res.setdefault("IL1_angle_difference_deg", {})[ang] = {a: {"core_rms": c, "full_rms": f} for a, (c, f) in width.items()}
+        if len(width) == 2:
+            (co, fo), (cb, fb) = width.values()
+            OSU.say(ax, f"IL1, angle {g}: cluster minus projected track has a core RMS of {co:.1f}° (full {fo:.1f}°) for the own "
+                        f"cluster and {cb:.1f}° (full {fb:.1f}°) for the other clusters on the module",
+                    f"Distribution of the cluster's emitted local angle {g} minus the Kalman-projected track angle, on IL1, "
+                    "for the particle's own cluster and for the other clusters on the crossed module that have a usable "
+                    "angle; values beyond ±60° in the edge bins; log scale. " + ACCEPTED_ONLY + "Read: how much the "
+                    "angle separates the own cluster from the rest, with emulated placeholder angles.")
+    out["kalman_projection_angles"] = res
+
+
 # A study's scope: VARIANT reads one Kalman refit variant's per-crossing table (one page per variant); SHARED
 # reads its own inputs; MASK needs a detector mask and reads the table only to replay CMSSW (a variant's page
 # where one exists, else the shared page with --emulated-mask).
@@ -6961,6 +7142,8 @@ SECTIONS = [
      [("naive projection: OT track alone, own vs other clusters", study_ot_projection_targets, 2, SHARED),
       ("informed projection: after Kalman updates", study_ot_refit_projection, 3, MASK),
       ("unbiased containment; own cluster after the outer updates", study_true_containment, 4, VARIANT),
+      ("naive vs informed projection; cluster angles",
+       study_kalman_projection_angles, 6, VARIANT),
       ("cluster selection per surface", study_hit_selection, 3, VARIANT),
       ("refit covariance check", study_covariance_check, 3, SHARED)]),
 
@@ -7038,6 +7221,8 @@ STUDY_HEADING = {"hough examples": "the Hough picture of one particle", "seed-mo
                  "chi2 weight scan": "weights of the Kalman refit's cluster-selection χ²",
                  "combination sweep (activeSP)": "cluster combinations per detector scenario",
                  "angle response by class": "angle resolution and response, by kind of estimate",
+                 "naive vs informed projection; cluster angles":
+                     "naive against informed projection on every surface; cluster angle against the projected track's",
                  "angle-estimate monitor": "the emulated angles against the σ the refit is told",
                  "unbiased containment; own cluster after the outer updates":
                      "own cluster inside the projection: the OT track alone and after the outer updates"}

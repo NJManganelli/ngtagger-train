@@ -250,7 +250,7 @@ def test_sealed_files_are_dropped_by_name(OSU, tmp_path):
 def test_sections_and_run_order(om):
     """Every study is registered once; a study that folds another's numbers in runs after it."""
     fns = [g[1] for _, _, grp in om.SECTIONS for g in grp]
-    assert len(fns) == len(set(fns)) == 30
+    assert len(fns) == len(set(fns)) == 31
     assert {g[3] for _, _, grp in om.SECTIONS for g in grp} <= {om.VARIANT, om.SHARED, om.MASK}
     order = om._run_order(om.SECTIONS)
     assert sorted(order) == [(si, ri) for si, (_, _, grp) in enumerate(om.SECTIONS) for ri in range(len(grp))]
@@ -343,3 +343,12 @@ def test_report_figures_carry_title_and_caption():
         plt.close(fig)
     assert OSU.pct(0.934) == "93.4 %" and OSU.pct(None) == "-"
     assert OSU.span([0.5, float("nan"), 0.25], "{:.2f}") == "0.25 to 0.50" and OSU.span([1, 1]) == "1"
+
+
+def test_own_on_surface_counts_crossings_without_a_module(om):
+    """A crossing where nothing was accepted has no module in the stored table; whether the particle left a cluster
+    there is found through (event, particle, surface)."""
+    K = {"event": np.array([0, 0, 1]), "tpIdx": np.array([5, -1, 5]), "surface": np.array([1, 1, 12])}
+    X = {"event": np.array([0, 0, 1, 1]), "layer": np.array([1, 2, 12, 12])}
+    tp = np.array([5, 5, 5, -1])
+    assert om.own_on_surface(X, K, tp).tolist() == [True, False, True, False]
