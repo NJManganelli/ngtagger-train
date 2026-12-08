@@ -12,12 +12,14 @@
      for repository paths) and records their checksums; a missing one stops the launch;
   3. waits for the heavy lane: no legacy job (bracketed pgrep form), no cmsRun/scram inside
      the Docker container, enough memory and disk, then takes the lock and re-checks all
-     of it with the lock held (ngtagger.spops.lane); --on-busy skip logs and exits 75;
+     of it with the lock held (ngtagger.spops.lane); --on-busy skip logs and exits 75.
+     In a lane whose `slots` file says N >= 2, a cmsRun job takes one of N slots instead
+     and everything else (builds) the whole lane (lane.py, "Slots");
   4. (--gate) runs the fast gate from the copy, unless a green result exists for the same
      manifest hash; red stops the launch (65);
   5. runs the command: from the copy (cwd = copy root, PYTHONPATH = the copy's guard and
      src, repository paths in the arguments rewritten into the copy, `python` = the pixi
-     environment's interpreter), with the lock descriptor inherited, so the lane stays
+     environment's interpreter), with the lock descriptors inherited, so the lane stays
      taken while any process of the job lives;
   6. records the exit, the guard's findings and the peak memory in exit.json and the lane log.
 
@@ -49,6 +51,7 @@ JOBS_DIR = os.environ.get("SP_JOBS_DIR", os.path.join(L.HOME, "smartpixels", "sp
 KINDS = ("census", "tagger", "replay", "cmssw", "build", "gate", "selftest", "other")
 PREREG_KINDS = ("census", "tagger", "replay")
 GUARD_START_TIMEOUT_S = 60
+RELEASE_GRACE_S = 5.0
 
 EXIT_GUARD_VIOLATION, EXIT_GUARD_MISSING, EXIT_BUSY, EXIT_GATE_RED, EXIT_REFUSED = 97, 98, 75, 65, 66
 
@@ -260,13 +263,13 @@ def cmd_run(a) -> int:
                       disk_paths=tuple(dict.fromkeys(["/", *a.disk_path])), swap_max_mb=a.swap_max_mb,
                       on_busy=a.on_busy, poll_s=a.poll, max_wait_s=a.max_wait)
     launch["policy"] = policy.as_dict()
-    lock = L.HeavyLock(lane_dir)
+    mode = launch["lane_mode"] = L.lane_mode(a.kind, run_cmd)
     info = {"job_id": job_id, "name": a.name, "kind": a.kind, "command": shlex.join(run_cmd),
-            "job_dir": job_dir}
-    L.log_event("request", lane_dir, job=job_id, name=a.name, kind=a.kind, command=shlex.join(run_cmd),
+            "job_dir": job_dir, "container": L.job_container(run_cmd)}
+    L.log_event("request", lane_dir, job=job_id, name=a.name, kind=a.kind, mode=mode, command=shlex.join(run_cmd),
                 manifest_hash=launch.get("manifest_hash"))
     try:
-        launch["lane"] = L.enter_lane(lock, info, policy, lane_dir)
+        lock, launch["lane"] = L.enter(info, policy, lane_dir, mode)
     except L.LaneBusy as e:
         launch["lane"] = {"busy": e.blockers}
         F.write_json(os.path.join(job_dir, "launch.json"), launch)
@@ -301,9 +304,10 @@ def cmd_run(a) -> int:
 
         # 5. the job
         t0 = time.time()
-        L.log_event("start", lane_dir, job=job_id, command=shlex.join(run_cmd), cwd=cwd)
-        os.set_inheritable(lock.fd, True)
-        child = subprocess.Popen(run_cmd, env=env, cwd=cwd, pass_fds=(lock.fd,))
+        L.log_event("start", lane_dir, job=job_id, slot=lock.slot, command=shlex.join(run_cmd), cwd=cwd)
+        for fd in lock.fds:
+            os.set_inheritable(fd, True)
+        child = subprocess.Popen(run_cmd, env=env, cwd=cwd, pass_fds=tuple(lock.fds))
 
         def forward(sig, _frame):
             L.log_event("signal", lane_dir, job=job_id, signal=sig)
@@ -343,7 +347,7 @@ def cmd_run(a) -> int:
         rec = {"job_id": job_id, "rc": rc, "status": status, "exit_code": out_rc, "wall_s": wall,
                "ended": L.now_utc(), "peak_child_rss_gb": round(peak_gb, 3), "guard": g}
         F.write_json(os.path.join(job_dir, "exit.json"), rec)
-        L.log_event("finished", lane_dir, job=job_id, rc=rc, status=status, wall_s=wall,
+        L.log_event("finished", lane_dir, job=job_id, slot=lock.slot, rc=rc, status=status, wall_s=wall,
                     peak_child_rss_gb=round(peak_gb, 3))
         if status == "guard-missing":
             print("spheavy: JOB FAILED: its Python never ran the import guard -- PYTHONPATH did not point at "
@@ -357,18 +361,16 @@ def cmd_run(a) -> int:
         return out_rc
     finally:
         lock.close_own_descriptor()
-        if lock.held_by_anyone():
-            L.log_event("release-pending", lane_dir, job=job_id,
+        t_end = time.time() + RELEASE_GRACE_S             # container_job.sh's watcher lets go within a second
+        while lock.leftover() and time.time() < t_end:
+            time.sleep(0.2)
+        if lock.leftover():
+            L.log_event("release-pending", lane_dir, job=job_id, slot=lock.slot,
                         detail="a leftover process of the job still holds the lock descriptor",
-                        users=L.lock_users(lane_dir))
+                        users=L.lock_users(lane_dir, "heavy.lock" if lock.slot == "all" else f"heavy.{lock.slot}.lock"))
         else:
-            try:
-                with open(lock.holder_path) as f:
-                    if json.load(f).get("token") == lock.token:
-                        os.remove(lock.holder_path)
-            except (OSError, ValueError):
-                pass
-            L.log_event("released", lane_dir, job=job_id)
+            lock.drop_holder_record()
+            L.log_event("released", lane_dir, job=job_id, slot=lock.slot)
         registry_snapshot(job_id)
 
 
@@ -387,9 +389,19 @@ def registry_snapshot(job_id: str) -> None:
 def cmd_status(a) -> int:
     lane_dir = a.lane_dir or L.LANE_DIR
     lock = L.HeavyLock(lane_dir)
-    blockers, snap = L.scan(L.Policy(container=a.container))
-    out = {"lane_dir": lane_dir, "lock_held": lock.held_by_anyone(), "holder": lock.holder(),
-           "lock_users": L.lock_users(lane_dir), "blockers": blockers, "snapshot": snap}
+    cfg = L.lane_config(lane_dir)
+    out = {"lane_dir": lane_dir, "config": cfg, "lock_held": lock.held_by_anyone(), "holder": lock.holder(),
+           "lock_users": L.lock_users(lane_dir)}
+    if cfg["slots"] == 1:
+        blockers, snap = L.scan(L.Policy(container=a.container))
+    else:
+        held = L.held_slots(lane_dir)
+        out.update(held_exclusively=lock.held_exclusively(), slots_held=held,
+                   exclusive_waiting=L.PendingMark.waiting(lane_dir))
+        blockers, snap = L.scan_slots(L.Policy(container=a.container), "shared", cfg, held=held,
+                                      pending=out["exclusive_waiting"])
+        out["blockers_are_for"] = "a new cmsRun job"
+    out.update(blockers=blockers, snapshot=snap)
     print(json.dumps(out, indent=1, default=str))
     return 0
 

@@ -4,6 +4,7 @@ The end-to-end launcher scenarios (lock, legacy waits, Docker, known-bads) are i
 import json
 import os
 import subprocess
+import sys
 
 import pytest
 
@@ -18,7 +19,7 @@ def test_bracketed_patterns():
     assert L.bracketed("train-trackmva") == "[t]rain-trackmva"
 
 
-def test_enter_lane_rechecks_after_taking_the_lock(tmp_path, monkeypatch):
+def test_enter_rechecks_after_taking_the_lock(tmp_path, monkeypatch):
     """A blocker that appears between the scan and the lock must send the launcher back
     to waiting, with the lock released and a recheck-blocked event logged."""
     calls = {"n": 0}
@@ -30,9 +31,8 @@ def test_enter_lane_rechecks_after_taking_the_lock(tmp_path, monkeypatch):
 
     monkeypatch.setattr(L, "scan", fake_scan)
     monkeypatch.setenv("SP_LANE_QUIET", "1")
-    lock = L.HeavyLock(str(tmp_path))
-    st = L.enter_lane(lock, {"job_id": "t"}, L.Policy(poll_s=0.01), str(tmp_path))
-    assert st["polls_waited"] == 1
+    lock, st = L.enter({"job_id": "t"}, L.Policy(poll_s=0.01), str(tmp_path))
+    assert st["polls_waited"] == 1 and st["slot"] == "all"
     ev = [json.loads(x)["ev"] for x in open(tmp_path / "heavy.log")]
     assert ev == ["recheck-blocked", "wait", "acquired"]
     lock.release()
@@ -46,10 +46,123 @@ def test_lock_is_exclusive_and_skip_raises(tmp_path, monkeypatch):
     assert a.try_acquire({"job_id": "a"})
     assert not b.try_acquire({"job_id": "b"})
     with pytest.raises(L.LaneBusy):
-        L.enter_lane(b, {"job_id": "b"}, L.Policy(on_busy="skip"), str(tmp_path))
+        L.enter({"job_id": "b"}, L.Policy(on_busy="skip"), str(tmp_path), "shared")
     a.release()
     assert b.try_acquire({"job_id": "b"})
     b.release()
+
+
+def test_lane_config_and_mode(tmp_path):
+    assert L.lane_config(str(tmp_path)) == {"slots": 1, "vm_mem_min_gb": 6.5, "stagger_s": 120.0}
+    (tmp_path / "slots").write_text("3\n")
+    (tmp_path / "vm_mem_min_gb").write_text("5")
+    c = L.lane_config(str(tmp_path))
+    assert (c["slots"], c["vm_mem_min_gb"]) == (3, 5.0) and "problems" not in c
+    for bad in ("two", "0", "99", ""):                  # unreadable: the single lock
+        (tmp_path / "slots").write_text(bad)
+        c = L.lane_config(str(tmp_path))
+        assert c["slots"] == 1 and c["problems"]
+    job = ["/w/container_job.sh", "cmssw-el9-native-1"]
+    assert L.lane_mode("cmssw", job + ["cmsRun", "docker", "exec", "c", "bash", "/work/run_cfgs.sh", "a_cfg.py"]) \
+        == "shared"
+    assert L.lane_mode("cmssw", job + ["scram", "docker", "exec", "c", "bash", "/work/unit_tests.sh"]) == "exclusive"
+    assert L.lane_mode("cmssw", job + ["cmsRun", "docker", "exec", "c", "bash", "/w/build_x.sh"]) == "exclusive"
+    assert L.lane_mode("cmssw", job + ["python3", "docker", "exec", "c", "python3", "t.py"]) == "exclusive"
+    assert L.lane_mode("build", ["cmsRun", "a_cfg.py"]) == "exclusive"
+    assert L.lane_mode("cmssw", job + ["cmsRun", "docker", "exec", "c", "bash", "-lc", "scram b -j8 && cmsRun x.py"]) \
+        == "exclusive"
+    assert L.job_container(job + ["cmsRun", "docker", "exec", "-e", "A=1", "-w", "/w", "cmssw-el8-native-1", "ls"]) \
+        == "cmssw-el8-native-1"
+    assert L.job_container(["sleep", "1"]) is None
+
+
+def test_occupancy_attributes_cmsrun_by_container():
+    def held(*cs):
+        return [{"record": {"container": c} if c else {}} for c in cs]
+
+    assert L.occupancy(held("el9", "el9"), {"el9": {"cmsRun": 2}, "el8": {"cmsRun": 0}}) == 2
+    assert L.occupancy(held("el9"), {"el9": {"cmsRun": 0}, "el8": {"cmsRun": 1}}) == 2      # job between cmsRuns
+    assert L.occupancy(held("el9"), {"el9": {"cmsRun": 2}}) == 2                            # a cmsRun outside
+    assert L.occupancy(held(None, None), {"el9": {"cmsRun": 1}}) == 2                       # max(slots, cmsRun)
+    assert L.occupancy(held(None), {"el9": {"cmsRun": 2}}) == 2
+    assert L.occupancy([], {}) == 0
+
+
+def test_slots_bound_jobs_and_exclude_the_whole_lane_lock(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP_LANE_QUIET", "1")
+    d = str(tmp_path)
+    a, b, c = L.SlotLock(d), L.SlotLock(d), L.SlotLock(d)
+    assert a.try_acquire({"job_id": "a"}, 2) is None and b.try_acquire({"job_id": "b"}, 2) is None
+    assert (a.slot, b.slot) == (1, 2)
+    assert c.try_acquire({"job_id": "c"}, 2)["kind"] == "slots-full"
+    whole = L.HeavyLock(d)                              # a build, a job at N = 1, a launcher from before the slots
+    assert not whole.try_acquire({"job_id": "build"}) and whole.held_by_anyone() and not whole.held_exclusively()
+    assert [h["slot"] for h in L.held_slots(d)] == [1, 2]
+    assert [h["slot"] for h in L.held_slots(d, skip=1)] == [2]
+    a.release()
+    assert c.try_acquire({"job_id": "c"}, 2) is None and c.slot == 1
+    b.release()
+    c.release()
+    assert whole.try_acquire({"job_id": "build"})
+    assert L.SlotLock(d).try_acquire({"job_id": "d"}, 2)["kind"] == "lock"
+    whole.release()
+    assert not [f for f in os.listdir(d) if f.startswith("holder")]
+
+
+def test_slot_of_a_killed_holder_is_free(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP_LANE_QUIET", "1")
+    d = str(tmp_path)
+    src = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(L.__file__))))
+    code = (f"import sys, time; sys.path.insert(0, {src!r}); from ngtagger.spops import lane as L; "
+            f"assert L.SlotLock({d!r}).try_acquire({{'job_id': 'x'}}, 2) is None; print('held', flush=True); "
+            "time.sleep(60)")
+    p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, env=dict(os.environ, SP_LANE_QUIET="1"))
+    try:
+        assert p.stdout.readline().strip() == b"held"
+        assert [h["slot"] for h in L.held_slots(d)] == [1]
+    finally:
+        p.kill()
+        p.wait()
+    assert L.held_slots(d) == []
+    s = L.SlotLock(d)
+    assert s.try_acquire({"job_id": "y"}, 2) is None and s.slot == 1
+    assert [json.loads(x)["ev"] for x in open(tmp_path / "heavy.log")] == ["stale-holder-record"]
+    s.release()
+
+
+def test_pending_mark(tmp_path):
+    d = str(tmp_path)
+    m = L.PendingMark(d)
+    assert L.PendingMark.waiting(d) is None
+    m.hold({"job_id": "build"})
+    assert L.PendingMark.waiting(d)["job_id"] == "build"
+    m.drop()
+    assert L.PendingMark.waiting(d) is None
+
+
+def test_enter_at_two_slots(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "scan_slots", lambda *a, **k: ([], {}))
+    monkeypatch.setenv("SP_LANE_QUIET", "1")
+    d = str(tmp_path)
+    (tmp_path / "slots").write_text("2")
+    skip = L.Policy(on_busy="skip")
+    a, sa = L.enter({"job_id": "a"}, skip, d, "shared")
+    b, _ = L.enter({"job_id": "b"}, skip, d, "shared")
+    assert (a.slot, b.slot, sa["slot"], sa["slots"]) == (1, 2, 1, 2)
+    with pytest.raises(L.LaneBusy) as e:
+        L.enter({"job_id": "c"}, skip, d, "shared")
+    assert e.value.blockers[0]["kind"] == "slots-full"
+    with pytest.raises(L.LaneBusy) as e:
+        L.enter({"job_id": "build"}, skip, d, "exclusive")
+    assert e.value.blockers[0]["kind"] == "lock"
+    a.release()
+    b.release()
+    x, sx = L.enter({"job_id": "build"}, skip, d, "exclusive")
+    assert x.slot == sx["slot"] == "all"
+    with pytest.raises(L.LaneBusy) as e:
+        L.enter({"job_id": "c"}, skip, d, "shared")
+    assert e.value.blockers[0]["kind"] == "lock"
+    x.release()
 
 
 def _git_repo(tmp_path):
