@@ -1,7 +1,7 @@
 """Build the live version of the omnibus: Jupyter notebooks that call the study functions.
 
     <python> make_notebooks.py <out folder> --brgbl-point <point> [--brgbl-point <point> ...] \
-        --pre4-nano <nano> --kalman-nano <v2p6pre2 nano> --geometry <module geometry JSON> --work <scratch folder> \
+        [--brgbl-scores <folder of scores__*.npz>] --pre4-nano <nano> --kalman-nano <v2p6pre2 nano> --geometry <module geometry JSON> --work <scratch folder> \
         --figures <figure folder> --sample "<the sample in words>"
 
 Writes into <out folder>, not executed:
@@ -9,8 +9,9 @@ Writes into <out folder>, not executed:
   omnibus_1a_kalman.ipynb          section 1a (and section 0's resolution and pulls, appendix A) on the one older
                                    v2p6pre2 sample that still carries the Kalman refit's per-crossing table
   brgbl_companion.ipynb            section 1b: the example tracks' walk-throughs, the cluster angles (own against
-                                   unmatched clusters), the BR-GBL studies per point, the windows' contents before and
-                                   after the step-1 fit, the full-precision against trunc4744 comparison
+                                   unmatched clusters), the BR-GBL studies per point (with the rankers' three highest
+                                   scores per surface), the windows' contents before and after the step-1 fit, the
+                                   full-precision against trunc4744 comparison
   omnibus_2_parallelFit.ipynb      section 2 (seed menu with the cuts open)
   omnibus_3_jointFit.ipynb         section 3 (its own event cap)
   omnibus_appendix_detail.ipynb    each study's own further figures and tables for sections 0, 1a and 2
@@ -171,7 +172,34 @@ def build_runners(out, pre4, kalman, geometry, work, figures, sample):
                  kal + ["-o", w("nb_BD_kalman"), "--sections", "B,D", "--skip", "z0 resolution", "--with-trackmva"], fk)])]
 
 
-def build(points, out, chain, compare=None, scenarios=None, figures=None):
+def top_scores_cells(label, collection, scores, figures):
+    """The cells of the rankers' three highest scores for one point, from its scores__*.npz files in `scores`."""
+    files = sorted(glob.glob(os.path.join(scores, f"scores__{label}__*.npz"))) if scores else []
+    head = (f"### The three highest ranker scores per track, per surface — {collection}\n\n**Question:** when a ranker "
+            "scores a track's candidates on a surface, how do the highest, the second-highest and the third-highest score "
+            "distribute, and how are the two highest related: one clear winner, or two candidates rated alike?\n\n")
+    if not files:
+        return [md(head + f"**Not shown:** no ranker-score file of point `{label}` (`extract_chain_tracks.py --scores-only`)"
+                   + (f" in `{scores}`." if scores else "; no folder given (`--brgbl-scores`)."))]
+    S = BRG.load_scores(files)
+    figdir = os.path.join(figures, "ranker_top3", label) if figures else None
+    cells = [md(head + "Six figures, each a grid of the surfaces (IL1-IL4 above, the discs below): the three distributions for "
+                "all matched tracks, then for the tracks whose highest-scoring cluster is the particle's own and for those where "
+                "it is not; then the highest against the second-highest score, for the same three groups. **ID3 + ID4 are "
+                "scored as pairs by the disc pair ranker:** their one panel shows the three highest-scored pair choices, not "
+                f"cluster scores. Input: {S['meta']['n_tracks']:,} OT tracks in {S['meta']['n_events']:,} events of the point's "
+                f"{len(S['meta']['files'])} validation-role files, from the Python chain's re-run with the scores kept (each file "
+                "checked bit for bit against the point's stored arrays)."
+                + (f" The figures are also written to `{figdir}`." if figdir else "") + "\n\n**" + BRG.PLACEHOLDER + "**"),
+             code(f"S = BRG.load_scores({files!r})\npanels = BRG.top_scores_panels(S, numbers)"
+                  + (f"\nsaved = [pn.save({figdir!r}) for pn in panels]" if figdir else ""))]
+    for k, pn in enumerate(BRG.top_scores_panels(S, {})):
+        cells.append(md(f"**{pn.name.replace('_', ' ')}.** {pn.caption}"))
+        cells.append(code(f"show(panels[{k}])"))
+    return cells
+
+
+def build(points, out, chain, compare=None, scenarios=None, figures=None, scores=None):
     cells = [md(
         "# BR-GBL companion plots (live version of the omnibus, section 1b)\n\n"
         "seedlessRefit, production variant: OT track + SmartPixels clusters, ranked by forests and fitted by a "
@@ -182,7 +210,8 @@ def build(points, out, chain, compare=None, scenarios=None, figures=None):
         "- **Baseline.** The same quantity on the OT track the chain started from. Bands are 68 % intervals from a "
         "bootstrap over events.\n" + RULES + "\n\n"
         "Contents: 1. example tracks, stage by stage (animated); 2. cluster angles: true-matched against unmatched "
-        "clusters, per surface; then per point: the windows, the ranking forests, the fit, the track MVAs; then the "
+        "clusters, per surface; then per point: the windows, the ranking forests (with the three highest scores per track and "
+        "surface), the fit, the track MVAs; then the "
         "clusters in the naive and the informed projection; one comparison of full precision against trunc4744; last, what "
         "the other quantization scenarios and detector scenarios cost, from the finished matrix points."),
         code("import glob, os, sys, json\nimport matplotlib\nimport matplotlib.pyplot as plt\nfrom IPython.display import HTML, display\n"
@@ -268,6 +297,8 @@ def build(points, out, chain, compare=None, scenarios=None, figures=None):
             for k, pn in enumerate(panels):
                 cells.append(md(f"**{pn.name.replace('_', ' ')}.** {pn.caption}"))
                 cells.append(code(f"show(panels[{k}])"))
+            if fn == "rankers_panels":
+                cells += top_scores_cells(m["label"], m["collection"], scores, figures)
             n += 1
     files = sorted(f for f in glob.glob(os.path.join(chain, "AAAA_prompt_notruncfloat__*.npz")))
     cells.append(md(f"# The windows' contents, from the Python chain (full precision, prompt collection)\n\n## {n}. Clusters "
@@ -314,6 +345,8 @@ if __name__ == "__main__":
     ap.add_argument("out")
     ap.add_argument("--brgbl-point", action="append", default=[])
     ap.add_argument("--brgbl-chain", default=WT.TRACKS, help="the output folder of extract_chain_tracks.py")
+    ap.add_argument("--brgbl-scores", default=None,
+                    help="the folder of extract_chain_tracks.py's scores__*.npz files (the rankers' three highest scores)")
     ap.add_argument("--brgbl-compare", default=None, help="a quantization-scenario point to compare the first point with")
     ap.add_argument("--brgbl-scenarios", default=None,
                     help="the matrix's points folder: overlays of its finished points (other quantization and detector scenarios)")
@@ -326,7 +359,7 @@ if __name__ == "__main__":
     ap.add_argument("--sample", default="the input", help="the two nanos' sample in words, for the captions")
     a = ap.parse_args()
     if a.brgbl_point:
-        print(build(a.brgbl_point, a.out, a.brgbl_chain, a.brgbl_compare, a.brgbl_scenarios, a.figures))
+        print(build(a.brgbl_point, a.out, a.brgbl_chain, a.brgbl_compare, a.brgbl_scenarios, a.figures, a.brgbl_scores))
     if a.pre4_nano:
         import omnibus_support as OSU
         if OSU.is_sealed(a.pre4_nano) or OSU.is_sealed(a.kalman_nano):

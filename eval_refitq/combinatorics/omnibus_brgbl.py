@@ -19,8 +19,9 @@ on the OT track the chain started from (prompt collection: L1TTrack; extended: L
 
 STUDIES. windows_panels, rankers_panels, fit_panels and track_mva_panels each return the Panel objects of one
 study for a loaded point (a notebook draws them one by one); the study_* wrappers register them with the omnibus.
-angle_panels (the clusters' two angles, own against unmatched clusters, per surface) and projection_panels (the
-windows' contents before and after the step-1 fit) read the chain re-run files of extract_chain_tracks.py instead.
+angle_panels (the clusters' two angles, own against unmatched clusters, per surface), projection_panels (the
+windows' contents before and after the step-1 fit) and top_scores_panels (the rankers' three highest scores per track
+and surface, and the correlation of the two highest) read the chain re-run files of extract_chain_tracks.py instead.
 
 FIGURES. Each study draws its panels on the omnibus page and writes every panel as its own figure
 (<figdir>/<point>/<name>.svg and .png), with a caption: one question per figure, the answer in the title, the OT
@@ -456,6 +457,297 @@ def rankers_panels(P, num):
 def study_brgbl_rankers(X, K, P_, ax_row, out):
     """Omnibus study: rankers_panels on every --brgbl-point."""
     _run(rankers_panels, "brgbl_rankers", ax_row, out)
+
+
+# ------------------------------------------------------------------------------------------------ 2b. the three highest scores
+PAIR_SURFACE = 6                                      # the panel of ID3 carries the disc pair ranker's choices; ID4's a note
+C_TOP3 = ((C_FIT, "-", "highest score"), (C_CORR, "--", "second-highest score"), (C_ALT, "-.", "third-highest score"))
+TRUTH_SPLITS = (("all", "", "all tracks"),
+                ("top_own", "_top_own", "tracks whose highest-scoring cluster is the particle's own"),
+                ("top_not_own", "_top_not_own", "tracks whose highest-scoring cluster is not the particle's own"))
+
+
+def load_scores(files):
+    """The 3 highest ranker scores per track and surface from extract_chain_tracks.py's scores__*.npz files of ONE
+    point (each written only after the re-run reproduced the point's stored arrays and the chain's own top and second
+    score, bit for bit). Arrays are concatenated over the files; `event` is one integer per (file, entry)."""
+    keys = ("top_score", "top_own", "n_ranked", "own_ranked", "pair_top_score", "pair_top_right", "pair_top_member", "n_pair_choices",
+            "pair_right_ranked", "pair_type", "cross", "matched")
+    parts, metas, events, nev = {k: [] for k in keys}, [], [], 0
+    for path in files:
+        z = np.load(path)
+        m = json.loads(str(z["meta"]))
+        if OSU.is_sealed(path) or OSU.is_sealed(m["nano"]):
+            raise SystemExit(f"{path}: a sealed file")
+        if not m["exactness"].startswith("EXACT"):
+            raise SystemExit(f"{path}: the chain re-run did not reproduce the stored point")
+        metas.append(m)
+        for k in keys:
+            parts[k].append(z[k])
+        ev = np.unique(z["entry"], return_inverse=True)[1]
+        events.append(nev + ev)
+        nev += int(ev.max()) + 1
+    S = {k: np.concatenate(v) for k, v in parts.items()}
+    S["event"] = np.concatenate(events)
+    assert len({(m["point"], m["collection"]) for m in metas}) == 1, "one point at a time"
+    first = metas[0]
+    S["meta"] = {"point": first["point"], "collection": first["collection"], "files": [f"{m['sample']}:{m['file']}" for m in metas],
+                 "n_events": nev, "n_tracks": int(len(S["matched"])), "score threshold": first["score threshold"],
+                 "pair threshold": first["pair threshold"], "outer": first["outer ranker: nearest clusters ranked"],
+                 "inner": first["inner ranker: nearest clusters ranked"], "pair": first["disc pair ranker: nearest clusters per disc"]}
+    return S
+
+
+# One set of axes for every panel of every figure of this set, and for both collections, so they compare at a glance:
+SCORE_EDGES = np.linspace(0, 1, 51)                   # the score bins of the distributions
+SCORE_EDGES_2D = np.linspace(0, 1, 41)                # the score bins of the highest-against-second figures
+NO_BIN = (-0.13, -0.05)                               # the "no cluster" bin, left of (below) the score range, after a gap
+AXIS_RANGE = (-0.16, 1.0)                             # the score axis: the "no cluster" bin, the gap, the scores 0 to 1
+SHARE_RANGE = (2e-5, 1.5)                             # the distributions' vertical axis (logarithmic)
+COLOUR_RANGE = (1e-5, 1.0)                            # the colour scale of the highest-against-second figures (logarithmic)
+SCORE_TICKS = (0, 0.2, 0.4, 0.6, 0.8, 1.0)
+
+
+def top_scores_of(S, si):
+    """What one panel shows, for the matched tracks that cross the surface: (scores (tracks, 3), NaN where a track has
+    no highest, second or third candidate; the highest is own; event). For PAIR_SURFACE the tracks are the disc-pair
+    tracks, the candidates the disc pair ranker's ID3 + ID4 choices and "own" the ranker's right choice; ID4 has no
+    score of its own (None)."""
+    if si == PAIR_SURFACE + 1:
+        return None
+    if si == PAIR_SURFACE:
+        sel = S["matched"] & ((S["pair_type"] == 1) | (S["n_pair_choices"] > 0))
+        return S["pair_top_score"][sel].astype(np.float64), S["pair_top_right"][sel, 0], S["event"][sel]
+    sel = S["matched"] & (S["cross"][:, si] | (S["n_ranked"][:, si] > 0))
+    return S["top_score"][sel, si].astype(np.float64), S["top_own"][sel, si, 0], S["event"][sel]
+
+
+def split_of(scores, own, key):
+    """The tracks of a truth split: all crossing tracks; or those with a highest-scoring candidate that is own / not own
+    (a track without any candidate has no highest and is in neither)."""
+    has = np.isfinite(scores[:, 0])
+    return {"all": np.ones(len(own), bool), "top_own": has & own, "top_not_own": has & ~own}[key]
+
+
+def pearson(xy):
+    """The correlation coefficient of the two columns; NaN with fewer than 3 entries or a constant column."""
+    if len(xy) < 3 or np.ptp(xy[:, 0]) == 0 or np.ptp(xy[:, 1]) == 0:
+        return np.nan
+    return float(np.corrcoef(xy[:, 0], xy[:, 1])[0, 1])
+
+
+def top_scores_numbers(S):
+    """Per panel and truth split: tracks, the medians of the three scores (over the tracks that have them), the shares
+    of the tracks without any candidate, without a second and without a third, and the correlation of the two highest
+    on the tracks that have both, with its 68 % interval (bootstrap over events)."""
+    rec = {}
+    for si in range(8):
+        d = top_scores_of(S, si)
+        if d is None:
+            continue
+        sc, own, ev = d
+        name = "ID3 + ID4 pairs" if si == PAIR_SURFACE else SURF[si]
+        rec[name] = r = {}
+        ranked = int(np.isfinite(sc[:, 0]).sum())
+        for key in ("all", "top_own", "top_not_own"):
+            sel = split_of(sc, own, key)
+            x = sc[sel]
+            have = np.isfinite(x)
+            two = have[:, 1]
+            med = [float(np.median(x[have[:, j], j])) if have[:, j].any() else np.nan for j in range(3)]
+            c, lo, hi = boot_stat(pearson, x[two][:, :2], ev[sel][two]) if two.sum() >= 50 else (np.nan, np.nan, np.nan)
+            share = lambda j: float(1 - have[:, j].mean()) if len(x) else np.nan        # noqa: E731
+            r[key] = {"tracks": int(len(x)), "share of the tracks with a candidate": float(len(x) / max(ranked, 1)), "median": med,
+                      "no candidate": share(0), "no second": share(1), "no third": share(2),
+                      "tracks with two scores": int(two.sum()), "correlation": c, "correlation 68 %": [lo, hi],
+                      "two highest equal": float((x[two, 0] == x[two, 1]).mean()) if two.any() else np.nan}
+        full = S["pair_right_ranked"] if si == PAIR_SURFACE else S["own_ranked"][:, si]
+        sel_all = (S["matched"] & ((S["pair_type"] == 1) | (S["n_pair_choices"] > 0)) if si == PAIR_SURFACE else
+                   S["matched"] & (S["cross"][:, si] | (S["n_ranked"][:, si] > 0)))
+        not_own = split_of(sc, own, "top_not_own")
+        r["top_not_own"]["own among the ranked"] = float(full[sel_all][not_own].mean()) if not_own.any() else np.nan
+    return rec
+
+
+def _score_axis(axis, none_word):
+    """The score axis every panel shares: the "no cluster" bin, a gap, then the scores 0 to 1."""
+    from matplotlib.ticker import FixedFormatter, FixedLocator
+    axis.set_major_locator(FixedLocator([sum(NO_BIN) / 2, *SCORE_TICKS]))
+    axis.set_major_formatter(FixedFormatter([none_word] + [f"{t:g}" for t in SCORE_TICKS]))
+
+
+def top_scores_panels(S, num):
+    """The rankers' three highest scores per track, per surface: their distributions, and the highest against the
+    second-highest, for all matched tracks and split by whether the highest-scoring cluster is the particle's own.
+    A track without a candidate, without a second or without a third fills the "no cluster" bin, so every track that
+    crosses the surface is in every distribution. Every panel of every figure, for both collections, has the same
+    axes, bins and colour scale. Physics: a ranker that has found the own cluster gives it a score near 1 and the
+    others near 0; a second score that is also high means two clusters the ranker cannot tell apart (two clusters of
+    the same particle, or a near neighbour), which is what the final fit's second choice is for."""
+    m = S["meta"]
+    N = top_scores_numbers(S)
+    num["three highest ranker scores"] = N
+    names = list(N)
+    left_out = int((~S["matched"]).sum())
+
+    def n2(x):
+        return "–" if not np.isfinite(x) else (f"{x:.2f}" if x >= 0.095 else f"{x:.1g}")
+
+    def pc(x):
+        return "–" if not np.isfinite(x) else (f"{100 * x:.0f} %" if x >= 0.0995 or x == 0 else f"{100 * x:.1f} %")
+
+    who = (f"AAAA, Python chain, full precision (matrix point {m['point']}, {m['collection']} collection): the point's {len(m['files'])} "
+           f"validation-role files ({', '.join(m['files'])}), {m['n_events']:,} events, {m['n_tracks']:,} OT tracks; the "
+           f"{m['n_tracks'] - left_out:,} matched to a particle are used (own is defined for them only), each on every surface it "
+           "crosses. Every score is the chain's own: its re-run with the intermediates kept reproduces the point's stored arrays bit "
+           "for bit, and the highest and second-highest score found here equal the chain's stored top and second choice. One panel "
+           "per surface, barrel layers above, discs below; every panel of this figure set, in both collections, has the same axes, "
+           "the same bins and the same scale. ")
+    rankers = (f"Which ranker: IL3 and IL4, the outer ranker on the nearest {m['outer']['IL3']} (IL3) and {m['outer']['IL4']} (IL4) "
+               f"clusters of the OT-only window; IL1, IL2, ID1, ID2, the inner rankers on the nearest {m['inner']['IL1']}, "
+               f"{m['inner']['IL2']}, {m['inner']['ID1']}, {m['inner']['ID2']} clusters of the narrowed window after the step-1 fit. "
+               f"ID3 + ID4: the disc pair ranker scores PAIRS, not clusters: every choice of one of the nearest {m['pair']['ID3']} "
+               f"ID3 clusters (or none) with one of the nearest {m['pair']['ID4']} ID4 clusters (or none), for tracks that cross a "
+               "disc and neither IL3 nor IL4; that panel shows the three highest-scored choices ('no pair' where there is none), "
+               "and 'own' there means the right choice (on each crossed disc the particle's own cluster, or the disc left empty "
+               "where the particle has no cluster among the nearest). A disc cluster has no score of its own, so ID4 has no panel. "
+               "Equal scores are ordered as the chain does (the nearer cluster first). ")
+
+    def missing(key):
+        return ("Share of the panel's tracks in the 'no cluster' bin, for the highest / second-highest / third-highest score (no "
+                "ranked candidate at all / fewer than 2 / fewer than 3): " + "; ".join(
+                    f"{nm} {pc(N[nm][key]['no candidate'])} / {pc(N[nm][key]['no second'])} / {pc(N[nm][key]['no third'])}"
+                    for nm in names) + ". ")
+
+    def frame(axs):
+        for si, ax in enumerate(axs.ravel()):
+            style(ax)
+            if si == PAIR_SURFACE + 1:
+                ax.axis("off")
+                ax.text(0.5, 0.5, _wrap("ID4 has no score of its own: the disc pair ranker scores ID3 + ID4 choices together "
+                                        "(panel to the left).", 38), transform=ax.transAxes, ha="center", va="center", fontsize=8.5,
+                        color=INK2)
+
+    def result(axs, title):
+        axs[0, 0].figure.suptitle(_wrap(title, 150), fontsize=11, color=INK, x=0.03, ha="left", y=0.985)
+
+    def spread(key, j, group):
+        v = [N[nm][key]["median"][j] for nm in group if nm in N and np.isfinite(N[nm][key]["median"][j])]
+        return "–" if not v else (n2(v[0]) if len(v) == 1 or n2(min(v)) == n2(max(v)) else f"{n2(min(v))} to {n2(max(v))}")
+
+    groups = (("barrel layers", SURF[:4]), ("ID1 and ID2", SURF[4:6]), ("ID3 + ID4 pairs", ("ID3 + ID4 pairs",)))
+    only = {"all": "", "top_own": "Only tracks whose highest-scoring cluster is the particle's own (a track without any candidate is "
+                                  "in neither split, so the highest score has no 'no cluster' entry here). ",
+            "top_not_own": "Only tracks whose highest-scoring cluster is not the particle's own (a track without any candidate is in "
+                           "neither split, so the highest score has no 'no cluster' entry here). "}
+
+    def panel_data(si, key):
+        d = top_scores_of(S, si)
+        nm = names[min(si, PAIR_SURFACE)]
+        return nm, N[nm][key], d[0][split_of(d[0], d[1], key)]
+
+    def distributions(key, suffix, words):
+        def draw(axs):
+            frame(axs)
+            width = (NO_BIN[1] - NO_BIN[0]) / 3
+            for si, ax in enumerate(axs.ravel()):
+                if si == PAIR_SURFACE + 1:
+                    continue
+                nm, r, sc = panel_data(si, key)
+                none = "no pair" if si == PAIR_SURFACE else "no cluster"
+                for j, (col, ls, lab) in enumerate(C_TOP3):
+                    have = np.isfinite(sc[:, j])
+                    h = np.histogram(sc[have, j], bins=SCORE_EDGES)[0] / max(len(sc), 1)
+                    ax.step(SCORE_EDGES, np.r_[h, h[-1]], where="post", color=col, ls=ls, lw=1.7, label=lab)
+                    ax.bar(NO_BIN[0] + (j + 0.5) * width, (~have).sum() / max(len(sc), 1), width=width, color=col, alpha=0.85,
+                           edgecolor="white", lw=0.5, gid="no cluster")
+                ax.axvspan(NO_BIN[1], 0, color="white", zorder=0.5)
+                ax.axvline(NO_BIN[1] / 2, color=INK2, lw=0.6, ls=":")
+                ax.set_yscale("log")
+                ax.set_ylim(*SHARE_RANGE)
+                ax.set_xlim(*AXIS_RANGE)
+                _score_axis(ax.xaxis, none.replace(" ", "\n"))
+                ax.set_xlabel(f"ranker score of a {'choice of two discs' if si == PAIR_SURFACE else 'cluster'}; left bin: {none}", fontsize=7.5)
+                if len(sc) < 100:
+                    ax.text(0.5, 0.5, f"{nm}: fewer than 100 such tracks\nin these files", transform=ax.transAxes, ha="center", fontsize=8,
+                            color=INK2)
+                _title(ax, f"{nm}: median {n2(r['median'][0])} / {n2(r['median'][1])} / {n2(r['median'][2])} (highest / second / third); "
+                           f"{none} {pc(r['no candidate'])} / {pc(r['no second'])} / {pc(r['no third'])} of {r['tracks']:,} tracks"
+                           + (f" ({pc(r['share of the tracks with a candidate'])} of those with a candidate)" if key != "all" else ""))
+            for row in axs:
+                row[0].set_ylabel("share of the panel's tracks per bin", fontsize=8)
+            result(axs, f"{words.capitalize()}: median of the highest / second-highest / third-highest score: " + "; ".join(
+                f"{g} {spread(key, 0, mem)} / {spread(key, 1, mem)} / {spread(key, 2, mem)}" for g, mem in groups))
+            h, lab = axs[0, 0].get_legend_handles_labels()
+            axs[0, 0].figure.legend(h, lab, loc="upper left", bbox_to_anchor=(0.025, 0.925), ncol=3, fontsize=8.5, frameon=False)
+        extra = only[key] + ("Share of such tracks whose own cluster (right choice) is nevertheless among the ranked candidates, "
+                             "scored lower: " + "; ".join(f"{nm} {pc(N[nm][key]['own among the ranked'])}" for nm in names) + ". "
+                             if key == "top_not_own" else "")
+        return Panel(f"ranker_top3_scores{suffix}", draw, who + rankers + extra + "Read it: three curves per panel, the distribution "
+                     "of the highest, the second-highest and the third-highest score of a track's candidates, each over ALL the "
+                     "panel's tracks: a track without that candidate is in the separate bin at the left, marked 'no cluster' (three "
+                     "bars in the curves' colours and order), so each curve with its bar adds up to 1. Bins of 0.02 in the score; "
+                     "logarithmic vertical axis; the medians in the panel titles are over the tracks that have the score. "
+                     + missing(key) + PLACEHOLDER, grid=(2, 4), cell=(4.6, 4.4), adjust=dict(top=0.84, hspace=0.55, bottom=0.32))
+
+    def correlation(key, suffix, words):
+        def draw(axs):
+            from matplotlib.colors import LogNorm
+            frame(axs)
+            norm, cmap = LogNorm(*COLOUR_RANGE), plt.get_cmap("Blues")
+            none_edges = np.array(NO_BIN)
+            for si, ax in enumerate(axs.ravel()):
+                if si == PAIR_SURFACE + 1:
+                    continue
+                nm, r, sc = panel_data(si, key)
+                none = "no pair" if si == PAIR_SURFACE else "no cluster"
+                n = max(len(sc), 1)
+                two, one = np.isfinite(sc[:, 1]), np.isfinite(sc[:, 0]) & ~np.isfinite(sc[:, 1])
+                shares = (np.histogram2d(sc[two, 0], sc[two, 1], bins=(SCORE_EDGES_2D, SCORE_EDGES_2D))[0] / n,
+                          np.histogram(sc[one, 0], bins=SCORE_EDGES_2D)[0][:, None] / n,
+                          np.array([[(~np.isfinite(sc[:, 0])).sum() / n]]))
+                for (ex, ey), h, gid in (((SCORE_EDGES_2D, SCORE_EDGES_2D), shares[0], "scores"), ((SCORE_EDGES_2D, none_edges), shares[1], "no second"),
+                                         ((none_edges, none_edges), shares[2], "no candidate")):
+                    ax.pcolormesh(ex, ey, np.where(h > 0, h, np.nan).T, norm=norm, cmap=cmap, rasterized=True, gid=gid)
+                ax.plot([0, 1], [0, 1], color=INK2, lw=0.8, ls=":")
+                ax.set_xlim(*AXIS_RANGE)
+                ax.set_ylim(*AXIS_RANGE)
+                ax.set_aspect("equal")
+                ax.grid(False)
+                _score_axis(ax.xaxis, none.replace(" ", "\n"))
+                _score_axis(ax.yaxis, none.replace(" ", "\n"))
+                ax.set_xlabel("highest score", fontsize=7.5)
+                if len(sc) < 50:
+                    ax.text(0.5, 0.5, f"{nm}: fewer than 50 such tracks\nin these files", transform=ax.transAxes, ha="center", fontsize=8,
+                            color=INK2)
+                lo, hi = r["correlation 68 %"]
+                _title(ax, f"{nm}: correlation coefficient {r['correlation']:+.3f} [{lo:+.3f}, {hi:+.3f}] on the {r['tracks with two scores']:,} "
+                           f"tracks with two scores (equal in {100 * r['two highest equal']:.1f} %); no second: {pc(r['no second'])} of "
+                           f"{r['tracks']:,} tracks")
+            for row in axs:
+                row[0].set_ylabel("second-highest score", fontsize=8)
+            fig = axs[0, 0].figure
+            cb = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), cax=fig.add_axes([0.955, 0.38, 0.008, 0.42]))
+            cb.set_label("share of the panel's tracks per bin", fontsize=7.5)
+            cb.ax.tick_params(labelsize=7, colors=INK2)
+            cb.outline.set_visible(False)
+            result(axs, f"{words.capitalize()}: correlation coefficient of the highest and the second-highest score, on the tracks that "
+                        "have both: " + "; ".join(f"{nm} {N[nm][key]['correlation']:+.2f}" if np.isfinite(N[nm][key]["correlation"])
+                                                  else f"{nm} –" for nm in names))
+        return Panel(f"ranker_top2_correlation{suffix}", draw, who + rankers + only[key].split(" (a track")[0].rstrip(". ") + (". " if key != "all" else "")
+                     + "Read it: each of the panel's tracks is one entry at (highest score, second-highest score); the colour is the "
+                     "share of the panel's tracks in the bin (0.025 × 0.025 in the scores), on one logarithmic scale for all panels; "
+                     "white: no track. A track without a second candidate is in the separate strip below the score range, marked 'no "
+                     "cluster', at its highest score; a track without any candidate is in the one cell at the lower left. The "
+                     "second-highest cannot exceed the highest, so only the triangle below the dotted diagonal is filled. Bottom "
+                     "right corner: one clear winner; top right: two candidates the ranker rates alike; bottom left: no candidate "
+                     "rated well. The correlation coefficient in a panel's title is the linear (Pearson) one, computed on the tracks "
+                     "that have BOTH scores (the 'no cluster' entries are not in it), with its 68 % interval from a bootstrap over "
+                     "events. Share of the panel's tracks without a second candidate: "
+                     + "; ".join(f"{nm} {pc(N[nm][key]['no second'])}" for nm in names) + ". " + PLACEHOLDER,
+                     grid=(2, 4), cell=(4.6, 4.9), adjust=dict(top=0.88, hspace=0.42, bottom=0.31, right=0.94, wspace=0.28))
+
+    return ([distributions(*t) for t in TRUTH_SPLITS] + [correlation(*t) for t in TRUTH_SPLITS])
 
 
 # ------------------------------------------------------------------------------------------------ 3. the fit

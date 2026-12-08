@@ -20,10 +20,14 @@ What it does, per file:
   3. EXACTNESS: compares every array of the re-run's stage 1-2 result with the point's stored fetch cache, every array
      of its output with the point's stored chain output, and the 27 combinations with the stored ones (validation
      files), bit for bit (NaN equal to NaN). Any difference stops the script: no npz is written for that file.
-  4. writes <out>/<point>__<sample>_fNN.npz (the projection study's per-track arrays and, per window cluster, the
+  4. writes <out>/scores__<point>__<sample>_fNN.npz: per track and surface the 3 highest ranker scores with their
+     own flags and the number of ranked clusters (top_k), and for ID3 + ID4 the 3 highest choices of the disc pair
+     ranker. The two highest are checked against the chain's own top and second choice, bit for bit, or the script
+     stops.
+  5. writes <out>/<point>__<sample>_fNN.npz (the projection study's per-track arrays and, per window cluster, the
      cluster's two angles and the projected track's: ang_<projection>_<surface>; genuine tracks) and, for each
      example track of --examples in that file, <out>/track__<name>.npz (one track through every stage), and
-     <out>/exactness__<point>__<sample>_fNN.json.
+     <out>/exactness__<point>__<sample>_fNN.json. With --scores-only, step 5 writes the exactness record alone.
 
 The pre4 hook refuses output roots outside the matrix's own tree (spcollection.ROOT_PREFIX). This script runs under
 its own root by design, so it installs the hook itself with that one constant replaced in memory; no hook file is
@@ -107,6 +111,62 @@ def same(a, b):
     return bool(np.array_equal(a, b, equal_nan=a.dtype.kind == "f" and b.dtype.kind == "f"))
 
 
+def top_k(group, score, k, ngroups, ranked=None):
+    """The k highest-scored candidates of each group, as the chain's rankers order them (rank.top2): by falling
+    score, equal scores in the candidates' own order (the nearer cluster first). Returns (index into the candidate
+    arrays, shape (ngroups, k), -1 where a group has fewer candidates; the number of candidates per group). Only
+    candidates with `ranked` (default: all) and a finite score count."""
+    import numpy as np
+    group, score = np.asarray(group, np.int64), np.asarray(score)
+    use = np.isfinite(score) if ranked is None else np.asarray(ranked, bool) & np.isfinite(score)
+    sel = np.flatnonzero(use)
+    od = sel[np.lexsort((-score[sel], group[sel]))]            # stable: ties keep the candidates' order
+    g = group[od]
+    idx, count = np.full((ngroups, k), -1, np.int64), np.zeros(ngroups, np.int32)
+    if len(g):
+        start = np.r_[0, np.flatnonzero(np.diff(g)) + 1]
+        size = np.diff(np.r_[start, len(g)])
+        place = np.arange(len(g)) - np.repeat(start, size)
+        keep = place < k
+        idx[g[keep], place[keep]] = od[keep]
+        count[g[start]] = size
+    return idx, count
+
+
+def ranker_scores(c, X, R, pair_score, pair_right, n, outer_cap, inner, k=3):
+    """Per track and surface the k highest ranker scores. IL3, IL4: the outer rankers on the nearest outer_cap[si]
+    clusters of the OT-only window (candidates c; a cluster beyond the cap has score -1 and is not ranked). The
+    surfaces of `inner`: the inner rankers on the stored clusters of the narrowed window (candidates X). ID3 + ID4:
+    the disc pair ranker's choices (rows R: member a on ID3, b on ID4; a candidate index, -1 the disc left empty, -2
+    not crossed), with pair_right the ranker's own training label of a choice. ID3 and ID4 get no single score."""
+    import numpy as np
+    S, O = np.full((n, 8, k), np.nan, np.float32), np.zeros((n, 8, k), bool)
+    N, any_own = np.zeros((n, 8), np.int16), np.zeros((n, 8), bool)
+    for cand, surfaces in ((c, tuple(si for si in outer_cap if si < 4)), (X, tuple(inner))):
+        for si in surfaces:
+            on = (cand["sidx"] == si) & (cand["score"] >= 0)
+            if not on.any():
+                continue
+            idx, cnt = top_k(cand["trk"], cand["score"], k, n, on)
+            ok, j = idx >= 0, np.maximum(idx, 0)
+            S[:, si], O[:, si], N[:, si] = np.where(ok, cand["score"][j], np.nan), ok & cand["own"][j], cnt
+            any_own[:, si] = np.bincount(cand["trk"][on & cand["own"]], minlength=n) > 0
+    idx, cnt = top_k(R["trk"], pair_score, k, n)
+    ok, j = idx >= 0, np.maximum(idx, 0)
+    has = len(R["trk"]) > 0
+    member = np.full((n, k, 2), -9, np.int8)                   # 1 a cluster, 0 the disc left empty, -1 not crossed, -9 no choice
+    own = np.zeros((n, k, 2), bool)
+    for q, key in enumerate("ab"):
+        x = R[key][j] if has else np.full((n, k), -9)
+        member[:, :, q] = np.where(ok, np.where(x >= 0, 1, np.where(x == -1, 0, -1)), -9)
+        own[:, :, q] = (ok & (x >= 0) & c["own"][np.maximum(x, 0)]) if has else False
+    return {"top_score": S, "top_own": O, "n_ranked": N, "own_ranked": any_own,
+            "pair_top_score": np.where(ok, pair_score[j], np.nan).astype(np.float32) if has else np.full((n, k), np.nan, np.float32),
+            "pair_top_right": (ok & pair_right[j]) if has else np.zeros((n, k), bool), "pair_top_member": member, "pair_top_own": own,
+            "n_pair_choices": cnt.astype(np.int16),
+            "pair_right_ranked": np.bincount(R["trk"][pair_right], minlength=n) > 0 if has else np.zeros(n, bool)}
+
+
 def compare(new, stored):
     """{key: equal} over every stored key, plus the keys missing on either side."""
     rec = {k: same(new[k], stored[k]) for k in stored.files if k in new}
@@ -122,6 +182,7 @@ def main():
     ap.add_argument("--files", required=True)
     ap.add_argument("--examples", default=None)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--scores-only", action="store_true", help="write the ranker-score files and the exactness records only")
     a = ap.parse_args()
     point = a.point.rstrip("/")
     name = os.path.basename(point)
@@ -187,6 +248,35 @@ def main():
             raise SystemExit(f"{tag}: the re-run does not reproduce the stored point; nothing written for it")
         D, X, Ic, st4, Z = K["D"], K["X"], K["Ic"], K["stage4"], K["Z"]
         n = len(D["ot"])
+        # ---- the 3 highest ranker scores per track and surface, and the 3 highest disc-pair choices
+        R, ptype, slots = FP.pair_rows_k(c, pair[2], (1,))
+        has_pairs = len(R["trk"]) > 0
+        pscore = pair[0].inplace_predict(FP.pair_features(c, R)) if has_pairs else np.zeros(0, np.float32)
+        ra, rb = FP.pair_labels(c, R, slots) if has_pairs else (np.zeros(0, bool), np.zeros(0, bool))
+        RS = ranker_scores(c, X, R, pscore, ra & rb, n, FX.OCAP_FINAL, FX.INNER)
+        for what, mine, chains in (("outer top", RS["top_score"][:, 2:4, 0], out1["oS"][:, 2:4]),
+                                   ("outer second", RS["top_score"][:, 2:4, 1], out1["o2S"][:, 2:4]),
+                                   ("inner top", RS["top_score"][:, FX.INNER, 0], Ic["1"]["S"][:, FX.INNER]),
+                                   ("inner second", RS["top_score"][:, FX.INNER, 1], Ic["2"]["S"][:, FX.INNER]),
+                                   ("best disc pair", RS["pair_top_score"][:, 0], out1["pair_score"])):
+            if not same(mine.astype(np.float64), np.asarray(chains, np.float64)):
+                raise SystemExit(f"{tag}: the {what} score of the top-3 extraction is not the chain's own")
+        cross = out1["cross"].copy()
+        cross[:, FX.INNER] = X["cross2"][:, FX.INNER]
+        np.savez_compressed(os.path.join(a.out, f"scores__{name}__{tag}.npz"), **RS, pair_type=out1["pair_type"], cross=cross,
+                            matched=D["truth"][:, 0] > 0, genuine=D["truth"][:, 1] > 0.5, pt=D["ids"][:, 3], eta=D["ids"][:, 4],
+                            entry=D["ids"][:, 1].astype(np.int32), track=D["ids"][:, 2].astype(np.int32), run=out["run"],
+                            lumi=out["lumi"], event=out["event"],
+                            meta=json.dumps({"point": name, "collection": collection, "sample": s, "file": f, "chain line": ln,
+                                             "nano": roles["samples"][s]["files"][str(f)]["nano"], "exactness": exact["verdict"],
+                                             "score threshold": float(FX.THR), "pair threshold": float(pair[1]),
+                                             "outer ranker: nearest clusters ranked": {SURF[x]: int(FX.OCAP_FINAL[x]) for x in (2, 3)},
+                                             "inner ranker: nearest clusters ranked": dict(zip((SURF[x] for x in FX.INNER), [8, 4, 8, 4])),
+                                             "disc pair ranker: nearest clusters per disc": {SURF[x]: int(pair[2][x]) for x in (6, 7)},
+                                             "checked against the chain": "top and second score per surface, best pair score: equal"}))
+        if a.scores_only:
+            print("  scores", tag, flush=True)
+            continue
         par = D["ot"] + st4["sub"]["d"]
         nproj = st4["sub"]["n"].astype(int)
         # ---- the projection study: per (track, projection, surface), genuine tracks
@@ -266,8 +356,6 @@ def main():
         mine = [ex for ex in examples if ex["sample"] == s and ex["file"] == f and ex["collection"] == collection]
         if not mine:
             continue
-        R, ptype, _ = FP.pair_rows_k(c, FX.PAIR_KINDS["4x4"], (1,))
-        pscore = pair[0].inplace_predict(FP.pair_features(c, R)) if len(R["trk"]) else np.zeros(0, np.float32)
         want = {}
         for ex in mine:
             i = np.flatnonzero((D["ids"][:, 1] == ex["entry"]) & (D["ids"][:, 2] == ex["ot_track"]))
