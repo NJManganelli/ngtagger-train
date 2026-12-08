@@ -460,6 +460,21 @@ def plain(cell):
     return cell
 
 
+# the same for running text (table titles, headers and notes), in order
+TEXT_WORDS = ((r"canonical SP \(OT link\)", "Kalman refit (truth: the OT track's link)"),
+              (r"canonical SP \(SP link\)", "Kalman refit (truth: its own clusters' majority)"),
+              (r"\bSP tracks?\b", "Kalman-refit tracks"), (r"\bSP link\b", "its own clusters' majority"),
+              (r"\bTPs\b", "particles"), (r"\bTP's\b", "particle's"), (r"\bTP\b", "particle"),
+              (r"\bw68\b", "width (half the 16-84 % span)"), (r"\bq95\b", "1.96 sigma"), (r"\bq68\b", "1 sigma"))
+
+
+def plain_text(text):
+    """Running text of a table (title, header, note) with the internal names in words (TEXT_WORDS)."""
+    for pattern, words in TEXT_WORDS:
+        text = re.sub(pattern, words, text)
+    return text
+
+
 def figure_png(f, with_caption, dpi=110):
     """One figure record of the report as PNG bytes: with its caption written below the plot (a file that is read
     alone), or without (a notebook, where the caption is text above it)."""
@@ -521,8 +536,8 @@ def show_report(report, supporting=False, figdir=None):
                 rows = "".join("<tr%s>%s</tr>" % (' style="background:#f6d2cc"' if hl else "",
                                                   "".join(f"<td>{html.escape(plain(c))}</td>" for c in row))
                                for row, hl in zip(t["rows"], mark))
-                display(HTML(f"<b>{html.escape(t['title'])}</b><pre>{html.escape(chr(10).join(t['notes']))}</pre>"
-                             f"<table><tr>{''.join(f'<th>{html.escape(str(h))}</th>' for h in t['header'])}</tr>{rows}</table>"))
+                display(HTML(f"<b>{html.escape(plain_text(t['title']))}</b><pre>{html.escape(plain_text(chr(10).join(t['notes'])))}</pre>"
+                             f"<table><tr>{''.join(f'<th>{html.escape(plain_text(str(h)))}</th>' for h in t['header'])}</tr>{rows}</table>"))
 
 
 def fmt(v, f="{:.3f}"):

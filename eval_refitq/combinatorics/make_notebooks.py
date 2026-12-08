@@ -158,11 +158,15 @@ def build_runners(out, pre4, kalman, geometry, work, figures, sample):
                f"Supporting and retired studies. B and C run on the pre4 nano `{pre4}`; the studies that need the Kalman "
                f"refit's per-crossing table (the fixed-grid sizing in B, most of D) run on the one sample of {build}, "
                f"`{kalman}`, and their captions name it. Appendix A is in the 1a notebook. {how}",
-               [("Appendix B and C on the pre4 nano", "Studies that need the Kalman table are recorded as not shown here.",
-                 pre + ["-o", w("nb_BC"), "--sections", "B,C"], fp),
+               [("Appendix B and C on the pre4 nano",
+                 "Studies that need the Kalman table are recorded as not shown here. The cluster angles per layer read "
+                 "a seed census of 10 events written with its per-track angle records.",
+                 pre + ["-o", w("nb_BC"), "--sections", "B,C", "--menu-cache", w("menu_cache_tracks")], fp),
                 ("Appendix B (fixed-grid sizing) and D on the older sample",
-                 "Appendix D: the 7 retired studies, kept until their removal is confirmed.",
-                 kal + ["-o", w("nb_BD_kalman"), "--sections", "B,D", "--skip", "z0 resolution"], fk)])]
+                 "Appendix D: the 7 retired studies, kept until their removal is confirmed. Two of them are not run: "
+                 "they need inputs that do not exist for the current campaign on this machine (each says which). The "
+                 "track MVAs on Kalman-refit tracks are trained here on this one sample's 100 events.",
+                 kal + ["-o", w("nb_BD_kalman"), "--sections", "B,D", "--skip", "z0 resolution", "--with-trackmva"], fk)])]
 
 
 def build(points, out, chain, compare=None):

@@ -1178,8 +1178,9 @@ def study_charge_gate(X, K, P, ax_row, out):
     charge_note = ("The charge is the cluster charge in electrons (SiPixelCluster::charge) with coarse digitization "
                    f"steps: median {np.median(q_all):,.0f} e over all clusters"
                    + (f" and {np.median(q_own):,.0f} e for the tracks' own clusters" if len(q_own) else "")
-                   + ", so a track's cluster is an ordinary one in charge and many clusters tie; the study is not "
-                   "broken, its answer is that charge order does not favour the track's cluster. ")
+                   + ", so a track's cluster is an ordinary one in charge and many clusters tie. Verdict: charge order "
+                   "does not single out the track's cluster; no design choice rests on this study, which is why it "
+                   "stays in this appendix. ")
     ax = ax_row[0]
     if len(r) > 10:
         maxr = int(np.quantile(r, 0.99)) + 1
@@ -1188,8 +1189,9 @@ def study_charge_gate(X, K, P, ax_row, out):
         ax.set_ylabel("accepted own clusters [count]")
         keep = {N: float(np.mean(r < N)) for N in (1, 2, 4, 8, 16, 32)}
         res["survival_vs_topN"] = keep
-        OSU.say(ax, f"The track's own cluster is the highest-charge cluster of its module in {OSU.pct(keep[1], 0)} of cases "
-                    f"and among the top four in {OSU.pct(keep[4], 0)}",
+        OSU.say(ax, f"Charge order does not single out the track's cluster: its median charge is {np.median(q_own):,.0f} e "
+                    f"against {np.median(q_all):,.0f} e for all clusters, and it is among the four highest of its module in "
+                    f"{OSU.pct(keep[4], 0)} of cases",
                 RETIRED + charge_note + "For each accepted own cluster, its position when the clusters of its module are ordered by "
                 "charge (0 = highest); the highest 1 % of positions are cut off. Question it answered: if a module "
                 "could send only its N highest-charge clusters to the trigger, would the track's cluster be among "
@@ -1210,7 +1212,8 @@ def study_charge_gate(X, K, P, ax_row, out):
         ax2.set_ylim(0, 1.05)
         n99 = next((N for N in Ns if keep[N] >= 0.99), None)
         OSU.say(ax2, (f"Sending the {n99} highest-charge clusters per module keeps 99 % of the tracks' own clusters"
-                      if n99 else f"Even {Ns[-1]} clusters per module keep only {OSU.pct(keep[Ns[-1]])} of the tracks' own clusters"),
+                      if n99 else f"A readout of the highest-charge clusters would drop track clusters: even {Ns[-1]} per module "
+                      f"keep only {OSU.pct(keep[Ns[-1]])} of them"),
                 RETIRED + charge_note + "Fraction of the accepted own clusters that are among the N highest-charge clusters of their "
                 "module, against N; all surfaces, barrel layers and discs. Read: the smallest per-module budget "
                 "that loses no track cluster.")
@@ -2384,9 +2387,10 @@ def study_combination_sweep(X, K, P, ax_row, out):
                          f"{[v.label for v in out['_variants']]}")
     sfx = sorted(vmap)
     if len(sfx) < 2:
-        msg = (f"{len(sfx)} activeSP variant selected ({', '.join(v.label for v in vmap.values())}); "
-               "the sweep compares builds and needs >= 2 (all 15 non-trivial masks for the full "
-               "sweep): pass --variants all on a coexist nano")
+        msg = ("not run. It compares detector scenarios and needs one nano that carries the Kalman refit's tables for "
+               f"several of them at once (--variants all); this input carries {len(sfx)} "
+               f"({', '.join(v.label for v in vmap.values())}). No such nano of the current campaign exists on this "
+               "machine, and making one is a new production")
         print(f"   (10) SKIPPED: {msg}")
         out["combination_sweep"] = {"skipped": msg}
         for a in ax_row:
@@ -4358,8 +4362,8 @@ def study_cluster_angles_by_layer(X, K, P, ax_row, out):
                      "one census" % e)
     per_seed = [v for v in C.get("angles", {}).values() if len(v)]
     if not per_seed:
-        return _skip("that census carries no angle rows; re-run it with "
-                     "--menu-export-tracks so KF.angle_rows is stored")
+        return _skip("not run. It needs a seed census written with its per-track angle records (--menu-export-tracks); "
+                     "the census found holds none")
     A = np.concatenate(per_seed, axis=0)
     ci = {n: i for i, n in enumerate(KF.ANGLE_COLS)}
     lay = A[:, ci["layer"]].astype(int)
@@ -4397,7 +4401,8 @@ def study_cluster_angles_by_layer(X, K, P, ax_row, out):
                 f"Distribution of the {nm} of the clusters attached to the seed-census tracks, per barrel layer; "
                 "log scale. A particle crosses an inner layer at a steeper angle than an outer one, so one pooled "
                 "distribution would mix four different ones. Read: any cut on a cluster angle has to be set per "
-                "layer. From the old barrel seed census; supporting detail.")
+                "layer. From a barrel seed census of this sample (its first 10 events), written with its per-track angle "
+                "records; supporting detail.")
 
     f2, axs = plt.subplots(2, len(LAYERS), figsize=(4.3 * len(LAYERS), 7.4),
                            squeeze=False)
@@ -4480,8 +4485,8 @@ def study_mva_score_correlation(X, K, P, ax_row, out):
         out["mva_score_correlation"] = {"skipped": msg}
 
     if not os.path.exists(mpath):
-        return _skip("no exported site at %s; run export_site first or pass "
-                     "--site" % site)
+        return _skip("not run. It reads the exported tables of the old barrel seed census (export_site; looked for at "
+                     "%s), which exist only for the retired campaign and are not rebuilt" % site)
     m = json.load(open(mpath))
     if "score" not in m or "track" not in m:
         return _skip("that site carries no score table")
@@ -5975,7 +5980,9 @@ def study_hit_selection(X, K, P, ax_row, out):
     ax = ax_row[0]
     for k, col, ls in (("own_within_gate", OSU.C_OT, ":"), ("acceptance", OSU.C_FIT, "-"), ("acceptance_of_all", OSU.C_CORR, "--")):
         ax.plot(xp, per(k), marker="o", ms=5, color=col, ls=ls, label=words[k])
-    surface_axis(ax, present); ax.set_ylabel("fraction of crossings with an own cluster on the module  (higher is better)")
+    surface_axis(ax, present)
+    ax.set_ylabel("fraction of crossings: dotted and solid, of those with an own cluster on the module; dashed, of all "
+                  "where the particle left a cluster on the surface  (higher is better)")
     ax.legend()
     OSU.say(ax, f"Where it accepts a cluster, the Kalman refit accepts the own one in {OSU.span(100 * per('acceptance'), '{:.1f}')} % "
                 f"of crossings; counting the crossings where the particle left a cluster and nothing was accepted, "
@@ -6541,7 +6548,7 @@ def study_track_mva(X, K, P, ax_row, out):
     from sklearn.metrics import roc_auc_score
     from ngtagger.train import trackmva as TM
     files = out["_inputs"]
-    res = {}
+    res, rocs = {}, {}
     for v in out["_variants"]:
         family = "canonical" if v.name == CANONICAL else "prompt"
         T, E = TM.build_dataset(files, family, v.mask, step_events=25, max_events=MAX_EVENTS, log=lambda m: None)
@@ -6573,20 +6580,35 @@ def study_track_mva(X, K, P, ax_row, out):
                                 "auc_clean": float(roc_auc_score(clean[m], outer[m, 0])) if len(set(clean[m])) == 2 else None,
                                 "sd0_coverage_68": float(cov)}
         res[v.name] = e
+        rocs[v.name] = (outer[:, 0], np.asarray(clean, bool), np.asarray(T["evt"]), tested & np.isfinite(outer[:, 0]), eta, how)
         print(f"   {v.label} [{how}] AUC(clean) / sigma_hat(d0) 68% coverage per |eta|: " + "  ".join(
             f"{el} {OSU.fmt(d['auc_clean'])}/{OSU.fmt(d['sd0_coverage_68'])}" for el, d in e["per_eta"].items()))
     out["track_mva"] = res
     out["_monitor"]["R5_track_mva"] = {vn: e["per_eta"] for vn, e in res.items()}
     ax = ax_row[0]
     xs = np.arange(len(R_ETA_LABELS))
-    for vn, e in res.items():
-        ax.plot(xs, [_nan(e["per_eta"][el]["auc_clean"]) for el in R_ETA_LABELS], "o-", label=f"clean score _seedlessRefit ({vn})")
-    ax.set_xticks(xs, R_ETA_LABELS); ax.set_xlabel("OT track |η|")
-    ax.set_ylabel("area under the ROC curve of the clean score  (higher is better)"); ax.legend()
-    OSU.say(ax, "Gradient-boosted clean score on Kalman-refit tracks (_seedlessRefit): area under the ROC curve per |η| bin",
-            RETIRED + "Area under the ROC curve of the clean-track score trained on Kalman-refit tracks "
-            "(_seedlessRefit), in three bins of |η|. A single number per bin, not a ROC curve: the current track "
-            "MVAs (_BRGBL) are shown as ROC curves with bands in the BR-GBL notebook.")
+    grid = np.logspace(-3, 0, 60)
+    aucs = []
+    for vn, (score, lab, evt, ok, eta_, how_) in list(rocs.items())[:1]:
+        for i, (el, col) in enumerate(zip(R_ETA_LABELS, OSU.PALETTE)):
+            m = ok & (eta_ >= R_ETA_EDGES[i]) & (eta_ < R_ETA_EDGES[i + 1])
+            if m.sum() < 200 or lab[m].all() or not lab[m].any():
+                continue
+            mid, lo, hi, auc, alo, ahi = BRG.roc_band(score[m], lab[m], evt[m], grid)
+            aucs.append(auc)
+            ax.fill_between(grid, lo, hi, color=col, alpha=0.25, lw=0)
+            ax.plot(grid, mid, color=col, lw=2, label=f"|η| {el.replace('|eta|', '').replace('<', '0–').replace('-', '–')}: area "
+                    f"{auc:.3f} [{alo:.3f}, {ahi:.3f}]; {int(lab[m].sum()):,} clean, {int((~lab[m]).sum()):,} not")
+        ax.set_xscale("log"); ax.set_xlim(1e-3, 1); ax.set_ylim(0, 1.02)
+        ax.set_xlabel("tracks that are not clean passing a score cut  (lower is better)")
+        ax.set_ylabel("clean tracks passing the cut  (higher is better)"); ax.legend()
+        OSU.say(ax, "Clean-track score trained on Kalman-refit tracks (_seedlessRefit): ROC curves per |η| bin, area "
+                    f"{OSU.span(aucs, '{:.3f}')}" if aucs else "Clean-track score on Kalman-refit tracks (_seedlessRefit): too few tracks for a ROC curve",
+                RETIRED + "ROC curves of the gradient-boosted clean-track score trained and tested on Kalman-refit "
+                f"tracks (input tracks: _seedlessRefit), in three bins of the OT track's |η|; {how_}. Bands: 68 %, "
+                "bootstrap over events. Trained on the 100 events of this one sample, so the curves show that the "
+                "study runs and roughly where it lands, not a performance to quote. The current track MVAs (_BRGBL) "
+                "are in the BR-GBL notebook.")
     ax = ax_row[1]
     for vn, e in res.items():
         ax.plot(xs, [e["per_eta"][el]["sd0_coverage_68"] for el in R_ETA_LABELS], "o-", label=f"d0 width output _seedlessRefit ({vn})")
