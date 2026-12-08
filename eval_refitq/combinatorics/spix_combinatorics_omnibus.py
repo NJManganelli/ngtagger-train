@@ -105,8 +105,8 @@ Z_HALF_RANGE_CM = 15.0   # +-z0 span a seeding stage would have to slice
 # --------------------------------------------------------------------------
 # GLOSSARY -- every term this script prints or plots, defined
 # --------------------------------------------------------------------------
-# Written out as spix_glossary.txt on every run, printed at startup, and rendered
-# into the spare panel of the sweep figure. Assume the reader has NOT been in the
+# Rendered, a few terms at a time, beside the detail pages that use them (the projection pages, the spare
+# panel of the sweep figure); not written out as a file. Assume the reader has NOT been in the
 # conversation these numbers came from: several of these terms look like each other
 # (qX vs pXX), several are conditional in ways that change their meaning
 # (containment), and one is a trap (max). None of that is guessable from a column
@@ -379,16 +379,6 @@ def _glossary_text(width=94, terms=None):
         out.extend("    " + l for l in textwrap.wrap(body, width - 4))
         out.append("")
     return "\n".join(out).rstrip()
-
-
-def write_glossary(outdir):
-    txt = ("SmartPixels combinatorics omnibus -- GLOSSARY\n"
-           "Definitions for every term this script prints or plots.\n"
-           + "=" * 74 + "\n\n" + _glossary_text())
-    p = os.path.join(outdir, "spix_glossary.txt")
-    with open(p, "w") as fh:
-        fh.write(txt + "\n")
-    return p
 
 
 def robust_sigma(a):
@@ -1156,67 +1146,116 @@ def study_angle_discrimination(X, K, P, ax_row, out):
 def study_charge_gate(X, K, P, ax_row, out):
     """the READOUT gate: only the N highest-charge clusters per module can be
     formed into L1 outputs; the rest wait for a Level-1 Accept and are useless to
-    the trigger. So: what charge rank does the track's own cluster sit at?"""
+    the trigger. So: what charge rank does the track's own cluster sit at?
+
+    TIES. The charge has coarse digitization steps, so clusters of one module often tie. The own cluster's
+    position is given twice: ties broken in its favour (clusters with strictly more charge) and against it
+    (clusters with at least its charge, itself not counted). The reference is an ordinary cluster: one of the n
+    clusters of its module picked at random is among the N highest with probability min(N, n) / n."""
     ci, xi = P["ci"], P["xi"]
-    # rank each cluster within its module by descending charge
+    q_all = K["charge"].astype(np.float64)
     key = K["event"].astype(np.int64) * (1 << 32) + K["detId"].astype(np.int64)
-    order = np.lexsort((-K["charge"].astype(np.float64), key))
-    sk = key[order]
+    order = np.lexsort((-q_all, key))
+    sk, sq = key[order], q_all[order]
     starts = np.r_[True, sk[1:] != sk[:-1]]
+    first = np.flatnonzero(starts)
     grp = np.cumsum(starts) - 1
-    pos = np.arange(len(sk)) - np.flatnonzero(starts)[grp]
-    rank = np.empty(len(key), dtype=np.int64)
-    rank[order] = pos
+    pos = np.arange(len(sk)) - first[grp]
+    run = np.r_[True, (sk[1:] != sk[:-1]) | (sq[1:] != sq[:-1])]            # a run of equal charge in one module
+    rid = np.cumsum(run) - 1
+    run_first = np.flatnonzero(run)
+    run_last = np.r_[run_first[1:], len(sk)] - 1
+    rank_fav, rank_against, n_mod = (np.empty(len(key), np.int64) for _ in range(3))
+    rank_fav[order] = pos[run_first][rid]
+    rank_against[order] = pos[run_last][rid]
+    n_mod[order] = np.diff(np.r_[first, len(sk)])[grp]
 
     correct = (X["hitAccepted"] > 0) & (X["selHitClass"] == 0)
     match = P["is_selected"] & correct[xi]
-    r = rank[ci][match]
-    q_own, q_all = K["charge"][ci][match], K["charge"]
+    rf, ra, nm = rank_fav[ci][match], rank_against[ci][match], n_mod[ci][match]
+    q_own = q_all[ci][match]
+    top4 = rank_against < 4
+    own_i = ci[match]
+    size_words = {w: f"{np.median(K['sizeX'][m]):.0f} × {np.median(K['sizeY'][m]):.0f}"
+                  for w, m in (("top four", top4), ("own", own_i))}
+    med = float(np.median(q_all))
+    at, above = float(np.mean(q_all == med)), float(np.mean(q_all > med))
     res = {"n_matched": int(match.sum()),
            "charge_electrons_p10_p50_p90": {"own accepted clusters": np.percentile(q_own, [10, 50, 90]).tolist() if len(q_own) else None,
-                                            "all clusters": np.percentile(q_all, [10, 50, 90]).tolist()}}
-    charge_note = ("The charge is the cluster charge in electrons (SiPixelCluster::charge) with coarse digitization "
-                   f"steps: median {np.median(q_all):,.0f} e over all clusters"
-                   + (f" and {np.median(q_own):,.0f} e for the tracks' own clusters" if len(q_own) else "")
-                   + ", so a track's cluster is an ordinary one in charge and many clusters tie. Verdict: charge order "
-                   "does not single out the track's cluster; no design choice rests on this study, which is why it "
-                   "stays in this appendix. ")
+                                            "all clusters": np.percentile(q_all, [10, 50, 90]).tolist()},
+           "charge_median_value": {"electrons": med, "fraction_exactly_at": at, "fraction_above": above,
+                                   "fraction_below": float(np.mean(q_all < med)), "largest_charge": float(q_all.max()),
+                                   "own_fraction_exactly_at": float(np.mean(q_own == med)) if len(q_own) else None},
+           "median_size_pixels_x_times_y": size_words,
+           "median_charge_electrons_top_four": float(np.median(q_all[top4]))}
+    charge_note = ("The charge is the cluster charge in electrons (SiPixelCluster::charge). It is not capped: "
+                   f"{OSU.pct(at)} of all clusters sit at exactly the median, {med:,.0f} e, {OSU.pct(above)} are above it "
+                   f"and the largest is {q_all.max():,.0f} e; {med:,.0f} e is one of the coarse per-pixel digitization "
+                   "steps, the commonest value of a one-pixel cluster. Clusters of a module often tie, so every "
+                   "position is given with ties broken in favour of the own cluster and against it. ")
     ax = ax_row[0]
-    if len(r) > 10:
-        maxr = int(np.quantile(r, 0.99)) + 1
-        ax.hist(r, bins=np.arange(0, max(maxr, 8) + 1) - 0.5, histtype="stepfilled", alpha=.8, color=OSU.C_FIT)
-        ax.set_xlabel("position of the cluster in its module's charge order (0 = highest charge)")
-        ax.set_ylabel("accepted own clusters [count]")
-        keep = {N: float(np.mean(r < N)) for N in (1, 2, 4, 8, 16, 32)}
-        res["survival_vs_topN"] = keep
-        OSU.say(ax, f"Charge order does not single out the track's cluster: its median charge is {np.median(q_own):,.0f} e "
-                    f"against {np.median(q_all):,.0f} e for all clusters, and it is among the four highest of its module in "
-                    f"{OSU.pct(keep[4], 0)} of cases",
-                RETIRED + charge_note + "For each accepted own cluster, its position when the clusters of its module are ordered by "
-                "charge (0 = highest); the highest 1 % of positions are cut off. Question it answered: if a module "
-                "could send only its N highest-charge clusters to the trigger, would the track's cluster be among "
-                "them?")
+    if len(rf) > 10:
+        Ns = (1, 2, 4, 8, 16, 32)
+        fav = {N: float(np.mean(rf < N)) for N in Ns}
+        against = {N: float(np.mean(ra < N)) for N in Ns}
+        chance = {N: float(np.mean(np.minimum(N, nm) / nm)) for N in Ns}
+        res.update({"survival_vs_topN": against, "survival_vs_topN_ties_in_favour": fav,
+                    "survival_vs_topN_ordinary_cluster": chance, "tied_with_another": float(np.mean(ra > rf)),
+                    "clusters_on_module_p10_p50_p90": np.percentile(nm, [10, 50, 90]).tolist(),
+                    "relative_position_median": {"ties in favour": float(np.median(rf / np.maximum(nm - 1, 1))),
+                                                 "ties against": float(np.median(ra / np.maximum(nm - 1, 1)))}})
+        # where the own cluster sits in its module's order, as a fraction of the module's clusters
+        edges = np.linspace(0.0, 1.0, 21)
+        many = nm >= 5
+        for r_, lab, colr, ls in ((rf, "ties broken in favour of the own cluster", OSU.C_FIT, "-"),
+                                  (ra, "ties broken against it", OSU.C_CORR, "--")):
+            ax.hist((r_[many] / (nm[many] - 1)), bins=edges, histtype="step", lw=1.6, color=colr, ls=ls, density=True,
+                    label=f"{lab} (median {np.median(r_[many] / (nm[many] - 1)):.2f})")
+        ax.axhline(1.0, color=OSU.INK2, ls=":", lw=1.0, label="an ordinary cluster (flat)")
+        ax.set_xlabel("position of the own cluster in its module's charge order  (0 = highest charge, 1 = lowest)")
+        ax.set_ylabel("density")
+        ax.set_ylim(0, None)
+        ax.legend()
+        lo_, hi_ = sorted((res["relative_position_median"]["ties in favour"], res["relative_position_median"]["ties against"]))
+        OSU.say(ax, f"The track's own cluster sits in the lower-charge half of its module: median position {lo_:.2f} to "
+                    f"{hi_:.2f} of the way from the highest to the lowest charge, depending on how ties are broken",
+                RETIRED + charge_note + "For each accepted own cluster on a module with at least 5 clusters "
+                f"({OSU.pct(float(many.mean()), 0)} of them; the median module holds {np.median(nm):.0f} clusters), its position "
+                "in the module's charge order divided by the number of other clusters: 0 = highest charge, 1 = lowest. "
+                "A cluster that is ordinary in charge would be flat (dotted). Read: whether the own cluster is "
+                f"favoured or disfavoured by a charge order; {OSU.pct(res['tied_with_another'], 0)} of the own clusters tie "
+                "with another cluster of their module.")
         ax2 = ax_row[1]
-        Ns = sorted(keep)
-        ax2.plot(Ns, [keep[N] for N in Ns], marker="o", ms=5, color=OSU.C_OT, label="all surfaces")
+        xs_ = list(Ns)
+        ax2.fill_between(xs_, [against[N] for N in Ns], [fav[N] for N in Ns], color=OSU.C_FIT, alpha=0.25, lw=0)
+        ax2.plot(xs_, [fav[N] for N in Ns], marker="o", ms=5, color=OSU.C_FIT, label="own cluster, ties broken in its favour")
+        ax2.plot(xs_, [against[N] for N in Ns], marker="o", ms=5, ls="--", color=OSU.C_CORR, label="own cluster, ties broken against it")
+        ax2.plot(xs_, [chance[N] for N in Ns], marker="s", ms=4, ls=":", color=OSU.INK2,
+                 label="an ordinary cluster of the same module")
         xs = X["layer"][xi][match]
-        for reg, ls in (("barrel", "-"), ("disc", "--")):
-            rr = r[_region(xs, reg)]
-            if len(rr) > 10:
-                kr = {N: float(np.mean(rr < N)) for N in Ns}
-                res.setdefault("survival_vs_topN_by_region", {})[reg] = kr
-                ax2.plot(Ns, [kr[N] for N in Ns], marker="o", ms=4, ls=ls, label="barrel layers" if reg == "barrel" else "discs")
-        ax2.set_xscale("log", base=2); ax2.set_xticks(Ns, [str(N) for N in Ns])
+        for reg in ("barrel", "disc"):
+            sel = _region(xs, reg)
+            if sel.sum() > 10:
+                res.setdefault("survival_vs_topN_by_region", {})[reg] = {
+                    "ties in favour": {N: float(np.mean(rf[sel] < N)) for N in Ns},
+                    "ties against": {N: float(np.mean(ra[sel] < N)) for N in Ns},
+                    "ordinary cluster": {N: float(np.mean(np.minimum(N, nm[sel]) / nm[sel])) for N in Ns}}
+        ax2.set_xscale("log", base=2); ax2.set_xticks(xs_, [str(N) for N in Ns])
         ax2.set_xlabel("clusters a module sends, highest charge first")
         ax2.set_ylabel("tracks' own clusters kept  (higher is better)"); ax2.legend()
         ax2.set_ylim(0, 1.05)
-        n99 = next((N for N in Ns if keep[N] >= 0.99), None)
-        OSU.say(ax2, (f"Sending the {n99} highest-charge clusters per module keeps 99 % of the tracks' own clusters"
-                      if n99 else f"A readout of the highest-charge clusters would drop track clusters: even {Ns[-1]} per module "
-                      f"keep only {OSU.pct(keep[Ns[-1]])} of them"),
-                RETIRED + charge_note + "Fraction of the accepted own clusters that are among the N highest-charge clusters of their "
-                "module, against N; all surfaces, barrel layers and discs. Read: the smallest per-module budget "
-                "that loses no track cluster.")
+        verdict = ("below" if fav[4] < chance[4] else "above" if against[4] > chance[4] else "compatible with")
+        OSU.say(ax2, f"Sending the four highest-charge clusters per module would keep {OSU.pct(against[4])} to "
+                     f"{OSU.pct(fav[4])} of the tracks' own clusters, {verdict} the {OSU.pct(chance[4])} of an "
+                     f"ordinary cluster; {Ns[-1]} per module keep {OSU.pct(against[Ns[-1]], 0)} to {OSU.pct(fav[Ns[-1]], 0)}",
+                RETIRED + charge_note + "Fraction of the accepted own clusters that are among the N highest-charge clusters "
+                "of their module, against N, all surfaces: ties broken in favour of the own cluster (solid) and against "
+                "it (dashed), the band between them, and what a cluster picked at random on the same module would "
+                "reach, min(N, n) / n (dotted). Read: a readout of the highest-charge clusters does not favour the "
+                "track's cluster, whatever the tie-break: the top of a module's order is taken by large clusters (the "
+                f"four highest have a median of {size_words['top four']} pixels and {np.median(q_all[top4]):,.0f} e, the "
+                f"tracks' own {size_words['own']} pixels and {np.median(q_own):,.0f} e). No design choice rests on this "
+                "study, which is why it stays in this appendix.")
     out["charge_gate"] = res
 
 
@@ -2289,7 +2328,6 @@ def _write_sweep_table(res, sfx, out, n_ev):
         "",
         "  qX is the cone WIDTH you choose (an input); pXX is where a track sits in the",
         "  resulting distribution (an output). They look alike and are unrelated.",
-        "  Full definitions of every term: spix_glossary.txt, written beside this file.",
         "",
         hdr, "-" * len(sub)]
     group = {1: "1 instrumented layer", 2: "2 instrumented layers",
@@ -4312,30 +4350,29 @@ def _draw_combined(ax_row, qual, layers, cost):
 
 
 def study_cluster_angles_by_layer(X, K, P, ax_row, out):
-    """per-layer cluster alpha/beta, and the residual against the track.
+    """Per barrel layer: the crossing angle in the bending plane and its resolution, then the residual against
+    the seed-census track.
 
-    WHY PER LAYER. A cluster's incidence angle is set by where it sits: at IL1's
-    radius a track crosses at a much steeper angle than at IL4, so a pooled
-    alpha distribution is a mixture of four different things and its width means
-    nothing. MEASURED, 1 to 99 percentile of the cluster's own alpha term:
-    IL1 +-0.026, IL2 +-0.014, IL3 +-0.010, IL4 +-0.008.
+    THE ANGLE. alpha = the angle between the cluster's direction and the radial direction at the cluster, in the
+    transverse plane (globalPhi - globalClusterPhi). For a prompt particle sin(alpha) = r / 2R: the TRUE angle
+    GROWS with radius (median |alpha| 0.4 deg on IL1, 1.8 deg on IL4 at pT >= 2 GeV) and stays below a few
+    degrees. The emitted angle's error is 4-5 deg (core) on every layer, so the emitted distribution is the
+    error's, not the crossing angle's.
 
-    WHY TWO BREAKDOWNS ON THE RESIDUAL. Whether the cluster belongs to the track
-    it was attached to is the cluster-level question, and it is not the same as
-    whether the TRACK is clean: a correctly assigned cluster on a track carrying
-    three wrong hits still has a good angle residual, and its own residual is
-    what a per-cluster gate would cut on. Both splits are applied at once --
-    assignment as line style, the track's wrong-hit count as colour -- so
-    neither hides the other.
+    WHY NOT dphi/dr. The census carries the angle as dphi/dr = -sin(alpha) / r (its curvature form). That
+    variable has a 1/r in it: the same angle error is five times wider on IL1 (r = 2.9 cm) than on IL4
+    (14.5 cm), and |dphi/dr| cannot exceed 1/r. A per-layer comparison of dphi/dr widths shows the radii, not a
+    physical difference of the angles; the section figures are therefore in degrees and in resolution form
+    (core and full RMS of emitted - true), from the cluster table itself.
 
-    Reads the angle rows from the menu census rather than re-fitting: they are
-    produced there by KF.angle_rows for one emitted track in ANGLE_SAMPLE, and
-    re-deriving them here would be a second implementation of the same thing.
+    DETAIL PAGE (needs a seed census written with its per-track angle records): the residual of the cluster's
+    angle against the census track's expectation, per layer, split by whether the cluster is the particle's own
+    (line style) and by the track's wrong-cluster count (colour). It stays in the census's dphi/dr and cot
+    theta, since that is what a per-cluster gate in the census cuts on; its widths are not comparable between
+    layers.
 
-    BARREL-ONLY BY DESIGN: those rows come from the barrel seed census (the seed menu study).
-    The disc (and barrel) cluster angles against the sigma table the refit uses
-    are monitored per surface in the angle-estimate monitor (appendix C).
-    """
+    BARREL-ONLY BY DESIGN: the disc angles are module-frame quantities, monitored per surface in the
+    angle-estimate monitor (appendix C)."""
     import importlib.util as _ilu
     _here = os.path.dirname(os.path.abspath(__file__))
 
@@ -4346,63 +4383,136 @@ def study_cluster_angles_by_layer(X, K, P, ax_row, out):
         sp.loader.exec_module(m)
         return m
 
-    def _skip(msg):
+    LAYERS = [1, 2, 3, 4]
+    NWLAB = ["no wrong cluster on the track", "1 wrong cluster", "2 wrong clusters", "3 or more wrong clusters"]
+    COLS = [OSU.C_FIT, OSU.C_CORR, OSU.C_ALT, OSU.C_6]
+    summary = {"per_layer": {}}
+    out["cluster_angles_by_layer"] = summary
+
+    need = ("gClPhi", "tpGClPhi", "gClCotTheta", "tpGClCotTheta", "globalPhi", "globalR", "tpEmuClass")
+    if not all(c in K for c in need):
         for a in ax_row:
             a.axis("off")
-        ax_row[0].text(0.02, 0.5, msg, fontsize=7, wrap=True, va="center")
-        out["cluster_angles_by_layer"] = {"skipped": msg}
+        ax_row[0].text(0.02, 0.5, "not run. The input has no global cluster directions with their true values",
+                       fontsize=7, wrap=True, va="center")
+        summary["skipped"] = "no global cluster directions with their true values in the input"
+        return
+    wrap = lambda x: (x + np.pi) % (2.0 * np.pi) - np.pi
+    PT_MIN = 2.0
+    f64 = lambda c: K[c].astype(np.float64)
+    barrel = ~SPN.is_disc_surface(K["surface"])
+    lay = K["layer"].astype(int)
+    ok = barrel & (K["tpIdx"] >= 0) & (K["tpPt"] >= PT_MIN) & (K["gClPhi"] > SPN.ABSENT_BELOW) \
+        & (K["tpGClPhi"] > SPN.ABSENT_BELOW) & (K["tpGClCotTheta"] > SPN.ABSENT_BELOW)
+    em_a = np.degrees(wrap(f64("globalPhi") - f64("gClPhi")))
+    tr_a = np.degrees(wrap(f64("globalPhi") - f64("tpGClPhi")))
+    em_b = np.degrees(np.arctan(f64("gClCotTheta")))
+    tr_b = np.degrees(np.arctan(f64("tpGClCotTheta")))
+    d_a = np.degrees(wrap(np.radians(em_a - tr_a)))
+    d_b = em_b - tr_b
+    r_med = {L: float(np.median(K["globalR"][barrel & (lay == L)])) for L in LAYERS if (barrel & (lay == L)).any()}
+    LAYERS = [L for L in LAYERS if L in r_med]
+    kinds = [(cl, code, colr, AR_WORDS[cl]) for cl, code, colr, _ in AR_CLASSES]
+    for L in LAYERS:
+        e = summary["per_layer"].setdefault("IL%d" % L, {"r_median_cm": r_med[L]})
+        for cl, code, _, _ in kinds:
+            m = ok & (lay == L) & (K["tpEmuClass"] == code)
+            e[cl] = {"n": int(m.sum())}
+            if m.sum() >= AR_MIN_PANEL:
+                e[cl].update({"alpha_core_rms_deg": BRG.core_rms(d_a[m]), "alpha_full_rms_deg": BRG.full_rms(d_a[m]),
+                              "beta_core_rms_deg": BRG.core_rms(d_b[m]), "beta_full_rms_deg": BRG.full_rms(d_b[m]),
+                              "true_alpha_abs_median_deg": float(np.median(np.abs(tr_a[m]))),
+                              "prompt_expectation_abs_median_deg": float(np.median(np.degrees(np.arcsin(np.clip(
+                                  C_BEND * K["globalR"][m] / K["tpPt"][m], -1, 1)))))})
+    summary["population"] = f"barrel clusters linked to a particle with pT >= {PT_MIN:g} GeV, emitted and true direction present"
+    get = lambda L, cl, k: summary["per_layer"]["IL%d" % L].get(cl, {}).get(k, np.nan)
 
+    # 1: the true and the emitted crossing angle per layer (truth-emulated estimate)
+    ax = ax_row[0]
+    bins = np.linspace(-25.0, 25.0, 101)
+    for L in LAYERS:
+        m = ok & (lay == L) & (K["tpEmuClass"] == 1)
+        if m.sum() < AR_MIN_PANEL:
+            continue
+        ax.hist(em_a[m], bins=bins, histtype="step", density=True, color=COLS[L - 1], lw=1.5,
+                label=f"IL{L}, r = {r_med[L]:.1f} cm: emitted ({int(m.sum()):,} clusters)")
+        ax.hist(tr_a[m], bins=bins, histtype="step", density=True, color=COLS[L - 1], lw=1.1, ls="--",
+                label=f"IL{L}: true (median |α| {get(L, 'T', 'true_alpha_abs_median_deg'):.2f}°)")
+    ax.set_yscale("log")
+    ax.set_xlabel("crossing angle in the bending plane, α [deg]  (0 = radial)")
+    ax.set_ylabel("density [1/deg]")
+    ax.legend()
+    tm = [get(L, "T", "true_alpha_abs_median_deg") for L in LAYERS]
+    cr = [get(L, "T", "alpha_core_rms_deg") for L in LAYERS]
+    edge = ", ".join(f"{1.0 / r_med[L]:.3f} on IL{L}" for L in LAYERS)
+    as_slope = ", ".join(f"{np.radians(get(L, 'T', 'alpha_core_rms_deg')) / r_med[L]:.3f} on IL{L}" for L in LAYERS)
+    OSU.say(ax, f"Crossing angle α [deg]: the true angle grows with radius, median |α| {tm[0]:.2f}° on IL{LAYERS[0]} to "
+                f"{tm[-1]:.2f}° on IL{LAYERS[-1]}; the emitted angle is spread by an error of {OSU.span(cr, '{:.1f}')}° (core) "
+                "on every layer",
+            f"Distribution of the angle α between the cluster direction and the radial direction at the cluster, in the "
+            f"transverse plane, per barrel layer: emitted (solid) and true (dashed); clusters of particles with pT ≥ "
+            f"{PT_MIN:g} GeV whose angle is emulated from the true direction; 0.5° bins, log scale, ±25° shown. For a "
+            "prompt particle sin α = r / 2R (R = radius of curvature), so the true angle is LARGER on the outer layers "
+            f"and stays within a few degrees (expected median |α| {OSU.span([get(L, 'T', 'prompt_expectation_abs_median_deg') for L in LAYERS], '{:.2f}')}°, as found); the emitted distributions are several times wider and nearly alike on the "
+            "four layers, because they show the emulated angle error, not the crossing angle. Read: at these momenta "
+            "the layers differ by their true angle by less than the error. An earlier version of this figure drew "
+            f"dφ/dr = −sin α / r [rad/cm]; that variable carries a 1/r (the same core error is {as_slope} rad/cm, against "
+            f"a true curvature term of {C_BEND / PT_MIN:.4f} rad/cm at {PT_MIN:g} GeV), and it cannot exceed 1/r ({edge} "
+            "rad/cm): its narrower outer layers and its hard edges on IL3 and IL4 were that 1/r, not the particles' "
+            "angles and not a range limit of the link.")
+
+    # 2, 3: the resolution per layer, both angles, both kinds of estimate
+    xp = np.arange(len(LAYERS))
+    for ax, ang, greek, what in ((ax_row[1], "alpha", "α", "crossing angle in the bending plane α"),
+                                 (ax_row[2], "beta", "β", "dip angle β = atan(cot θ) of the cluster direction")):
+        got = {}
+        for cl, code, colr, word in kinds:
+            core = [get(L, cl, f"{ang}_core_rms_deg") for L in LAYERS]
+            full = [get(L, cl, f"{ang}_full_rms_deg") for L in LAYERS]
+            n = sum(summary["per_layer"]["IL%d" % L].get(cl, {}).get("n", 0) for L in LAYERS)
+            got[cl] = (core, full)
+            ax.plot(xp, core, marker="o", ms=5, color=colr, label=f"{word}: core RMS ({n:,} clusters)")
+            ax.plot(xp, full, marker="s", ms=4, ls="--", color=colr, label=f"{word}: full RMS")
+        ax.set_xticks(xp, [f"IL{L}\nr = {r_med[L]:.1f} cm" for L in LAYERS])
+        ax.set_xlabel("barrel layer")
+        ax.set_ylabel(f"RMS of emitted − true {greek} [deg]  (lower is better)")
+        ax.set_ylim(0, None)
+        ax.legend()
+        OSU.say(ax, f"Resolution of {greek} [deg] per barrel layer: emulated from the true direction, core RMS "
+                    f"{OSU.span(got['T'][0], '{:.1f}')}° (full {OSU.span(got['T'][1], '{:.1f}')}°); stand-in network, core "
+                    f"{OSU.span(got['C'][0], '{:.0f}')}° (full {OSU.span(got['C'][1], '{:.0f}')}°)",
+                f"Core RMS (solid; RMS about zero of the 3σ-clipped core) and full RMS (dashed) of the emitted minus the "
+                f"true {what}, per barrel layer, for the two kinds of estimate; barrel clusters linked to a particle with "
+                f"pT ≥ {PT_MIN:g} GeV. Read: whether the angle error depends on the layer; the gap between core and full "
+                "RMS is the tail. For the stand-in network the reference is the linked particle's direction, which "
+                "passes more than 1 cm from the cluster or belongs to a neutral particle" + (
+                    f" (its median |α| is {OSU.span([get(L, 'C', 'true_alpha_abs_median_deg') for L in LAYERS], '{:.0f}')}°, where "
+                    f"a prompt particle gives {OSU.span([get(L, 'C', 'prompt_expectation_abs_median_deg') for L in LAYERS], '{:.1f}')}°)"
+                    if ang == "alpha" else "") + ", so its width is largely the reference's and is not a resolution "
+                "to quote." + (" In degrees the error is nearly the same on the four layers; divided by r it would "
+                                  "fall by a factor of five from IL1 to IL4." if ang == "alpha" else ""))
+
+    # detail page: the residual against the seed-census track, where a census with angle records exists
     TF = _mod("tp_findability")
     KF = TF.KF
     cdir = out.get("_menu_cache") or os.path.join(_here, "cache")
     try:                        # the census there, never one picked from several
         C = TF.load(TF.census_dir(cdir), with_tracks=True)
     except SystemExit as e:
-        return _skip("%s; run the menu study first, or point --menu-cache at "
-                     "one census" % e)
+        summary["census_page"] = "not drawn: %s" % e
+        return
     per_seed = [v for v in C.get("angles", {}).values() if len(v)]
     if not per_seed:
-        return _skip("not run. It needs a seed census written with its per-track angle records (--menu-export-tracks); "
-                     "the census found holds none")
+        summary["census_page"] = "not drawn: the seed census found holds no per-track angle records"
+        return
     A = np.concatenate(per_seed, axis=0)
     ci = {n: i for i, n in enumerate(KF.ANGLE_COLS)}
     lay = A[:, ci["layer"]].astype(int)
     res = {"a": A[:, ci["res_a"]].astype(float),
            "b": A[:, ci["res_b"]].astype(float)}
-    meas = {"a": res["a"] + A[:, ci["pred_a"]].astype(float),
-            "b": res["b"] + A[:, ci["pred_b"]].astype(float)}
     wrong_cluster = A[:, ci["hit_wrong"]].astype(float) > 0
     nwc = np.clip(A[:, ci["n_wrong"]].astype(float), 0, 3).astype(int)
-    LAYERS = [1, 2, 3, 4]
-    NWLAB = ["no wrong cluster on the track", "1 wrong cluster", "2 wrong clusters", "3 or more wrong clusters"]
-    COLS = [OSU.C_FIT, OSU.C_CORR, OSU.C_ALT, OSU.C_6]
-
-    summary = {"n_clusters": int(len(A)), "per_layer": {}}
-    for ax, side, nm in ((ax_row[0], "a", "cluster direction in the bending plane, dφ/dr [rad/cm]"),
-                         (ax_row[1], "b", "cluster direction's cot θ")):
-        v = meas[side]
-        rng = float(np.nanpercentile(np.abs(v), 99)) if len(v) else 1.0
-        bins = np.linspace(-rng, rng, 90)
-        for L in LAYERS:
-            s = lay == L
-            if s.sum() < 20:
-                continue
-            ax.hist(v[s], bins=bins, histtype="step", density=True,
-                    color=COLS[L - 1], lw=1.6, label="IL%d (%s clusters)" % (L, f"{int(s.sum()):,}"))
-            summary["per_layer"].setdefault("IL%d" % L, {})["meas_%s_p1_p99" % side] = \
-                [float(np.percentile(v[s], 1)), float(np.percentile(v[s], 99))]
-        ax.set_yscale("log")
-        ax.set_xlabel(nm)
-        ax.set_ylabel("density")
-        ax.legend()
-        rngs = {L_: p_["meas_%s_p1_p99" % side] for L_, p_ in summary["per_layer"].items() if "meas_%s_p1_p99" % side in p_}
-        OSU.say(ax, f"The {nm.split(',')[0].split(' [')[0]} differs by layer: 98 % of the clusters lie within "
-                    + ", ".join(f"±{max(abs(lo_), abs(hi_)):.2g} on {L_}" for L_, (lo_, hi_) in rngs.items()),
-                f"Distribution of the {nm} of the clusters attached to the seed-census tracks, per barrel layer; "
-                "log scale. A particle crosses an inner layer at a steeper angle than an outer one, so one pooled "
-                "distribution would mix four different ones. Read: any cut on a cluster angle has to be set per "
-                "layer. From a barrel seed census of this sample (its first 10 events), written with its per-track angle "
-                "records; supporting detail.")
+    summary["n_census_clusters"] = int(len(A))
 
     f2, axs = plt.subplots(2, len(LAYERS), figsize=(4.3 * len(LAYERS), 7.4),
                            squeeze=False)
@@ -4421,7 +4531,7 @@ def study_cluster_angles_by_layer(X, K, P, ax_row, out):
                     ax.hist(v[s], bins=bins, histtype="step", density=True,
                             color=COLS[k], linestyle=style, lw=1.1,
                             label="%s, %s (n=%s)" % (
-                                NWLAB[k], "other TP" if wrongc else "same TP",
+                                NWLAB[k], "another particle's cluster" if wrongc else "own cluster",
                                 f"{int(s.sum()):,}"))
                     # robust_sigma returns (mad, half 16-84) and the two
                     # disagree exactly where it matters here: a wrongly
@@ -4438,19 +4548,19 @@ def study_cluster_angles_by_layer(X, K, P, ax_row, out):
                 ax.set_ylabel("density [1/bin]")
             ax.grid(alpha=.3)
             ax.legend(fontsize=5)
-            ax.set_title("IL%d: %s residual" % (L, "alpha" if side == "a"
-                                                else "beta"), fontsize=9)
+            ax.set_title("IL%d: %s" % (L, "bending plane" if side == "a" else "cot θ"), fontsize=9)
     f2.suptitle("Cluster angle minus the track's expectation, per layer: colour = wrong clusters on the track; "
                 "dashed = the cluster itself is from another particle", fontsize=10)
     f2.tight_layout(rect=(0, 0, 1, 0.96))
     OSU.Pages(out, "spix_cluster_angles_by_layer").savefig(
         f2, bbox_inches="tight",
         caption="Cluster angle minus the angle the seed-census track expects at the cluster, per barrel layer, for both "
-        "angles. Solid: the cluster is the particle's own; dashed: it is from another particle; colour: the "
-        "number of wrong clusters on the track. Read: whether a single cluster's angle difference tells a wrong "
-        "cluster from a right one, whatever the rest of the track holds.")
+        "angles, in the census's own variables: dφ/dr = −sin α / r [rad/cm] and cot θ. Solid: the cluster is the "
+        "particle's own; dashed: it is from another particle; colour: the number of wrong clusters on the track. "
+        "Read: whether a single cluster's angle difference tells a wrong cluster from a right one, whatever the rest "
+        "of the track holds. The dφ/dr widths of different layers are not comparable: the variable carries a 1/r. "
+        "From a barrel seed census of this sample (its first 10 events).")
     plt.close(f2)
-    out["cluster_angles_by_layer"] = summary
 
 
 def study_mva_score_correlation(X, K, P, ax_row, out):
@@ -4618,6 +4728,8 @@ PROJ_CLASS_WORDS = {"perfect": "all stubs from one particle", "foreign-1": "one 
                     "foreign-2+": "two or more stubs from other particles", "fake-1": "one stub from no particle",
                     "fake-2+": "two or more stubs from no particle",
                     "foreign-fake": "stubs from another particle and from none"}
+PROJ_EXCLUDED_WORDS = {"tie": "two particles own equally many stubs", "no-owner": "no stub from one particle",
+                       "unjoined": "a stub whose truth could not be read", "covariance-absent": "no covariance stored"}
 PROJ_TERMS = ["OT-only projection", "surface projection", "4-sigma ellipse",
               "majority-owner TP", "foreign stub", "fake stub",
               "track classes  (perfect / foreign-1 / foreign-2+ / fake-1 / fake-2+ / foreign-fake)",
@@ -4948,8 +5060,10 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
                    "Limits: |du|,|dv| p99 < 1 um, |dcotA| p99 < 2e-3, |dcotB| p99 < 5e-3, width-ratio "
                    "medians within 2%. Widths: ours central differences (disc perturbations refined",
                    "past the 1 um Newton stop), the producer's one-sided. Disc u = r-phi, v = radius.",
-                   f"Tracks per class: {cls_txt}",
-                   f"EXCLUDED (no class): {excl_txt}",
+                   "OT tracks by where their stubs come from: "
+                   + "; ".join(f"{PROJ_CLASS_WORDS.get(c, c)} {tbc[c]:,}" for c in classes),
+                   "Left out (no particle to aim at): "
+                   + "; ".join(f"{PROJ_EXCLUDED_WORDS[k]} {v:,}" for k, v in excl.items()),
                    f"OT fit pull widths (MAD; 1 = honest): {pull_txt}"])
         crows = []
         for cname in classes:
@@ -5311,7 +5425,7 @@ def _refit_explain_page(res, rep, mask, nsig, cfg):
            f"{rep['path']['order_bad']} out of order; cluster/module mismatches {rep['n_bad_det']}.\n\n" if rep else
            "THIS INPUT HAS NO KALMAN REFIT HIT TABLE: the replay was not made on it.\n\n")
         + "EXCLUDED TRACKS are as in the naive projection (tie / no-owner / unjoined / covariance absent); track\n"
-        "classes, A and B categories are defined on the naive projection pages and in spix_glossary.txt.")
+        "classes, A and B categories are defined on the naive projection pages.")
     fig.text(0.04, 0.93, txt, fontsize=7.8, va="top", family="monospace")
     return fig
 
@@ -7209,9 +7323,9 @@ SECTIONS = [
 
     ("Appendix C. The stand-in's angle estimates against their sigma table",
      "A calibration check of the emulated angles, per surface: the residual width against the sigma the refit"
-     " is told, and the residuals of the old barrel seed census.",
+     " is told, and the crossing angle in the bending plane with its resolution per barrel layer.",
      [("angle-estimate monitor", study_angle_monitor, 3, SHARED),
-      ("cluster angles per layer", study_cluster_angles_by_layer, 2, SHARED)]),
+      ("cluster angles per layer", study_cluster_angles_by_layer, 3, SHARED)]),
 
     ("Appendix D. Retired: kept until their removal is confirmed",
      "Studies the design no longer needs (OMNIBUS_REVIEW.md, section 3): a containment biased by construction,"
@@ -7609,9 +7723,6 @@ def _main(argv):
             "_proj_inputs": OSU.expand_inputs(args.proj_inputs.split(",")) if args.proj_inputs else None,
             "_response_inputs": (OSU.expand_inputs(args.response_inputs.split(","))
                                  if args.response_inputs else None)}
-
-    gp = write_glossary(args.outdir)
-    print(f"  glossary: {gp}  (defines crossing, cone, qX vs pXX, containment, max)")
 
     def skipped_by(name):
         return next((p for p in args.skip if p in name), None)

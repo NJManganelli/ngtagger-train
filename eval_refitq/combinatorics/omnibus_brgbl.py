@@ -954,6 +954,175 @@ def quantization_panel(Pa, Pb, num):
                  "IL1-4, ID1-4. SmartPixels angles are placeholders from a stand-in: no detector conclusion.", grid=(2, 2))
 
 
+# ------------------------------------------------------------------------------------------------ 6. the other scenarios
+QUANT_WORDS = {"notruncfloat": "no cap, full precision", "truncfloat": "cap of 3 clusters, float values",
+               "twotruncfloat": "cap of 2 clusters, float values", "onetruncfloat": "cap of 1 cluster, float values",
+               "trunc4744": "cap of 3, values in 4/7/4/4 bits", "trunc4444": "cap of 3, values in 4/4/4/4 bits"}
+ANGLE_FORM_WORDS = {"both_angles_local": "sensor-frame angles"}
+SCENARIO_COLOURS = (C_OT, C_FIT, C_ALT, C_CORR, "#6250d6", "#b8860b")
+
+
+def point_name(label):
+    """(detector scenario, collection, quantization scenario, angle form or '') of a point folder's name."""
+    det, coll, rest = label.split("_", 2)
+    quant, _, form = rest.partition("_")
+    return det, coll, quant, form
+
+
+def scenario_words(label, with_detector):
+    det, _, quant, form = point_name(label)
+    w = f"{QUANT_WORDS.get(quant, quant)} ({quant})" + (f", {ANGLE_FORM_WORDS.get(form, form)}" if form else "")
+    return f"{det}: {w}" if with_detector else w
+
+
+def finished_points(root):
+    """{name: folder} of the point folders under `root` that are finished (they hold MATRIX_DONE)."""
+    return {os.path.basename(d): d for d in sorted(glob.glob(os.path.join(root, "*")))
+            if os.path.isfile(os.path.join(d, "MATRIX_DONE")) and os.path.isfile(os.path.join(d, "eval", "eval_tracks.npz"))}
+
+
+def load_eval(folder):
+    """A finished point's stored evaluation arrays (eval/eval_tracks.npz) and nothing else: what the scenario overlays
+    read. Refuses a point that is not finished or whose evaluation files include a sealed file."""
+    folder = os.path.abspath(folder)
+    if not os.path.isfile(os.path.join(folder, "MATRIX_DONE")):
+        raise SystemExit(f"{folder}: not a finished point (no MATRIX_DONE)")
+    roles = json.load(open(os.path.join(folder, "roles.json")))
+    name = {int(v["code"]): s for s, v in roles["samples"].items()}
+    E = dict(np.load(os.path.join(folder, "eval", "eval_tracks.npz")))
+    files = sorted({f"{name[int(c)]}_f{int(f):02d}" for c, f in zip(E["sample"], E["ids"][:, 0])})
+    if any(OSU.is_sealed(f + ".npz") for f in files):
+        raise SystemExit(f"{folder}: a sealed file is among the point's evaluation files")
+    E["event_id"] = np.unique(np.stack([E["sample"].astype(np.int64), E["ids"][:, 0].astype(np.int64),
+                                        E["ids"][:, 1].astype(np.int64)], axis=1), axis=0, return_inverse=True)[1].ravel()
+    collection = open(os.path.join(folder, "COLLECTION")).read().strip()
+    E["meta"] = {"folder": folder, "label": os.path.basename(folder), "collection": collection,
+                 "ot_table": "L1TExtTrack" if collection == "extended" else "L1TTrack", "files": files,
+                 "n_tracks": int(len(E["ids"])), "n_events": int(E["event_id"].max() + 1)}
+    return E
+
+
+def scenario_groups(done):
+    """The overlays to draw, from the finished points: [(file name, heading, with detector scenario, [point names])];
+    the first point of a group is its reference. A group needs its reference and at least one other point. The
+    prompt collection carries the detector-scenario comparison; the extended one only AAAA's quantization scenarios."""
+    want = (("scenarios_AAAA_prompt", "AAAA, prompt collection, quantization scenarios", False,
+             ["AAAA_prompt_notruncfloat", "AAAA_prompt_truncfloat", "AAAA_prompt_twotruncfloat", "AAAA_prompt_onetruncfloat",
+              "AAAA_prompt_trunc4744", "AAAA_prompt_trunc4744_both_angles_local", "AAAA_prompt_trunc4444"]),
+            ("scenarios_AAAA_extended", "AAAA, extended collection, quantization scenarios", False,
+             ["AAAA_extended_notruncfloat", "AAAA_extended_truncfloat", "AAAA_extended_twotruncfloat",
+              "AAAA_extended_onetruncfloat", "AAAA_extended_trunc4744", "AAAA_extended_trunc4444"]),
+            ("scenarios_AAAI_prompt", "AAAI against AAAA, prompt collection", True,
+             ["AAAA_prompt_notruncfloat", "AAAI_prompt_notruncfloat", "AAAI_prompt_truncfloat", "AAAI_prompt_trunc4744",
+              "AAAI_prompt_trunc4444"]),
+            ("scenarios_IAAA_prompt", "IAAA against AAAA, prompt collection", True,
+             ["AAAA_prompt_notruncfloat", "IAAA_prompt_notruncfloat", "IAAA_prompt_truncfloat", "IAAA_prompt_trunc4744",
+              "IAAA_prompt_trunc4444"]))
+    groups = []
+    for name, heading, with_det, names in want:
+        have = [n for n in names if n in done]
+        if names[0] in have and len(have) > 1:
+            groups.append((name, heading, with_det, have))
+    return groups
+
+
+def scenario_group_panels(name, heading, with_det, points, num):
+    """Three figures for a group of finished points: the fit's d0 and z0 core width against pT on genuine prompt
+    tracks, and the clean score's ROC in the prompt window. `points`: load_eval records, the reference first. Only
+    stored arrays are read; every point is evaluated on its own chain's tracks and labels."""
+    words = [scenario_words(P["meta"]["label"], with_det) for P in points]
+    cols = SCENARIO_COLOURS[:len(points)]
+    lss = ("-", "--", "-.", ":", "--", "-.")
+    pt_edges = np.array([2, 3, 4, 6, 10, 20, 100.0])
+    xc = np.sqrt(pt_edges[:-1] * pt_edges[1:])
+    grid = np.logspace(-3, 0, 121)
+    sel = [P["genuine"] & P["has_fit"] & (P["cls"] == 0) for P in points]
+    fitted = [float(m.sum() / max((P["genuine"] & (P["cls"] == 0)).sum(), 1)) for P, m in zip(points, sel)]
+    rec = num.setdefault(heading, {})
+    m0 = points[0]["meta"]
+    local = [P["meta"]["label"] for P in points if point_name(P["meta"]["label"])[3]]
+    source = (f"Reference: {words[0]}. Each finished matrix point's own stored evaluation arrays of the Python chain on "
+              f"{m0['ot_table']} (nothing recomputed; {len(m0['files'])} validation files, {m0['n_events']:,} events). Cap: the "
+              "clusters a sensor sub-area sends per event. ")
+    tail = (("The 4/7/4/4-bit point reads sensor-frame slopes (the only form the matrix has here): quantization and angle "
+             "form together. " if local else "")
+            + "Bands: 68 %, bootstrap over events. SmartPixels angles are placeholders from a stand-in: no detector conclusion.")
+
+    def resolution(j):
+        def draw(ax):
+            style(ax)
+            overall = [core(P["resid_fit"][m, j]) for P, m in zip(points, sel)]
+            for P, m, w, col, ls, tot, eff in zip(points, sel, words, cols, lss, overall, fitted):
+                v = np.array([boot_stat(core, P["resid_fit"][m & (P["pt"] >= a) & (P["pt"] < b), j],
+                                        P["event_id"][m & (P["pt"] >= a) & (P["pt"] < b)], nboot=40)
+                              if (m & (P["pt"] >= a) & (P["pt"] < b)).sum() > 100 else (np.nan,) * 3
+                              for a, b in zip(pt_edges[:-1], pt_edges[1:])])
+                ax.fill_between(xc, v[:, 1], v[:, 2], color=col, alpha=0.2, lw=0)
+                ax.plot(xc, v[:, 0], color=col, ls=ls, marker="o", ms=4, lw=1.8,
+                        label=f"{w}: {tot:.3g} {PAR_UNIT[j]} (×{tot / overall[0]:.2f}); fitted {100 * eff:.1f} %")
+                rec.setdefault(P["meta"]["label"], {}).update({
+                    f"{PAR[j]} core [{PAR_UNIT[j]}]": tot, f"{PAR[j]} core, ratio to the reference": tot / overall[0],
+                    f"{PAR[j]} core against pT": v[:, 0].tolist(), "genuine prompt tracks with a fit": int(m.sum()),
+                    "share of genuine prompt tracks with a fit": eff})
+            ax.set_xscale("log")
+            _plain_log(ax.xaxis, [2, 3, 5, 10, 20, 50])
+            ax.set_yscale("log")
+            _plain_log(ax.yaxis, [5, 10, 20, 30, 50, 70, 100, 150, 200, 300])
+            ax.set_xlabel("OT track pT [GeV]", fontsize=8)
+            ax.set_ylabel(f"{PAR[j]} core width of the fit [{PAR_UNIT[j]}]  (lower is better)", fontsize=8)
+            r = np.array(overall[1:]) / overall[0]
+            _title(ax, f"{heading}: {PAR[j]} core of the fit {overall[0]:.3g} {PAR_UNIT[j]} (reference), "
+                       f"{OSU.span(r, '{:.2f}')} times that (others)")
+            _legend_below(ax)
+        return Panel(f"{name}_{PAR_FILE[j]}_core_vs_pt", draw, source +
+                     f"Core width (half the 16-84 % interval) of the fit's {PAR[j]} minus the true value against pT, genuine "
+                     "prompt tracks with a fitted cluster; legend: the width over all pT, its ratio to the reference, the "
+                     "share of genuine prompt tracks that get a fit. " + tail)
+
+    def clean(ax):
+        style(ax)
+        aucs, shares = [], []
+        for P, w, col, ls in zip(points, words, cols, lss):
+            win = P["win"] == 0
+            shares.append(100 * float((win & P["y_clean"]).sum() / max(win.sum(), 1)))
+            mid, lo, hi, auc, alo, ahi = roc_band(P["board"][win], P["y_clean"][win], P["event_id"][win], grid, nboot=40)
+            ax.fill_between(grid, lo, hi, color=col, alpha=0.2, lw=0)
+            ax.plot(grid, mid, color=col, ls=ls, lw=1.8,
+                    label=f"{w}: {shares[-1]:.1f} % clean; AUC {auc:.3f} [{alo:.3f}, {ahi:.3f}]")
+            aucs.append(auc)
+            rec.setdefault(P["meta"]["label"], {}).update({
+                "clean score AUC, prompt window": auc, "clean score AUC 68 %": [alo, ahi],
+                "clean tracks kept at 1 % and 10 % of the others": [float(np.interp(0.01, grid, mid)), float(np.interp(0.1, grid, mid))],
+                "tracks in the prompt window": int(win.sum()), "clean among them": int((win & P["y_clean"]).sum())})
+        ax.set_xscale("log")
+        ax.set_xlim(1e-3, 1)
+        ax.set_ylim(0, 1.02)
+        ax.set_xlabel("tracks that are not clean, passing the cut (lower is better)", fontsize=8)
+        ax.set_ylabel("clean tracks passing the cut (higher is better)", fontsize=8)
+        _title(ax, f"{heading}: clean tracks {shares[0]:.1f} % (reference), {OSU.span(shares[1:], '{:.1f}')} % (others); "
+                   f"clean score AUC {aucs[0]:.3f}, {OSU.span(aucs[1:], '{:.3f}')}")
+        _legend_below(ax)
+
+    return [resolution(0), resolution(1),
+            Panel(f"{name}_clean_roc", clean, source +
+                  "Clean (matched, no wrong cluster in the fit) against the rest, every track of the prompt window. Each "
+                  "point's score is trained and labelled on its own chain's tracks: read the share of clean tracks "
+                  "(legend) as the cost, and the curve as how well that scenario's score finds them. " + tail)]
+
+
+def scenario_panels(root, num):
+    """The scenario overlays of the finished points under `root` (the matrix's points folder); num records the
+    finished points and the detector scenarios without any."""
+    done = finished_points(root)
+    num["finished points"] = sorted(done)
+    num["detector scenarios without a finished point"] = [d for d in ("AAAI", "IAAA")
+                                                           if not any(n.startswith(d + "_") for n in done)]
+    cache = {}
+    get = lambda n: cache.setdefault(n, load_eval(done[n]))       # noqa: E731
+    return [pn for name, heading, with_det, names in scenario_groups(done)
+            for pn in scenario_group_panels(name, heading, with_det, [get(n) for n in names], num)]
+
+
 def study_brgbl_projections(X, K, P_, ax_row, out):
     """Omnibus study: projection_panels on the chain files of --brgbl-chain (extract_chain_tracks.py's output folder)."""
     files = sorted(f for f in glob.glob(os.path.join(out.get("_brgbl_chain") or "", "AAAA_prompt_notruncfloat__*.npz"))

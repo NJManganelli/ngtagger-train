@@ -352,3 +352,42 @@ def test_own_on_surface_counts_crossings_without_a_module(om):
     X = {"event": np.array([0, 0, 1, 1]), "layer": np.array([1, 2, 12, 12])}
     tp = np.array([5, 5, 5, -1])
     assert om.own_on_surface(X, K, tp).tolist() == [True, False, True, False]
+
+
+def test_charge_order_is_tie_aware(om):
+    """One module, 12 clusters, each the accepted own cluster of one crossing: charges 9, 8, then ten tied at 5.
+    Ties in favour put a tied cluster at position 2, ties against at position 11; a cluster picked at random is
+    among the four highest with probability 4 / 12."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    n = 12
+    K = {"event": np.zeros(n, np.int64), "detId": np.full(n, 7), "charge": np.array([9.0, 8.0] + [5.0] * 10, np.float32),
+         "sizeX": np.ones(n), "sizeY": np.ones(n)}
+    X = {"hitAccepted": np.ones(n), "selHitClass": np.zeros(n), "layer": np.ones(n, np.int64)}
+    P = {"ci": np.arange(n), "xi": np.arange(n), "is_selected": np.ones(n, bool)}
+    fig, axes = plt.subplots(1, 2)
+    out = {}
+    om.study_charge_gate(X, K, P, axes, out)
+    plt.close(fig)
+    r = out["charge_gate"]
+    assert r["survival_vs_topN_ties_in_favour"][4] == pytest.approx(1.0)
+    assert r["survival_vs_topN"][4] == pytest.approx(2 / 12)
+    assert r["survival_vs_topN_ordinary_cluster"][4] == pytest.approx(4 / 12)
+    assert r["tied_with_another"] == pytest.approx(10 / 12)
+    assert r["charge_median_value"]["fraction_exactly_at"] == pytest.approx(10 / 12)
+
+
+def test_scenario_groups_need_a_finished_reference():
+    """An overlay group is drawn only with its reference and one more finished point; a point's name is read as
+    detector scenario, collection, quantization scenario and angle form."""
+    BRG = _load("omnibus_brgbl")
+    assert BRG.point_name("AAAA_prompt_trunc4744_both_angles_local") == ("AAAA", "prompt", "trunc4744", "both_angles_local")
+    assert BRG.point_name("AAAI_extended_truncfloat") == ("AAAI", "extended", "truncfloat", "")
+    done = {"AAAA_prompt_notruncfloat": "", "AAAA_prompt_onetruncfloat": "", "AAAI_prompt_truncfloat": "",
+            "AAAA_extended_truncfloat": ""}
+    groups = {g[0]: g[3] for g in BRG.scenario_groups(done)}
+    assert groups == {"scenarios_AAAA_prompt": ["AAAA_prompt_notruncfloat", "AAAA_prompt_onetruncfloat"],
+                      "scenarios_AAAI_prompt": ["AAAA_prompt_notruncfloat", "AAAI_prompt_truncfloat"]}
+    assert "cap of 1 cluster" in BRG.scenario_words("AAAA_prompt_onetruncfloat", False)
+    assert BRG.scenario_words("AAAI_prompt_truncfloat", True).startswith("AAAI: ")

@@ -159,8 +159,9 @@ def build_runners(out, pre4, kalman, geometry, work, figures, sample):
                f"refit's per-crossing table (the fixed-grid sizing in B, most of D) run on the one sample of {build}, "
                f"`{kalman}`, and their captions name it. Appendix A is in the 1a notebook. {how}",
                [("Appendix B and C on the pre4 nano",
-                 "Studies that need the Kalman table are recorded as not shown here. The cluster angles per layer read "
-                 "a seed census of 10 events written with its per-track angle records.",
+                 "Studies that need the Kalman table are recorded as not shown here. The cluster angles per layer are "
+                 "drawn from the cluster table, in degrees and as a resolution; their one detail page reads a seed census "
+                 "of 10 events written with its per-track angle records.",
                  pre + ["-o", w("nb_BC"), "--sections", "B,C", "--menu-cache", w("menu_cache_tracks")], fp),
                 ("Appendix B (fixed-grid sizing) and D on the older sample",
                  "Appendix D: the 7 retired studies, kept until their removal is confirmed. Two of them are not run: "
@@ -169,7 +170,7 @@ def build_runners(out, pre4, kalman, geometry, work, figures, sample):
                  kal + ["-o", w("nb_BD_kalman"), "--sections", "B,D", "--skip", "z0 resolution", "--with-trackmva"], fk)])]
 
 
-def build(points, out, chain, compare=None):
+def build(points, out, chain, compare=None, scenarios=None, figures=None):
     cells = [md(
         "# BR-GBL companion plots (live version of the omnibus, section 1b)\n\n"
         "seedlessRefit, production variant: OT track + SmartPixels clusters, ranked by forests and fitted by a "
@@ -181,7 +182,8 @@ def build(points, out, chain, compare=None):
         "bootstrap over events.\n" + RULES + "\n\n"
         "Contents: 1. example tracks, stage by stage (animated); then per point: the windows, the ranking forests, the "
         "fit, the track MVAs; then clusters in the naive and informed projections and cluster angle against the "
-        "projected track's angle; last, one comparison of full precision against trunc4744."),
+        "projected track's angle; one comparison of full precision against trunc4744; last, what the other quantization "
+        "scenarios and detector scenarios cost, from the finished matrix points."),
         code("import glob, os, sys, json\nimport matplotlib\nimport matplotlib.pyplot as plt\nfrom IPython.display import HTML, display\n"
              f"sys.path.insert(0, {HERE!r})\nimport omnibus_brgbl as BRG\nimport omnibus_walkthrough as WT\n"
              "matplotlib.rcParams['animation.embed_limit'] = 80\n\n"
@@ -249,6 +251,26 @@ def build(points, out, chain, compare=None):
                         f"both precisions\n\n**Question:** what do quantized cluster values change in what the windows "
                         f"hold and what the chain keeps?\n\n{pn.caption}"))
         cells.append(code(f"show(BRG.quantization_panel(BRG.load_point({points[0]!r}), BRG.load_point({compare!r}), numbers))"))
+    if scenarios:
+        num = {}
+        panels = BRG.scenario_panels(scenarios, num)
+        figdir = os.path.join(figures, "scenarios") if figures else None
+        missing = num["detector scenarios without a finished point"]
+        cells.append(md(
+            f"# What each scenario costs\n\n## {n + 2}. The other quantization scenarios and detector scenarios, on the "
+            "same figures\n\n**Question:** against AAAA at full precision, what does each quantization scenario and each "
+            "detector scenario cost in track resolution (d0, z0) and in clean tracks?\n\n"
+            f"Light overlays: only finished matrix points (`MATRIX_DONE`) under `{scenarios}` are drawn, each from its own "
+            "stored evaluation arrays; nothing is recomputed. Finished when this notebook was built: "
+            + ", ".join(f"`{p}`" for p in num["finished points"]) + ".\n\n"
+            + (f"**No finished point yet for: {', '.join(missing)}.** Nothing is shown for " + ("it" if len(missing) == 1 else "them")
+               + "; the figures appear when this notebook is rebuilt after a point finishes.\n\n" if missing else "")
+            + "The extended collection is shown for AAAA's quantization scenarios only; AAAA is the main target."))
+        cells.append(code(f"panels = BRG.scenario_panels({scenarios!r}, numbers)"
+                          + (f"\nsaved = [pn.save({figdir!r}) for pn in panels]" if figdir else "")))
+        for k, pn in enumerate(panels):
+            cells.append(md(f"**{pn.name.replace('_', ' ')}.** {pn.caption}"))
+            cells.append(code(f"show(panels[{k}])"))
     return write(cells, out, "brgbl_companion")
 
 
@@ -258,6 +280,8 @@ if __name__ == "__main__":
     ap.add_argument("--brgbl-point", action="append", default=[])
     ap.add_argument("--brgbl-chain", default=WT.TRACKS, help="the output folder of extract_chain_tracks.py")
     ap.add_argument("--brgbl-compare", default=None, help="a quantization-scenario point to compare the first point with")
+    ap.add_argument("--brgbl-scenarios", default=None,
+                    help="the matrix's points folder: overlays of its finished points (other quantization and detector scenarios)")
     ap.add_argument("--pre4-nano", default=None)
     ap.add_argument("--kalman-nano", default=None)
     ap.add_argument("--geometry", default=None)
@@ -267,7 +291,7 @@ if __name__ == "__main__":
     ap.add_argument("--sample", default="the input", help="the two nanos' sample in words, for the captions")
     a = ap.parse_args()
     if a.brgbl_point:
-        print(build(a.brgbl_point, a.out, a.brgbl_chain, a.brgbl_compare))
+        print(build(a.brgbl_point, a.out, a.brgbl_chain, a.brgbl_compare, a.brgbl_scenarios, a.figures))
     if a.pre4_nano:
         import omnibus_support as OSU
         if OSU.is_sealed(a.pre4_nano) or OSU.is_sealed(a.kalman_nano):
