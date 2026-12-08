@@ -20,7 +20,8 @@ What it does, per file:
   3. EXACTNESS: compares every array of the re-run's stage 1-2 result with the point's stored fetch cache, every array
      of its output with the point's stored chain output, and the 27 combinations with the stored ones (validation
      files), bit for bit (NaN equal to NaN). Any difference stops the script: no npz is written for that file.
-  4. writes <out>/<point>__<sample>_fNN.npz (the projection study's per-track arrays, genuine tracks) and, for each
+  4. writes <out>/<point>__<sample>_fNN.npz (the projection study's per-track arrays and, per window cluster, the
+     cluster's two angles and the projected track's: ang_<projection>_<surface>; genuine tracks) and, for each
      example track of --examples in that file, <out>/track__<name>.npz (one track through every stage), and
      <out>/exactness__<point>__<sample>_fNN.json.
 
@@ -136,6 +137,8 @@ def main():
     FX = environment(a.work, a.chain_code, collection)
     import numpy as np
     AC, drb, partb, WO, FP = FX.AC, FX.drb, FX.partb, FX.WO, FX.FP
+    FC = drb.FC
+    import geometry_pre4 as GEO
     ln = f"brgbl_four_surface_integer_{quant}"
     FX.set_quant(FX.LINES[ln]["quant"])
     # as fixchain.line, without the build (the point's saved model and tables) and without any output of its own
@@ -188,8 +191,7 @@ def main():
         nproj = st4["sub"]["n"].astype(int)
         # ---- the projection study: per (track, projection, surface), genuine tracks
         genuine = D["truth"][:, 1] > 0.5
-        rows = {k: [] for k in ("proj", "surface", "trk", "has_own", "own_in", "own_first8", "others", "own_dph", "own_dct")}
-        other = {}
+        rows = {k: [] for k in ("proj", "surface", "trk", "has_own", "own_in", "own_first8", "others")}
         for p, cand, cross, nwin in ((0, c, out1["cross"], out1["nwin"]), (1, X, X["cross2"], X["nwin2"])):
             for si in range(8):
                 if p == 1 and si not in FX.INNER:
@@ -198,22 +200,61 @@ def main():
                 trk, own = cand["trk"][k], cand["own"][k]
                 nown = np.bincount(trk[own], minlength=n)
                 nown8 = np.bincount(trk[own & (cand["rank"][k] < AC.SLOTD.get(si, 10 ** 6))], minlength=n)
-                first = np.full(n, -1)
-                ko = k[own][::-1]
-                first[cand["trk"][ko]] = ko
                 sel = genuine & cross[:, si] & ((nproj > 0) if p == 1 else True)
                 t = np.flatnonzero(sel)
-                j = np.maximum(first[t], 0)
                 rows["proj"].append(np.full(len(t), p, np.int8)), rows["surface"].append(np.full(len(t), si, np.int8))
                 rows["trk"].append(t.astype(np.int32)), rows["has_own"].append(D["has_own"][t, si] if p == 0 else Z["has_own"][t, si])
                 rows["own_in"].append(nown[t] > 0), rows["own_first8"].append(nown8[t] > 0)
                 rows["others"].append((nwin[t, si] - nown[t]).astype(np.int32))
-                rows["own_dct"].append(np.where(first[t] >= 0, cand["feat"][j, 2], np.nan))
-                rows["own_dph"].append(np.where(first[t] >= 0, cand["feat"][j, 3], np.nan))
-                ko = k[~own & sel[trk]]
-                other[f"other_dct_{p}_{si}"], other[f"other_dph_{p}_{si}"] = cand["feat"][ko, 2], cand["feat"][ko, 3]
         proj = {k: np.concatenate(v) for k, v in rows.items()}
-        np.savez_compressed(os.path.join(a.out, f"{name}__{tag}.npz"), **proj, **other, pt=D["ids"][:, 3], eta=D["ids"][:, 4],
+        # ---- the angle figures: per window cluster of a genuine track, the cluster's two angles and the projected track's
+        col = {q: [] for q in ("globalR", "globalPhi", "globalClusterPhi", "globalClusterCotTheta")}
+        hel = {0: {q: [] for q in ("phi", "d0", "rInv", "tanL")}, 1: {q: [] for q in ("phi", "d0", "rInv", "tanL")}}
+        ntrk, ncl = [], []
+        for cl, tr, ttp, hit in partb.events(s, f, None):
+            for q in col:
+                col[q].append(np.asarray(cl[q], np.float64))
+            t1 = partb.helix1(tr, par[sum(ntrk):sum(ntrk) + len(ttp)])
+            for q in hel[0]:
+                hel[0][q].append(np.asarray(tr[q], np.float64)), hel[1][q].append(np.asarray(t1[q], np.float64))
+            ntrk.append(len(ttp)), ncl.append(len(cl["globalR"]))
+        col = {q: np.concatenate(v) for q, v in col.items()}
+        hel = {p: {q: np.concatenate(v) for q, v in h.items()} for p, h in hel.items()}
+        t_off, c_off = np.r_[0, np.cumsum(ntrk)], np.r_[0, np.cumsum(ncl)]
+        assert t_off[-1] == n
+        angles = {}
+        for p, cand, cross in ((0, c, out1["cross"]), (1, X, X["cross2"])):
+            g = c_off[np.searchsorted(t_off, cand["trk"], "right") - 1] + cand["cidx"]
+            r, t, helix = col["globalR"][g], cand["trk"], hel[p]
+            tk_dir = GEO.dir_phi_at_r(r, helix["phi"][t], helix["rInv"][t], helix["d0"][t])      # the pre4 chain's exact direction
+            dct = np.clip(col["globalClusterCotTheta"][g] - helix["tanL"][t], -50, 50)
+            dph = FC.wrap(col["globalClusterPhi"][g] - tk_dir)
+            for q, off in (("cot theta", dct - cand["feat"][:, 2]), ("direction azimuth", FC.wrap(dph - cand["feat"][:, 3]))):
+                if not np.nanmax(np.abs(off), initial=0) < 2e-5:
+                    raise SystemExit(f"{tag}: the {q} difference rebuilt from the cluster and the track is not the chain's own "
+                                     f"(projection {p}, largest difference {np.nanmax(np.abs(off)):.3g})")
+            # the direction azimuth measured from the radial direction through the cluster (the absolute azimuth is uniform)
+            cl_psi = FC.wrap(col["globalClusterPhi"][g] - col["globalPhi"][g])
+            tk_psi = FC.wrap(tk_dir - FC.phi_at_r(r, helix["phi"][t], helix["d0"][t], helix["rInv"][t]))
+            A = np.column_stack([cand["feat"][:, 2], cand["feat"][:, 3], col["globalClusterCotTheta"][g], helix["tanL"][t], cl_psi, tk_psi])
+            for si in range(8):
+                if p == 1 and si not in FX.INNER:
+                    continue
+                k = np.flatnonzero(cand["sidx"] == si)
+                sel = genuine & cross[:, si] & ((nproj > 0) if p == 1 else True)
+                first = np.full(n, -1)
+                ko = k[cand["own"][k]][::-1]
+                first[cand["trk"][ko]] = ko
+                k = k[sel[cand["trk"][k]]]
+                kind = np.where(cand["own"][k], np.where(first[cand["trk"][k]] == k, 1, 2), 0).astype(np.int8)
+                angles[f"ang_{p}_{si}"], angles[f"ang_kind_{p}_{si}"] = A[k].astype(np.float32), kind
+                angles[f"ang_trk_{p}_{si}"] = cand["trk"][k].astype(np.int32)
+        np.savez_compressed(os.path.join(a.out, f"{name}__{tag}.npz"), **proj, **angles, pt=D["ids"][:, 3], eta=D["ids"][:, 4],
+                            angle_columns=np.array(["cluster cot theta - track tan lambda (the chain's input)",
+                                                    "cluster direction azimuth - track direction azimuth at the cluster's radius (the chain's input)",
+                                                    "cluster cot theta", "track tan lambda",
+                                                    "cluster direction azimuth - azimuth of the cluster's position",
+                                                    "track direction azimuth - azimuth of the track's position, at the cluster's radius"]),
                             entry=D["ids"][:, 1].astype(np.int32), track=D["ids"][:, 2].astype(np.int32), run=out["run"],
                             lumi=out["lumi"], event=out["event"], n_outer_projection=nproj.astype(np.int8),
                             meta=json.dumps({"point": name, "collection": collection, "sample": s, "file": f, "chain line": ln,
@@ -272,8 +313,10 @@ def main():
                 rec.update(window1=w1, window5=w5, cross1=out1["cross"][i], nwin1=out1["nwin"][i], cross2=X["cross2"][i], nwin2=X["nwin2"][i])
                 k = np.flatnonzero(c["trk"] == i)
                 rec.update({f"s1_{q}": c[q][k] for q in ("sidx", "rank", "cidx", "feat", "rz", "own", "score")})
+                rec["s1_phi"] = cl["globalPhi"][c["cidx"][k]]
                 k = np.flatnonzero(X["trk"] == i)
                 rec.update({f"s5_{q}": X[q][k] for q in ("sidx", "rank", "cidx", "feat", "fot", "rz", "own", "score")})
+                rec["s5_phi"] = cl["globalPhi"][X["cidx"][k]]
                 k = np.flatnonzero(R["trk"] == i)
                 mem = lambda x: np.where(x >= 0, c["cidx"][np.maximum(x, 0)], x).astype(np.int32)      # noqa: E731
                 rec.update(pair_a=mem(R["a"][k]), pair_b=mem(R["b"][k]), pair_scores=pscore[k])

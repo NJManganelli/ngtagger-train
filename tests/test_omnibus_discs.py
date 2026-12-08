@@ -294,7 +294,8 @@ def test_brgbl_statistics_and_panel(tmp_path):
 
 
 def test_walkthrough_helix_and_record(tmp_path):
-    """The walk-through's helix (exact in d0) and its reading of one track record as extract_chain_tracks.py writes it."""
+    """The walk-through's helix (exact in d0); a track record whose re-run did not reproduce the point is refused. (The
+    clusters, their states and the frames: test_omnibus_walkthrough.py.)"""
     WT = _load("omnibus_walkthrough")
     h = {"d0": 0.02, "z0": 1.0, "rInv": 0.003, "phi0": 0.4, "tanL": 0.5}
     r = np.array([3.0, 10.0])
@@ -302,14 +303,6 @@ def test_walkthrough_helix_and_record(tmp_path):
     assert np.allclose(WT.z_at_r(r, h), h["z0"] + h["tanL"] * s)
     assert np.allclose(WT.phi_at_r(r, dict(h, d0=0.0, rInv=0.0)), h["phi0"])       # a straight line through the origin
     assert np.isnan(WT.s_at_r(np.array([0.01]), h)[0])          # inside |d0|: not reached
-    rec = {"s1_sidx": np.array([2, 2, 2, 2, 2, 2, 6, 6, 0]), "s1_cidx": np.arange(9), "s1_feat": np.zeros((9, 4), np.float32),
-           "s1_rz": np.ones((9, 2), np.float32), "s1_own": np.zeros(9, bool), "s1_score": np.linspace(0.1, 0.9, 9).astype(np.float32),
-           "pair_a": np.array([6, 6, -1]), "pair_b": np.array([20, 21, 20]), "pair_scores": np.array([0.2, 0.7, 0.4], np.float32)}
-    c = WT.candidates(rec, 1, 2)
-    assert np.isfinite(c["score"]).sum() == 5 and np.isnan(c["score"][5])          # IL3 ranks its nearest 5
-    c = WT.candidates(rec, 1, 6)
-    assert c["score"][0] == pytest.approx(0.7) and np.isnan(c["score"][1])         # best pair with cluster 6; cluster 7 in no pair
-    assert np.isnan(WT.candidates(rec, 1, 0)["score"]).all()                       # inner surfaces are not ranked in stage 1
     meta = {"exactness": "DIFFERENT"}
     np.savez(tmp_path / "t.npz", meta=json.dumps(meta), ot=np.zeros(5), projection=np.zeros(5), fit=np.zeros(5), truth=np.zeros(11))
     with pytest.raises(SystemExit):

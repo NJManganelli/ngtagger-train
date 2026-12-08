@@ -7288,7 +7288,7 @@ SECTIONS = [
      " what the windows offer before and after the step-1 fit, the ranking forests, the broken-line fit, and every"
      " track MVA sent with the track (inputs: BR-GBL chain tracks). Baseline: the same quantity on the OT track."
      " Each panel is also written as its own figure with a caption.",
-     [("BR-GBL projections: clusters in the window, cluster angle against track angle", BRG.study_brgbl_projections, 4,
+     [("BR-GBL projections: clusters in the window", BRG.study_brgbl_projections, 4,
        SHARED),
       ("BR-GBL windows: naive and informed projection", BRG.study_brgbl_windows, 2, SHARED),
       ("BR-GBL ranking forests", BRG.study_brgbl_rankers, 4, SHARED),

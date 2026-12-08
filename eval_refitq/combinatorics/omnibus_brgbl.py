@@ -19,6 +19,8 @@ on the OT track the chain started from (prompt collection: L1TTrack; extended: L
 
 STUDIES. windows_panels, rankers_panels, fit_panels and track_mva_panels each return the Panel objects of one
 study for a loaded point (a notebook draws them one by one); the study_* wrappers register them with the omnibus.
+angle_panels (the clusters' two angles, own against unmatched clusters, per surface) and projection_panels (the
+windows' contents before and after the step-1 fit) read the chain re-run files of extract_chain_tracks.py instead.
 
 FIGURES. Each study draws its panels on the omnibus page and writes every panel as its own figure
 (<figdir>/<point>/<name>.svg and .png), with a caption: one question per figure, the answer in the title, the OT
@@ -39,6 +41,7 @@ import os
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.ticker import NullFormatter
 
 import omnibus_support as OSU
 
@@ -190,23 +193,26 @@ style = OSU.style          # the omnibus's one figure style
 class Panel:
     """One question: a drawing function, used for the omnibus page and for the panel's own figure."""
 
-    def __init__(self, name, draw, caption, grid=None):
-        """grid (rows, columns): draw takes that array of axes instead of one (a comparison of several quantities)."""
-        self.name, self.draw, self.caption, self.grid = name, draw, caption, grid
+    def __init__(self, name, draw, caption, grid=None, cell=(5.6, 3.9), adjust=None):
+        """grid (rows, columns): draw takes that array of axes instead of one (a comparison of several quantities, or
+        small multiples); cell: the (width, height) of one of its axes in inches; adjust: its spacing where it differs."""
+        self.name, self.draw, self.caption, self.grid, self.cell, self.adjust = name, draw, caption, grid, cell, adjust or {}
 
     def figure(self):
         """The panel on a figure of its own, with its caption below."""
         if self.grid:
-            fig, ax = plt.subplots(*self.grid, figsize=(5.6 * self.grid[1], 3.9 * self.grid[0] + 2.2))
-            fig.subplots_adjust(left=0.07, right=0.98, top=0.93, bottom=0.17, hspace=0.42, wspace=0.22)
+            width = self.cell[0] * self.grid[1]
+            fig, ax = plt.subplots(*self.grid, figsize=(width, self.cell[1] * self.grid[0] + 2.2))
+            fig.subplots_adjust(**{**dict(left=0.07, right=0.98, top=0.93, bottom=0.17, hspace=0.42, wspace=0.22), **self.adjust})
             self.draw(ax)
-            fig.text(0.02, 0.012, _wrap(self.caption, 190), fontsize=7.4, color=INK2, va="bottom", ha="left")
+            fig.text(0.02, 0.012, _wrap(self.caption, int(190 * width / 22.4)), fontsize=7.4, color=INK2, va="bottom", ha="left",
+                     gid="caption")
             return fig
         fig, ax = plt.subplots(figsize=(7.4, 6.4))
         fig.subplots_adjust(left=0.12, right=0.97, top=0.91, bottom=0.40)
         self.draw(ax)
         ax.title.set_fontsize(10.5)
-        fig.text(0.02, 0.012, _wrap(self.caption, 118), fontsize=7.4, color=INK2, va="bottom", ha="left")
+        fig.text(0.02, 0.012, _wrap(self.caption, 118), fontsize=7.4, color=INK2, va="bottom", ha="left", gid="caption")
         return fig
 
     def save(self, figdir):
@@ -269,7 +275,7 @@ def _run(panels_of, key, ax_row, out):
 
 def _plain_log(axis, ticks):
     """A log axis with a few plain-number ticks (no 3 x 10^0 minor labels)."""
-    from matplotlib.ticker import FixedLocator, NullFormatter, FuncFormatter
+    from matplotlib.ticker import FixedLocator, FuncFormatter
     axis.set_major_locator(FixedLocator(ticks))
     axis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
     axis.set_minor_formatter(NullFormatter())
@@ -721,9 +727,14 @@ def study_brgbl_track_mvas(X, K, P_, ax_row, out):
 POINT_STUDIES = (study_brgbl_windows, study_brgbl_rankers, study_brgbl_fit, study_brgbl_track_mvas)
 
 
-# ------------------------------------------------------------------------------------------------ 5. projections and angles
-ANGLES = (("dph", "direction azimuth in the bending plane (the chain's input)", "mrad", 1e3),
-          ("dct", "cot θ, longitudinal (the chain's input)", "10⁻³", 1e3))
+# ------------------------------------------------------------------------------------------------ 5. cluster angles: own against unmatched
+# (key, name, what it is, unit, scale, column of the difference, of the cluster's angle, of the track's angle) in the
+# chain files' per-cluster angle arrays (extract_chain_tracks.py: angle_columns)
+ANGLE_INPUTS = (("azimuth", "direction azimuth in the bending plane", "mrad", 1e3, 1, 4, 5, 1e3 * np.pi),
+                ("cot_theta", "cot θ", "", 1.0, 0, 2, 3, 50.0))                # last: the largest difference the chain forms
+PLACEHOLDER = "SmartPixels angles are placeholders from a stand-in for the sensor: no detector conclusion."
+DISC_AZIMUTH = ("On a disc the track is close to the sensor's normal, so the azimuth of its direction is poorly defined there: the disc "
+                "panels of the azimuth are shown for completeness.")
 
 
 def core_rms(x):
@@ -746,15 +757,252 @@ def full_rms(x):
     return float(np.sqrt(np.mean(x ** 2))) if len(x) >= 20 else np.nan
 
 
+def load_angles(files):
+    """The window clusters' angles from the Python chain's own intermediates (extract_chain_tracks.py's per-file npz
+    files, each checked bit for bit against its matrix point): for the naive projection (0: the OT helix, OT-only
+    window, every surface) and the informed one (1: the step-1 projection, narrowed window, inner surfaces), per
+    surface, one entry per window cluster of a genuine track: the angle columns, the kind (0 unmatched: made by
+    another particle; 1 own: the matched particle's cluster nearest the projection; 2 a further cluster of that
+    particle) and the event. A (projection, surface) without clusters in the files is absent from the result."""
+    parts, metas, nev = {}, [], 0
+    for path in files:
+        z = np.load(path)
+        m = json.loads(str(z["meta"]))
+        if not m["exactness"].startswith("EXACT"):
+            raise SystemExit(f"{path}: the chain re-run did not reproduce the stored point")
+        if "angle_columns" not in z.files:
+            raise SystemExit(f"{path}: written before the per-cluster angle arrays existed; re-run extract_chain_tracks.py")
+        metas.append(m)
+        ev = np.unique(z["entry"], return_inverse=True)[1]
+        for p in (0, 1):
+            for si in range(8):
+                if f"ang_{p}_{si}" in z.files and len(z[f"ang_{p}_{si}"]):
+                    parts.setdefault((p, si), []).append((z[f"ang_{p}_{si}"], z[f"ang_kind_{p}_{si}"], nev + ev[z[f"ang_trk_{p}_{si}"]]))
+        nev += int(ev.max()) + 1
+    A = {k: {"a": np.concatenate([x[0] for x in v]), "kind": np.concatenate([x[1] for x in v]),
+             "event": np.concatenate([x[2] for x in v])} for k, v in parts.items()}
+    assert len({(m["point"], m["collection"]) for m in metas}) == 1, "one point at a time"
+    A["meta"] = {"n_events": nev, "files": [f"{m['sample']}:{m['file']}" for m in metas], "point": metas[0]["point"],
+                 "collection": metas[0]["collection"]}
+    return A
+
+
+def separation(own, unmatched, ev_own, ev_unmatched, nboot=NBOOT, seed=1):
+    """(value, low, high): the share of (own, unmatched) cluster pairs of a surface in which the own cluster has the
+    smaller |difference to the track| (0.5: the angle does not separate them; 1: it always does), with the 68 %
+    interval of a bootstrap over events. Computed on 2,000 bins of equal content of |difference|."""
+    own, unm = np.abs(own), np.abs(unmatched)
+    ok_o, ok_u = np.isfinite(own), np.isfinite(unm)
+    own, unm, ev_own, ev_unmatched = own[ok_o], unm[ok_u], ev_own[ok_o], ev_unmatched[ok_u]
+    if len(own) < 50 or len(unm) < 50:
+        return (np.nan,) * 3
+    edges = np.unique(np.quantile(np.r_[own, unm], np.linspace(0, 1, 2001)))[1:-1]
+    bo, bu, nb = np.searchsorted(edges, own), np.searchsorted(edges, unm), len(edges) + 1
+
+    def value(wo, wu):
+        ho, hu = np.bincount(bo, wo, nb), np.bincount(bu, wu, nb)
+        above = hu.sum() - np.cumsum(hu)
+        return float((ho * (above + 0.5 * hu)).sum() / max(ho.sum() * hu.sum(), 1e-12))
+
+    rng, nev = np.random.default_rng(seed), int(max(ev_own.max(), ev_unmatched.max())) + 1
+    draws = []
+    for _ in range(nboot):
+        w = rng.poisson(1.0, nev).astype(np.float64)
+        draws.append(value(w[ev_own], w[ev_unmatched]))
+    lo, hi = np.percentile(draws, [16, 84])
+    return value(None, None), float(lo), float(hi)
+
+
+def angle_panels(A, num):
+    """The cluster angles of true-matched (own) and unmatched window clusters, per surface, for the chain's two angle
+    inputs: the angle itself, the difference to the projected track's angle for the naive and the informed
+    projection, and the separation the difference gives. Physics: an own cluster's direction is the particle's, so
+    its difference to the projected track is the sensor's angle resolution folded with the track's direction error;
+    an unmatched cluster comes from another particle, typically softer or from elsewhere, with an unrelated
+    direction. That contrast is what the ranking forests take from the angles."""
+    m = A["meta"]
+    ctx = (f"AAAA, Python chain, full precision (matrix point {m['point']}, {m['collection']} collection): {m['n_events']} events of "
+           f"the validation-role files {', '.join(m['files'])}; genuine tracks; every value is the chain's own (its re-run with "
+           "intermediates kept reproduces the point's stored arrays bit for bit). Own (true-matched) cluster: made by the particle "
+           "the track is matched to, the one nearest the projection if there are several. Unmatched: every window cluster made by "
+           "another particle, among the nearest the chain stores. ")
+    word = {0: "naive (OT track)", 1: "informed (after the step-1 fit)"}
+
+    def n3(x):
+        return f"{x:,.0f}" if abs(x) >= 100 else f"{x:.3g}"
+
+    def values(p, si, col, kind, scale):
+        d = A.get((p, si))
+        return np.zeros(0) if d is None else d["a"][d["kind"] == kind, col].astype(np.float64) * scale
+
+    def grid_frame(axs, xlabel):
+        for si, ax in enumerate(axs.ravel()):
+            style(ax)
+            ax.set_xlabel(xlabel, fontsize=7.5)
+        for row in axs:
+            row[0].set_ylabel("share of clusters per bin", fontsize=8)
+
+    def result(axs, title):
+        axs[0, 0].figure.suptitle(_wrap(title, 150), fontsize=11, color=INK, x=0.03, ha="left", y=0.985)
+
+    def itself(key, label, unit, scale, c_cl, c_tk):
+        u = f" [{unit}]" if unit else ""
+
+        def draw(axs):
+            rec = {}
+            grid_frame(axs, f"{label}{u}  (edge bins: overflow)")
+            for si, ax in enumerate(axs.ravel()):
+                own, unm, trk = (values(0, si, c, k, scale) for c, k in ((c_cl, 1), (c_cl, 0), (c_tk, 1)))
+                if len(own) < 100:
+                    ax.text(0.5, 0.5, f"{SURF[si]}: fewer than 100 own clusters\nin these files: not drawn", transform=ax.transAxes, ha="center",
+                            fontsize=8, color=INK2)
+                    rec[SURF[si]] = {"own": int(len(own)), "drawn": False}
+                    continue
+                lo, hi = np.nanpercentile(np.r_[own, unm[:: max(len(unm) // 200000, 1)]], [1, 99])
+                _hist(ax, unm, lo, hi, C_CORR, "unmatched clusters in the window", nbins=60, ls="--", lw=1.4)
+                _hist(ax, own, lo, hi, C_FIT, "own (true-matched) cluster", nbins=60, lw=1.8)
+                _hist(ax, trk, lo, hi, C_OT, "projected OT track, at the own cluster", nbins=60, ls=":", lw=1.4)
+                rec[SURF[si]] = r = {"own": int(len(own)), "unmatched": int(len(unm)), "own half-width": core(own),
+                                     "unmatched half-width": core(unm), "track half-width": core(trk), "drawn": True}
+                _title(ax, f"{SURF[si]}: central 68 % half-width own {n3(r['own half-width'])}, unmatched {n3(r['unmatched half-width'])}, "
+                           f"track {n3(r['track half-width'])}{' ' + unit if unit else ''}; {len(own):,} own, {len(unm):,} unmatched")
+            num[f"cluster angle itself, {key}"] = rec
+            barrel = [rec[s] for s in SURF[:4] if rec[s]["drawn"]]
+            ratio = np.median([b["unmatched half-width"] / b["own half-width"] for b in barrel]) if barrel else np.nan
+            result(axs, f"{label.capitalize()} of the cluster itself, barrel layers: unmatched clusters are spread {ratio:.2g} times as widely as "
+                        "own clusters (median over the layers of the central 68 % half-width): "
+                        + ("own clusters stay near the projected track's angle, unmatched ones less so" if ratio > 1.3 else
+                           "own and unmatched clusters of one window have nearly the same distribution, so only the difference to the "
+                           "track can tell them apart"))
+            h, lab = axs[0, 0].get_legend_handles_labels()
+            axs[0, 0].figure.legend(h, lab, loc="upper left", bbox_to_anchor=(0.025, 0.925), ncol=3, fontsize=8.5, frameon=False)
+        what = ("The direction azimuth is measured from the radial direction through the cluster (cluster: direction azimuth − azimuth of "
+                "its position; track: the same at the cluster's radius), because the absolute azimuth is uniform over the detector; the "
+                "chain's input is the difference of the two absolute azimuths. " + DISC_AZIMUTH if key == "azimuth" else
+                "cot θ of the cluster's direction, and tan λ (= cot θ) of the projected track. ")
+        return Panel(f"cluster_angles_{key}_itself", draw, ctx + what + " One panel per surface (barrel layers above, discs below), each "
+                     "with its own horizontal range: the central 98 % of the clusters shown. Naive projection: the clusters of the OT-only "
+                     "window. " + PLACEHOLDER, grid=(2, 4), cell=(4.6, 4.1), adjust=dict(top=0.83, hspace=0.55, bottom=0.25))
+
+    def minus_track(key, label, unit, scale, c_d, largest):
+        u = f" [{unit}]" if unit else ""
+
+        def draw(axs):
+            rec = {}
+            for si, ax in enumerate(axs.ravel()):
+                style(ax)
+                own0 = values(0, si, c_d, 1, scale)
+                if len(own0) < 100:
+                    ax.text(0.5, 0.5, f"{SURF[si]}: fewer than 100 own clusters\nin these files: not drawn", transform=ax.transAxes, ha="center",
+                            fontsize=8, color=INK2)
+                    rec[SURF[si]] = {"own": int(len(own0)), "drawn": False}
+                    continue
+                lim = min(6 * core_rms(own0), largest)
+                r = {}
+                for p, col in ((0, C_OT), (1, C_FIT)):
+                    own, unm = values(p, si, c_d, 1, scale), values(p, si, c_d, 0, scale)
+                    if len(own) < 100:
+                        continue
+                    _hist(ax, own, -lim, lim, col, f"{word[p]}, own ({len(own):,}): core RMS {n3(core_rms(own))}, full {n3(full_rms(own))}",
+                          nbins=60)
+                    _hist(ax, unm, -lim, lim, col, f"{word[p]}, unmatched ({len(unm):,}): core RMS {n3(core_rms(unm))}, full {n3(full_rms(unm))}",
+                          nbins=60, ls="--", lw=1.2)
+                    r[word[p]] = {"own": {"n": int(len(own)), "core RMS": core_rms(own), "full RMS": full_rms(own)},
+                                  "unmatched": {"n": int(len(unm)), "core RMS": core_rms(unm), "full RMS": full_rms(unm)}}
+                rec[SURF[si]] = r
+                ax.set_yscale("log")
+                ax.yaxis.set_minor_formatter(NullFormatter())
+                ax.set_xlabel(f"cluster − projected track{u}  (edge bins: overflow)", fontsize=7.5)
+                n0 = r[word[0]]
+                _title(ax, f"{SURF[si]}: core RMS own {n3(n0['own']['core RMS'])}, unmatched {n3(n0['unmatched']['core RMS'])}"
+                           f"{' ' + unit if unit else ''} ({'naive' if word[1] in r else 'naive only: an outer surface'})")
+                ax.legend(fontsize=6.6, loc="upper center", bbox_to_anchor=(0.5, -0.2), frameon=False, handlelength=1.6)
+            for row in axs:
+                row[0].set_ylabel("share of clusters per bin", fontsize=8)
+            num[f"cluster minus track, {key}"] = rec
+            il1 = rec.get("IL1", {}).get(word[0])
+            ratio = [np.median([r[word[0]]["unmatched"]["core RMS"] / r[word[0]]["own"]["core RMS"] for s_, r in rec.items()
+                                if word[0] in r and (s_ in SURF[:4]) == barrel] or [np.nan]) for barrel in (True, False)]
+            result(axs, f"{label.capitalize()}, cluster − projected track (naive projection): the unmatched clusters' core RMS is "
+                        f"{ratio[0]:.2g} times the own clusters' on the barrel layers and {ratio[1]:.2g} times on the discs (median over the "
+                        "surfaces)" + (f"; IL1: own {n3(il1['own']['core RMS'])}, unmatched {n3(il1['unmatched']['core RMS'])}"
+                                       f"{' ' + unit if unit else ''}" if il1 else ""))
+        return Panel(f"cluster_angles_{key}_minus_track", draw, ctx + f"{label.capitalize()}: the chain's own input to the ranking forests, "
+                     "cluster − projected track. Solid: own cluster; dashed: unmatched. Grey: naive projection (OT track, OT-only window); "
+                     "blue: informed projection (step-1 fit, narrowed window), which exists on the inner surfaces IL1, IL2, ID1, ID2 only: the "
+                     "step-1 fit is made from the clusters of IL3, IL4, ID3, ID4, so those have no informed projection. Core RMS: RMS about "
+                     "zero of the 3σ-clipped core; full RMS: every value. Horizontal range per surface: ± 6 core RMS of the own clusters, at most "
+                     "the largest difference the chain forms (± π for the azimuth, ± 50 for cot θ). "
+                     + (DISC_AZIMUTH + " " if key == "azimuth" else "") + PLACEHOLDER, grid=(2, 4), cell=(4.6, 4.9),
+                     adjust=dict(top=0.88, hspace=0.72, bottom=0.27))
+
+    def summary():
+        def draw(axs):
+            rec = {}
+            for j, (key, label, unit, scale, c_d, _, _, _) in enumerate(ANGLE_INPUTS):
+                top, bot = axs[0, j], axs[1, j]
+                style(top), style(bot)
+                r = {}
+                for p, col, dx in ((0, C_OT, -0.08), (1, C_FIT, 0.08)):
+                    surf = [s for s in range(8) if len(values(p, s, c_d, 1, scale)) >= 100]
+                    own = {s: values(p, s, c_d, 1, scale) for s in surf}
+                    unm = {s: values(p, s, c_d, 0, scale) for s in surf}
+                    sep = {s: separation(own[s], unm[s], A[(p, s)]["event"][A[(p, s)]["kind"] == 1], A[(p, s)]["event"][A[(p, s)]["kind"] == 0])
+                           for s in surf}
+                    for part, lab in (([s for s in surf if s < 4], True), ([s for s in surf if s >= 4], False)):       # no line from
+                        x = np.array(part) + dx                                                                     # barrel to discs
+                        top.plot(x, [core_rms(own[s]) for s in part], "o-", color=col, lw=2, ms=6, label=f"{word[p]}: own, core RMS" if lab else None)
+                        top.plot(x, [full_rms(own[s]) for s in part], "o:", color=col, lw=1.2, ms=5, mfc="white",
+                                 label=f"{word[p]}: own, full RMS" if lab else None)
+                        top.plot(x, [core_rms(unm[s]) for s in part], "s--", color=col, lw=1.4, ms=6, mfc="white",
+                                 label=f"{word[p]}: unmatched, core RMS" if lab else None)
+                        v = np.array([sep[s] for s in part]).reshape(-1, 3)
+                        bot.errorbar(x, v[:, 0], yerr=[v[:, 0] - v[:, 1], v[:, 2] - v[:, 0]], fmt="o-" if p == 0 else "s-", color=col, lw=2, ms=6,
+                                     capsize=3, label=word[p] if lab else None)
+                    r[word[p]] = {SURF[s]: {"own core RMS": core_rms(own[s]), "own full RMS": full_rms(own[s]),
+                                            "unmatched core RMS": core_rms(unm[s]), "unmatched full RMS": full_rms(unm[s]),
+                                            "separation": sep[s][0], "separation 68 %": [sep[s][1], sep[s][2]],
+                                            "own": int(len(own[s])), "unmatched": int(len(unm[s]))} for s in surf}
+                rec[key] = r
+                u = f" [{unit}]" if unit else ""
+                top.set_yscale("log")
+                top.set_ylabel(f"cluster − projected track{u}  (own: lower is better)", fontsize=8)
+                bot.axhline(0.5, color=INK2, lw=0.8, ls=":")
+                bot.set_ylabel("own cluster nearer the track's angle\nthan an unmatched one (share of pairs)", fontsize=8)
+                for ax in (top, bot):
+                    ax.set_xticks(range(8), SURF)
+                    ax.legend(fontsize=7.5, loc="upper center", bbox_to_anchor=(0.5, -0.12), frameon=False, ncol=2)
+                a = r[word[0]]
+                best = max(a, key=lambda s: a[s]["separation"])
+                il1 = a.get("IL1", {})
+                _title(top, f"{label.capitalize()}: own-cluster core RMS {n3(il1.get('own core RMS', np.nan))}{' ' + unit if unit else ''} on IL1, "
+                            f"unmatched {n3(il1.get('unmatched core RMS', np.nan))} (naive projection)")
+                _title(bot, f"{label.capitalize()} separates own from unmatched clusters in {100 * il1.get('separation', np.nan):.0f} % of pairs on "
+                            f"IL1; most on {best} ({100 * a[best]['separation']:.0f} %)")
+            num["cluster angle separation"] = rec
+        return Panel("cluster_angles_separation", draw, ctx + "Above: the resolution of each angle input per surface, core and full RMS of "
+                     "cluster − projected track for own clusters, and the core RMS of the unmatched clusters of the same window. Below: the "
+                     "separation the difference gives on its own: of all pairs of one own and one unmatched cluster of a surface, the share "
+                     "in which the own cluster has the smaller |cluster − projected track| (0.5, dotted: no separation); bars: 68 %, bootstrap over events. The ranking "
+                     "forests use the two angle differences together with the two position differences; this is each angle alone. Informed "
+                     "projection: inner surfaces only. A surface with fewer than 100 own clusters in these files is left out. "
+                     + DISC_AZIMUTH + " " + PLACEHOLDER, grid=(2, 2), cell=(7.6, 3.9), adjust=dict(hspace=0.62, bottom=0.27))
+
+    panels = []
+    for key, label, unit, scale, c_d, c_cl, c_tk, largest in ANGLE_INPUTS:
+        panels += [itself(key, label, unit, scale, c_cl, c_tk), minus_track(key, label, unit, scale, c_d, largest)]
+    return panels + [summary()]
+
+
+# ------------------------------------------------------------------------------------------------ 6. the windows' contents, naive and informed
 def load_projections(files):
     """The projection study's arrays from the Python chain's own intermediates (extract_chain_tracks.py's per-file npz
     files, each checked bit for bit against its matrix point). Per genuine track and crossed surface, for the naive
     projection (the OT helix and its OT-only window) and the informed one (the step-1 projection and the narrowed
     window; inner surfaces of tracks with an outer cluster in the projection): does the particle have a cluster there,
-    is it among the window clusters the chain keeps, how many other clusters share the window, and the angle
-    differences of own and other clusters to the projected track (the ranking forests' two angle inputs)."""
-    keys = ("proj", "surface", "has_own", "own_in", "others", "own_dph", "own_dct")
-    rows, other, metas, nev = {k: [] for k in keys + ("pt", "eta", "event")}, {}, [], 0
+    is it among the window clusters the chain keeps, and how many other clusters share the window."""
+    keys = ("proj", "surface", "has_own", "own_in", "others")
+    rows, metas, nev = {k: [] for k in keys + ("pt", "eta", "event")}, [], 0
     for path in files:
         z = np.load(path)
         m = json.loads(str(z["meta"]))
@@ -767,13 +1015,7 @@ def load_projections(files):
         ev = np.unique(z["entry"], return_inverse=True)[1]
         rows["pt"].append(z["pt"][t]), rows["eta"].append(np.abs(z["eta"][t])), rows["event"].append(nev + ev[t])
         nev += int(ev.max()) + 1
-        for p in (0, 1):
-            for si in range(8):
-                for a in ("dph", "dct"):
-                    if f"other_{a}_{p}_{si}" in z.files:
-                        other.setdefault((p, si), {}).setdefault(a, []).append(z[f"other_{a}_{p}_{si}"])
     D = {k: np.concatenate(v) for k, v in rows.items()}
-    D["other"] = {k: {a: np.concatenate(v[a]) for a in v} for k, v in other.items()}
     assert len({(m["point"], m["collection"]) for m in metas}) == 1, "one point at a time"
     D["meta"] = {"n_events": nev, "files": [f"{m['sample']}:{m['file']}" for m in metas], "point": metas[0]["point"],
                  "collection": metas[0]["collection"], "n_tracks_surfaces": int(len(D["proj"])),
@@ -782,11 +1024,9 @@ def load_projections(files):
 
 
 def projection_panels(D, num):
-    """Clusters contained in the naive and the informed projection, and cluster angle against the projected track's
-    angle. Physics: the window must hold the particle's cluster and as few others as possible; after two outer
-    clusters the extrapolation to the inner surfaces is several times shorter, so the window shrinks. The angle
-    difference of an own cluster is the sensor's angle resolution folded with the track's direction error; other
-    clusters have unrelated directions, which is what the ranking forests use."""
+    """Clusters contained in the naive and the informed projection. Physics: the window must hold the particle's
+    cluster and as few others as possible; after two outer clusters the extrapolation to the inner surfaces is
+    several times shorter, so the window shrinks. (The clusters' angles: angle_panels.)"""
     m = D["meta"]
     ctx = (f"AAAA, Python chain, full precision (matrix point {m['point']}, {m['collection']} collection): {m['n_events']} events of "
            f"the validation-role files {', '.join(m['files'])}; genuine tracks. Every value is the chain's own (its re-run with "
@@ -835,7 +1075,7 @@ def projection_panels(D, num):
                       f"step-1 fit and {100 * r[g2]['all']:.1f} % after")
     t_ot = lambda r: (f"Other clusters sharing the inner window: {r[g0]['all']:.1f} per surface before the step-1 fit, "       # noqa: E731
                       f"{r[g2]['all']:.1f} after")
-    panels = [versus("own_in", "pt", pt_edges, "projection_own_in_window_vs_pt",
+    return [versus("own_in", "pt", pt_edges, "projection_own_in_window_vs_pt",
                      "own cluster inside the window (higher is better)", t_in, True),
               versus("own_in", "eta", eta_edges, "projection_own_in_window_vs_eta",
                      "own cluster inside the window (higher is better)", t_in, True),
@@ -844,59 +1084,8 @@ def projection_panels(D, num):
               versus("others", "eta", eta_edges, "projection_other_clusters_vs_eta",
                      "other clusters in the window, mean (lower is better)", t_ot, False)]
 
-    def resolution(key, label, unit, scale):
-        def draw(ax):
-            style(ax)
-            rec = {}
-            for p, word, col in ((0, "naive (OT track)", C_OT), (1, "informed (step-1 fit)", C_FIT)):
-                surf = [s for s in range(8) if ((D["proj"] == p) & (D["surface"] == s) & D["has_own"]).sum() > 100]
-                vals = {s: D["own_" + key][(D["proj"] == p) & (D["surface"] == s) & D["has_own"]] * scale for s in surf}
-                for part, lab in (([s for s in surf if s < 4], True), ([s for s in surf if s >= 4], False)):   # no line from
-                    ax.plot(part, [core_rms(vals[s]) for s in part], "o-", color=col, lw=2, ms=7,              # barrel to discs
-                            label=f"{word}: core RMS" if lab else None)
-                    ax.plot(part, [full_rms(vals[s]) for s in part], "s--", color=col, lw=1.4, ms=6, mfc="white",
-                            label=f"{word}: full RMS" if lab else None)
-                rec[word] = {SURF[s]: {"core RMS": core_rms(vals[s]), "full RMS": full_rms(vals[s]), "n": int(len(vals[s]))}
-                             for s in surf}
-            num[f"own-cluster angle resolution, {key}"] = rec
-            ax.set_yscale("log")
-            ax.set_xticks(range(8), SURF)
-            ax.set_ylabel(f"own cluster − projected track, {unit}  (lower is better)", fontsize=8)
-            a, b = rec["naive (OT track)"].get("IL1", {}).get("core RMS", np.nan), rec["informed (step-1 fit)"].get(
-                "IL1", {}).get("core RMS", np.nan)
-            _title(ax, f"{label.split(' (')[0].capitalize()}: own cluster against the projected track, IL1 core RMS {a:.3g} "
-                       f"{unit} (naive) and {b:.3g} (informed)")
-            _legend_below(ax)
-        return Panel(f"angle_resolution_{key}", draw, ctx + f" {label[0].upper() + label[1:]}. Own cluster: the particle's cluster nearest the "
-                     "projection. Core RMS: RMS about zero of the 3σ-clipped core; full RMS: every value. On a disc the track is "
-                     "close to the sensor's normal, so the azimuth of its direction is poorly defined there.")
 
-    def distribution(key, label, unit, scale, si=0):
-        def draw(ax):
-            style(ax)
-            own = {p: D["own_" + key][(D["proj"] == p) & (D["surface"] == si) & D["has_own"]] * scale for p in (0, 1)}
-            oth = {p: D["other"][(p, si)][key] * scale for p in (0, 1)}
-            lim = 6 * core_rms(own[0])
-            for p, word, col in ((0, "naive", C_OT), (1, "informed", C_FIT)):
-                _hist(ax, own[p], -lim, lim, col, f"{word}: own cluster ({np.isfinite(own[p]).sum():,}), core RMS "
-                      f"{core_rms(own[p]):.3g} {unit}", nbins=60)
-                _hist(ax, oth[p], -lim, lim, col, f"{word}: other clusters in the window ({np.isfinite(oth[p]).sum():,})",
-                      nbins=60, ls="--", lw=1.2)
-            ax.set_yscale("log")
-            ax.set_xlabel(f"cluster − projected track, {label.split(' (')[0]} [{unit}]  (edge bins hold the overflow)", fontsize=8)
-            ax.set_ylabel("share of clusters per bin", fontsize=8)
-            _title(ax, f"{SURF[si]}, {label.split(' (')[0]}: own clusters peak at the projected track's angle; other clusters "
-                       "in the window do not")
-            _legend_below(ax)
-        return Panel(f"angle_distribution_{key}_{SURF[si]}", draw, ctx + f" {label[0].upper() + label[1:]}. Surface {SURF[si]}. On a disc the track "
-                     "is close to the sensor's normal, so the azimuth of its direction is poorly defined there.")
-
-    for key, label, unit, scale in ANGLES:
-        panels += [resolution(key, label, unit, scale), distribution(key, label, unit, scale)]
-    return panels
-
-
-# ------------------------------------------------------------------------------------------------ 6. full precision against a quantization scenario
+# ------------------------------------------------------------------------------------------------ 7. full precision against a quantization scenario
 def quantization_panel(Pa, Pb, num):
     """ONE figure: the window and selection quantities of two points on the same tracks, full precision (Pa) against a
     quantization scenario (Pb), per surface. Both sides are the Python chain's stored point arrays (stage-1 cache and
@@ -954,7 +1143,7 @@ def quantization_panel(Pa, Pb, num):
                  "IL1-4, ID1-4. SmartPixels angles are placeholders from a stand-in: no detector conclusion.", grid=(2, 2))
 
 
-# ------------------------------------------------------------------------------------------------ 6. the other scenarios
+# ------------------------------------------------------------------------------------------------ 8. the other scenarios
 QUANT_WORDS = {"notruncfloat": "no cap, full precision", "truncfloat": "cap of 3 clusters, float values",
                "twotruncfloat": "cap of 2 clusters, float values", "onetruncfloat": "cap of 1 cluster, float values",
                "trunc4744": "cap of 3, values in 4/7/4/4 bits", "trunc4444": "cap of 3, values in 4/4/4/4 bits"}

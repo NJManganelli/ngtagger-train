@@ -8,8 +8,9 @@ Writes into <out folder>, not executed:
   omnibus_0_common_opening.ipynb   section 0 on the pre4 nano
   omnibus_1a_kalman.ipynb          section 1a (and section 0's resolution and pulls, appendix A) on the one older
                                    v2p6pre2 sample that still carries the Kalman refit's per-crossing table
-  brgbl_companion.ipynb            section 1b: the example tracks' walk-throughs, the BR-GBL studies per point, the
-                                   projection and angle study, the full-precision against trunc4744 comparison
+  brgbl_companion.ipynb            section 1b: the example tracks' walk-throughs, the cluster angles (own against
+                                   unmatched clusters), the BR-GBL studies per point, the windows' contents before and
+                                   after the step-1 fit, the full-precision against trunc4744 comparison
   omnibus_2_parallelFit.ipynb      section 2 (seed menu with the cuts open)
   omnibus_3_jointFit.ipynb         section 3 (its own event cap)
   omnibus_appendix_detail.ipynb    each study's own further figures and tables for sections 0, 1a and 2
@@ -180,20 +181,25 @@ def build(points, out, chain, compare=None, scenarios=None, figures=None):
         "points `AAAA_prompt_notruncfloat` and `AAAA_extended_notruncfloat`.\n"
         "- **Baseline.** The same quantity on the OT track the chain started from. Bands are 68 % intervals from a "
         "bootstrap over events.\n" + RULES + "\n\n"
-        "Contents: 1. example tracks, stage by stage (animated); then per point: the windows, the ranking forests, the "
-        "fit, the track MVAs; then clusters in the naive and informed projections and cluster angle against the "
-        "projected track's angle; one comparison of full precision against trunc4744; last, what the other quantization "
-        "scenarios and detector scenarios cost, from the finished matrix points."),
+        "Contents: 1. example tracks, stage by stage (animated); 2. cluster angles: true-matched against unmatched "
+        "clusters, per surface; then per point: the windows, the ranking forests, the fit, the track MVAs; then the "
+        "clusters in the naive and the informed projection; one comparison of full precision against trunc4744; last, what "
+        "the other quantization scenarios and detector scenarios cost, from the finished matrix points."),
         code("import glob, os, sys, json\nimport matplotlib\nimport matplotlib.pyplot as plt\nfrom IPython.display import HTML, display\n"
              f"sys.path.insert(0, {HERE!r})\nimport omnibus_brgbl as BRG\nimport omnibus_walkthrough as WT\n"
              "matplotlib.rcParams['animation.embed_limit'] = 80\n\n"
-             "def show(panel):\n    fig = panel.figure()\n    for t in list(fig.texts):\n        t.remove()      # the caption is the cell above\n    plt.show()\n\n"
+             "def show(panel):\n    fig = panel.figure()\n    for t in list(fig.texts):\n        if t.get_gid() == 'caption':\n            t.remove()      # the caption is the cell above\n    plt.show()\n\n"
              f"def play(name):\n    rec = WT.load_track(WT.track_file(name, {chain!r}))\n    print(WT.describe(rec))\n    print(rec['meta']['exactness'])\n"
              "    fig, anim = WT.walkthrough(rec)\n    html = anim.to_jshtml(default_mode='loop')\n    plt.close(fig)\n    return HTML(html)")]
     exact = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(chain, "exactness__*.json")))]
     cells.append(md(
         "## 1. Example tracks, stage by stage\n\n"
-        f"Each animation holds every frame {WT.HOLD_SECONDS:g} s and has play, pause and step controls. Frame 1 shows the "
+        f"Each animation holds every frame {WT.HOLD_SECONDS:g} s and has play, pause and step controls. **Every cluster of "
+        "a track is drawn on every frame, at the same place; only its marker changes** as the chain selects among them "
+        "(near the track, ranked, chosen by a ranker, in the final fit, left out, faded when not chosen). The legend, the "
+        "axes and the box of fit quality and track-MVA outputs are the same on every frame; a value not yet computed "
+        "shows as a dash. A score label (the 3 highest per surface, the 3 highest disc pairs) appears when its surface is "
+        "ranked and then stays where it is. Frame 1 shows the "
         "track in the detector (x-y and r-z, in cm). The other frames are **the same two projections zoomed to "
         "millimetres about the OT track**: the horizontal axis is a cluster's distance from the OT helix (r Δφ in the "
         "r-φ view; Δz on a barrel layer or Δr on a disc in the r-z view), the vertical axis the radius. The OT track "
@@ -217,7 +223,37 @@ def build(points, out, chain, compare=None, scenarios=None, figures=None):
                         f"**Which:** sample {ex['sample']}, file {ex['file']}, run {ex['run']}, lumi {ex['lumi']}, event "
                         f"{ex['event']}, OT track index {ex['ot_track']} ({ex['collection']} collection)."))
         cells.append(code(f"play({ex['name']!r})"))
-    n = 2
+    cells.append(md(
+        "# Cluster angles: true-matched against unmatched clusters\n\n## 2. The clusters' two angles, per surface, for the "
+        "particle's own clusters and for the other clusters in the same window\n\n**Question:** the angles are what the "
+        "sensor adds. Do the two angle inputs of the chain (the direction azimuth in the bending plane, and cot θ) look "
+        "different for a track's true-matched cluster and for the unmatched clusters around it: the angle itself, and its "
+        "difference to the projected track's angle, before the step-1 fit (naive projection, the OT track) and after it "
+        "(informed projection)?\n\nFive figures per collection, each a grid of the eight surfaces (IL1-IL4 above, "
+        "ID1-ID4 below): the angle itself and the difference to the track, for each of the two angle inputs; then one "
+        "summary of resolution and separation per surface. Source: the Python chain's own values (the same re-run as the "
+        "example tracks). The figures are also written to "
+        + (f"`{os.path.join(figures, 'cluster_angles')}`." if figures else "the figure folder.")
+        + "\n\n**" + BRG.PLACEHOLDER + "**"))
+    for collection in ("prompt", "extended"):
+        files = sorted(glob.glob(os.path.join(chain, f"AAAA_{collection}_notruncfloat__*.npz")))
+        if not files:
+            cells.append(md(f"### {collection.capitalize()} collection\n\n**Not shown:** no chain re-run file of the "
+                            f"{collection} collection's point in `{chain}`."))
+            continue
+        A = BRG.load_angles(files)
+        figdir = os.path.join(figures, "cluster_angles", A["meta"]["point"]) if figures else None
+        absent = [BRG.SURF[si] for si in range(8) if (0, si) not in A]
+        cells.append(md(f"### {collection.capitalize()} collection: point {A['meta']['point']}\n\n{A['meta']['n_events']} events of "
+                        f"the validation-role files {', '.join(A['meta']['files'])}."
+                        + (f" **No window cluster of a genuine track on {', '.join(absent)} in these files:** those panels "
+                           "are empty." if absent else "")))
+        cells.append(code(f"A = BRG.load_angles({files!r})\nangle_numbers = {{}}\npanels = BRG.angle_panels(A, angle_numbers)"
+                          + (f"\nsaved = [pn.save({figdir!r}) for pn in panels]" if figdir else "")))
+        for k, pn in enumerate(BRG.angle_panels(A, {})):
+            cells.append(md(f"**{pn.name.replace('_', ' ')}.** {pn.caption}"))
+            cells.append(code(f"show(panels[{k}])"))
+    n = 3
     for folder in points:
         P = BRG.load_point(folder)
         m = P["meta"]
@@ -234,12 +270,11 @@ def build(points, out, chain, compare=None, scenarios=None, figures=None):
                 cells.append(code(f"show(panels[{k}])"))
             n += 1
     files = sorted(f for f in glob.glob(os.path.join(chain, "AAAA_prompt_notruncfloat__*.npz")))
-    cells.append(md(f"# Projections and angles, from the Python chain (full precision, prompt collection)\n\n## {n}. Clusters "
-                    "in the naive and the informed projection; cluster angle against the projected track's angle\n\n"
+    cells.append(md(f"# The windows' contents, from the Python chain (full precision, prompt collection)\n\n## {n}. Clusters "
+                    "in the naive and the informed projection\n\n"
                     "**Question:** is the particle's own cluster inside the window, and how many other clusters share "
-                    "it, before the step-1 fit (the OT track's projection) and after it; and how do a cluster's two "
-                    "angle inputs (direction azimuth in the bending plane, cot θ) compare with the projected track's, for "
-                    "own and for other clusters?\n\nThe Kalman variant's counterpart (own cluster inside a 4 σ ellipse "
+                    "it, before the step-1 fit (the OT track's projection) and after it?\n\nThe clusters' angles in these "
+                    "windows are section 2. The Kalman variant's counterpart (own cluster inside a 4 σ ellipse "
                     "before and after the outer updates) is in the 1a notebook, from the stored refit of an older build."))
     cells.append(code(f"D = BRG.load_projections({files!r})\npanels = BRG.projection_panels(D, numbers)"))
     for k, pn in enumerate(BRG.projection_panels(BRG.load_projections(files), {})):
