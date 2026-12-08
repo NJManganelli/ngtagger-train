@@ -314,3 +314,32 @@ def test_walkthrough_helix_and_record(tmp_path):
     np.savez(tmp_path / "t.npz", meta=json.dumps(meta), ot=np.zeros(5), projection=np.zeros(5), fit=np.zeros(5), truth=np.zeros(11))
     with pytest.raises(SystemExit):
         WT.load_track(str(tmp_path / "t.npz"))
+
+
+def test_report_figures_carry_title_and_caption():
+    """The omnibus's figure records: a panel states its result (say), the legend goes below the axes unless a study
+    placed it beside them on purpose, and the PNG is written with the caption (a file read alone) or without."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    OSU = _load("omnibus_support")
+    with plt.rc_context(OSU.STYLE):
+        fig, (a, b) = plt.subplots(1, 2)
+        for ax in (a, b):
+            ax.plot([0, 1], [0, 1], label="a line")
+        a.legend()
+        kept = b.legend(loc="center left", bbox_to_anchor=(1.01, 0.5))
+        kept._omni_keep = True
+        OSU.legends_outside([a, b])
+        assert a.get_legend().get_bbox_to_anchor().transformed(a.transAxes.inverted()).y0 < 0
+        assert b.get_legend() is kept
+        OSU.say(a, "The line  rises\nfrom 0 to 1", "What is   plotted.")
+        assert a._omni == {"title": "The line rises from 0 to 1", "caption": "What is plotted."}
+        rec = {"fig": fig, "name": "t_1", "caption": a._omni["caption"] + " Input: a test."}
+        size = tuple(fig.get_size_inches())
+        with_caption, without = OSU.figure_png(rec, True), OSU.figure_png(rec, False)
+        assert with_caption[:4] == without[:4] == b"\x89PNG" and len(with_caption) > len(without)
+        assert not fig.texts and tuple(fig.get_size_inches()) == size
+        plt.close(fig)
+    assert OSU.pct(0.934) == "93.4 %" and OSU.pct(None) == "-"
+    assert OSU.span([0.5, float("nan"), 0.25], "{:.2f}") == "0.25 to 0.50" and OSU.span([1, 1]) == "1"

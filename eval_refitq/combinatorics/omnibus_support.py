@@ -330,36 +330,91 @@ class SigmaTable:
 
 
 # --------------------------------------------------------------------------
-# report helpers (vector PDF, legends off the data, table pages)
+# the one figure style of the omnibus (the project's fixed colours, displaced_corrections/dc_common.py)
 # --------------------------------------------------------------------------
-def legend_below(ax, ncol=2, fontsize=6, **kw):
-    """One legend for `ax`, placed BELOW the axes (never over the data)."""
+C_OT, C_FIT, C_CORR, C_ALT = "#52514e", "#2a78d6", "#eb6834", "#1baf7a"
+C_5, C_6 = "#8a5fd0", "#c2456b"
+INK, INK2, SURFACE, GRID = "#0b0b0b", "#52514e", "#fcfcfb", "#e4e3df"
+PALETTE = (C_FIT, C_CORR, C_ALT, C_5, C_6, C_OT)
+STYLE = {"axes.facecolor": SURFACE, "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.6, "axes.axisbelow": True,
+         "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": INK2, "axes.labelcolor": INK,
+         "axes.labelsize": 9, "axes.titlesize": 9, "axes.titlelocation": "left", "axes.titlecolor": INK,
+         "xtick.color": INK2, "ytick.color": INK2, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.frameon": False,
+         "legend.fontsize": 7.5, "lines.linewidth": 1.6, "figure.facecolor": "white", "savefig.facecolor": "white",
+         "axes.prop_cycle": __import__("cycler").cycler(color=PALETTE)}
+
+
+def style(ax):
+    ax.set_facecolor(SURFACE)
+    ax.grid(True, color=GRID, lw=0.6, alpha=1.0)
+    ax.set_axisbelow(True)
+    for sp in ("top", "right"):
+        ax.spines[sp].set_visible(False)
+    for sp in ("left", "bottom"):
+        ax.spines[sp].set_color(INK2)
+    ax.tick_params(colors=INK2, labelsize=8)
+
+
+def wrap(text, width):
+    import textwrap
+    return "\n".join(textwrap.fill(line, width) for line in text.split("\n"))
+
+
+def say(ax, title, caption):
+    """What a panel states: `title` is the result in one sentence, `caption` what is plotted and the one thing to
+    read from it. The report adds the input (sample, file, build, events) to the caption."""
+    ax._omni = {"title": " ".join(title.split()), "caption": " ".join(caption.split())}
+
+
+def pct(x, digits=1):
+    """'93.4 %' of a fraction; '-' when it is missing."""
+    return "-" if x is None or not np.isfinite(x) else f"{100.0 * x:.{digits}f} %"
+
+
+def span(values, f="{:.3g}"):
+    """'a to b' of the finite values (one number when they agree as printed)."""
+    v = np.asarray([x for x in values if x is not None and np.isfinite(x)], float)
+    if not v.size:
+        return "-"
+    lo, hi = f.format(v.min()), f.format(v.max())
+    return lo if lo == hi else f"{lo} to {hi}"
+
+
+# --------------------------------------------------------------------------
+# report helpers (legends off the data, a study's own pages, the notebook view)
+# --------------------------------------------------------------------------
+def legend_below(ax, ncol=2, fontsize=7.5, **kw):
+    """One legend for `ax`, placed BELOW the axes and below its tick labels and axis label (never over the data)."""
     h, l = ax.get_legend_handles_labels()
     if ax.get_legend() is not None:
         ax.get_legend().remove()
     if not h:
         return None
-    return ax.legend(h, l, loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=ncol,
+    fig = ax.figure
+    fig.canvas.draw()
+    low = ax.get_tightbbox(fig.canvas.get_renderer()).y0          # the lowest ink of the axes, in pixels
+    y = ax.transAxes.inverted().transform((0.0, low))[1]
+    return ax.legend(h, l, loc="upper center", bbox_to_anchor=(0.5, y - 0.03), ncol=ncol,
                      fontsize=fontsize, frameon=False, borderaxespad=0.0)
 
 
-def legends_outside(axes, fontsize=None):
-    """Move every legend drawn inside one of `axes` below its axes (same entries)."""
+def legends_outside(axes, fontsize=7.5):
+    """Move every legend drawn inside one of `axes` below its axes (same entries); long labels get one column. A
+    legend a study placed beside the axes on purpose (legend._omni_keep) stays."""
     for ax in np.ravel(axes):
         lg = ax.get_legend()
-        if lg is None:
+        if lg is None or getattr(lg, "_omni_keep", False):
             continue
-        fs = fontsize or (lg.get_texts()[0].get_fontsize() if lg.get_texts() else 6)
         n = len(lg.get_texts())
         longest = max((len(t.get_text()) for t in lg.get_texts()), default=0)
-        ncol = 1 if longest > 45 else 2 if longest > 22 else 3
-        legend_below(ax, ncol=min(ncol, max(1, n)), fontsize=fs)
+        ncol = 1 if longest > 30 else 2 if longest > 16 else 3
+        legend_below(ax, ncol=min(ncol, max(1, n)), fontsize=fontsize)
 
 
 class Pages:
-    """A study's own pages beyond its row on the section figure, collected in out["_pages"][study] for the notebook
-    (or the command line, which writes them as files): a figure is rendered to PNG at once, so it can be closed; a
-    table is kept as data."""
+    """A study's own pages beyond its panels, collected in out["_pages"][study] for the notebook (or the command
+    line, which writes them as files): a figure is rendered to PNG at once, so it can be closed; a table is kept as
+    data. A page carries a caption: what it shows and how to read it."""
 
     def __init__(self, out, study):
         self.items = out.setdefault("_pages", {}).setdefault(study, [])
@@ -371,13 +426,13 @@ class Pages:
     def __exit__(self, *exc):
         return False
 
-    def savefig(self, fig, dpi=110, **kw):
+    def savefig(self, fig, dpi=110, caption="", **kw):
         import io
         buf = io.BytesIO()
         if self.label:
-            fig.text(0.004, 0.003, self.label, fontsize=6.5, color="#52514e", ha="left", va="bottom")
+            fig.text(0.004, 0.003, self.label, fontsize=6.5, color=INK2, ha="left", va="bottom")
         fig.savefig(buf, format="png", dpi=dpi, **kw)
-        self.items.append({"png": buf.getvalue()})
+        self.items.append({"png": buf.getvalue(), "caption": " ".join(caption.split())})
 
     def table(self, title, header, rows, notes=(), highlight=None):
         """`rows`: lists of cells, already formatted; highlight(row) -> bool marks a row."""
@@ -386,12 +441,35 @@ class Pages:
                                      "highlight": [bool(highlight(r)) for r in rows] if highlight else None}})
 
 
-def show_report(report, supporting=False):
-    """In a notebook: per study of the omnibus's report, its figures (one question each) under its name and
-    caption; a study that did not run gets one plain sentence. With supporting=True also the study's own further
-    figures and tables (the detail an appendix shows)."""
-    import html
+def figure_png(f, with_caption, dpi=110):
+    """One figure record of the report as PNG bytes: with its caption written below the plot (a file that is read
+    alone), or without (a notebook, where the caption is text above it)."""
     import io
+    fig = f["fig"]
+    text = None
+    if with_caption:
+        lines = wrap(f["caption"], 122)
+        n = lines.count("\n") + 1
+        w, h = fig.get_size_inches()
+        extra = 0.16 * n + 0.25
+        fig.set_size_inches(w, h + extra)
+        fig.tight_layout(rect=(0, (extra + 0.1) / (h + extra), 1, 1))
+        text = fig.text(0.02, 0.035 * 6.0 / (h + extra), lines, fontsize=7.4, color=INK2, va="bottom", ha="left")
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=dpi, facecolor="white")
+    if text is not None:                     # leave the figure as it was
+        text.remove()
+        fig.set_size_inches(w, h)
+        fig.tight_layout()
+    return buf.getvalue()
+
+
+def show_report(report, supporting=False, figdir=None):
+    """In a notebook: per study of the omnibus's report, each of its figures under its own caption (what is
+    plotted, the input, the one thing to read); a study that did not run gets one plain sentence. With
+    supporting=True the study's own further figures and tables instead (the detail an appendix shows). With
+    `figdir` each figure is also written there as <name>.png with its caption below the plot."""
+    import html
 
     import matplotlib.pyplot as plt
     from IPython.display import HTML, Image, display
@@ -401,16 +479,21 @@ def show_report(report, supporting=False):
             section = r["section"]
             display(HTML(f"<h3>{html.escape(section)}</h3><p>{html.escape(r['description'])}</p>"))
         note = "" if r["status"] == "ran" else " <b>Not shown:</b> " + html.escape(r["status"].split(": ", 2)[-1][:400]) + "."
-        display(HTML(f"<h4>{html.escape(r['study'][0].upper() + r['study'][1:])}</h4><p>{html.escape(r['caption'])}{note}</p>"))
-        for fig in r["figures"] if r["status"] == "ran" else []:
-            buf = io.BytesIO()                   # as PNG: the kernel's backend may have no figure formatter
-            fig.savefig(buf, format="png", dpi=100, facecolor="white")
-            display(Image(data=buf.getvalue()))
-        for fig in r["figures"]:
-            plt.close(fig)
+        display(HTML(f"<h4>{html.escape(r['study'][0].upper() + r['study'][1:])}</h4>" + (f"<p>{note}</p>" if note else "")))
+        for f in r["figures"] if r["status"] == "ran" and not supporting else []:
+            display(HTML(f"<p><b>{html.escape(f['name'].replace('_', ' '))}.</b> {html.escape(f['caption'])}</p>"))
+            display(Image(data=figure_png(f, False, dpi=100)))
+            if figdir:
+                os.makedirs(figdir, exist_ok=True)
+                with open(os.path.join(figdir, f["name"] + ".png"), "wb") as fh:
+                    fh.write(figure_png(f, True, dpi=140))
+        for f in r["figures"]:
+            plt.close(f["fig"])
         for name, items in r["pages"].items() if supporting else ():
             for it in items:
                 if "png" in it:
+                    if it.get("caption"):
+                        display(HTML(f"<p>{html.escape(it['caption'])}</p>"))
                     display(Image(data=it["png"]))
                     continue
                 t = it["table"]

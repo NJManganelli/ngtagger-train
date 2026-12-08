@@ -89,6 +89,8 @@ LAYERS = SPN.BARREL                    # IL1-IL4: the barrel-only (seeding) stud
 SURFACES = SPN.SP_SURFACES             # IL1-IL4, ID1-ID4: every per-surface study
 SNAME = {s: SPN.surface_name(s) for s in SURFACES}
 CONES = {"q68": 1.0, "q95": 1.959964}
+RETIRED = "Retired study, kept until its removal is confirmed. "
+CONE_WORDS = {"q68": "within 1σ on both axes", "q95": "within 1.96σ on both axes"}
 PT_EDGES = np.array([2, 3, 4, 6, 10, 20, 1e9])
 ETA_EDGES = np.array([-2.4, -1.6, -0.8, 0.0, 0.8, 1.6, 2.4])
 CLUSTER_TABLE = SPN.CLUSTER_TABLE
@@ -998,13 +1000,22 @@ def study_cone_occupancy(X, K, P, ax_row, out):
         cnt = np.bincount(P["xi"][m], minlength=len(xs)).astype(float)
         per = _surface_means(cnt, xs)
         res[cname] = {"per_surface_mean": per_surface(per)}
-        ax.plot(xpos, per, marker="o", label=f"seed cone {cname}")
+        ax.plot(xpos, per, marker="o", ms=5, label=f"clusters {CONE_WORDS[cname]} of the OT track's projection")
         P[f"cnt_{cname}"] = cnt
     tot = np.bincount(P["xi"], minlength=len(xs)).astype(float)
-    ax.plot(xpos, _surface_means(tot, xs), marker="s", ls="--", color="k", label="all on module")
-    ax.set_yscale("log"); surface_axis(ax); ax.set_ylabel("clusters per crossing [count]")
-    ax.set_title("candidates per crossing"); ax.legend(fontsize=7); ax.grid(alpha=.3)
-    res["all_on_module_per_surface"] = per_surface(_surface_means(tot, xs))
+    allm = _surface_means(tot, xs)
+    ax.plot(xpos, allm, marker="s", ms=4, ls=":", color=OSU.C_OT, label="all clusters on the crossed module")
+    ax.set_yscale("log"); surface_axis(ax); ax.set_ylabel("clusters per crossing, mean  (lower is better)")
+    ax.legend()
+    res["all_on_module_per_surface"] = per_surface(allm)
+    wide = np.array([_nan(res["q95"]["per_surface_mean"][SNAME[S]]) for S in SURFACES], float)
+    OSU.say(ax, f"A box of 1.96σ of the OT covariance holds {OSU.span(wide, '{:.2g}')} clusters per crossing, of "
+                f"{OSU.span(allm, '{:.2g}')} on the whole module",
+            "Mean number of SmartPixels clusters per recorded crossing inside a box of 1σ or 1.96σ (on both local "
+            "axes) around the OT track's projection, σ from the OT covariance with no update, per surface; "
+            "dotted: every cluster on the crossed module; log scale. Read: how many candidates a search sized by "
+            "the OT track's stated σ would hand to the selection. Supporting detail: the production variant uses "
+            "measured windows instead.")
 
     for ax, var, edges, lab in ((ax_row[1], "trk_pt", PT_EDGES, r"track $p_T$ [GeV]"),
                                 (ax_row[2], "trk_eta", ETA_EDGES, r"track $\eta$")):
@@ -1017,11 +1028,21 @@ def study_cone_occupancy(X, K, P, ax_row, out):
                 r = _region(xs, reg)
                 ys = [cnt[r & (idx == i)].mean() if (r & (idx == i)).any() else np.nan
                       for i in range(len(edges) - 1)]
-                ax.plot(ctr, ys, marker="o", ls=ls, label=f"{cname} {reg}")
+                ax.plot(ctr, ys, marker="o", ms=4, ls=ls, color=OSU.PALETTE[list(CONES).index(cname)],
+                        label=f"{CONE_WORDS[cname]}, {'barrel layers' if reg == 'barrel' else 'discs'}")
                 res.setdefault(f"vs_{var}", {}).setdefault(cname, {"bin_centres": [float(c) for c in ctr]})[reg] = \
                     [float(y) for y in ys]
-        ax.set_xlabel(lab); ax.set_ylabel("clusters in cone per crossing [count]")
-        ax.set_title(f"cone occupancy vs {lab}"); ax.legend(fontsize=6); ax.grid(alpha=.3)
+        ax.set_xlabel("OT track pT [GeV]" if var == "trk_pt" else "OT track η")
+        ax.set_ylabel("clusters in the box per crossing, mean  (lower is better)"); ax.legend()
+        ax.set_yscale("log")
+        d = res[f"vs_{var}"]["q95"]
+        OSU.say(ax, "The 1.96σ box holds " + " and ".join(
+                    f"{OSU.span(d[reg], '{:.2g}')} clusters on the {'barrel layers' if reg == 'barrel' else 'discs'}"
+                    for reg in ("barrel", "disc")) + (" across pT" if var == "trk_pt" else " across η"),
+                "Mean number of clusters per crossing inside the 1σ and 1.96σ boxes of the OT track's projection, "
+                f"against the OT track's {'pT (the last bin is open-ended)' if var == 'trk_pt' else 'η'}; solid: "
+                "barrel layers, dashed: discs; log scale. Read: where a search sized by the OT covariance is "
+                "crowded. Supporting detail.")
     out["cone_occupancy"] = res
 
 
@@ -1045,30 +1066,44 @@ def study_cone_containment(X, K, P, ax_row, out):
         inside = ok & (nx < k) & (ny < k)
         eff = [inside[ok & (X["layer"] == S)].mean() if (ok & (X["layer"] == S)).any() else np.nan
                for S in SURFACES]
-        ax.plot(range(len(SURFACES)), eff, marker="o", label=cname)
+        ax.plot(range(len(SURFACES)), eff, marker="o", ms=5, label=f"accepted own clusters {CONE_WORDS[cname]}")
         res[cname] = {"per_surface_eff": per_surface(eff),
                       "overall_eff": float(inside[ok].mean()) if ok.any() else float("nan")}
     # The cone is a per-coordinate BOX cut at k sigma, so for an ideal Gaussian
     # projection the JOINT containment is (2*Phi(k)-1)^2, not 2*Phi(k)-1. Drawing
     # 0.68/0.95 here would make a correctly-sized cone look broken.
     from math import erf, sqrt
-    for k, c in ((CONES["q68"], "grey"), (CONES["q95"], "grey")):
+    for k, c in ((CONES["q68"], OSU.C_FIT), (CONES["q95"], OSU.C_CORR)):
         ideal = erf(k / sqrt(2.0)) ** 2
-        ax.axhline(ideal, color=c, ls=":", lw=1, label=f"ideal box {ideal:.3f} (k={k:.2f})")
+        ax.axhline(ideal, color=c, ls=":", lw=1, label=f"a correct Gaussian σ would give {OSU.pct(ideal)}")
         res.setdefault("ideal_box_containment", {})[f"k={k:.2f}"] = float(ideal)
-    surface_axis(ax); ax.set_ylabel("containment efficiency [fraction]")
-    ax.set_title("correct hit inside the seed cone"); ax.legend(fontsize=7); ax.grid(alpha=.3)
+    surface_axis(ax); ax.set_ylabel("accepted own clusters inside the box  (higher is better)")
+    ax.legend()
     ax.set_ylim(0, 1.05)
+    OSU.say(ax, "Counting only the own clusters the refit accepted: "
+                + " and ".join(f"{OSU.pct(res[c]['overall_eff'], 0)} lie {CONE_WORDS[c]}" for c in CONES)
+                + " of the OT track's projection (biased upward by construction)",
+            RETIRED + "Fraction of the accepted own clusters inside a box of k σ of the OT covariance around the OT "
+            "track's projection, per surface. Biased upward: an own cluster the refit's window never offered "
+            "cannot appear. The unbiased version, through the truth link, is in the Kalman section.")
 
     # cone size itself, the thing that drives (1) and (2) together
     ax = ax_row[1]
-    for nm, key in (("$\\sigma_x$ (r-phi)", "projOTSigX"), ("$\\sigma_y$ (z | disc: r)", "projOTSigY")):
+    for nm, key in (("bending direction (local x; r-φ)", "projOTSigX"),
+                    ("other direction (local y; z on a barrel layer, r on a disc)", "projOTSigY")):
         v = [np.median(X[key][(X["layer"] == S) & (X[key] > 0)]) * 1e4
              if ((X["layer"] == S) & (X[key] > 0)).any() else np.nan for S in SURFACES]
-        ax.plot(range(len(SURFACES)), v, marker="o", label=nm)
+        ax.plot(range(len(SURFACES)), v, marker="o", ms=5, label=nm)
         res.setdefault("cone_sigma_um", {})[key] = per_surface(v)
-    ax.set_yscale("log"); surface_axis(ax); ax.set_ylabel(r"median cone $\sigma$ [$\mu$m]")
-    ax.set_title("seed cone size"); ax.legend(fontsize=7); ax.grid(alpha=.3)
+    ax.set_yscale("log"); surface_axis(ax); ax.set_ylabel("median stated σ of the OT track's projection [µm]")
+    ax.legend()
+    sx = [_nan(x_) for x_ in res["cone_sigma_um"]["projOTSigX"].values()]
+    sy = [_nan(x_) for x_ in res["cone_sigma_um"]["projOTSigY"].values()]
+    OSU.say(ax, f"The OT track's projection has a stated σ of {OSU.span(sx, '{:.0f}')} µm in the bending direction and "
+                f"{OSU.span(sy, '{:,.0f}')} µm in the other",
+            RETIRED + "Median σ of the OT track's projection on each surface, from the OT covariance with no update, "
+            "in the two local directions; log scale. Read: the size of a search window built from the OT track "
+            "alone.")
     out["cone_containment"] = res
 
 
@@ -1086,26 +1121,33 @@ def study_angle_discrimination(X, K, P, ax_row, out):
     same = P["is_selected"] & correct[P["xi"]]
     res = {"note": "unsmeared truth angles: an UPPER BOUND on angle rejection"}
     xs = X["layer"][P["xi"]]
-    for ax, d, nm in ((ax_row[0], P["dCotA"], r"$\Delta\cot\alpha$"),
-                      (ax_row[1], P["dCotB"], r"$\Delta\cot\beta$")):
+    for ax, d, nm in ((ax_row[0], P["dCotA"], "cot alpha"), (ax_row[1], P["dCotB"], "cot beta")):
+        g = "α" if "alpha" in nm else "β"
         rng = np.nanpercentile(np.abs(d[m]), 99) if m.any() else 1.0
         bins = np.linspace(-rng, rng, 80)
         key = "dCotAlpha" if "alpha" in nm else "dCotBeta"
         for reg, ls in (("barrel", "-"), ("disc", "--")):
             r = _region(xs, reg)
             a_sig, a_bkg = d[m & same & r], d[m & ~same & r]
-            for arr, lab in ((a_bkg, "other clusters in cone"), (a_sig, "the track's own cluster")):
+            for arr, lab, col in ((a_bkg, "other clusters in the box", OSU.C_CORR), (a_sig, "the track's own cluster", OSU.C_FIT)):
                 if len(arr) > 10:
-                    ax.hist(arr, bins=bins, histtype="step", density=True, ls=ls,
-                            label=f"{reg}: {lab} (n={len(arr)})")
+                    ax.hist(arr, bins=bins, histtype="step", density=True, ls=ls, color=col, lw=1.6,
+                            label=f"{'barrel layers' if reg == 'barrel' else 'discs'}: {lab} ({len(arr):,})")
             if len(a_sig) > 10 and len(a_bkg) > 10:
                 for q in (0.68, 0.95):
                     cut = np.quantile(np.abs(a_sig), q)
                     e = res.setdefault(reg, {}).setdefault(key, {})
                     e[f"keep{int(q*100)}_cut"] = float(cut)
                     e[f"keep{int(q*100)}_bkg_rejected"] = float(np.mean(np.abs(a_bkg) > cut))
-        ax.set_xlabel(nm + " [unitless]"); ax.set_ylabel("density [1/bin]"); ax.legend(fontsize=6); ax.grid(alpha=.3)
-        ax.set_title(f"{nm} vs track expectation")
+        ax.set_xlabel(f"true cot {g} of the cluster minus the track's expectation"); ax.set_ylabel("density"); ax.legend()
+        rej = {reg: res.get(reg, {}).get(key, {}).get("keep95_bkg_rejected") for reg in ("barrel", "disc")}
+        OSU.say(ax, f"Upper bound with true angles: a cut on cot {g} that keeps 95 % of own clusters removes "
+                    + " and ".join(f"{OSU.pct(v_, 0)} of the other clusters on the {'barrel layers' if r_ == 'barrel' else 'discs'}"
+                                   for r_, v_ in rej.items() if v_ is not None),
+                RETIRED + f"Distribution of the cluster's TRUE local cot {g} minus the value the OT track expects, for "
+                "the track's own accepted cluster and for the other clusters inside the 1.96σ box of the projection; "
+                "barrel layers solid, discs dashed. The true angle has no sensor response, so the separation is an "
+                "upper bound and not what the emulated or a real angle reaches.")
     out["angle_discrimination"] = res
 
 
@@ -1131,26 +1173,37 @@ def study_charge_gate(X, K, P, ax_row, out):
     ax = ax_row[0]
     if len(r) > 10:
         maxr = int(np.quantile(r, 0.99)) + 1
-        ax.hist(r, bins=np.arange(0, max(maxr, 8) + 1) - 0.5, histtype="stepfilled", alpha=.7)
-        ax.set_xlabel("charge rank within module [index, 0 = highest]")
-        ax.set_ylabel("truth-correct hits [count]")
-        ax.set_title("where the needed cluster sits in charge order")
-        ax.grid(alpha=.3)
+        ax.hist(r, bins=np.arange(0, max(maxr, 8) + 1) - 0.5, histtype="stepfilled", alpha=.8, color=OSU.C_FIT)
+        ax.set_xlabel("position of the cluster in its module's charge order (0 = highest charge)")
+        ax.set_ylabel("accepted own clusters [count]")
         keep = {N: float(np.mean(r < N)) for N in (1, 2, 4, 8, 16, 32)}
         res["survival_vs_topN"] = keep
+        OSU.say(ax, f"The track's own cluster is the highest-charge cluster of its module in {OSU.pct(keep[1], 0)} of cases "
+                    f"and among the top four in {OSU.pct(keep[4], 0)}",
+                RETIRED + "For each accepted own cluster, its position when the clusters of its module are ordered by "
+                "charge (0 = highest); the highest 1 % of positions are cut off. Question it answered: if a module "
+                "could send only its N highest-charge clusters to the trigger, would the track's cluster be among "
+                "them?")
         ax2 = ax_row[1]
         Ns = sorted(keep)
-        ax2.plot(Ns, [keep[N] for N in Ns], marker="o", color="k", label="all surfaces")
+        ax2.plot(Ns, [keep[N] for N in Ns], marker="o", ms=5, color=OSU.C_OT, label="all surfaces")
         xs = X["layer"][xi][match]
         for reg, ls in (("barrel", "-"), ("disc", "--")):
             rr = r[_region(xs, reg)]
             if len(rr) > 10:
                 kr = {N: float(np.mean(rr < N)) for N in Ns}
                 res.setdefault("survival_vs_topN_by_region", {})[reg] = kr
-                ax2.plot(Ns, [kr[N] for N in Ns], marker=".", ls=ls, label=reg)
-        ax2.set_xscale("log", base=2); ax2.set_xlabel("clusters read out per module, top-N by charge [count]")
-        ax2.set_ylabel("needed clusters kept [fraction]"); ax2.legend(fontsize=6)
-        ax2.set_title("readout gate efficiency"); ax2.grid(alpha=.3); ax2.set_ylim(0, 1.05)
+                ax2.plot(Ns, [kr[N] for N in Ns], marker="o", ms=4, ls=ls, label="barrel layers" if reg == "barrel" else "discs")
+        ax2.set_xscale("log", base=2); ax2.set_xticks(Ns, [str(N) for N in Ns])
+        ax2.set_xlabel("clusters a module sends, highest charge first")
+        ax2.set_ylabel("tracks' own clusters kept  (higher is better)"); ax2.legend()
+        ax2.set_ylim(0, 1.05)
+        n99 = next((N for N in Ns if keep[N] >= 0.99), None)
+        OSU.say(ax2, (f"Sending the {n99} highest-charge clusters per module keeps 99 % of the tracks' own clusters"
+                      if n99 else f"Even {Ns[-1]} clusters per module keep only {OSU.pct(keep[Ns[-1]])} of the tracks' own clusters"),
+                RETIRED + "Fraction of the accepted own clusters that are among the N highest-charge clusters of their "
+                "module, against N; all surfaces, barrel layers and discs. Read: the smallest per-module budget "
+                "that loses no track cluster.")
     out["charge_gate"] = res
 
 
@@ -1180,26 +1233,42 @@ def study_true_containment(X, K, P, ax_row, out):
         for S in SURFACES:
             sel = m & (X["layer"][xi] == S)
             eff.append(float(inside[sel].mean()) if sel.any() else np.nan)
-        ax.plot(range(len(SURFACES)), eff, marker="o", label=f"{cname} (unbiased)")
         res[cname] = {"per_surface_eff": per_surface(eff), "overall_eff": float(inside[m].mean())}
+        ax.plot(range(len(SURFACES)), eff, marker="o", ms=5,
+                label=f"{CONE_WORDS[cname]}: {OSU.pct(res[cname]['overall_eff'])} over all surfaces")
     # the biased version, for direct contrast on the same axes
     bc = out.get("cone_containment", {})
     for cname in CONES:
         if cname in bc:
             ax.plot(range(len(SURFACES)), [_nan(bc[cname]["per_surface_eff"][SNAME[S]]) for S in SURFACES],
-                    marker="s", ls="--", alpha=.6, label=f"{cname} (window-conditioned)")
-    surface_axis(ax); ax.set_ylabel("containment efficiency [fraction]")
-    ax.set_title("Own clusters on the crossed module inside the OT-only cone\n(1σ and 1.96σ of the OT covariance, per axis)", fontsize=9)
-    ax.legend(fontsize=6); ax.grid(alpha=.3); ax.set_ylim(0, 1.05)
+                    marker="s", ls="--", alpha=.6, label=f"{CONE_WORDS[cname]}, only clusters the static window offered")
+    surface_axis(ax); ax.set_ylabel("own clusters inside the box  (higher is better)")
+    ax.legend(); ax.set_ylim(0, 1.05)
+    q68 = res.get("q68", {}).get("overall_eff", np.nan)
+    OSU.say(ax, ("The OT track's own stated σ is too small on the SmartPixels surfaces: " if q68 < 0.42 else
+                 "The OT track's own stated σ on the SmartPixels surfaces: ")
+                + "of own clusters, " + " and ".join(f"{OSU.pct(res[c]['overall_eff'], 0)} lie {CONE_WORDS[c]}"
+                                                     for c in CONES if c in res)
+                + " (a correct Gaussian σ would give 47 % and 90 %)",
+            "Fraction of the particle's own clusters on the crossed module that lie within k σ of the OT track's "
+            "projection on both local axes, σ from the OT covariance carried to the surface with no update, per "
+            "surface. Own cluster: made by the particle the OT track is matched to, found through the truth link "
+            "and not through what a search window offered. Read: how far the stated σ is from covering the true "
+            "scatter, surface by surface; it is why the production variant uses measured windows.")
 
     # how many true clusters does a track even have on the module it crosses?
     ax = ax_row[1]
     n_true = np.bincount(xi[is_true], minlength=len(X["layer"]))
     mt = _surface_means(n_true.astype(float), X["layer"])
     res["mean_true_clusters_on_module"] = per_surface(mt)
-    ax.plot(range(len(SURFACES)), mt, marker="o", color="C0")
-    surface_axis(ax); ax.set_ylabel("true clusters on crossed module [count]")
-    ax.set_title("Own clusters on the crossed module, mean per crossing", fontsize=9); ax.grid(alpha=.3)
+    ax.plot(range(len(SURFACES)), mt, marker="o", ms=5, color=OSU.C_FIT)
+    surface_axis(ax); ax.set_ylabel("own clusters on the crossed module, mean per crossing")
+    ax.set_ylim(0, None)
+    OSU.say(ax, f"A track finds {OSU.span(mt, '{:.2f}')} own clusters on the module it crosses, depending on the surface",
+            "Mean number of the particle's own clusters on the module the OT track's projection crosses, per "
+            "recorded crossing and surface. Below 1: the particle left no cluster there, or left it on a "
+            "neighbouring module; above 1: overlaps and split clusters. Read: the ceiling of any cluster search "
+            "that looks only at the crossed module.")
     res["after_outer_updates"] = _containment_after_updates(X, P, is_true, ax_row[2], ax_row[3])
     out["true_containment"] = res
 
@@ -1228,8 +1297,8 @@ def _containment_after_updates(X, P, is_true, ax_pt, ax_eta):
     prior[order] = before - np.repeat(before[start], np.diff(np.r_[start, n]))
     ell = lambda sx, sy, ok: ok & (sx ** 2 + sy ** 2 < ELLIPSE_K ** 2)      # noqa: E731
     has = np.bincount(xi[is_true], minlength=n) > 0
-    arms = (("OT-only projection (no update)", "#52514e", ":", np.bincount(xi[is_true & ell(P["nsigx"], P["nsigy"], P["good"])], minlength=n) > 0),
-            (f"running projection after {OUTER_UPDATES} accepted outer updates (stored by the producer)", "#2a78d6", "-",
+    arms = (("OT track's projection, no update", OSU.C_OT, ":", np.bincount(xi[is_true & ell(P["nsigx"], P["nsigy"], P["good"])], minlength=n) > 0),
+            (f"Kalman state after {OUTER_UPDATES} outer clusters, projected to IL1", OSU.C_FIT, "-",
              np.bincount(xi[is_true & ell(P["nsigx_rf"], P["nsigy_rf"], P["good_rf"])], minlength=n) > 0))
     SHORT = ("OT-only projection", "running projection")
     sel = has & (X["layer"] == 1) & (prior == OUTER_UPDATES)
@@ -1246,18 +1315,29 @@ def _containment_after_updates(X, P, is_true, ax_pt, ax_eta):
             v = np.array([BRG.boot_stat(np.mean, ins[m].astype(float), X["event"][m], nboot=60) if m.sum() >= 30 else (np.nan,) * 3
                           for m in (sel & (var >= lo) & (var < hi) for lo, hi in zip(edges[:-1], edges[1:]))])
             ax.fill_between(xc, v[:, 1], v[:, 2], color=col, alpha=0.25, lw=0)
-            ax.plot(xc, v[:, 0], color=col, ls=ls, marker="o", lw=1.8, label=f"{lab}: {ins[sel].mean():.3f}" if sel.any() else lab)
-            res.setdefault(SHORT[lab.startswith("running")], {})["pt" if ax is ax_pt else "abs_eta"] = v[:, 0].tolist()
+            ax.plot(xc, v[:, 0], color=col, ls=ls, marker="o", lw=1.8, label=f"{lab}: {OSU.pct(ins[sel].mean())}" if sel.any() else lab)
+            res.setdefault(SHORT[lab.startswith("Kalman")], {})["pt" if ax is ax_pt else "abs_eta"] = v[:, 0].tolist()
         if ax is ax_pt:
             ax.set_xscale("log")
             ax.set_xticks([2, 3, 5, 10, 20, 50], ["2", "3", "5", "10", "20", "50"])
             ax.minorticks_off()
         ax.set_xlabel(xlabel)
         ax.set_ylabel("own cluster inside the 4σ ellipse (higher is better)")
-        ax.set_title(f"IL1 after {OUTER_UPDATES} accepted outer updates: own cluster in the ellipse\n"
-                     f"(stored refit table; {int(sel.sum()):,} crossings; bands 68 %)", fontsize=8)
-        ax.grid(alpha=.3)
-        ax.legend(fontsize=6)
+        ax.legend()
+        if sel.any():
+            a, b = (ins[sel].mean() for *_, ins in arms)
+            OSU.say(ax, f"After {OUTER_UPDATES} outer clusters the Kalman projection holds the own cluster on IL1 in "
+                        f"{OSU.pct(b)} of crossings, against {OSU.pct(a)} for the OT track alone"
+                        + (" (against pT)" if ax is ax_pt else " (against |η|)"),
+                    f"Fraction of IL1 crossings whose own cluster lies inside the {ELLIPSE_K:g}σ ellipse of the "
+                    f"projection, against the OT track's {'pT' if ax is ax_pt else '|η|'}; crossings with an own "
+                    f"cluster on the module and exactly {OUTER_UPDATES} accepted clusters on the surfaces before "
+                    f"({int(sel.sum()):,} crossings; bins under 30 left out). Both projections and their σ are read "
+                    "from the refit's stored per-crossing table: nothing is emulated. Baseline (dotted): the OT "
+                    "track's projection with no update. Bands: 68 %, bootstrap over events. Physical reason: each "
+                    "accepted outer cluster shortens the extrapolation, and the stored covariance still covers "
+                    "the projection's true scatter. Read: the informed projection loses almost no own cluster, "
+                    "where the naive one loses about one in eight.")
     return res
 
 
@@ -1466,22 +1546,34 @@ def study_chi2_weight_scan(X, K, P, ax_row, out):
 
     ax = ax_row[0]
     for wz in rzgrid:
-        ax.plot(wgrid, [s3[f"{wz}_{w}"] for w in wgrid], marker=".",
-                label=rf"$w_{{rz}}$={wz}")
-    ax.axhline(base, color="k", ls=":", label="baseline (1,1,1,1)")
+        ax.plot(wgrid, [s3[f"{wz}_{w}"] for w in wgrid], marker="o", ms=3,
+                label=f"weight of the z (or r) term {wz:g}")
+    ax.axhline(base, color=OSU.C_OT, ls=":", lw=1.6, label=f"all four weights 1 (the refit's rule): {OSU.pct(base)}")
     ax.set_xscale("symlog", linthresh=0.1)
-    ax.set_xlabel(r"$w_\alpha$ [unitless]   ($w_{r\phi}\equiv1$, $w_\beta=0$)")
-    ax.set_ylabel("hit-selection purity [fraction]")
-    ax.set_title("3D scan: position terms NOT frozen")
-    ax.legend(fontsize=6, ncol=2); ax.grid(alpha=.3)
+    ax.set_xlabel("weight of the α term (bending-direction weight 1, β weight 0)")
+    ax.set_ylabel("the selection picks the own cluster  (higher is better)")
+    ax.legend()
+    top = max(s3.values())
+    OSU.say(ax, f"Re-weighting the terms of the Kalman refit's cluster-selection χ² moves the right-choice rate from "
+                f"{OSU.pct(base)} to at most {OSU.pct(top)}",
+            RETIRED + "The Kalman refit picks, among the clusters in its window, the one with the smallest sum of four "
+            "squared terms: two position differences and two angle differences, each over the cluster's error. "
+            "Shown: the fraction of crossings where that sum picks the particle's own cluster when it is inside the "
+            "1.96σ box, against the weight given to the α term, one curve per weight of the z (or r) term. "
+            "Dotted: all weights 1. The production variant ranks clusters with forests instead.")
 
     ax = ax_row[1]
     M2 = np.array([[a2[f"{wa}_{wb}"] for wb in wgrid] for wa in wgrid])
     im2 = ax.imshow(M2, origin="lower", aspect="auto", cmap="viridis")
     ax.set_xticks(range(len(wgrid))); ax.set_xticklabels(wgrid, rotation=45, fontsize=7)
     ax.set_yticks(range(len(wgrid))); ax.set_yticklabels(wgrid, fontsize=7)
-    ax.set_xlabel(r"$w_\beta$ [unitless]"); ax.set_ylabel(r"$w_\alpha$ [unitless]")
-    ax.set_title("angle-weight scan (1D = bottom row)"); plt.colorbar(im2, ax=ax)
+    ax.set_xlabel("weight of the β term"); ax.set_ylabel("weight of the α term")
+    plt.colorbar(im2, ax=ax, label="the selection picks the own cluster")
+    ax.grid(False)
+    OSU.say(ax, f"Scanning both angle weights: the right-choice rate spans {OSU.span(100 * M2.ravel(), '{:.1f}')} %",
+            RETIRED + "The same right-choice rate with the two position weights at 1, on a grid of the weight of the α "
+            "term (vertical) and of the β term (horizontal). The angles are emulated placeholders, so the best "
+            "weights say nothing about a real sensor.")
 
 
 
@@ -1517,18 +1609,27 @@ def study_refit_cone_occupancy(X, K, P, ax_row, out):
         P[f"cnt_rf_{cname}"] = cr
         ys = _surface_means(cs, xlay)
         yr = _surface_means(cr, xlay)
-        ax.plot(xpos, ys, marker="o", ls="--", label=f"seed {cname}")
-        ax.plot(xpos, yr, marker="s", label=f"refit-order {cname}")
+        col = OSU.PALETTE[list(CONES).index(cname)]
+        ax.plot(xpos, ys, marker="o", ms=4, ls=":", color=col, label=f"OT track's projection, {CONE_WORDS[cname]}")
+        ax.plot(xpos, yr, marker="s", ms=4, color=col, label=f"Kalman state after the surfaces before, {CONE_WORDS[cname]}")
         res[cname] = {"seed_per_surface": per_surface(ys),
                       "refit_per_surface": per_surface(yr),
                       "reduction_per_surface": per_surface([a / b if b > 0 else float("nan")
                                                             for a, b in zip(ys, yr)])}
     ax.plot(xpos, _surface_means(np.bincount(P["xi"], minlength=len(xlay)).astype(float), xlay),
-            marker="^", ls=":", color="k", label="all on module")
+            marker="^", ms=4, ls="--", color=OSU.C_OT, label="all clusters on the crossed module")
     ax.set_yscale("log"); surface_axis(ax)
-    ax.set_ylabel("candidates per crossing [count]")
-    ax.set_title("seed cone vs refit-order cone")
-    ax.legend(fontsize=7); ax.grid(alpha=.3)
+    ax.set_ylabel("clusters in the box per crossing, mean  (lower is better)")
+    ax.legend()
+    red = np.array([_nan(v) for v in res["q95"]["reduction_per_surface"].values()], float)
+    OSU.say(ax, f"The OT track's 1.96σ box holds {OSU.span(red, '{:.1f}')} times as many clusters as the Kalman state's, "
+                f"depending on the surface; the largest reduction is on {SNAME[SURFACES[int(np.nanargmax(red))]]}",
+            "Mean number of clusters per recorded crossing inside a box of 1σ or 1.96σ around the projection, per "
+            "surface, for two projections read from the refit's stored table: the OT track's with no update "
+            "(dotted, the baseline) and the Kalman state after the clusters accepted on the surfaces visited "
+            "before, outside-in (solid). Dashed: every cluster on the crossed module. Log scale. Read: where a "
+            "solid line is below its dotted one, the updates have narrowed the search; where it is above, the Kalman "
+            "state's stated σ (which includes a scattering term) is the wider one.")
 
     # cone half-width itself, in microns: the mechanism behind the count above
     ax = ax_row[1]
@@ -1538,10 +1639,19 @@ def study_refit_cone_occupancy(X, K, P, ax_row, out):
         a = X["projOTSigX"][m]; b = X["projSigX"][m]
         hs.append(float(np.median(a[a > 0]) * 1e4) if (a > 0).any() else np.nan)
         hr.append(float(np.median(b[b > 0]) * 1e4) if (b > 0).any() else np.nan)
-    ax.plot(xpos, hs, marker="o", ls="--", label="seed sigma_x")
-    ax.plot(xpos, hr, marker="s", label="refit-order sigma_x")
-    surface_axis(ax); ax.set_ylabel(r"median projected $\sigma_x$ (r-phi) [$\mu$m]")
-    ax.set_title("projection cone half-width"); ax.legend(fontsize=7); ax.grid(alpha=.3)
+    ax.plot(xpos, hs, marker="o", ms=5, ls=":", color=OSU.C_OT, label="OT track's projection, no update")
+    ax.plot(xpos, hr, marker="s", ms=5, color=OSU.C_FIT, label="Kalman state after the surfaces before")
+    ax.set_yscale("log")
+    surface_axis(ax); ax.set_ylabel("median stated σ of the projection in the bending direction [µm]  (lower is better)")
+    ax.legend()
+    OSU.say(ax, f"The projection's σ in the bending direction is {OSU.span(hs, '{:.0f}')} µm for the OT track alone and "
+                f"{OSU.span(hr, '{:.0f}')} µm for the Kalman state, smallest on {SNAME[SURFACES[int(np.nanargmin(hr))]]}",
+            "Median σ of the projection in the bending direction (local x), per surface, for the OT track's "
+            "projection with no update (dotted) and for the Kalman state after the clusters accepted on the "
+            "surfaces before (solid); from the refit's stored table; log scale. Each accepted cluster pins the "
+            "track near the next surface, so the extrapolation is short; on the first surface visited there is "
+            "no cluster before it and the Kalman state adds only its scattering term. Read: the size of the "
+            "window each projection asks for.")
     res["median_sigma_x_um"] = {"seed": per_surface(hs), "refit": per_surface(hr)}
 
     # does the gain survive at low pT, where scattering is worst?
@@ -1562,11 +1672,21 @@ def study_refit_cone_occupancy(X, K, P, ax_row, out):
                     ratio.append(np.nan); continue
                 a, b = cs[m].mean(), cr[m].mean()
                 ratio.append(float(a / b) if b > 0 else np.nan)
-            ax.plot(ctr, ratio, marker="o", ls=ls, label=f"{cname} {reg}")
+            ax.plot(ctr, ratio, marker="o", ms=4, ls=ls, color=OSU.PALETTE[list(CONES).index(cname)],
+                    label=f"{CONE_WORDS[cname]}, {'barrel layers' if reg == 'barrel' else 'discs'}")
             res.setdefault("reduction_vs_pt", {}).setdefault(cname, {"bin_centres": [float(c) for c in ctr]})[reg] = ratio
-    ax.axhline(1.0, color="k", lw=.8, ls=":")
-    ax.set_xlabel(r"track $p_T$ [GeV]"); ax.set_ylabel("seed / refit-order candidates [ratio, unitless]")
-    ax.set_title("combinatorics reduction vs $p_T$"); ax.legend(fontsize=6); ax.grid(alpha=.3)
+    ax.axhline(1.0, color=OSU.INK2, lw=.9, ls=":")
+    ax.set_xlabel("OT track pT [GeV]")
+    ax.set_ylabel("clusters in the box: OT projection over Kalman projection  (higher is better)")
+    ax.legend()
+    rp = res.get("reduction_vs_pt", {}).get("q95", {})
+    OSU.say(ax, "Against pT, the OT track's 1.96σ box holds "
+                + f"{OSU.span(rp.get('barrel', []), '{:.1f}')} times as many clusters as the Kalman state's on the barrel "
+                f"layers and {OSU.span(rp.get('disc', []), '{:.1f}')} times on the discs",
+            "Ratio of the mean number of clusters inside the box of the OT track's projection to that inside the "
+            "box of the Kalman state's projection, against the OT track's pT (the last bin is open-ended); solid: "
+            "barrel layers, dashed: discs; dotted line: 1, no gain; below 1 the Kalman state's box is the wider one. Read: "
+            "whether a gain survives at low pT, where multiple scattering widens the Kalman projection most.")
 
     print("\n=== (9) refit-order cone vs naive seed cone ===")
     print("  median projected sigma_x [um] by surface " + " ".join(f"{SNAME[S]:>7}" for S in SURFACES))
@@ -1764,11 +1884,23 @@ def study_z0_resolution(X, K, P, ax_row, out):
     ax = ax_row[0]
     for k_eta, row in eta_tab.items():
         ys = [row[SNAME[L]] * 1e4 for L in SURFACES]
-        ax.plot(range(len(SURFACES)), ys, marker="o", label=rf"$|\eta|$ {k_eta}")
-    ax.axhline(Zspan / 120.0 * 1e4, color="k", ls=":", lw=1, label="30 slices")
+        ax.plot(range(len(SURFACES)), ys, marker="o", ms=4, label=f"cluster |η| {k_eta.replace('-', '–')}")
+    ax.axhline(Zspan / 120.0 * 1e4, color=OSU.INK2, ls=":", lw=1.2,
+               label=f"needed for 30 z0 slices: {Zspan / 120.0 * 1e4:.0f} µm")
     ax.set_yscale("log"); surface_axis(ax)
-    ax.set_ylabel(r"robust $\sigma(z_0)$ [$\mu$m]")
-    ax.set_title(r"(7) per-cluster $z_0$ resolution"); ax.legend(fontsize=6); ax.grid(alpha=.3)
+    ax.set_ylabel("width of (cluster's z0 − true z0) [µm]  (lower is better)")
+    ax.legend()
+    ax.set_ylim(None, min(ax.get_ylim()[1], 1e7))
+    OSU.say(ax, "One cluster alone points back to z0 within "
+                + " and ".join(f"{res['overall'][reg]['sigma_z0_cm_mad'] * 1e4:,.0f} µm on the "
+                               f"{'barrel layers' if reg == 'barrel' else 'discs'}" for reg in ("barrel", "disc")
+                               if reg in res["overall"])
+                + f"; 30 slices of z0 would need {Zspan / 120.0 * 1e4:,.0f} µm",
+            "Width (robust, from the median absolute deviation) of the z0 a single cluster gives from its position "
+            "and its longitudinal direction, minus the particle's true z0, per surface and bin of the cluster's "
+            "|η|; clusters linked to a particle; log scale. Dotted: the width a split of the ±15 cm z0 range into 30 "
+            "slices needs. Caution: the cluster direction is emulated from the truth on this sample, so the width "
+            "is partly circular. Seeding support, on hold.")
 
     ax = ax_row[1]
     for reg, ls in (("barrel", "-"), ("disc", "--")):
@@ -1776,12 +1908,20 @@ def study_z0_resolution(X, K, P, ax_row, out):
         if reg in res["pull"]:
             pm = rg & (K["gSigCotTheta"] > 0)
             ax.hist(np.clip(d[pm] / K["gSigCotTheta"][pm], -5, 5), bins=80, ls=ls,
-                    histtype="step", density=True, label=f"{reg} pull (w={res['pull'][reg]['width_mad']:.2f})")
+                    histtype="step", density=True, lw=1.6,
+                    label=f"{'barrel layers' if reg == 'barrel' else 'discs'}: residual / stated σ (width {res['pull'][reg]['width_mad']:.2f})")
     rng = np.nanpercentile(np.abs(d[ok]), 99) if ok.any() else 1.0
-    ax.hist(np.clip(d[ok] / max(rng, 1e-9), -5, 5), bins=80, histtype="step", density=True,
-            label=r"$\Delta\cot\theta$ / q99 (all)")
-    ax.set_xlabel("normalised residual [unitless, pull]"); ax.set_ylabel("density [1/bin]")
-    ax.set_title(r"(7) $\cot\theta$ residual and pull"); ax.legend(fontsize=7); ax.grid(alpha=.3)
+    ax.hist(np.clip(d[ok] / max(rng, 1e-9), -5, 5), bins=80, histtype="step", density=True, color=OSU.C_OT, ls=":",
+            label="all surfaces: residual / its 99 % point (shape only)")
+    ax.set_xlabel("cot θ of the cluster's direction minus the true one, normalised"); ax.set_ylabel("density")
+    ax.legend()
+    OSU.say(ax, "The stated σ of a cluster's longitudinal direction: pull width "
+                + " and ".join(f"{res['pull'][reg]['width_mad']:.2f} on the {'barrel layers' if reg == 'barrel' else 'discs'}"
+                               for reg in ("barrel", "disc") if reg in res["pull"]) + " (1 is exact)",
+            "Distribution of the cluster direction's cot θ minus the true particle's, divided by the σ the cluster "
+            "states for it (barrel layers solid, discs dashed; values beyond ±5 in the edge bins), and, dotted, "
+            "the same residual divided by its own 99 % point to show the shape. Read: a pull width near 1 means "
+            "the direction's σ can be used to size a z0 slice. Seeding support, on hold.")
     out["z0_resolution"] = res
 
 
@@ -2328,10 +2468,13 @@ def study_combination_sweep(X, K, P, ax_row, out):
         a.text(0.0, 1.0, _glossary_text(width=52, terms=[
             "activeSP  /  A  /  I", "qX  (cone quantile)", "combinations / track"]),
             transform=a.transAxes, va="top", ha="left", fontsize=5.4, family="monospace")
-    f2.suptitle("refit search space: combinations over the instrumented surfaces (IL + ID) "
-                "vs cone quantile, per activeSP configuration" + (f"\n{partial}" if partial else ""), y=1.002)
+    f2.suptitle("Cluster combinations per track over the SmartPixels surfaces against the box size, "
+                "per detector scenario" + (f"\n{partial}" if partial else ""), y=1.002)
     f2.tight_layout()
-    OSU.Pages(out, "spix_combination_sweep").savefig(f2, bbox_inches="tight")
+    OSU.Pages(out, "spix_combination_sweep").savefig(
+        f2, bbox_inches="tight", caption="Retired study. Per detector scenario: the distribution over tracks of the number "
+        "of cluster combinations (product over the crossed SmartPixels surfaces of the clusters inside the box), "
+        "against the box size.")
     plt.close(f2)
 
     # ---- summary panels in the omnibus figure -------------------------------
@@ -2340,23 +2483,37 @@ def study_combination_sweep(X, K, P, ax_row, out):
     for a, stat, lab in ((ax_row[0], "total_work", "TOTAL combinations"),
                          (ax_row[1], "max", "worst-case (max)")):
         for i, s in enumerate(order):
-            a.plot([q * 100 for q in SWEEP_Q], res[s][stat], marker="o", ms=3,
-                   color=cmap(i / max(len(order) - 1, 1)), label=s)
-        a.set_yscale("log"); a.set_xlabel("cone quantile qX [unitless]")
-        a.set_ylabel(f"{lab} combinations per track [count]")
-        a.set_title(f"{lab} search space vs cone")
-        a.grid(alpha=.3)
-        a.legend(fontsize=5, ncol=3)
+            a.plot([q * 100 for q in SWEEP_Q], res[s][stat], marker="osD^vP"[i % 6], ms=4,
+                   color=cmap(i / max(len(order) - 1, 1)), label=_build_words(s))
+        a.set_yscale("log"); a.set_xlabel("box size: the fraction of own clusters it is sized to hold [%]")
+        a.set_ylabel(("combinations summed over all tracks" if stat == "total_work" else "combinations of the worst track")
+                     + "  (lower is better)")
+        lg = a.legend(loc="center left", bbox_to_anchor=(1.01, 0.5), fontsize=7.5, title="SmartPixels layers", title_fontsize=7.5)
+        lg._omni_keep = True
+        ends = [res[s][stat][-1] for s in order]
+        OSU.say(a, f"{'Summed over tracks' if stat == 'total_work' else 'For the worst track'}, a box sized for "
+                   f"{100 * SWEEP_Q[-1]:.0f} % of own clusters gives {min(ends):.3g} to {max(ends):.3g} cluster combinations, "
+                   "depending on the detector scenario",
+                RETIRED + "Number of cluster combinations a refit would have to test if it tried every cluster inside "
+                "a box around the OT track's projection on every SmartPixels surface it crosses (the product over "
+                "the surfaces), against the box size, per detector scenario (named by its SmartPixels layers; in "
+                "brackets one letter per layer IL1 to IL4, A = SmartPixels layer). Log scale. The design no "
+                "longer tests combinations this way.")
     a = ax_row[2]
     xs = np.arange(len(order))
     for j, mk in ((2, "s"), (3, "^"), (4, "v")):
         a.plot(xs, [res[s]["frac_tracks_with_hits"][f"ge{j}"] for s in order],
-               marker=mk, ms=4, label=f"$\\geq${j} hits")
-    a.set_xticks(xs); a.set_xticklabels(order, rotation=90, fontsize=6)
-    a.set_ylabel("tracks [fraction]"); a.set_ylim(0, 1.02)
-    a.set_title("can this build even refit?" + ("\n" + partial if partial else ""),
-                **({"fontsize": 7} if partial else {}))
-    a.grid(alpha=.3); a.legend(fontsize=7)
+               marker=mk, ms=4, label=f"at least {j} accepted clusters")
+    a.set_xticks(xs); a.set_xticklabels([_build_words(s) for s in order], rotation=60, ha="right", fontsize=7)
+    a.set_xlabel("SmartPixels layers of the detector scenario")
+    a.set_ylabel("fraction of tracks  (higher is better)"); a.set_ylim(0, 1.02)
+    a.legend()
+    g2 = [res[s]["frac_tracks_with_hits"]["ge2"] for s in order]
+    OSU.say(a, f"Tracks with at least two accepted clusters: {OSU.span([100 * v for v in g2], '{:.0f}')} % over the "
+               "detector scenarios" + (f" ({partial})" if partial else ""),
+            RETIRED + "Fraction of tracks whose Kalman refit accepted at least 2, 3 or 4 clusters, per detector "
+            "scenario. Read: a scenario with few SmartPixels layers leaves many tracks with too few clusters "
+            "to refit.")
     res["variants"] = {s: vmap[s].hit for s in sfx}
     if partial:
         res["partial"] = partial
@@ -2406,6 +2563,9 @@ SECTOR_ANG_NSIG = 3.0         # angle-compatibility cut, in sigma of the ML esti
 # neighbour RADIUS in bins: 0 reads only the bin the projection landed in, 1 also
 # reads every bin touching it, which in two dimensions is a 3x3 block. So
 # reads = (2*radius + 1)^2.
+SECTOR_GRID_WORDS = {"1grid_1bin": "one grid, read one bin", "1grid_3x3": "one grid, read the bin and its 8 neighbours",
+                     "2grid_phi_1bin": "two grids offset in φ (2× storage), read one bin",
+                     "4grid_1bin": "four grids offset in φ and η (4× storage), read one bin"}
 SECTOR_GRIDS = [
     ("1grid_1bin",      1, 1, 0),   # baseline: one grid, one bin. Guarantees nothing.
     ("1grid_3x3",       1, 1, 1),   # one grid, read the surrounding ring too: 9 reads
@@ -2703,14 +2863,25 @@ def study_sector_binning(X, K, P, ax_row, out):
                 mk, ls = styles.get(gname, ("o", "-"))
                 a_.plot([100 * r[f"cont_{v}"] for r in rows],
                         [r[f"combos_{v}"] for r in rows],
-                        marker=mk, ls=ls, ms=4,
-                        label=f"{gname} ({rows[0]['n_grids']}x store, {rows[0]['bins_read']} read)")
+                        marker=mk, ls=ls, ms=4, label=SECTOR_GRID_WORDS.get(gname, gname))
             a_.set_yscale("log")
-            a_.set_xlabel("containment of the desired cluster [%]")
-            a_.set_ylabel("combinations per track refit [count]")
-            a_.set_title(f"{lab}")
-            a_.grid(alpha=.3)
-            a_.legend(fontsize=6)
+            a_.set_xlabel("tracks' own clusters found in the bins read [%]  (higher is better)")
+            a_.set_ylabel("cluster combinations per track, mean  (lower is better)")
+            a_.legend()
+            reach = [r for r in scan if r[f"cont_{v}"] >= SECTOR_TARGET]
+            best = min(reach, key=lambda r: r[f"combos_{v}"]) if reach else None
+            OSU.say(a_, (f"Fixed η-φ grid, {lab}: the cheapest layout that keeps {OSU.pct(SECTOR_TARGET, 0)} of own clusters is "
+                         f"'{SECTOR_GRID_WORDS.get(best['grid'], best['grid'])}', at {best[f'combos_{v}']:.3g} combinations per track"
+                         if best else f"Fixed η-φ grid, {lab}: no layout scanned keeps {OSU.pct(SECTOR_TARGET, 0)} of own clusters"),
+                    "A design that sorts clusters into a fixed, track-independent η-φ grid before any track exists, "
+                    "and then reads the bin the OT track's projection points to: every cluster in the bins read is a "
+                    "candidate"
+                    + (", here also required to have both angles compatible with the track within "
+                       f"{SECTOR_ANG_NSIG:g}σ. " if "alpha" in v else ". ")
+                    + "Each curve is one grid layout, each point one bin size (in units of the 99 % offset of the own "
+                    "cluster from the projection). x: fraction of crossings whose own cluster is in the bins read; "
+                    "y: mean product over the surfaces of the candidates per surface (log scale). Read: layouts "
+                    "compare only at equal x; lower right is better. Seeding support, on hold.")
     _write_sector_table(res, out)
     out["sector_binning"] = res
     return res
@@ -3013,7 +3184,10 @@ def study_hough_examples(X, K, P, ax_row, out):
                              f"{SURFACE_COLOR_TEXT}; "
                              f"shade = 1/3$\\sigma$ of the cluster's own angle", fontsize=10)
             fig.tight_layout()
-            pdf.savefig(fig, dpi=110)
+            pdf.savefig(fig, dpi=110, caption=f"Hough pictures around one typical particle of the cell {cell} (pT in GeV, η): the "
+                        "r-z plane (each cluster a line in cot θ and z0) and the r-φ plane (each cluster a line in "
+                        "charge/pT and φ0), for the clusters in the particle's neighbourhood and for those left "
+                        "after the z0 requirement. Star: the true particle. An illustration, not a measurement.")
             plt.close(fig)
     res["n_pages"] = len(pages)
     res["n_cells_found"] = sum(1 for v in res["cells"].values() if v.get("found"))
@@ -3029,14 +3203,26 @@ def study_hough_examples(X, K, P, ax_row, out):
         zs = K["globalR"][cone] * np.maximum(K["gSigCotTheta"][cone], 1e-9)
         sl = np.zeros_like(cone)
         sl[np.flatnonzero(cone)[np.abs(zp - truth["z0"]) < Z0_SLICE_NSIG * zs]] = True
-        for a, (s, lab, rast) in zip(ax_row, ((cone, "cone, all", False),
-                                              (sl, "cone, in $z_0$ slice", False))):
-            _draw_hough(a, s, K, -kmax, kmax, "rphi", truth, rast)
-            a.plot(truth["kap"], 0.0, "k*", ms=10, zorder=5)
-            a.set_ylim(-0.30, 0.30); a.grid(alpha=.25)
-            a.set_xlabel(r"$q/p_T$ [GeV$^{-1}$]"); a.set_ylabel(r"$\phi_0-\phi_0^{\rm true}$ [rad]")
-            a.set_title(f"Hough lines of the clusters in the {lab} around a true particle\n"
-                        f"(pT {shown[2:].replace('_eta', ' GeV, η ')}; {int(s.sum())} clusters; star: the true track)", fontsize=9)
+        ptv, etav = shown[2:].split("_eta")
+        n_all, n_sl = int(cone.sum()), int(sl.sum())
+        for a, (s, sliced) in zip(ax_row, ((cone, False), (sl, True))):
+            _draw_hough(a, s, K, -kmax, kmax, "rphi", truth, False)
+            a.plot(truth["kap"], 0.0, "*", color=OSU.INK, ms=11, zorder=5)
+            a.set_ylim(-0.30, 0.30)
+            a.set_xlabel("charge / pT [1/GeV]"); a.set_ylabel("φ0 minus the true particle's φ0 [rad]")
+            OSU.say(a, (f"One {ptv} GeV particle at η {etav}: {n_all} barrel clusters lie in its neighbourhood, each a line "
+                        "of the track parameters it allows" if not sliced else
+                        f"The same particle after requiring a compatible z0: {n_sl} of the {n_all} clusters remain"),
+                    "Hough picture of one example particle (star: its true charge/pT, at φ0 difference 0). Each line is "
+                    "one SmartPixels barrel cluster near the particle's path: the (charge/pT, φ0) values of the "
+                    "tracks that pass through the cluster's position; a cluster with a usable direction is drawn "
+                    f"with a band from its angle. Colours: {SURFACE_COLOR_TEXT.split(';')[0]}. "
+                    + ("All clusters in the neighbourhood. " if not sliced else
+                       f"Only clusters whose own z0 estimate (position and longitudinal direction) is within "
+                       f"{Z0_SLICE_NSIG:g}σ of the particle's z0. ")
+                    + "Read: a seed is a place where lines of several layers cross; the star sits on such a crossing, "
+                    "and the other crossings are the combinations a seeder has to reject. An illustration, not a "
+                    "measurement.")
     else:
         for a in ax_row:
             a.axis("off")
@@ -3195,14 +3381,43 @@ def study_seed_mode_confusion(X, K, P, ax_row, out):
                    "frac": frac.tolist(), "lost": lost.tolist()}
     out["seed_mode_confusion"] = {"labels": labels, "pt_min": PTMIN, "facets": res}
 
-    short = [l.replace("IT ", "").replace("OT ", "OT:") for l in labels]
-    for ax, fn in zip(ax_row, ("inclusive", "|d0|>500um", "pT 20+")):
-        _draw_confusion(ax, mats[fn][0], short, fn,
-                        max(res[fn]["n_found"].values()) if res[fn]["n_found"] else 0)
+    short = [_seed_words(l) for l in labels]
+    group = [l.split()[1] if l.startswith("IT") else "OT" for l in labels]
+    same = np.array([[a == b and i != j for j, b in enumerate(group)] for i, a in enumerate(group)])
+    other = np.array([[a != b for b in group] for a in group])
+    for ax, fn, word in zip(ax_row, ("inclusive", "|d0|>500um", "pT 20+"),
+                            (f"All particles with pT ≥ {PTMIN:g} GeV", "Displaced particles (|d0| > 500 µm)",
+                             "Particles with pT > 20 GeV")):
+        frac = mats[fn][0]
+        nmax = max(res[fn]["n_found"].values()) if res[fn]["n_found"] else 0
+        _draw_confusion(ax, frac, short)
+        OSU.say(ax, f"{word}: a particle found by one seed type is also found by another of the same three layers in "
+                    f"{OSU.span(100 * frac[same], '{:.0f}')} % of cases, and by one of the other three layers in "
+                    f"{OSU.span(100 * frac[other], '{:.0f}')} %" if same.any() and other.any() else
+                    f"{word}: overlap between the seed types",
+                f"Overlap of the IT-only seed types (barrel only, cuts as in the seed census, pT ≥ {PTMIN:g} GeV). "
+                "Each cell: of the particles found by the seed type of its column, the fraction also found by the "
+                f"seed type of its line. Selection: {word[0].lower() + word[1:]}; the largest seed type found {nmax:,} of them"
+                + (", so single cells rest on a handful of particles" if nmax < 100 else "") + ". 'pair A+B, then C': "
+                "a seed from clusters on two layers, confirmed on the third; 'triplet': all three at once. Read: a "
+                "low cell is a seed type that recovers particles the other misses, which is what a second seed in "
+                "a menu is for.")
     _confusion_side_artifacts(out, labels, mats, res)
 
 
-def _draw_confusion(ax, frac, short, title, nmax):
+def _seed_words(label):
+    """'IT L1L2L3 L1L2>L3' -> 'pair IL1+IL2, then IL3'; 'IT L1L2L3 triplet' -> 'triplet IL1+IL2+IL3'."""
+    if not label.startswith("IT "):
+        return label.replace("OT ", "OT stubs ")
+    _, layers, kind = label.split()
+    il = lambda t: "+".join("I" + t[i:i + 2] for i in range(0, len(t), 2))      # noqa: E731
+    if kind == "triplet":
+        return "triplet " + il(layers)
+    pair, third = kind.split(">")
+    return f"pair {il(pair)}, then I{third}"
+
+
+def _draw_confusion(ax, frac, short):
     """Sequential single hue, light->dark: this encodes magnitude, not identity."""
     from matplotlib.colors import LinearSegmentedColormap
     BLUE = ["#cde2fb", "#b7d3f6", "#9ec5f4", "#86b6ef", "#6da7ec", "#5598e7",
@@ -3210,10 +3425,10 @@ def _draw_confusion(ax, frac, short, title, nmax):
     cmap = LinearSegmentedColormap.from_list("seq_blue", BLUE)
     n = len(short)
     ax.imshow(frac, cmap=cmap, vmin=0.0, vmax=1.0, aspect="equal")
-    ax.set_title(f"{title}   (largest mode: {nmax:,} TPs)", fontsize=9, pad=6)
     ax.set_xticks(range(n)); ax.set_yticks(range(n))
-    ax.set_xticklabels(short, rotation=90, fontsize=6)
-    ax.set_yticklabels(short, fontsize=6)
+    ax.set_xticklabels(short, rotation=40, ha="right", fontsize=7)
+    ax.set_yticklabels(short, fontsize=7)
+    ax.grid(False)
     for sp in ax.spines.values():
         sp.set_visible(False)
     ax.tick_params(length=0)
@@ -3222,29 +3437,33 @@ def _draw_confusion(ax, frac, short, title, nmax):
             if np.isnan(frac[i, j]):
                 continue
             ax.text(j, i, f"{frac[i,j]:.2f}".lstrip("0"), ha="center", va="center",
-                    fontsize=5.4, color=("#fcfcfb" if frac[i, j] > 0.62 else "#0b0b0b"))
-    ax.set_xlabel("found by column mode [TPs]", fontsize=7)
-    ax.set_ylabel("also found by row mode [TPs]", fontsize=7)
+                    fontsize=7.5, color=("#fcfcfb" if frac[i, j] > 0.62 else "#0b0b0b"))
+    ax.set_xlabel("particles found by this seed type")
+    ax.set_ylabel("fraction also found by this seed type")
 
 
 def _confusion_side_artifacts(out, labels, mats, res):
     """All eight facets as their own figure, plus the absolute lost counts."""
     import matplotlib.pyplot as _plt
     od = out.get("_outdir", ".")
-    short = [l.replace("IT ", "").replace("OT ", "OT:") for l in labels]
+    short = [_seed_words(l) for l in labels]
     names = list(mats)
     ncol = 4; nrow = int(np.ceil(len(names) / ncol))
     f2, axs = _plt.subplots(nrow, ncol, figsize=(4.3 * ncol, 4.1 * nrow),
                             facecolor="#fcfcfb", squeeze=False)
     for ax, fn in zip(axs.ravel(), names):
-        _draw_confusion(ax, mats[fn][0], short, fn,
-                        max(res[fn]["n_found"].values()) if res[fn]["n_found"] else 0)
+        _draw_confusion(ax, mats[fn][0], short)
+        ax.set_title(f"{fn} (largest seed type: {max(res[fn]['n_found'].values()) if res[fn]['n_found'] else 0:,} particles)")
     for ax in axs.ravel()[len(names):]:
         ax.axis("off")
-    f2.suptitle("Seed-mode complementarity: fraction of each column mode's "
-                "TrackingParticles also recovered by the row mode", fontsize=11)
+    f2.suptitle("Overlap of the seed types: of the particles found by the column's seed type, the fraction also "
+                "found by the line's", fontsize=11)
     f2.tight_layout()
-    OSU.Pages(out, "spix_seed_mode_confusion").savefig(f2, facecolor="#fcfcfb", bbox_inches="tight")
+    OSU.Pages(out, "spix_seed_mode_confusion").savefig(
+        f2, facecolor="#fcfcfb", bbox_inches="tight",
+        caption="The overlap of the IT-only seed types in eight selections of particles: all, three ranges of |d0| and "
+        "four of pT. A low cell is a seed type that finds particles the other misses. Selections with few "
+        "particles (see each panel's count) rest on a handful of cases.")
     _plt.close(f2)
     t = os.path.join(od, "spix_seed_mode_confusion.txt")
     with open(t, "w") as fh:
@@ -3374,55 +3593,70 @@ def study_seed_composition(X, K, P, ax_row, out):
 
 
 def _draw_composition(ax_row, res):
-    C = ["#2a78d6", "#e8833a"]
-    INK2 = "#52514e"
+    """The pair seeds' value beyond the triplet, as their own |q/pT| lower bound (an upper pT bound) is raised."""
+    C = [OSU.C_FIT, OSU.C_CORR]
     names = list(res)
+    word = {cn: "layers " + ", ".join("I" + cn[i:i + 2] for i in range(0, len(cn), 2)) for cn in names}
+    what = ("IT-only seeds, barrel only. A seed set is the triplet of three layers plus its two pair seeds (two "
+            "clusters, confirmed on the third layer). The pair seeds are restricted to low pT by a lower bound on "
+            "their own |charge/pT| (0.35/GeV keeps pairs below 2.9 GeV), which is where the triplet loses particles: "
+            "its curvature estimate scatters tracks across its own pT threshold. ")
+    first = res[names[0]]
+    gate = next((r for r in first["scan"] if abs(r["kap_min"] - 0.35) < 1e-6), first["scan"][-1])
+    base = first["scan"][0]
     ax = ax_row[0]
     for ci, cn in enumerate(names):
         e = res[cn]
         x = [r["cost"]["match_cand"] / 1e3 for r in e["scan"]]
         y = [r["eff_union"] for r in e["scan"]]
-        ax.plot(x, y, "-o", color=C[ci], ms=5, lw=2, label=cn, zorder=3)
+        ax.plot(x, y, "-o", color=C[ci], ms=5, lw=2, label=f"{word[cn]}: triplet + pairs", zorder=3)
         for r, xx, yy in zip(e["scan"], x, y):
             if r["kap_min"] in (0.0, 0.35, 0.45):
-                ax.annotate(f"{r['kap_min']:.2f}", (xx, yy), fontsize=6,
-                            xytext=(3, -9), textcoords="offset points", color=INK2)
-        ax.axhline(e["eff_triplet"], color=C[ci], lw=0.9, ls=":")
-    ax.set_xlabel("doublet candidate triplets per event  [thousands]", fontsize=8)
-    ax.set_ylabel("union efficiency, triplet + doublets [fraction]", fontsize=8)
-    ax.set_title("cost bought back by the |kappa| gate\n(dotted = triplet alone; "
-                 "labels = |kappa| min)", fontsize=9)
-    ax.grid(alpha=0.25, lw=0.6); ax.legend(fontsize=7)
-    ax.tick_params(labelsize=7, colors=INK2)
+                ax.annotate("no bound" if r["kap_min"] == 0 else f"pT < {1 / r['kap_min']:.1f} GeV", (xx, yy), fontsize=7,
+                            xytext=(4, -10), textcoords="offset points", color=OSU.INK2)
+        ax.axhline(e["eff_triplet"], color=C[ci], lw=1.2, ls=":", label=f"{word[cn]}: triplet alone")
+    ax.set_xlabel("pair-seed candidates per event [thousands]  (lower is better)")
+    ax.set_ylabel("particles found by the triplet or a pair  (higher is better)")
+    ax.legend()
+    OSU.say(ax, f"Keeping only pairs below 2.9 GeV cuts the pair candidates from {base['cost']['match_cand'] / 1e3:,.0f} to "
+                f"{gate['cost']['match_cand'] / 1e3:,.0f} thousand per event and the efficiency from {OSU.pct(base['eff_union'])} "
+                f"to {OSU.pct(gate['eff_union'])} ({word[names[0]]}; triplet alone {OSU.pct(first['eff_triplet'])})",
+            what + "Each point is one bound; x: pair-seed candidates per event that go to the confirmation step; y: "
+            "fraction of findable particles found by the triplet or either pair. Dotted: the triplet alone. Cuts "
+            "as in the seed census. Read: how much of the pairs' cost can be dropped before the efficiency they "
+            "add is lost.")
 
     ax = ax_row[1]
     for ci, cn in enumerate(names):
         e = res[cn]
-        base = e["scan"][0]
-        ax.plot([r["cost"]["match_cand"] / base["cost"]["match_cand"] for r in e["scan"]],
-                [r["eff_union"] / base["eff_union"] for r in e["scan"]],
-                "-o", color=C[ci], ms=5, lw=2, label=cn, zorder=3)
-    ax.axhline(1.0, color=INK2, lw=0.8, ls="--")
-    ax.set_xlabel("doublet cost relative to no gate [ratio, unitless]", fontsize=8)
-    ax.set_ylabel("union efficiency relative to no gate [ratio, unitless]", fontsize=8)
-    ax.set_title("what the gate keeps per unit saved", fontsize=9)
-    ax.grid(alpha=0.25, lw=0.6); ax.legend(fontsize=7)
-    ax.tick_params(labelsize=7, colors=INK2)
+        b0 = e["scan"][0]
+        ax.plot([r["cost"]["match_cand"] / b0["cost"]["match_cand"] for r in e["scan"]],
+                [r["eff_union"] / b0["eff_union"] for r in e["scan"]],
+                "-o", color=C[ci], ms=5, lw=2, label=word[cn], zorder=3)
+    ax.axhline(1.0, color=OSU.INK2, lw=0.9, ls="--")
+    ax.set_xlabel("pair-seed candidates relative to no bound")
+    ax.set_ylabel("efficiency relative to no bound")
+    ax.legend()
+    OSU.say(ax, f"At {OSU.pct(gate['cost']['match_cand'] / base['cost']['match_cand'], 0)} of the pair candidates the seed set keeps "
+                f"{OSU.pct(gate['eff_union'] / base['eff_union'])} of its efficiency ({word[names[0]]}, pairs below 2.9 GeV)",
+            what + "The same scan as the previous figure, both axes divided by their value with no bound, so the two "
+            "seed sets can be compared. Read: a curve that stays near 1 while x falls is cost removed for free.")
 
     ax = ax_row[2]
     w = 0.38
     xs = np.arange(len(res[names[0]]["scan"]))
     for ci, cn in enumerate(names):
-        ax.bar(xs + ci * w, [r["beyond_triplet"] for r in res[cn]["scan"]], w,
-               color=C[ci], label=cn)
+        ax.bar(xs + ci * w, [r["beyond_triplet"] for r in res[cn]["scan"]], w, color=C[ci], label=word[cn])
     ax.set_xticks(xs + w / 2)
-    ax.set_xticklabels([("none" if r["kap_min"] == 0 else f"{r['kap_min']:.2f}")
-                        for r in res[names[0]]["scan"]], fontsize=7)
-    ax.set_xlabel("doublet |kappa| lower gate [GeV$^{-1}$]", fontsize=8)
-    ax.set_ylabel("TPs recovered beyond the triplet [count]", fontsize=8)
-    ax.set_title("non-redundant recovery retained", fontsize=9)
-    ax.grid(alpha=0.25, axis="y", lw=0.6); ax.legend(fontsize=7)
-    ax.tick_params(labelsize=7, colors=INK2)
+    ax.set_xticklabels([("no bound" if r["kap_min"] == 0 else f"< {1 / r['kap_min']:.1f}") for r in res[names[0]]["scan"]])
+    ax.set_xlabel("pT bound on the pair seeds [GeV]")
+    ax.set_ylabel("particles found by a pair and not by the triplet [count]  (higher is better)")
+    ax.grid(False, axis="x"); ax.legend()
+    OSU.say(ax, f"With pairs below 2.9 GeV, {gate['beyond_triplet']:,} of the {base['beyond_triplet']:,} particles that only "
+                f"the pairs find are kept ({word[names[0]]})",
+            what + "Count of particles found by a pair seed and missed by the triplet of the same layers, per bound. "
+            "Read: what the pairs add that the triplet does not already give, and how much of it survives each "
+            "bound. Counts are for the events read, not per event.")
 
 
 def _composition_side_table(out, res):
@@ -3638,46 +3872,84 @@ def study_seed_menu_by_build(X, K, P, ax_row, out):
     _menu_by_build_table(out, builds)
 
 
+def _build_words(mask):
+    """'AIAI' -> 'IL1+IL3 (AIAI)': the barrel layers that are SmartPixels layers in this detector scenario."""
+    return "+".join(f"IL{i + 1}" for i, c in enumerate(mask) if c == "A") + f" ({mask})"
+
+
 def _draw_menu_by_build(ax_row, builds):
+    """The seed menus of the detector scenarios: every scenario named and legible (colour = number of SmartPixels
+    layers, marker = the scenario within that number; one legend beside the axes, sorted by what the menu reaches)."""
     ok = {k: v for k, v in builds.items() if v.get("menu")}
     if not ok:
         for a in ax_row:
             a.axis("off")
         return
-    order = sorted(ok, key=lambda k: (-ok[k]["n_it_layers"], k))
-    C = {4: "#2a78d6", 3: "#4b9f6e", 2: "#e8833a", 1: "#b1524f"}
+    C = {4: OSU.C_FIT, 3: OSU.C_ALT, 2: OSU.C_CORR, 1: OSU.C_6}
+    MARK = "osD^vP"
+    final = {k: ok[k]["menu"][-1]["cum_eff"] for k in ok}
+    order = sorted(ok, key=lambda k: -final[k])
+    rank_in_group = {k: sum(ok[j]["n_it_layers"] == ok[k]["n_it_layers"] for j in order[:order.index(k)]) for k in order}
+    mk = {k: MARK[rank_in_group[k] % len(MARK)] for k in order}
+    nmax = max(len(ok[k]["menu"]) for k in ok)
+    by_n = lambda n, v: OSU.span([100 * v[k] for k in ok if ok[k]["n_it_layers"] == n], "{:.0f}")      # noqa: E731
+    what = ("Seed menus per detector scenario, barrel only; a seed uses the scenario's SmartPixels layers and the OT "
+            "barrel layers. A scenario is named by its SmartPixels layers; "
+            "in brackets its four letters for IL1 to IL4 (A: a SmartPixels layer; I: not, so it gives the trigger "
+            "nothing and cannot be in a seed). A menu is built greedily: the best single seed type, then the one "
+            "that adds most particles. Efficiency: fraction of findable particles with pT ≥ 2 GeV found by at least "
+            "one seed of the menu. CUTS OPEN: no calibrated cut set, so candidate counts are upper bounds; a "
+            "few-event indication, not a measurement. ")
     ax = ax_row[0]
     for k in order:
         b = ok[k]
         y = [m["cum_eff"] for m in b["menu"]]
-        ax.plot(range(1, len(y) + 1), y, "-o", ms=3.5, lw=1.6,
-                color=C[b["n_it_layers"]], alpha=0.85,
-                label=k if b["n_it_layers"] in (1, 4) else None)
-    ax.set_xlabel("seeds in the menu [count]", fontsize=8)
-    ax.set_ylabel("cumulative efficiency [fraction]", fontsize=8)
-    ax.set_title("what each build's menu reaches; cuts open (no calibrated cut set)\n(colour = instrumented IT layers)",
-                 fontsize=9)
-    ax.grid(alpha=0.25, lw=0.6); ax.legend(fontsize=6); ax.tick_params(labelsize=7)
+        ax.plot(range(1, len(y) + 1), y, marker=mk[k], ms=5, lw=1.4, color=C[b["n_it_layers"]],
+                label=f"{_build_words(k)}: {OSU.pct(final[k])}")
+    ax.set_xlabel("seed types in the menu"); ax.set_xticks(range(1, nmax + 1))
+    ax.set_ylabel("particles found by at least one seed  (higher is better)")
+    lg = ax.legend(loc="center left", bbox_to_anchor=(1.01, 0.5), fontsize=7.5, title="SmartPixels layers: efficiency of the full menu",
+                   title_fontsize=7.5)
+    lg._omni_keep = True
+    OSU.say(ax, f"All 15 detector scenarios: the full menu finds {by_n(4, final)} % of particles with four SmartPixels "
+                f"layers, {by_n(3, final)} % with three, {by_n(2, final)} % with two and {by_n(1, final)} % with one",
+            what + "x: number of seed types in the menu; y: the menu's efficiency. Colour: number of SmartPixels "
+            "layers (blue 4, green 3, orange 2, red 1); the legend lists every scenario with the efficiency of its "
+            "full menu, best first. Read: the first two or three seed types carry almost all of a menu's reach, "
+            "and the scenarios differ by a few points, not by factors.")
     ax = ax_row[1]
-    xs = np.arange(len(order))
-    ax.bar(xs, [ok[k]["eff_3"] for k in order],
-           color=[C[ok[k]["n_it_layers"]] for k in order])
-    ax.set_xticks(xs); ax.set_xticklabels(order, rotation=90, fontsize=6.5)
-    ax.set_ylabel("efficiency of the best three seeds [fraction]", fontsize=8)
-    ax.set_title("three-seed menu, per build\ncuts open (no calibrated cut set)", fontsize=9)
-    ax.grid(alpha=0.25, axis="y", lw=0.6); ax.tick_params(labelsize=7)
+    e3 = {k: ok[k]["eff_3"] for k in ok}
+    o3 = sorted(ok, key=lambda k: e3[k])
+    ys = np.arange(len(o3))
+    ax.barh(ys, [e3[k] for k in o3], color=[C[ok[k]["n_it_layers"]] for k in o3], height=0.72)
+    for y_, k in zip(ys, o3):
+        ax.text(e3[k] + 0.004, y_, OSU.pct(e3[k]), va="center", fontsize=7.5, color=OSU.INK2)
+    ax.set_yticks(ys); ax.set_yticklabels([_build_words(k) for k in o3], fontsize=7.5)
+    ax.set_xlabel("particles found by the best three seed types  (higher is better)")
+    ax.set_xlim(0, 1.12 * max(e3.values())); ax.grid(False, axis="y")
+    OSU.say(ax, f"With three seed types: {_build_words(o3[-1])} reaches {OSU.pct(e3[o3[-1]])}, the lowest scenario "
+                f"({_build_words(o3[0])}) {OSU.pct(e3[o3[0]])}",
+            what + "The efficiency of each scenario's first three seed types, sorted; colour: number of SmartPixels "
+            "layers (blue 4, green 3, orange 2, red 1). Read: which layers a three-seed menu most needs.")
     ax = ax_row[2]
     for k in order:
         b = ok[k]
-        ax.scatter(b["cand_3"], b["eff_3"], s=55, color=C[b["n_it_layers"]],
-                   edgecolor="#fcfcfb", lw=1.0, zorder=3)
-        ax.annotate(k, (b["cand_3"], b["eff_3"]), fontsize=5.5,
-                    xytext=(4, 3), textcoords="offset points", color="#52514e")
+        ax.scatter(b["cand_3"], b["eff_3"], s=48, marker=mk[k], color=C[b["n_it_layers"]], edgecolor=OSU.SURFACE, lw=0.8,
+                   zorder=3, label=_build_words(k))
+        ax.annotate(k, (b["cand_3"], b["eff_3"]), fontsize=7, xytext=(5, 3), textcoords="offset points", color=OSU.INK2)
     ax.set_xscale("log")
-    ax.set_xlabel("candidate triplets per event, best three seeds [count]", fontsize=8)
-    ax.set_ylabel("efficiency of those three [fraction]", fontsize=8)
-    ax.set_title("what each build costs for what it reaches", fontsize=9)
-    ax.grid(alpha=0.25, lw=0.6); ax.tick_params(labelsize=7)
+    ax.set_xlabel("seed candidates per event, best three seed types  (lower is better)")
+    ax.set_ylabel("particles found by those three  (higher is better)")
+    lg = ax.legend(loc="center left", bbox_to_anchor=(1.01, 0.5), fontsize=7.5, title="SmartPixels layers", title_fontsize=7.5)
+    lg._omni_keep = True
+    cheap = min(ok, key=lambda k: ok[k]["cand_3"])
+    dear = max(ok, key=lambda k: ok[k]["cand_3"])
+    OSU.say(ax, f"The three-seed menus cost from {ok[cheap]['cand_3'] / 1e6:.0f} million ({_build_words(cheap)}) to "
+                f"{ok[dear]['cand_3'] / 1e6:.0f} million ({_build_words(dear)}) candidates per event for {OSU.span([100 * v for v in e3.values()], '{:.0f}')} % efficiency",
+            what + "Each point is one scenario: x, the seed candidates per event its first three seed types form "
+            "(log scale); y, their efficiency. Upper left is better. Read: the cost spans more than a decade "
+            "while the efficiency moves by a few points, so the choice of layers is first a cost question; with "
+            "the cuts open the absolute counts are upper bounds.")
 
 
 def _menu_by_build_table(out, builds):
@@ -3921,49 +4193,75 @@ def study_combined_it_ot(X, K, P, ax_row, out):
 
 
 def _draw_combined(ax_row, qual, layers, cost):
-    C = ["#2a78d6", "#e8833a", "#4b9f6e", "#b1524f", "#7a6ff0"]
-    INK2 = "#52514e"
+    """Seed pairs across the inner and outer tracker: what each pair measures and what its projection costs."""
+    C = list(OSU.PALETTE)
     names = list(qual)
+    def pair_words(nm):          # 'IT L3+OT L1' -> 'IL3 + OT layer 1'; 'OT L1+L2' -> 'OT layers 1 + 2'
+        a, b = nm.split("+")
+        det = a.split()[0]
+        if " " not in b:
+            return f"IL{a[-1]} + IL{b[-1]}" if det == "IT" else f"OT layers {a[-1]} + {b[-1]}"
+        return f"IL{a[-1]} + OT layer {b[-1]}"
+    word = {nm: pair_words(nm) for nm in names}
+    tword = [t.replace("IT L", "IL").replace("OT L", "OT layer ") for t in layers]
+    what = ("Seed pairs of two clusters or stubs on two barrel layers, truth-matched pairs, barrel only. ")
+    bz = min(names, key=lambda n: qual[n]["sig_z0_cm"])
+    bk = min(names, key=lambda n: qual[n]["sig_kappa"])
     ax = ax_row[0]
     for i, nm in enumerate(names):
-        ax.scatter(qual[nm]["sig_kappa"], qual[nm]["sig_z0_cm"] * 1e4, s=90,
-                   color=C[i % len(C)], edgecolor="#fcfcfb", lw=1.2, zorder=3)
-        ax.annotate(nm, (qual[nm]["sig_kappa"], qual[nm]["sig_z0_cm"] * 1e4),
-                    fontsize=6.5, xytext=(5, 4), textcoords="offset points", color=INK2)
+        ax.scatter(qual[nm]["sig_kappa"], qual[nm]["sig_z0_cm"] * 1e4, s=80, color=C[i % len(C)], edgecolor=OSU.SURFACE,
+                   lw=1.2, zorder=3)
+        ax.annotate(word[nm], (qual[nm]["sig_kappa"], qual[nm]["sig_z0_cm"] * 1e4), fontsize=7.5, xytext=(6, 4),
+                    textcoords="offset points", color=OSU.INK2)
     ax.set_yscale("log")
-    ax.set_xlabel("sigma(kappa)  [GeV^-1]", fontsize=8)
-    ax.set_ylabel("sigma(z0)  [um]", fontsize=8)
-    ax.set_title("the IT/OT trade: longitudinal vs curvature\n(lower-left is better, "
-                 "nothing is there)", fontsize=9)
-    ax.grid(alpha=0.25, lw=0.6); ax.tick_params(labelsize=7, colors=INK2)
+    ax.set_xlabel("width of the pair's charge/pT estimate [1/GeV]  (lower is better)")
+    ax.set_ylabel("width of the pair's z0 estimate [µm]  (lower is better)")
+    ax.margins(x=0.18)
+    OSU.say(ax, f"No seed pair is good at both: {word[bz]} gives z0 to {qual[bz]['sig_z0_cm'] * 1e4:.0f} µm but charge/pT to "
+                f"{qual[bz]['sig_kappa']:.3f}/GeV; {word[bk]} gives charge/pT to {qual[bk]['sig_kappa']:.4f}/GeV but z0 to "
+                f"{qual[bk]['sig_z0_cm'] * 1e4:,.0f} µm",
+            what + "Each point is one pair of layers: the width of the pair's own estimate of charge/pT (x) and of "
+            "z0 (y, log scale) against the truth. Physical reason: z0 is extrapolated from a short radius with "
+            "clusters finely segmented along z, so inner pairs win; curvature needs a long lever arm, so pairs "
+            "reaching the OT win. Read: lower left would be best, and nothing is there; a pair of one IT and one "
+            "OT layer sits between.")
 
     ax = ax_row[1]
-    tn = [t for t in layers]
     for i, nm in enumerate(names):
-        ax.plot(range(len(tn)), [cost[nm][t]["z_search"] for t in tn], "-o",
-                color=C[i % len(C)], ms=4, lw=1.8, label=nm)
+        ax.plot(range(len(layers)), [cost[nm][t]["z_search"] for t in layers], "-o", color=C[i % len(C)], ms=4, lw=1.8,
+                label="seed pair " + word[nm])
     ax.set_yscale("log")
-    ax.set_xticks(range(len(tn))); ax.set_xticklabels(tn, rotation=90, fontsize=6.5)
-    ax.set_ylabel("objects scanned in the z road per projection [count]", fontsize=8)
-    ax.set_title("projection WORK, per seed per target layer", fontsize=9)
-    ax.grid(alpha=0.25, lw=0.6); ax.legend(fontsize=6); ax.tick_params(labelsize=7, colors=INK2)
+    ax.set_xticks(range(len(layers))); ax.set_xticklabels(tword, rotation=40, ha="right", fontsize=7.5)
+    ax.set_xlabel("layer the seed is projected to")
+    ax.set_ylabel("clusters or stubs inside the 3σ road in z, per projection  (lower is better)")
+    ax.legend()
+    ztot = {nm: cost[nm]["ALL"]["z_search"] for nm in names}
+    lo, hi = min(ztot, key=ztot.get), max(ztot, key=ztot.get)
+    OSU.say(ax, f"Projecting a seed pair costs most where its z0 is poor: summed over the ten layers, {word[hi]} scans "
+                f"{ztot[hi]:,.0f} objects in its z road, {word[lo]} scans {ztot[lo]:,.0f}",
+            what + "The work of projecting one seed to each of the ten barrel layers (IL1 to IL4, OT layers 1 to 6): "
+            "the mean number of clusters or stubs inside the seed's 3σ road in z on that layer, which is what a "
+            "search that selects in z first has to scan; log scale. The particle's own cluster is not counted. "
+            "Read: a seed with a poor z0 pays on every inner layer; every seed pays the same on the outer OT "
+            "layers, where the stubs are long in z.")
 
     ax = ax_row[2]
     xs = np.arange(len(names))
-    ax.bar(xs - 0.25, [cost[n]["ALL"]["z_search"] for n in names], 0.25,
-           color="#9ec5f4", label="always z-first")
-    ax.bar(xs, [cost[n]["ALL"]["phi_search"] for n in names], 0.25,
-           color="#2a78d6", label="always phi-first")
-    ax.bar(xs + 0.25, [cost[n]["ALL"]["best"] for n in names], 0.25,
-           color="#e8833a", label="best per layer")
-    ax.set_xticks(xs); ax.set_xticklabels(names, rotation=20, fontsize=6.5)
-    ax.set_yscale("log")
-    ax.set_ylabel("objects scanned, summed over all ten IT+OT layers [count]", fontsize=8)
-    ax.set_title("total projection cost of one seed\n(real hit excluded: it is there "
-                 "by construction)", fontsize=9)
-    ax.grid(alpha=0.25, axis="y", lw=0.6); ax.legend(fontsize=6.5)
-    ax.tick_params(labelsize=7, colors=INK2)
-
+    ax.bar(xs - 0.25, [cost[n]["ALL"]["z_search"] for n in names], 0.25, color="#9ec5f4", label="select in z first on every layer")
+    ax.bar(xs, [cost[n]["ALL"]["phi_search"] for n in names], 0.25, color=OSU.C_FIT, label="select in φ first on every layer")
+    ax.bar(xs + 0.25, [cost[n]["ALL"]["best"] for n in names], 0.25, color=OSU.C_CORR, label="the cheaper of the two on each layer")
+    ax.set_xticks(xs); ax.set_xticklabels([word[n] for n in names], rotation=20, fontsize=7.5)
+    ax.set_xlabel("seed pair")
+    ax.set_yscale("log"); ax.grid(False, axis="x")
+    ax.set_ylabel("objects scanned per seed, summed over the ten layers  (lower is better)")
+    ax.legend()
+    gain = max(names, key=lambda n: cost[n]["ALL"]["z_search"] / max(cost[n]["ALL"]["best"], 1e-9))
+    OSU.say(ax, f"Selecting in φ first is cheaper for every pair that reaches the OT: for {word[gain]}, "
+                f"{cost[gain]['ALL']['best']:,.0f} objects per seed instead of {cost[gain]['ALL']['z_search']:,.0f}",
+            what + "Total number of clusters and stubs one seed's projection scans over the ten barrel layers, for "
+            "three search orders: the road in z first, the road in φ first, or whichever is cheaper on each layer; "
+            "log scale; the particle's own cluster is not counted. Read: the search order matters by up to an "
+            "order of magnitude for seeds with a poor z0, and hardly for the inner IT pairs.")
 
 
 def study_cluster_angles_by_layer(X, K, P, ax_row, out):
@@ -4029,14 +4327,12 @@ def study_cluster_angles_by_layer(X, K, P, ax_row, out):
     wrong_cluster = A[:, ci["hit_wrong"]].astype(float) > 0
     nwc = np.clip(A[:, ci["n_wrong"]].astype(float), 0, 3).astype(int)
     LAYERS = [1, 2, 3, 4]
-    NWLAB = ["0 wrong", "1 wrong", "2 wrong", r"$\geq$3 wrong"]
-    COLS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728"]
+    NWLAB = ["no wrong cluster on the track", "1 wrong cluster", "2 wrong clusters", "3 or more wrong clusters"]
+    COLS = [OSU.C_FIT, OSU.C_CORR, OSU.C_ALT, OSU.C_6]
 
     summary = {"n_clusters": int(len(A)), "per_layer": {}}
-    for ax, side, nm in ((ax_row[0], "a",
-                          r"cluster $d\phi/dr$ [rad/cm]"),
-                         (ax_row[1], "b",
-                          r"cluster $\cot\theta$ [unitless]")):
+    for ax, side, nm in ((ax_row[0], "a", "cluster direction in the bending plane, dφ/dr [rad/cm]"),
+                         (ax_row[1], "b", "cluster direction's cot θ")):
         v = meas[side]
         rng = float(np.nanpercentile(np.abs(v), 99)) if len(v) else 1.0
         bins = np.linspace(-rng, rng, 90)
@@ -4045,15 +4341,20 @@ def study_cluster_angles_by_layer(X, K, P, ax_row, out):
             if s.sum() < 20:
                 continue
             ax.hist(v[s], bins=bins, histtype="step", density=True,
-                    color=COLS[L - 1], label="IL%d (n=%s)" % (L, f"{int(s.sum()):,}"))
+                    color=COLS[L - 1], lw=1.6, label="IL%d (%s clusters)" % (L, f"{int(s.sum()):,}"))
             summary["per_layer"].setdefault("IL%d" % L, {})["meas_%s_p1_p99" % side] = \
                 [float(np.percentile(v[s], 1)), float(np.percentile(v[s], 99))]
         ax.set_yscale("log")
         ax.set_xlabel(nm)
-        ax.set_ylabel("density [1/bin]")
-        ax.legend(fontsize=6)
-        ax.grid(alpha=.3)
-        ax.set_title("%s per layer" % nm)
+        ax.set_ylabel("density")
+        ax.legend()
+        rngs = {L_: p_["meas_%s_p1_p99" % side] for L_, p_ in summary["per_layer"].items() if "meas_%s_p1_p99" % side in p_}
+        OSU.say(ax, f"The {nm.split(',')[0].split(' [')[0]} differs by layer: 98 % of the clusters lie within "
+                    + ", ".join(f"±{max(abs(lo_), abs(hi_)):.2g} on {L_}" for L_, (lo_, hi_) in rngs.items()),
+                f"Distribution of the {nm} of the clusters attached to the seed-census tracks, per barrel layer; "
+                "log scale. A particle crosses an inner layer at a steeper angle than an outer one, so one pooled "
+                "distribution would mix four different ones. Read: any cut on a cluster angle has to be set per "
+                "layer. From the old barrel seed census; supporting detail.")
 
     f2, axs = plt.subplots(2, len(LAYERS), figsize=(4.3 * len(LAYERS), 7.4),
                            squeeze=False)
@@ -4091,11 +4392,15 @@ def study_cluster_angles_by_layer(X, K, P, ax_row, out):
             ax.legend(fontsize=5)
             ax.set_title("IL%d: %s residual" % (L, "alpha" if side == "a"
                                                 else "beta"), fontsize=9)
-    f2.suptitle("cluster angle residual per layer -- colour is the TRACK's "
-                "wrong-hit count, dashed is a cluster from a different "
-                "TrackingParticle", fontsize=10)
+    f2.suptitle("Cluster angle minus the track's expectation, per layer: colour = wrong clusters on the track; "
+                "dashed = the cluster itself is from another particle", fontsize=10)
     f2.tight_layout(rect=(0, 0, 1, 0.96))
-    OSU.Pages(out, "spix_cluster_angles_by_layer").savefig(f2, bbox_inches="tight")
+    OSU.Pages(out, "spix_cluster_angles_by_layer").savefig(
+        f2, bbox_inches="tight",
+        caption="Cluster angle minus the angle the seed-census track expects at the cluster, per barrel layer, for both "
+        "angles. Solid: the cluster is the particle's own; dashed: it is from another particle; colour: the "
+        "number of wrong clusters on the track. Read: whether a single cluster's angle difference tells a wrong "
+        "cluster from a right one, whatever the rest of the track holds.")
     plt.close(f2)
     out["cluster_angles_by_layer"] = summary
 
@@ -4187,17 +4492,21 @@ def study_mva_score_correlation(X, K, P, ax_row, out):
     ax = ax_row[0]
     ok = [b for b in builds if b in mats]
     ax.plot(range(len(ok)), [res[b]["max_abs_offdiag"] for b in ok],
-            marker="o", ms=4, label="most correlated pair")
+            marker="o", ms=4, label="the most correlated pair of scores")
     ax.plot(range(len(ok)), [res[b]["mean_abs_offdiag"] for b in ok],
-            marker="s", ms=4, label="mean over pairs")
+            marker="s", ms=4, label="mean over all pairs")
     ax.set_xticks(range(len(ok)))
-    ax.set_xticklabels(ok, rotation=90, fontsize=6)
-    ax.set_ylabel(r"$|\rho_{\rm Spearman}|$ [unitless]")
+    ax.set_xticklabels([_build_words(b) for b in ok], rotation=60, ha="right", fontsize=7)
+    ax.set_xlabel("SmartPixels layers of the detector scenario")
+    ax.set_ylabel("rank correlation between two scores, absolute value")
     ax.set_ylim(0, 1)
-    ax.axhline(0.95, color="crimson", ls=":", lw=1)
-    ax.legend(fontsize=6)
-    ax.grid(alpha=.3)
-    ax.set_title("score redundancy per activeSP build", fontsize=9)
+    ax.axhline(0.95, color=OSU.C_6, ls=":", lw=1, label="0.95: the two scores carry the same information")
+    ax.legend()
+    OSU.say(ax, f"Scores of the old seed census: the most correlated pair reaches "
+                f"{OSU.span([res[b]['max_abs_offdiag'] for b in ok], '{:.2f}')} over the detector scenarios",
+            RETIRED + "Spearman rank correlation between the MVA scores the old barrel seed census stored per "
+            "candidate, per detector scenario: the largest over all pairs of scores and the mean. Dotted: 0.95, "
+            "above which one score of a pair could be dropped.")
 
     # and the spread of each pair across builds: a pair that is redundant
     # everywhere is a drop candidate, one that varies is not
@@ -4216,12 +4525,16 @@ def study_mva_score_correlation(X, K, P, ax_row, out):
               lw=3, alpha=.6)
     ax.plot([pair_hi[i] for i in order], y, "o", ms=3)
     ax.set_yticks(y)
-    ax.set_yticklabels([pair_lab[i] for i in order], fontsize=5)
-    ax.set_xlabel(r"$|\rho_{\rm Spearman}|$ range over builds [unitless]")
+    ax.set_yticklabels([pair_lab[i] for i in order], fontsize=7)
+    ax.set_xlabel("rank correlation of the pair, absolute value: range over the detector scenarios")
     ax.set_xlim(0, 1)
-    ax.axvline(0.95, color="crimson", ls=":", lw=1)
-    ax.grid(alpha=.3)
-    ax.set_title("most correlated pairs, min-max over builds", fontsize=9)
+    ax.axvline(0.95, color=OSU.C_6, ls=":", lw=1)
+    OSU.say(ax, f"The most correlated pair of scores, {pair_lab[order[0]]}, stays between {pair_lo[order[0]]:.2f} and "
+                f"{pair_hi[order[0]]:.2f} over the detector scenarios",
+            "Retired study, kept until its removal is confirmed. The 14 most correlated pairs of the old seed "
+            "census's scores: each bar spans the smallest to the largest absolute rank correlation over the "
+            "detector scenarios, the dot the largest. Dotted: 0.95. A pair that is above it in every scenario is "
+            "a candidate to drop one score.")
 
     # extra figure: the full matrix for every build
     nb = len(ok)
@@ -4245,13 +4558,18 @@ def study_mva_score_correlation(X, K, P, ax_row, out):
         axs[i // nc][i % nc].axis("off")
     f2.colorbar(im, ax=axs, shrink=0.5,
                 label=r"$\rho_{\rm Spearman}$ [unitless]")
-    f2.suptitle("full rank-correlation matrix of the shipped "
-                "discriminants, per activeSP build", fontsize=10)
-    OSU.Pages(out, "spix_mva_score_correlation").savefig(f2, bbox_inches="tight")
+    f2.suptitle("Rank correlation between the old seed census's scores, per detector scenario", fontsize=10)
+    OSU.Pages(out, "spix_mva_score_correlation").savefig(
+        f2, bbox_inches="tight", caption="Retired study. The full matrix of Spearman rank correlations between the old "
+        "seed census's scores, one panel per detector scenario.")
     plt.close(f2)
     out["mva_score_correlation"] = {"scores": names, "n_sampled": int(take), "per_build": res}
 
 # ---- (19) OT-only projection: targets vs background, per track class --------
+PROJ_CLASS_WORDS = {"perfect": "all stubs from one particle", "foreign-1": "one stub from another particle",
+                    "foreign-2+": "two or more stubs from other particles", "fake-1": "one stub from no particle",
+                    "fake-2+": "two or more stubs from no particle",
+                    "foreign-fake": "stubs from another particle and from none"}
 PROJ_TERMS = ["OT-only projection", "surface projection", "4-sigma ellipse",
               "majority-owner TP", "foreign stub", "fake stub",
               "track classes  (perfect / foreign-1 / foreign-2+ / fake-1 / fake-2+ / foreign-fake)",
@@ -4259,11 +4577,14 @@ PROJ_TERMS = ["OT-only projection", "surface projection", "4-sigma ellipse",
               "A  (target)  /  A-in  /  A-out",
               "B1 / B2 / B3  (background inside the ellipse)",
               "residual  (du, dv, dcotAlpha, dcotBeta)"]
-PROJ_CAT_STYLE = {0: dict(color="#111111", ls="-", lw=1.6),     # A-in
-                  1: dict(color="#111111", ls="--", lw=1.1),    # A-out
-                  2: dict(color="#d62728", ls="-", lw=1.2),     # B1
-                  3: dict(color="#1f77b4", ls="-", lw=1.2),     # B2
+PROJ_CAT_STYLE = {0: dict(color=OSU.INK, ls="-", lw=1.6),       # A-in
+                  1: dict(color=OSU.INK, ls="--", lw=1.1),      # A-out
+                  2: dict(color=OSU.C_CORR, ls="-", lw=1.2),    # B1
+                  3: dict(color=OSU.C_FIT, ls="-", lw=1.2),     # B2
                   4: dict(color="#8c8c8c", ls="-", lw=1.2)}     # B3
+PROJ_CAT_WORDS = {"A-in": "own cluster, inside the ellipse", "A-out": "own cluster, outside the ellipse",
+                  "B1": "inside: of a particle that gave the track a stub", "B2": "inside: of another particle",
+                  "B3": "inside: of no particle"}
 PROJ_QTY = [("du", "du  [um]", 1e4), ("dv", "dv  [um]", 1e4),
             ("d", "Mahalanobis d  [sigma of the OT fit]", 1.0),
             ("dcotA", "dcotAlpha  [unitless]", 1.0), ("dcotB", "dcotBeta  [unitless]", 1.0)]
@@ -4294,8 +4615,8 @@ def _cat_legend(fig, y=0.005):
     import ot_projection as OPJ
     from matplotlib.lines import Line2D
     h = [Line2D([0], [0], **PROJ_CAT_STYLE[c]) for c in range(5)]
-    fig.legend(h, list(OPJ.CATEGORIES), loc="lower center", bbox_to_anchor=(0.5, y), ncol=5,
-               fontsize=9, frameon=False)
+    fig.legend(h, [PROJ_CAT_WORDS[c] for c in OPJ.CATEGORIES], loc="lower center", bbox_to_anchor=(0.5, y), ncol=3,
+               fontsize=8.5, frameon=False)
 
 
 def _draw_proj_crosscut(R, Ls, nsig, n_events, n_perfect, title_extra=""):
@@ -4524,53 +4845,42 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
     # ---- summary row on the omnibus grid ---------------------------------
     ax = ax_row[0]
     xp = np.arange(len(Ls))
-    cols_ = plt.cm.tab10(np.arange(len(classes)))
+    cols_ = [OSU.C_FIT, OSU.C_CORR, OSU.C_6, OSU.C_ALT, OSU.C_5, OSU.C_OT]
+    cont = {}
     for ci, cname in enumerate(classes):
-        y = [table[cname][SNAME[L]]["containment"] for L in Ls]
-        ax.plot(xp, y, "o-", color=cols_[ci], label=f"{cname} ({tbc[cname]:,} trk)")
+        cont[cname] = np.array([table[cname][SNAME[L]]["containment"] for L in Ls], float)
+        ax.plot(xp, cont[cname], marker="o", ms=4, color=cols_[ci % len(cols_)], lw=2.2 if ci == 0 else 1.2,
+                label=f"{PROJ_CLASS_WORDS.get(cname, cname)} ({tbc[cname]:,} tracks)")
     surface_axis(ax, Ls)
-    ax.set_ylabel("target containment  [fraction of surface projections]")
-    ax.set_title("Where the particle left a cluster on the surface:\nit is inside the 4σ ellipse of the OT-only projection",
-                 fontsize=9)
+    ax.set_ylabel("own cluster inside the 4σ ellipse  (higher is better)")
     ax.set_ylim(0, 1.02)
-    ax.grid(alpha=.3)
-    ax.legend(fontsize=6)
+    ax.legend()
+    c0 = classes[0]
+    OSU.say(ax, f"The OT track alone: its 4σ ellipse holds the own cluster in {OSU.span(100 * cont[c0], '{:.0f}')} % of "
+                f"projections for tracks whose stubs all come from one particle, lowest on "
+                f"{SNAME[Ls[int(np.nanargmin(cont[c0]))]]}",
+            "Naive projection: the OT track's helix and covariance carried to each SmartPixels surface with no "
+            "update and no scattering term. Fraction of surface projections with an own cluster on the surface "
+            "whose own cluster lies inside the 4σ ellipse, per surface. Own cluster: of the particle that made "
+            "most of the track's stubs. One curve per kind of OT track, by where its stubs come from. Read: what a "
+            "search sized by the OT covariance would miss before any SmartPixels cluster is used; tracks with a "
+            "stub from another particle or from none point less well.")
     ax = ax_row[1]
+    tots = {}
     for ci, cname in enumerate(classes):
-        tot = [sum(table[cname][SNAME[L]][f"mean_nB{b}_per_covered"] for b in (1, 2, 3)) for L in Ls]
-        b1 = [table[cname][SNAME[L]]["mean_nB1_per_covered"] for L in Ls]
-        ax.plot(xp, tot, "o-", color=cols_[ci], label=cname)
-        if cname.startswith("foreign"):
-            ax.plot(xp, b1, "s:", color=cols_[ci], ms=4)
+        tots[cname] = np.array([sum(table[cname][SNAME[L]][f"mean_nB{b}_per_covered"] for b in (1, 2, 3)) for L in Ls], float)
+        ax.plot(xp, tots[cname], marker="o", ms=4, color=cols_[ci % len(cols_)], lw=2.2 if ci == 0 else 1.2,
+                label=PROJ_CLASS_WORDS.get(cname, cname))
     surface_axis(ax, Ls)
     ax.set_yscale("log")
-    ax.set_ylabel("background clusters per covered surface projection  [count]")
-    ax.set_title("Other clusters inside that ellipse (solid);\nof those, clusters of a particle that owns a foreign stub (dotted)", fontsize=9)
-    ax.grid(alpha=.3, which="both")
-    ax.legend(fontsize=6)
-    ax = ax_row[2]
-    ax.axis("off")
-    legend_txt = (
-        "DEFINITIONS (full text: spix_glossary.txt)\n"
-        "Track classes, by the OT track's stubs vs its majority-owner TP:\n"
-        + "\n".join(f"  {c}: {OPJ.TRACK_CLASS_DEF[c]}" for c in classes)
-        + "\n  foreign stub = genuine stub of ANOTHER TP;  fake stub = not genuine\n"
-          "  (stub-combinatoric or unknown).  CMSSW L1TTrack_genuine can carry\n"
-          "  ONE fake stub: it is NOT 'perfect'.\n"
-        f"EXCLUDED (no class): {excl_txt}\n"
-        "A = majority-owner TP's cluster on the surface (A-in / A-out of ellipse)\n"
-        "B1 = in ellipse, TP owns a foreign stub of this track\n"
-        "B2 = in ellipse, other TP;  B3 = in ellipse, no TP\n"
-        "Ellipse: d < 4 of J C J^T, OT fit covariance, no MS, no KF update;\n"
-        "  every module it overlaps, residuals in the cluster's module frame\n"
-        "  (disc: u = r-phi, v = radius).\n"
-        f"OT fit pull widths (MAD; 1 = honest): {pull_txt}\n"
-        + (f"Cross-check vs refit projOT*: {V['n_compared']:,} crossings, per surface\n"
-           f"  in this study's first table" if V is not None else
-           "NOT cross-checked against CMSSW on this input (no Kalman refit hit table)"))
-    ax.text(0.0, 1.0, legend_txt, fontsize=5.6, va="top", ha="left", family="monospace",
-            transform=ax.transAxes)
-
+    ax.set_ylabel("other clusters inside the 4σ ellipse, mean per projection  (lower is better)")
+    ax.legend()
+    OSU.say(ax, f"That ellipse also holds {OSU.span(tots[c0], '{:.2g}')} clusters of other particles per projection, "
+                f"most on {SNAME[Ls[int(np.nanargmax(tots[c0]))]]} (tracks whose stubs all come from one particle)",
+            "Mean number of clusters that are not the particle's own inside the same 4σ ellipse of the OT track's "
+            "projection, per surface projection that lands on a module, per surface and kind of OT track; log "
+            "scale. Read: the number of wrong candidates a selection has to reject on each surface if the window "
+            "is the OT track's own ellipse; it grows with the extrapolation distance and with the occupancy.")
     # ---- the study's own pages: validation + class counts, then per surface
     defs = _glossary_text(width=58, terms=PROJ_TERMS)
     with OSU.Pages(out, "spix_ot_projection") as pdf:
@@ -4603,11 +4913,13 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
                               OSU.fmt(e["mean_nB1_per_covered"], "{:.2f}"), OSU.fmt(e["mean_nB2_per_covered"], "{:.2f}"),
                               OSU.fmt(e["mean_nB3_per_covered"], "{:.2f}"),
                               OSU.fmt(e["median_su"] * 1e4, "{:.0f}"), OSU.fmt(e["median_sv"] * 1e4, "{:.0f}")])
-        pdf.table("Naive projection (OT track alone): containment and background per class and surface",
-                        ["class", "surface", "projections", "A exists", "containment", "B per covered",
-                         "B1", "B2", "B3", "median sigma_u [um]", "median sigma_v [um]"], crows,
-                        notes=["containment = A-in / A exists (majority-owner cluster inside the 4-sigma "
-                               "ellipse); B per covered projection (ellipse overlaps a module).",
+        pdf.table("Naive projection (OT track alone): own cluster inside the ellipse and other clusters in it, per kind "
+                  "of track and surface",
+                        ["kind of track", "surface", "projections", "with an own cluster", "own inside", "others inside, mean",
+                         "of a particle that gave a stub", "of another particle", "of no particle",
+                         "median sigma_u [um]", "median sigma_v [um]"], crows,
+                        notes=["own inside = fraction of projections with an own cluster whose own cluster is inside the "
+                               "4-sigma ellipse; others inside: mean per projection that lands on a module.",
                                "sigma_u/v: projected OT-fit width on the module(s) the helix lands on "
                                "(disc v = radius)."])
         for L in Ls:
@@ -4666,12 +4978,16 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
                      f"Counts and widths per category: next page.\n\n" + defs,
                      fontsize=5.4, va="top", ha="left", family="monospace",
                      transform=tax.transAxes, wrap=True)
-            fig.suptitle(f"SmartPixels OT-only projection onto {SNAME[L]}: target (A) vs background "
-                         f"(B1/B2/B3) clusters inside the {nsig:g}-sigma ellipse, by track class",
-                         fontsize=12)
+            fig.suptitle(f"The OT track's projection onto {SNAME[L]}: own and other clusters inside the {nsig:g}σ ellipse, "
+                         "by kind of OT track", fontsize=12)
             _cat_legend(fig)
-            fig.tight_layout(rect=(0, 0.025, 1, 0.975))
-            pdf.savefig(fig)
+            fig.tight_layout(rect=(0, 0.045, 1, 0.975))
+            pdf.savefig(fig, caption=f"Naive projection onto {SNAME[L]}: per kind of OT track (lines of panels; 'perfect' = all stubs "
+                        "from one particle, 'foreign' = stubs from another particle, 'fake' = stubs from none), the "
+                        "distributions of cluster minus projection in the two local directions (du, dv), of the "
+                        "distance in units of the OT covariance, and of the two angle differences, for the own "
+                        "cluster and for the other clusters inside the ellipse. Read: how well position and angle "
+                        "separate the own cluster from the others on this surface.")
             plt.close(fig)
             rows_t = []
             for cname in classes:
@@ -4696,7 +5012,10 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
             if not grp:
                 continue
             cc = _draw_proj_crosscut(R, grp, nsig, r["n_events"], tbc["perfect"], title)
-            pdf.savefig(cc["fig"])
+            pdf.savefig(cc["fig"], caption="Tracks whose stubs all come from one particle" + title + ": each angle difference "
+                        "(cluster minus projection) with the other angle required to be small, per surface, for the "
+                        "own cluster and for the other clusters inside the ellipse. Read: whether one angle still "
+                        "separates own from other clusters once the other angle has been used.")
             plt.close(cc["fig"])
             crosscut.update(cc["table"])
             rows_c = []
@@ -4732,11 +5051,16 @@ def study_ot_projection_targets(X, K, P, ax_row, out):
 
 
 # ---- (20) refit-update projection: A vs B under the projection a refit uses --
-REFIT_VAR_STYLE = {"none": dict(color="#8c8c8c", ls="-", lw=1.4),
-                   "innovation": dict(color="#1f77b4", ls="-", lw=1.4),
-                   "producer": dict(color="#d62728", ls="-", lw=1.2),
-                   "tuned": dict(color="#9467bd", ls="--", lw=1.2),
-                   "oracle": dict(color="#111111", ls=":", lw=1.6)}
+REFIT_VAR_STYLE = {"none": dict(color=OSU.C_OT, ls=":", lw=2.0),
+                   "innovation": dict(color=OSU.C_FIT, ls="-", lw=1.6),
+                   "producer": dict(color=OSU.C_CORR, ls="-", lw=1.6),
+                   "tuned": dict(color=OSU.C_5, ls="--", lw=1.2),
+                   "oracle": dict(color=OSU.INK, ls="--", lw=1.2)}
+REFIT_VAR_WORDS = {"none": "no update: the OT track's projection (baseline)",
+                   "innovation": "update with the cluster closest in track + cluster errors",
+                   "producer": "update with the cluster the Kalman refit's own rule picks",
+                   "tuned": "the refit's rule with the old tuned weights",
+                   "oracle": "update with the own cluster (truth; the ceiling)"}
 # The replay must reproduce the producer's running projection, or the update here
 # is not the refit's. WHAT CAN AND CANNOT CLOSE: the producer's crossings are
 # single-precision (GlobalPoint / LocalPoint are float), and its Jacobian is a
@@ -5104,38 +5428,38 @@ def study_ot_refit_projection(X, K, P, ax_row, out):
 
     # ---- summary row on the omnibus grid -------------------------------------
     Ls = res["surfaces"]
-    for ai, (key, lab, logy) in enumerate((
-            ("containment", "target containment, perfect tracks  [fraction]", False),
-            ("median_su_um", "median projected sigma_u, perfect  [um]", True),
-            ("chosen_A-in_given_A_in", "P(chosen = A-in | A-in exists), perfect", False))):
+    source = ("Replayed against the refit's stored table." if rep else
+              "A Python emulation of the Kalman updates, not cross-checked against CMSSW on this input.")
+    for ai, (key, lab, logy, what, read) in enumerate((
+            ("containment", "own cluster inside the 4σ ellipse  (higher is better)", False,
+             "Fraction of surface projections whose own cluster lies inside the 4σ ellipse of the projection",
+             "how much of the naive projection's loss the updates on the surfaces before win back"),
+            ("median_su_um", "median projected σ in the bending direction [µm]  (lower is better)", True,
+             "Median σ of the projection in the bending direction (local x)",
+             "how fast the window can shrink as clusters are added, outside-in"),
+            ("chosen_A-in_given_A_in", "the picked cluster is the own one  (higher is better)", False,
+             "Fraction of projections with the own cluster inside the ellipse where the selection rule picks it",
+             "what each selection rule costs against picking by truth"))):
         ax = ax_row[ai]
+        ys = {}
         for vv in variants:
             if key.startswith("chosen") and vv == "none":
                 continue
-            y = [tab[vv]["perfect"][SNAME[L]].get(key, np.nan) for L in Ls]
-            ax.plot(range(len(Ls)), y, "o-", label=vv, **REFIT_VAR_STYLE[vv])
-        ax.set_xticks(range(len(Ls)), [SNAME[L] for L in Ls])
-        ax.set_title(lab + f"\n{mask}", fontsize=9)
-        ax.grid(alpha=.3, which="both")
+            ys[vv] = np.array([tab[vv]["perfect"][SNAME[L]].get(key, np.nan) for L in Ls], float)
+            ax.plot(range(len(Ls)), ys[vv], marker="o", ms=4, label=REFIT_VAR_WORDS.get(vv, vv), **REFIT_VAR_STYLE[vv])
+        ax.set_xticks(range(len(Ls)), [SNAME[L] for L in Ls]); ax.set_xlabel("surface")
+        ax.set_ylabel(lab)
         if logy:
             ax.set_yscale("log")
-        if ai == 0:
-            ax.legend(fontsize=7)
-    if len(ax_row) > 3:
-        ax = ax_row[3]
-        ax.axis("off")
-        ax.text(0.0, 1.0, "VARIANTS (full text: this study's first page)\n"
-                + "\n".join(f"  {vv}: {RPJ.VARIANT_DEF[vv]}" for vv in variants)
-                + f"\nUpdate: sequential x, y, cotA, cotB (angles: {res['use_angles']}),"
-                  "\n  producer Q (nTraversed rule), candidates = the 4-sigma ellipse, all modules."
-                + (f"\nReplay vs CMSSW (producer's selections, useAngles {cfg['useAngles']}):\n"
-                   + "\n".join(f"  {L}: |du|/sig p50 {e['du_over_sigma_p50']:.3f}, width {e['sigu_ratio_median']:.3f}, "
-                               f"sel {e['selection_agreement']:.3f}"
-                               for L, e in rep["per_surface"].items()) if rep else
-                   "\nNOT replayed against CMSSW on this input (no Kalman refit hit table):"
-                   "\n  a Python emulation of the Kalman refit, last replayed 2026-10."),
-                fontsize=5.6, va="top", family="monospace", transform=ax.transAxes)
-
+        ax.legend()
+        best = next((v_ for v_ in ("producer", "innovation") if v_ in ys), None)
+        f = "{:.0f}" if logy else "{:.2f}"
+        OSU.say(ax, f"After Kalman updates, outside-in ({mask}): {lab.split('  (')[0].split(' [')[0]} is "
+                    + (f"{OSU.span(ys[best], f)} over the surfaces" if best else "not available")
+                    + (f", against {OSU.span(ys['none'], f)} with no update" if "none" in ys else ""),
+                f"{what}, per surface, for OT tracks whose stubs all come from one particle; the surfaces are visited "
+                f"outside-in and each curve updates the track state with a differently chosen cluster on the surfaces "
+                f"before. Baseline (dotted): no update. {source} Read: {read}.")
     # ---- the study's own pages
     contaminated = [ci for ci, c in enumerate(classes) if c != "perfect"]
     with OSU.Pages(out, f"spix_ot_refit_projection_{mask}") as pdf:
@@ -5398,18 +5722,40 @@ def study_track_parameters(X, K, P, ax_row, out):
 
     # ---- grid row: core d0 / z0 resolution vs |eta| (pT >= 2), OT vs SP ------
     xs = np.arange(len(R_ETA_LABELS))
-    for ax, k, lab in ((ax_row[0], "d0", "d0 core RMS [um]"), (ax_row[1], "z0", "z0 core RMS [um]"),
-                       (ax_row[2], "pt", "pT/pT core RMS [rel.]")):
-        for i, (pn, b) in enumerate(pops.items()):
-            if "SP link" in pn:
+    words = {"OT": "OT track (input)"}
+    words.update({f"{v.name} SP (OT link)": "Kalman refit of the same tracks" + (f" ({v.name})" if len(variants) > 1 else "")
+                  for v in variants})
+    for ax, k, nm, unit, sc in ((ax_row[0], "d0", "d0", "µm", 1.0), (ax_row[1], "z0", "z0", "µm", 1.0),
+                                (ax_row[2], "pt", "relative pT", "%", 100.0)):
+        ys = {}
+        for pn, b in pops.items():
+            if pn not in words:
                 continue
-            y = [b[el]["all"][k]["core_rms"] for el in R_ETA_LABELS]
-            ax.plot(xs, y, "o-" if pn == "OT" else "s--", color="k" if pn == "OT" else None, ms=4,
-                    label=pn.replace(" SP (OT link)", " SP"))
-        ax.set_xticks(xs, R_ETA_LABELS); ax.set_xlabel("true |eta|"); ax.set_yscale("log")
-        ax.set_ylabel(lab); ax.grid(alpha=.3, which="both")
-        ax.set_title(f"{lab}, true pT >= 2, OT vs refit", fontsize=9)
-        ax.legend(fontsize=6, ncol=2)
+            ys[pn] = sc * np.array([b[el]["all"][k]["core_rms"] for el in R_ETA_LABELS], float)
+            ax.plot(xs, ys[pn], marker="o", ms=5, ls=":" if pn == "OT" else "-", lw=2 if pn == "OT" else 1.6,
+                    color=OSU.C_OT if pn == "OT" else None, label=words[pn])
+        ax.set_xticks(xs, [el.replace("|eta|", "").replace("<", "0–").replace("-", "–") for el in R_ETA_LABELS])
+        ax.set_xlabel("true |η|"); ax.set_yscale("log")
+        ax.set_ylabel(f"{nm} core RMS [{unit}]  (lower is better)")
+        ax.legend()
+        f = "{:,.0f}" if k != "pt" else "{:.1f}"
+        refit = [p for p in ys if p != "OT"]
+        if refit:
+            ratio = ys["OT"] / ys[refit[0]]
+            title = (f"{nm}: the Kalman refit's core RMS is {OSU.span(ratio, '{:.1f}')} times narrower than the OT "
+                     f"track's ({OSU.span(ys[refit[0]], f)} against {OSU.span(ys['OT'], f)} {unit})"
+                     if np.nanmin(ratio) > 1.05 else
+                     f"{nm}: the Kalman refit does not narrow the core ({OSU.span(ys[refit[0]], f)} against "
+                     f"{OSU.span(ys['OT'], f)} {unit} for the OT track)")
+        else:
+            title = (f"{nm}: the OT track's core RMS grows from {f.format(ys['OT'][0])} {unit} in the barrel to "
+                     f"{f.format(ys['OT'][-1])} {unit} forward")
+        OSU.say(ax, title,
+                f"Core RMS (RMS about zero of the 3σ-clipped core, so a bias counts) of {nm} minus the true value, in "
+                "three bins of the true |η|; tracks matched to a particle with true pT ≥ 2 GeV; every track of the "
+                "collection, refitted or not. Baseline (dotted): the OT track the refit starts from. Read: the level "
+                "each refit has to beat, and how much worse it is forward. The pulls and the pT dependence are in the "
+                "detail appendix.")
 
     # ---- own pages: curves vs true pT per |eta| bin, pulls, tables
     show = [p for p in pops if "SP link" not in p]
@@ -5446,7 +5792,12 @@ def study_track_parameters(X, K, P, ax_row, out):
             fig.suptitle(f"track-parameter {what} vs true pT and |eta|: OT tracks (own link) vs "
                          f"SmartPixels tracks (OT link); {D['_n_events']} events", fontsize=11)
             fig.tight_layout(rect=(0, 0.06, 1, 0.97))
-            pdf.savefig(fig)
+            pdf.savefig(fig, caption=f"Track-parameter {what} against the true pT, per parameter (lines) and bin of the true |η| "
+                        "(columns): the OT track (black) and, where the input has it, the Kalman refit of the same "
+                        "tracks (dashed). " + ("Pull width: core RMS of (estimate − true) / stated σ; 1 means the "
+                                               "stated σ is right." if key == "pull_core" else
+                                               "Core RMS: RMS about zero of the 3σ-clipped core; full RMS: no "
+                                               "clipping. Log scale; lower is better."))
             plt.close(fig)
         rows = []
         for pn, b in pops.items():
@@ -5563,21 +5914,51 @@ def study_hit_selection(X, K, P, ax_row, out):
         res["per_surface"][SNAME[S]] = e
     present = [S for S in SURFACES if SNAME[S] in res["per_surface"]]
     xp = np.arange(len(present))
-    for ax, keys, title in ((ax_row[0], ("acceptance", "correct_in_window"), "correct hit accepted / in window"),
-                            (ax_row[1], ("wrong_hit_rate", "empty_window", "truncation"), "wrong hits, empty, truncated")):
-        for k in keys:
-            ax.plot(xp, [_nan(res["per_surface"][SNAME[S]]["all"][k]) for S in present], "o-", label=k)
-        surface_axis(ax, present); ax.set_ylabel("fraction"); ax.grid(alpha=.3)
-        ax.set_title(f"{title}", fontsize=9); ax.legend(fontsize=6)
+    words = {"acceptance": "the refit accepts the own cluster", "correct_in_window": "the own cluster is inside the search window",
+             "wrong_hit_rate": "accepted cluster is not the particle's own", "empty_window": "no cluster in the window",
+             "truncation": "more clusters in the window than the refit reads"}
+    per = lambda k: np.array([_nan(res["per_surface"][SNAME[S]]["all"][k]) for S in present], float)      # noqa: E731
+    ax = ax_row[0]
+    for k, col, ls in (("correct_in_window", OSU.C_OT, ":"), ("acceptance", OSU.C_FIT, "-")):
+        ax.plot(xp, per(k), marker="o", ms=5, color=col, ls=ls, label=words[k])
+    surface_axis(ax, present); ax.set_ylabel("fraction of crossings with an own cluster on the module  (higher is better)")
+    ax.legend()
+    OSU.say(ax, f"Where the own cluster is on the crossed module, the Kalman refit accepts it in "
+                f"{OSU.span(100 * per('acceptance'), '{:.1f}')} % of crossings, lowest on {SNAME[present[int(np.nanargmin(per('acceptance')))]]}",
+            "Per recorded crossing of the Kalman refit that has an own cluster on the crossed module (own: made by "
+            "the particle the OT track is matched to), per surface: solid, the accepted cluster is the own one; "
+            "dotted, the own cluster lies inside the refit's fixed search window, the most the selection could "
+            "reach on that surface. Tracks left without any accepted cluster record no crossing and are not "
+            "counted. Read: the gap between the two curves is what the selection loses once the window holds the "
+            "right cluster.")
+    ax = ax_row[1]
+    for k, col in (("wrong_hit_rate", OSU.C_CORR), ("empty_window", OSU.C_OT), ("truncation", OSU.C_ALT)):
+        ax.plot(xp, per(k), marker="o", ms=5, color=col, label=words[k])
+    surface_axis(ax, present); ax.set_ylabel("fraction of crossings  (lower is better)")
+    ax.legend()
+    OSU.say(ax, f"{OSU.span(100 * per('wrong_hit_rate'), '{:.1f}')} % of the accepted clusters are not the particle's own; "
+                f"the window is empty on {OSU.span(100 * per('empty_window'), '{:.0f}')} % of crossings",
+            "Per surface: the fraction of accepted clusters that belong to another particle or to none (of crossings "
+            "with an accepted cluster, tracks matched to a particle); the fraction of all recorded crossings with no "
+            "cluster in the search window; and the fraction where the window held more clusters than the refit "
+            "reads. Read: how often the refit is pulled by a wrong cluster, and how often it has nothing to pick.")
     ax = ax_row[2]
+    low = (2.0, "", "")
     for i, el in enumerate(R_ETA_LABELS):
         bins = [res["per_surface"][SNAME[S]]["eta"][el] for S in present]
         p = np.array([b["acceptance"] if b["n_correct_exists"] >= R_MIN_N else np.nan for b in bins], float)
+        if np.isfinite(p).any():
+            low = min(low, (float(np.nanmin(p)), SNAME[present[int(np.nanargmin(p))]],
+                            el.replace("|eta|", "").replace("<", "0–").replace("-", "–")))
         nb = np.array([max(b["n_correct_exists"], 1) for b in bins])
         ax.errorbar(xp + 0.08 * (i - 1), p, yerr=np.sqrt(p * (1 - p) / nb), fmt="o-", ms=4, capsize=2,
-                    label=f"acceptance {el}")
-    surface_axis(ax, present); ax.set_ylabel("fraction"); ax.grid(alpha=.3); ax.legend(fontsize=6)
-    ax.set_title(f"acceptance per OT-track |eta| (binomial errors; bins < {R_MIN_N} omitted)", fontsize=9)
+                    label="OT track |η| " + el.replace("|eta|", "").replace("<", "0–").replace("-", "–"))
+    surface_axis(ax, present); ax.set_ylabel("the refit accepts the own cluster  (higher is better)"); ax.legend()
+    OSU.say(ax, f"Split by |η|, the own-cluster acceptance is lowest on {low[1]} for |η| {low[2]}: {OSU.pct(low[0])}",
+            "The solid curve of the first figure (the accepted cluster is the own one, of crossings with an own "
+            f"cluster on the module), split in three bins of the OT track's |η|; binomial errors; bins with fewer "
+            f"than {R_MIN_N} crossings are left out, so a surface a |η| range does not reach has no point. Read: "
+            "which surface and |η| range carries the losses.")
 
     cols = ["n_crossings", "n_correct_exists", "correct_in_window", "acceptance", "wrong_hit_rate",
             "empty_window", "truncation", "mean_window_mult"]
@@ -5603,9 +5984,11 @@ def study_hit_selection(X, K, P, ax_row, out):
                  " on the module); wrong hits = P(accepted hit of another / no TP | accepted), OT-matched tracks.",
                  "|eta| and pT bins: the OT track's."]
         pdf.table(f"hit selection per surface, |eta| and pT ({out['_variant'].label})", hdr, rows, notes)
-        pdf.table("folded in: cone containment (the unbiased containment study, q95 refit-order cone) and metric "
-                             "purity (the chi2 weight scan study, unit weights)",
-                        ["surface", "acceptance", "correct in window", "cone containment q95 (5)", "metric purity (6)"],
+        pdf.table("Beside the acceptance: own clusters within 1.96 sigma of the OT projection (the unbiased "
+                  "containment study) and the right-choice rate of the selection chi2 at unit weights (the chi2 "
+                  "weight scan, where it ran)",
+                        ["surface", "own cluster accepted", "own cluster in window", "own within 1.96 sigma",
+                         "chi2 picks the own cluster"],
                         [[SNAME[S], OSU.fmt(res["per_surface"][SNAME[S]]["all"]["acceptance"]),
                           OSU.fmt(res["per_surface"][SNAME[S]]["all"]["correct_in_window"]),
                           OSU.fmt(res["per_surface"][SNAME[S]]["cone_containment_q95_study5"]),
@@ -5808,19 +6191,32 @@ def study_angle_monitor(X, K, P, ax_row, out):
     for ax, ang in ((ax_row[0], "alpha"), (ax_row[1], "beta")):
         present = [S for S in SURFACES if SNAME[S] in res["clusters"][ang]]
         xp = np.arange(len(present))
-        # class C is left to the tables: its "true" angle is unreliable (ratios 2-11)
-        for cl, mk in (("T", "o"), ("T+C", "^")):
-            ax.plot(xp, [res["clusters"][ang][SNAME[S]][cl]["ratio_weighted"] for S in present], marker=mk,
-                    label=f"cluster w68/table, class {cl}")
+        # the stand-in network's class alone is left to the tables: its "true" angle is unreliable (ratios 2-11)
+        g = "α" if ang == "alpha" else "β"
+        ys = {}
+        for cl, mk, lab in (("T", "o", "clusters emulated from the true direction"),
+                            ("T+C", "^", "all linked clusters (with the stand-in network's)")):
+            ys[cl] = np.array([res["clusters"][ang][SNAME[S]][cl]["ratio_weighted"] for S in present], float)
+            ax.plot(xp, ys[cl], marker=mk, ms=5, label=f"{lab}: width of emitted − true over the table's σ")
         if out["_variants"]:
             v0 = out["_variants"][0].name
-            ax.plot(xp, [res["kf"].get(v0, {}).get(SNAME[S], {}).get(ang, {}).get("kf_pull_width68", np.nan)
-                         for S in present], "k*--", label=f"KF pull w68 ({v0})")
-            ax.plot(xp, [res["kf"].get(v0, {}).get(SNAME[S], {}).get(ang, {}).get("meas_vs_truth_pull_width68", np.nan)
-                         for S in present], "rs:", label=f"(emitted-true)/sigma w68, KF hits ({v0})")
-        ax.axhspan(*R_FLAG_BAND, color="#dddddd", alpha=0.5, lw=0)
-        surface_axis(ax, present); ax.set_ylabel("ratio / pull width"); ax.grid(alpha=.3)
-        ax.set_title(f"cot{ang} estimate vs its sigma table", fontsize=9); ax.legend(fontsize=6)
+            kf = lambda k: [res["kf"].get(v0, {}).get(SNAME[S], {}).get(ang, {}).get(k, np.nan) for S in present]      # noqa: E731
+            ax.plot(xp, kf("kf_pull_width68"), marker="*", ms=7, ls="--", color=OSU.INK,
+                    label="Kalman refit's angle pull on its accepted own clusters")
+            ax.plot(xp, kf("meas_vs_truth_pull_width68"), marker="s", ms=4, ls=":", color=OSU.C_6,
+                    label="(emitted − true) / table σ on those clusters")
+        ax.axhspan(*R_FLAG_BAND, color=OSU.GRID, alpha=0.7, lw=0)
+        ax.axhline(1.0, color=OSU.INK2, lw=0.8, ls=":")
+        surface_axis(ax, present); ax.set_ylabel(f"width relative to the stated σ of cot {g}  (1 = exact)")
+        ax.legend()
+        OSU.say(ax, f"cot {g}: for clusters emulated from the truth the error is {OSU.span(ys['T'], '{:.2f}')} times the σ "
+                    f"the refit is told; with the stand-in network's clusters {OSU.span(ys['T+C'], '{:.2f}')} times",
+                f"Calibration check of the emulated local angle cot {g}: the width (half the 16 %–84 % span) of emitted "
+                "minus true, divided by the σ of the emulator's table for that surface and angle bin, averaged over "
+                "the bins weighted by clusters, per surface; clusters linked to a particle. Grey band: within 15 % "
+                "of 1. Above 1: the refit is told a σ that is too small. Read: where the σ table describes the "
+                "angles the refit is given. The table was built on emulated clusters; this says nothing about a "
+                "real sensor.")
     ax = ax_row[2]
     ax.axis("off")
     ax.text(0.0, 1.0, "FLAGS (outside [0.85, 1.15]):\n" + ("\n".join(textwrap.fill(f, 80) for f in res["flags"][:20])
@@ -5852,11 +6248,16 @@ def study_angle_monitor(X, K, P, ax_row, out):
             from matplotlib.lines import Line2D
             fig.legend([Line2D([0], [0], marker=m, ls=l, color=c) for m, l, c in
                         (("o", "-", "C0"), ("s", "--", "C1"), ("^", "-", "C2"), ("", "-", "k"))],
-                       ["class T", "class C", "T + C", "sigma table"], loc="lower center", ncol=4, frameon=False)
-            fig.suptitle(f"emitted - true cot{ang}: width vs the emulator sigma table, per surface "
-                         f"(clusters linked to a TP)", fontsize=11)
+                       ["emulated from the true direction", "stand-in network, linked to a particle", "both together",
+                        "σ the refit is told (the emulator's table)"], loc="lower center", ncol=4, frameon=False)
+            fig.suptitle(f"Emitted − true cot {ang}: its width against the σ the refit is told, per surface "
+                         f"(clusters linked to a particle)", fontsize=11)
             fig.tight_layout(rect=(0, 0.04, 1, 0.97))
-            pdf.savefig(fig)
+            pdf.savefig(fig, caption=f"Per surface: the width (half the 16 %–84 % span) of emitted minus true cot {ang} in bins of "
+                        "the emitted |cot|, for the two kinds of estimate and both together, with the σ of the "
+                        "emulator's table in the same bins (black). Read: where a coloured line sits above the "
+                        "black one, the refit is told a σ that is too small. Emulated placeholders: no statement "
+                        "about a real sensor.")
             plt.close(fig)
         pdf.table("cluster angle residual widths vs the sigma table, per surface x class x |cot| bin",
                         ["angle", "surface", "class", "|cot| bin", "n", "width68", "core RMS", "full RMS",
@@ -5967,19 +6368,52 @@ def study_covariance_check(X, K, P, ax_row, out):
                                      f"{OSU.fmt(b['bins'][el]['all'][k].get('pull_lt1'), '{:.3f}')}"
                                      for k, _, _, _ in R1_PARAMS])
     v0 = out["_variants"][0].name
-    for ax, axn in ((ax_row[0], "u"), (ax_row[1], "v")):
+    many = len(res["innovation"]) > 1
+    for ax, axn, word in ((ax_row[0], "u", "the bending direction (local x; r-φ)"),
+                          (ax_row[1], "v", "the other direction (local y; z on a barrel layer, r on a disc)")):
         present = [S for S in SURFACES if SNAME[S] in res["innovation"].get(v0, {})]
         xp = np.arange(len(present))
         for vn, d in list(res["innovation"].items())[:6]:
-            ax.plot(xp, [d.get(SNAME[S], {}).get(axn, {}).get("core", np.nan) for S in present], "o-", ms=3, label=vn)
-        ax.axhline(1.0, color="k", lw=0.8, ls=":")
-        surface_axis(ax, present); ax.set_ylabel(f"innovation pull {axn} core RMS"); ax.grid(alpha=.3)
-        ax.set_title(f"position innovation pull {axn} (1 = calibrated)", fontsize=9); ax.legend(fontsize=6)
+            y = np.array([d.get(SNAME[S], {}).get(axn, {}).get("core", np.nan) for S in present], float)
+            ax.plot(xp, y, marker="o", ms=5, label=f"Kalman refit {vn}" if many else "Kalman refit, accepted own clusters")
+        y0 = np.array([res["innovation"][v0].get(SNAME[S], {}).get(axn, {}).get("core", np.nan) for S in present], float)
+        ax.axhline(1.0, color=OSU.INK2, lw=0.9, ls=":", label="1: the stated σ equals the scatter")
+        surface_axis(ax, present); ax.set_ylabel("core RMS of (cluster − projection) / stated σ"); ax.legend()
+        OSU.say(ax, f"In {word.split(' (')[0]} the refit's stated σ of cluster minus projection is "
+                    + (f"within 15 % of the scatter on every surface (pull width {OSU.span(y0, '{:.2f}')})"
+                       if np.nanmax(np.abs(y0 - 1)) < 0.15 else
+                       f"off by up to {100 * np.nanmax(np.abs(y0 - 1)):.0f} % (pull width {OSU.span(y0, '{:.2f}')}; 1 is exact)"),
+                f"Core RMS of the pull the refit stored for each accepted cluster, in {word}: cluster position minus "
+                "the running projection, divided by the σ the refit states for that difference (projection covariance "
+                "plus cluster error), per surface; accepted clusters that are the particle's own, at least 30 per "
+                "surface. Above 1: the stated σ is too small; below 1: too large. Read: whether the covariance the "
+                "Kalman refit propagates can be trusted to size a search window.")
     ax = ax_row[2]
-    ax.axis("off")
-    ax.text(0.0, 1.0, "final-state pull core / coverage |pull|<1 (0.683)\n"
-            + "\n".join("  ".join(str(c) for c in r) for r in frows[:18]),
-            fontsize=5.4, va="top", family="monospace", transform=ax.transAxes)
+    xq = np.arange(len(R1_PARAMS))
+    worst = {}
+    for pn, col in zip(res["final_state"], [OSU.C_OT] + list(OSU.PALETTE)):
+        for (j, el), mk in zip(enumerate(R_ETA_LABELS), "osD"):
+            y = np.array([_nan(res["final_state"][pn][el][k]["pull_core"]) for k, *_ in R1_PARAMS], float)
+            worst.setdefault(pn, []).append(y)
+            ax.plot(xq + 0.12 * (j - 1), y, marker=mk, ms=5, ls="none", color=col,
+                    label=("OT track" if pn == "OT" else "Kalman refit") + ", true |η| "
+                    + el.replace("|eta|", "").replace("<", "0–").replace("-", "–"))
+    if worst:
+        ax.axhline(1.0, color=OSU.INK2, lw=0.9, ls=":")
+        ax.set_yscale("log")
+        ax.set_xticks(xq, ["d0", "z0", "q/pT", "φ0", "cot θ"]); ax.set_xlabel("track parameter")
+        ax.set_ylabel("core RMS of (estimate − true) / stated σ  (1 = exact)"); ax.legend()
+        last = np.array(worst[list(worst)[-1]])
+        OSU.say(ax, ("The Kalman refit's" if len(worst) > 1 else "The OT track's") + " stated σ of the track parameters: "
+                    f"pull widths from {np.nanmin(last):.2f} to {np.nanmax(last):.1f}, widest for "
+                    f"{['d0', 'z0', 'q/pT', 'φ0', 'cot θ'][int(np.nanargmax(np.nanmax(last, axis=0)))]}",
+                "Core RMS of the pull of each track parameter against the truth (estimate minus true value over "
+                "the σ from the track's own covariance; for pT the pull of q/pT), in three bins of the true |η|, "
+                "true pT ≥ 2 GeV, for the OT track and for the Kalman refit of the same tracks. 1: the stated σ "
+                "equals the scatter; above 1: the σ is too small by that factor. Log scale. Read: which stated σ a "
+                "downstream user can take at face value.")
+    else:
+        ax.axis("off")
     with OSU.Pages(out, "spix_refit_covariance_check") as pdf:
         pdf.table("innovation pulls on the correct accepted hits, per variant and surface",
                         ["variant", "surface", "axis", "n", "core RMS", "frac out", "full RMS", "|p|<1", "|p|<2",
@@ -6010,7 +6444,8 @@ def study_covariance_check(X, K, P, ax_row, out):
             "The monitoring here (innovation pulls per surface and pT, final-state coverage) is what such a",
             "recalibration would be judged on; it runs on every omnibus invocation."]),
                  fontsize=9, va="top", family="monospace")
-        pdf.savefig(fig)
+        pdf.savefig(fig, caption="A text page: what a recalibration of the Kalman refit's covariance including the discs "
+                    "would need. Kept for the record; the Kalman variant is no longer the production variant.")
         plt.close(fig)
     out["covariance_check"] = res
     mon = out["_monitor"].setdefault("R4_covariance_check", {})
@@ -6079,15 +6514,22 @@ def study_track_mva(X, K, P, ax_row, out):
     ax = ax_row[0]
     xs = np.arange(len(R_ETA_LABELS))
     for vn, e in res.items():
-        ax.plot(xs, [_nan(e["per_eta"][el]["auc_clean"]) for el in R_ETA_LABELS], "o-", label=vn)
-    ax.set_xticks(xs, R_ETA_LABELS); ax.set_ylabel("AUC P(clean)"); ax.grid(alpha=.3); ax.legend(fontsize=6)
-    ax.set_title("clean-head AUC vs |eta|", fontsize=9)
+        ax.plot(xs, [_nan(e["per_eta"][el]["auc_clean"]) for el in R_ETA_LABELS], "o-", label=f"clean score _seedlessRefit ({vn})")
+    ax.set_xticks(xs, R_ETA_LABELS); ax.set_xlabel("OT track |η|")
+    ax.set_ylabel("area under the ROC curve of the clean score  (higher is better)"); ax.legend()
+    OSU.say(ax, "Gradient-boosted clean score on Kalman-refit tracks (_seedlessRefit): area under the ROC curve per |η| bin",
+            RETIRED + "Area under the ROC curve of the clean-track score trained on Kalman-refit tracks "
+            "(_seedlessRefit), in three bins of |η|. A single number per bin, not a ROC curve: the current track "
+            "MVAs (_BRGBL) are shown as ROC curves with bands in the BR-GBL notebook.")
     ax = ax_row[1]
     for vn, e in res.items():
-        ax.plot(xs, [e["per_eta"][el]["sd0_coverage_68"] for el in R_ETA_LABELS], "o-", label=vn)
-    ax.axhline(0.683, color="k", ls=":"); ax.set_xticks(xs, R_ETA_LABELS)
-    ax.set_ylabel("sigma_hat(d0) 68% coverage"); ax.grid(alpha=.3); ax.legend(fontsize=6)
-    ax.set_title("d0 width-head coverage vs |eta|", fontsize=9)
+        ax.plot(xs, [e["per_eta"][el]["sd0_coverage_68"] for el in R_ETA_LABELS], "o-", label=f"d0 width output _seedlessRefit ({vn})")
+    ax.axhline(0.683, color=OSU.INK2, ls=":", label="68.3 %: the predicted interval is right")
+    ax.set_xticks(xs, R_ETA_LABELS); ax.set_xlabel("OT track |η|")
+    ax.set_ylabel("true d0 inside the predicted 68 % interval"); ax.legend()
+    OSU.say(ax, "Predicted d0 interval on Kalman-refit tracks (_seedlessRefit): fraction of tracks whose true d0 is inside",
+            RETIRED + "Fraction of matched tracks whose d0 residual lies inside the 68 % interval predicted by the "
+            "width outputs trained on Kalman-refit tracks (_seedlessRefit), in three bins of |η|. Dotted: 68.3 %.")
 
 
 # --------------------------------------------------------------------------
@@ -6107,13 +6549,16 @@ AR_MIN_PANEL = 50         # clusters a panel needs to be drawn
 AR_MIN_BIN = 20           # clusters of a class a bin needs to be drawn
 AR_C_LABEL = ("linked class C: x = the linked particle's direction at the module, which passes more than 1 cm from "
               "the hit (or is neutral)")
-AR_CLASSES = (("T", 1, "#2563eb", "class T (emulated from truth)"), ("C", 0, "#ea580c", AR_C_LABEL))
+AR_CLASSES = (("T", 1, OSU.C_FIT, "class T (emulated from truth)"), ("C", 0, OSU.C_CORR, AR_C_LABEL))
+AR_WORDS = {"T": "emulated from the true direction", "C": "stand-in network, linked to a particle"}
+AR_GREEK = {"alpha": "α", "beta": "β"}
 AR_ANGLES = (("alpha", "localCotAlpha", "tpLocalCotAlpha", "hasAlpha", "sizeX"),
              ("beta", "localCotBeta", "tpLocalCotBeta", "hasBeta", "sizeY"))
 AR_COLS = ["surface", "tpIdx", "tpEmuClass", "tpPt", "globalR", "globalZ"] + [c for a in AR_ANGLES for c in a[1:]]
 # the truth-free pages: emitted |angle| against the cluster length along it, per class (no truth cut)
-AR_TF_CLASSES = (("T", "#2563eb", "class T"), ("C linked", "#ea580c", "linked class C"),
-                 ("C unlinked", "#7c3aed", "unlinked class C (no true angle, no TP pT: all)"))
+AR_TF_CLASSES = (("T", OSU.C_FIT, "emulated from the true direction"),
+                 ("C linked", OSU.C_CORR, "stand-in network, linked to a particle"),
+                 ("C unlinked", OSU.C_5, "stand-in network, not linked (no true angle, no particle pT: all)"))
 AR_TF_DEG_BINS = 360      # 0.25 deg bins of the emitted |angle| (0-90 deg), for the medians
 AR_TF_SIZES = 256         # cluster lengths 0-255 pixels (the nano's uint8)
 AR_CONTEXT = [
@@ -6283,7 +6728,11 @@ def _ar_size_page(pdf, S, tf, files, pt_title):
                  f"= median ± 1 sd, light band = median ± 2 sd, per cluster length with ≥ {AR_MIN_BIN} clusters",
                  fontsize=11)
     fig.tight_layout(rect=(0, 0.05, 1, 0.93))
-    pdf.savefig(fig)
+    pdf.savefig(fig, caption=f"{SNAME[S]}, without any truth ({pt_title.replace('TP ', 'particle ')} for the linked clusters): "
+                "the emitted |angle| against the cluster's length in pixels along that direction, for the three "
+                "kinds of cluster (emulated from the true direction; stand-in network, linked to a particle; "
+                "stand-in network, not linked, which has no true angle). Line: median; bands: ±1 and ±2 standard "
+                "deviations. Read: whether the emitted angle follows the cluster length the way geometry requires.")
     plt.close(fig)
 
 
@@ -6330,14 +6779,20 @@ def _ar_page(pdf, S, ang, d, n_all, files, pt_title):
     from matplotlib.patches import Patch
     handles = [Line2D([0], [0], color=c, lw=1.6, marker="o", ms=3) for _, _, c, _ in AR_CLASSES]
     handles += [Patch(color="0.4", alpha=0.45), Patch(color="0.4", alpha=0.15), Line2D([0], [0], ls="--", color="0.5")]
-    fig.legend(handles, [lab for *_, lab in AR_CLASSES] + ["±1 sd", "±2 sd", "emitted = true"],
+    fig.legend(handles, [AR_WORDS[cl] + (" (reference: the linked particle's direction, which passes more than 1 cm "
+                                         "from the cluster or is neutral)" if cl == "C" else "") for cl, *_ in AR_CLASSES]
+               + ["±1 standard deviation", "±2 standard deviations", "emitted = true"],
                loc="lower center", ncol=3, frameon=False, fontsize=9)
-    fig.suptitle(f"[{pt_title}]  {SNAME[S]}: emitted vs |true| local {ang}, signs folded, per detector |η| bin "
-                 f"(cluster position)   ({len(files)} inputs; linked clusters)\nline = mean, dark band = ±1 sd, "
-                 f"light band = ±2 sd per class; both module orientations combined; dashed = emitted = true; "
-                 f"equal-population bins of |true|, none across an empty stretch (lone bins as bars)", fontsize=11)
+    fig.suptitle(f"{SNAME[S]}, particle {pt_title.replace('TP ', '')}: emitted against true local angle {AR_GREEK[ang]}, signs "
+                 "folded, per bin of the cluster position's |η|\nline = mean, bands = ±1 and ±2 standard deviations; "
+                 "both module orientations combined; equal-population bins of the true angle (a lone bin is drawn as bars)",
+                 fontsize=11)
     fig.tight_layout(rect=(0, 0.05, 1, 0.95))
-    pdf.savefig(fig)
+    pdf.savefig(fig, caption=f"{SNAME[S]}, local angle {AR_GREEK[ang]}, clusters of particles with {pt_title.replace('TP ', '')}: "
+                "the emitted angle against the true one (signs folded), in twelve bins of the cluster position's |η|. "
+                "Blue: emulated from the true direction; orange: the stand-in network, linked to a particle. Line: "
+                "mean; bands: ±1 and ±2 standard deviations; dashed: emitted = true. Read: where the line leaves the "
+                "dashed one the estimate is biased; the band is its spread.")
     plt.close(fig)
     return summ
 
@@ -6381,31 +6836,19 @@ def study_angle_response(X, K, P, ax_row, out):
     summ = {}
     rows = []
     with OSU.Pages(out, "spix_angle_response") as pdf:
-        fig = plt.figure(figsize=(17, 11.5))
-        fig.text(0.04, 0.95, "(G) Angle response: emitted vs true local angle, per surface, class and detector |η|",
-                 fontsize=15, fontweight="bold", va="top")
-        body = ([textwrap.fill(p, 150) for p in AR_CONTEXT[:3]]
-                + [textwrap.fill("Population: clusters linked to a TP with pT >= 1 GeV (the angle table's), in two sets of "
-                                 "pages: " + " and ".join(t for _, t, *_ in AR_PT_SETS) + "; emitted angle present (stored "
-                                 "flag; the |cot| <= 12 cap is not applied), true angle present. Class T = tpEmuClass 1 "
-                                 "(emulated from truth); linked class C = tpEmuClass 0 (CNN) with a linked TP.", 150),
-                   textwrap.fill("Detector |η| = |asinh(globalZ / globalR)| of the cluster POSITION (not the particle's "
-                                 "eta). Bins: equal-population in |true|, never across an empty stretch "
-                                 "(> max(3°, 8 % of the 1-99 % range)); lone bins drawn as bars. Monitor: the count-"
-                                 "weighted least-squares slope of the bin means (1 = unbiased, 0 = flat) and the median "
-                                 "per-bin sd, per pT set x surface x angle x class x |η| bin.", 150),
-                   textwrap.fill(AR_CONTEXT[3], 150),
-                   f"Inputs ({len(files)} files, {n_ev} events):"] + [f"   {f}" for f in files])
-        fig.text(0.04, 0.90, "\n\n".join(body[:6]) + "\n\n" + "\n".join(body[6:]), fontsize=10, va="top")
-        pdf.savefig(fig)
-        plt.close(fig)
+        pdf.table("Angle response, emitted against true local angle, per surface, kind of estimate and |η|: how to read the pages",
+                  [], [],
+                  notes=[textwrap.fill(p, 150) for p in AR_CONTEXT[:3]]
+                  + [textwrap.fill("Population: clusters linked to a particle with pT >= 1 GeV, in two sets of pages: "
+                                   + " and ".join(t for _, t, *_ in AR_PT_SETS) + "; emitted angle present, true angle "
+                                   "present. Per set: 16 response pages (IL1-IL4, ID1-ID4, both angles), then one "
+                                   "truth-free page per surface.", 150),
+                     textwrap.fill("|η| = |asinh(z / r)| of the cluster POSITION (not the particle's η). Bins: equal "
+                                   "population in the true angle, never across an empty stretch; a lone bin is drawn "
+                                   "as bars.", 150),
+                     textwrap.fill(AR_CONTEXT[3], 150), f"Inputs ({len(files)} files, {n_ev} events):"]
+                  + [f"   {f}" for f in files])
         for key, title, *_ in AR_PT_SETS:
-            fig = plt.figure(figsize=(17, 11.5))
-            fig.text(0.5, 0.55, f"Pages for {title}", fontsize=28, fontweight="bold", ha="center")
-            fig.text(0.5, 0.45, "16 response pages (IL1-IL4, ID1-ID4 x alpha, beta), then one truth-free page per surface",
-                     fontsize=13, ha="center")
-            pdf.savefig(fig)
-            plt.close(fig)
             for S in SURFACES:
                 for ang, *_ in AR_ANGLES:
                     sm = _ar_page(pdf, S, ang, d[key][ang], n_all, files, title)
@@ -6416,7 +6859,7 @@ def study_angle_response(X, K, P, ax_row, out):
                                          OSU.fmt(v["mean_slope"], "{:.3f}"), OSU.fmt(v["median_sd_deg"], "{:.2f}")])
             for S in SURFACES:
                 _ar_size_page(pdf, S, tf[key], files, title)
-        pdf.table("(G) angle response per pT set x surface x angle x class x detector |η| bin",
+        pdf.table("Angle response per pT set, surface, angle, kind of estimate and |η| bin of the cluster position",
                         ["pT set", "surface", "angle", "class", "|η| bin", "n", "bins", "mean slope", "median sd [deg]"],
                         rows,
                         notes=["mean slope = count-weighted least-squares slope of the bin means of sign(true) x emitted "
@@ -6435,20 +6878,63 @@ def study_angle_response(X, K, P, ax_row, out):
         e = [v for v in summ.get(key, {}).get(SNAME[S], {}).get(ang, {}).get(cl, {}).values() if v["mean_slope"] is not None]
         n = np.array([v["n"] for v in e], float)
         return float(np.sum(n * [v["mean_slope"] for v in e]) / n.sum()) if len(e) else np.nan
-    xp = np.arange(len(SURFACES))
+    # resolution: core and full RMS of emitted - true against the true angle, clusters of particles with pT >= 2 GeV
+    key2 = AR_PT_SETS[-1][0]
     for ax, (ang, *_) in zip(ax_row[:2], AR_ANGLES):
+        dd = d[key2][ang]
+        edges = np.arange(0.0, 90.1, 7.5)
+        mid = 0.5 * (edges[:-1] + edges[1:])
+        note = {}
+        for cl, code, colr, lab in AR_CLASSES:
+            mc = dd["cls"] == code
+            diff, tr = (dd["em"][mc] - dd["tr"][mc]).astype(np.float64), dd["tr"][mc]
+            which = np.digitize(tr, edges) - 1
+            core = np.array([BRG.core_rms(diff[which == i]) if (which == i).sum() >= AR_MIN_PANEL else np.nan
+                             for i in range(len(mid))])
+            full = np.array([BRG.full_rms(diff[which == i]) if (which == i).sum() >= AR_MIN_PANEL else np.nan
+                             for i in range(len(mid))])
+            ax.plot(mid, core, marker="o", ms=4, color=colr, label=f"{AR_WORDS[cl]}: core RMS ({mc.sum():,} clusters)")
+            ax.plot(mid, full, marker="s", ms=3, ls="--", color=colr, label=f"{AR_WORDS[cl]}: full RMS")
+            note[cl] = (BRG.core_rms(diff), BRG.full_rms(diff))
+        ax.set_xlabel(f"|true local angle {AR_GREEK[ang]}| [deg]")
+        ax.set_ylabel(f"RMS of emitted − true {AR_GREEK[ang]} [deg]  (lower is better)")
+        ax.set_ylim(0, None)
+        ax.legend()
+        res.setdefault("resolution_deg", {})[ang] = {cl: {"core_rms": c, "full_rms": f} for cl, (c, f) in note.items()}
+        OSU.say(ax, f"Local angle {AR_GREEK[ang]}: the truth-emulated estimate has a core RMS of {note['T'][0]:.1f}° "
+                    f"(full {note['T'][1]:.1f}°); the stand-in network's is {note['C'][0]:.1f}° (full {note['C'][1]:.1f}°)",
+                f"Core RMS (solid; RMS about zero of the 3σ-clipped core) and full RMS (dashed) of the emitted local "
+                f"angle {AR_GREEK[ang]} minus the true one, signs folded so that the true angle is positive, in 7.5° bins "
+                f"of the true angle; all eight surfaces together; clusters linked to a particle with pT ≥ 2 GeV; bins "
+                f"with fewer than {AR_MIN_PANEL} clusters are left out. The title's numbers are over all true angles. "
+                "Read: how wide the angle error is and how it grows with the true angle; the gap between core and "
+                "full RMS is the tail. For the stand-in network the reference is the linked particle's direction, "
+                "which passes more than 1 cm from the cluster or belongs to a neutral particle, so part of its width "
+                "is the reference's.")
+    xp = np.arange(len(SURFACES))
+    for ax, (ang, *_) in zip(ax_row[2:4], AR_ANGLES):
+        got = {}
         for (key, title, *_), ls in zip(AR_PT_SETS, ("--", "-")):
             for cl, _, colr, lab in AR_CLASSES:
-                ax.plot(xp, [weighted_slope(key, S, ang, cl) for S in SURFACES], marker="o", ls=ls, color=colr,
-                        label=f"{lab.split(':')[0]}, {title}")
-        ax.axhline(1.0, color="0.5", ls="--", lw=0.9)
-        ax.axhline(0.0, color="0.5", ls=":", lw=0.9)
-        surface_axis(ax); ax.set_ylabel("mean slope of emitted vs |true| (over |η| bins)"); ax.grid(alpha=.3)
-        ax.set_title(f"{ang} response per surface (1 = unbiased, 0 = flat)", fontsize=9); ax.legend(fontsize=6)
-    ax = ax_row[2]
-    ax.axis("off")
-    ax.text(0.0, 1.0, "\n\n".join(textwrap.fill(p, 72) for p in AR_CONTEXT) + "\n\nthe pages follow this figure",
-            fontsize=6.5, va="top", transform=ax.transAxes)
+                y = [weighted_slope(key, S, ang, cl) for S in SURFACES]
+                got[key, cl] = y
+                ax.plot(xp, y, marker="o", ms=4, ls=ls, color=colr,
+                        label=f"{AR_WORDS[cl]}, particle pT {'1–2' if key != key2 else '≥ 2'} GeV")
+        ax.axhline(1.0, color=OSU.INK2, ls="--", lw=0.9)
+        ax.axhline(0.0, color=OSU.INK2, ls=":", lw=0.9)
+        surface_axis(ax)
+        ax.set_ylabel(f"slope of emitted against true {AR_GREEK[ang]}  (1 = follows the truth, 0 = ignores it)")
+        ax.legend()
+        nb = sum(SNAME[S].startswith("IL") for S in SURFACES)
+        OSU.say(ax, f"Local angle {AR_GREEK[ang]}: the truth-emulated estimate's slope against the truth is "
+                    f"{OSU.span(got[key2, 'T'][:nb], '{:.2f}')} on the barrel layers and "
+                    f"{OSU.span(got[key2, 'T'][nb:], '{:.2f}')} on the discs; the stand-in network's is "
+                    f"{OSU.span(got[key2, 'C'], '{:.2f}')}",
+                f"Slope of a straight line through the mean emitted angle against the true angle {AR_GREEK[ang]} (signs "
+                "folded; equal-population bins of the true angle; the mean over the bins of the cluster position's |η|, "
+                "weighted by clusters), per surface; solid: particles with pT ≥ 2 GeV, dashed: 1–2 GeV. Dashed "
+                "horizontal: 1, the estimate follows the truth; dotted: 0, it does not depend on it. Read: the surfaces "
+                "where an estimate stops following the true angle. The title's range is for pT ≥ 2 GeV.")
 
 
 # A study's scope: VARIANT reads one Kalman refit variant's per-crossing table (one page per variant); SHARED
@@ -6458,19 +6944,20 @@ VARIANT, SHARED, MASK = "variant", "shared", "mask"
 
 SECTIONS = [
     ("0. Common opening: the clusters' angles and the OT track every refit starts from",
-     "The emitted local angle against the true one per surface, angle and class, in panels of the cluster"
-     " position's |eta| (T: emulated from truth; C: the stand-in network). The angles are PLACEHOLDERS for the"
-     " SmartPixels sensor: no detector conclusion is drawn from them. Then the track-parameter resolution and"
-     " pulls of the OT track (and of the Kalman refit where its tables exist).",
-     [("angle response by class", study_angle_response, 3, SHARED),
+     "The resolution of a cluster's two local angles (core and full RMS of emitted minus true, against the true"
+     " angle) for the two kinds of estimate in the sample: emulated from the true direction, and the stand-in"
+     " network. The angles are PLACEHOLDERS for the SmartPixels sensor: no detector conclusion is drawn from"
+     " them. Then the track-parameter resolution of the OT track (and of the Kalman refit where its tables"
+     " exist).",
+     [("angle response by class", study_angle_response, 4, SHARED),
       ("track-parameter resolution and pulls", study_track_parameters, 3, SHARED)]),
 
     ("1a. seedlessRefit (OT track + IT clusters), first variant: the Kalman refit",
      "What the OT track alone offers on every surface (its helix and covariance projected with no update),"
      " what it offers after Kalman updates surface by surface, outside-in, and how the Kalman refit then"
      " selects and weighs its clusters.",
-     [("naive projection: OT track alone, own vs other clusters", study_ot_projection_targets, 3, SHARED),
-      ("informed projection: after Kalman updates", study_ot_refit_projection, 4, MASK),
+     [("naive projection: OT track alone, own vs other clusters", study_ot_projection_targets, 2, SHARED),
+      ("informed projection: after Kalman updates", study_ot_refit_projection, 3, MASK),
       ("unbiased containment; own cluster after the outer updates", study_true_containment, 4, VARIANT),
       ("cluster selection per surface", study_hit_selection, 3, VARIANT),
       ("refit covariance check", study_covariance_check, 3, SHARED)]),
@@ -6559,11 +7046,12 @@ def _run_order(sections):
     return order
 
 
-def run_page(sections, X, K, P, out, title):
+def run_page(sections, X, K, P, out):
     """One report: the studies of `sections` on one set of inputs, ONE FIGURE PER PANEL (one question each;
     legends below), returned as a list of records, one per study:
-    {"section", "description", "study", "status", "caption", "figures", "pages", "outdir"}; "figures" are the
-    study's panels that hold data (a panel of text only is not a figure), "pages" its own further figures and
+    {"section", "description", "study", "status", "figures", "pages", "outdir"}; "figures" are the study's panels
+    that hold data (a panel of text only is not a figure), each {"fig", "name", "caption"} with the caption the
+    study gave the panel (omnibus_support.say) and the input; "pages" its own further figures and
     tables (omnibus_support.Pages). The numbers go into the JSON sidecar in out["_outdir"]. The studies run in
     _run_order. Each study's outcome (ran / skipped, why / FAILED, why), time and memory go into out["_status"];
     a failing study (an exception, or a validation gate's SystemExit) does not stop the others."""
@@ -6575,7 +7063,7 @@ def run_page(sections, X, K, P, out, title):
     records = {}
     for si, row in _run_order(sections):
         name, fn, n, _ = sections[si][2][row]
-        panels = [plt.subplots(figsize=(7.2, 5.4)) for _ in range(n)]
+        panels = [plt.subplots(figsize=(7.4, 5.2)) for _ in range(n)]
         axes = np.array([ax for _, ax in panels])
         print(f"\n{sections[si][0]}\n  study: {name}")
         keys0 = set(out)
@@ -6597,19 +7085,25 @@ def run_page(sections, X, K, P, out, title):
                                "seconds": round(time.time() - t0, 1), "max_rss_gb_so_far": round(rss, 2),
                                "max_footprint_gb_so_far": None if foot is None else round(foot, 2)})
         OSU.legends_outside(axes)
+        context = (f"Input: {out.get('_label') or inputs}; {events} events ({inputs}). "
+                   "SmartPixels angles are placeholders from a stand-in for the sensor: no detector conclusion.")
+        slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
         figures = []
         for fig, ax in panels:
-            if ax.has_data() or ax.images or ax.collections or ax.patches:
-                if out.get("_label"):
-                    fig.text(0.004, 0.003, out["_label"], fontsize=6.5, color="#52514e", ha="left", va="bottom")
-                fig.tight_layout(rect=(0, 0.02, 1, 1))
-                figures.append(fig)
-            else:
+            if not (ax.has_data() or ax.images or ax.collections or ax.patches):
                 plt.close(fig)
-        caption = (f"Input: {inputs}; {events} events" + (f"; {out['_label']}" if out.get("_label") else "") + f". {title.split(' — ')[-1].split(', ')[0].capitalize()}. "
-                   "SmartPixels angles are placeholders from a stand-in for the sensor: no detector conclusion.")
+                continue
+            said = getattr(ax, "_omni", None) or {"title": ax.get_title().replace("\n", " "), "caption": ""}
+            ax.set_title("")
+            if not ax.images:
+                OSU.style(ax)
+            ax.set_title(OSU.wrap(said["title"], 74), fontsize=10, color=OSU.INK, loc="left")
+            ax.set_ylabel(OSU.wrap(ax.get_ylabel().replace("\n", " "), 52), fontsize=8.5)
+            fig.tight_layout()
+            figures.append({"fig": fig, "name": f"{slug}_{len(figures) + 1}",
+                            "caption": (said["caption"] + " " if said["caption"] else "") + context})
         records[(si, row)] = {"section": sections[si][0], "description": sections[si][1], "study": name, "status": status,
-                              "caption": caption, "figures": figures, "outdir": od,
+                              "figures": figures, "outdir": od,
                               "pages": {k: v[seen.get(k, 0):] for k, v in out.get("_pages", {}).items() if len(v) > seen.get(k, 0)}}
     js = os.path.join(od, "spix_combinatorics_omnibus.json")
     with open(js, "w") as fh:
@@ -6630,9 +7124,10 @@ def save_report(report):
     for r in report:
         slug = re.sub(r"[^a-z0-9]+", "_", r["study"].lower()).strip("_")
         os.makedirs(os.path.join(r["outdir"], "figures"), exist_ok=True)
-        for k, fig in enumerate(r["figures"]):
-            paths.append(os.path.join(r["outdir"], "figures", f"{slug}_{k + 1}.png"))
-            fig.savefig(paths[-1], dpi=120, facecolor="white")
+        for f in r["figures"]:
+            paths.append(os.path.join(r["outdir"], "figures", f["name"] + ".png"))
+            with open(paths[-1], "wb") as fh:
+                fh.write(OSU.figure_png(f, True, dpi=140))
         for name, items in r["pages"].items():
             pd_ = os.path.join(r["outdir"], "pages")
             os.makedirs(pd_, exist_ok=True)
@@ -6696,7 +7191,13 @@ def provenance(files, variants, args):
 
 
 def main(argv=None):
-    """Run the studies; return the report (run_page's records, every page of the run) for a notebook."""
+    """Run the studies in the omnibus's one figure style; return the report (run_page's records, every page of the
+    run) for a notebook."""
+    with plt.rc_context(OSU.STYLE):
+        return _main(argv)
+
+
+def _main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("-i", "--inputs", nargs="+", default=[],
                     help="nanos; may be omitted to run only the BR-GBL studies that read a point folder (--brgbl-point)")
@@ -6827,8 +7328,7 @@ def main(argv=None):
         sections = [(t, d, [g for g in grp if g[1] in BRG.POINT_STUDIES]) for t, d, grp in SECTIONS]
         return run_page([x for x in sections if x[2]], None, None, None,
                         {"_outdir": args.outdir, "_brgbl_points": args.brgbl_point, "_brgbl_chain": args.brgbl_chain,
-                         "_figdir": args.figdir, "_status": [], "_status_root": args.outdir},
-                        "SmartPixels omnibus — BR-GBL point studies")
+                         "_figdir": args.figdir, "_status": [], "_status_root": args.outdir})
     if args.write_angle_cap_reference:
         write_angle_cap_reference(files, args.angle_cap_reference)
         return
@@ -6927,9 +7427,6 @@ def main(argv=None):
             out["variants"] = [v_.label for v_ in variants]
             if emulated:
                 out["_variant"] = emulated
-            title = ("SmartPixels omnibus — " + (f"shared studies, variants {','.join(v_.name for v_ in variants)}"
-                                                 if variants else "no Kalman refit table in the input")
-                     + f", {n_ev} events")
         else:
             print(f"\n######## refit variant {v.label}")
             X = load_crossings(files, v, T)
@@ -6937,8 +7434,7 @@ def main(argv=None):
             out.update({"config": v.mask, "n_crossings": int(len(X["layer"])), "_variant": v,
                         "variant": {"name": v.name, "mask": v.mask, "hit_table": v.hit,
                                     "track_table": v.track}})
-            title = f"SmartPixels omnibus — {v.label}, {n_ev} events"
-        report += run_page(sections, X, K, P, out, title)
+        report += run_page(sections, X, K, P, out)
         del X, P
     monitor["status"] = status
     mp = os.path.join(args.outdir, "spix_monitor_summary.json")

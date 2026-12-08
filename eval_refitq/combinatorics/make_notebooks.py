@@ -1,7 +1,8 @@
 """Build the live version of the omnibus: Jupyter notebooks that call the study functions.
 
     <python> make_notebooks.py <out folder> --brgbl-point <point> [--brgbl-point <point> ...] \
-        --pre4-nano <nano> --kalman-nano <v2p6pre2 nano> --geometry <module geometry JSON> --work <scratch folder>
+        --pre4-nano <nano> --kalman-nano <v2p6pre2 nano> --geometry <module geometry JSON> --work <scratch folder> \
+        --figures <figure folder> --sample "<the sample in words>"
 
 Writes into <out folder>, not executed:
   omnibus_0_common_opening.ipynb   section 0 on the pre4 nano
@@ -68,75 +69,90 @@ def write(cells, out, stem):
 
 
 def runner(out, stem, title, intro, runs, supporting=False):
-    """A notebook of omnibus runs: `runs` = [(heading, text, argv)]; each cell runs main(argv) and shows the report."""
+    """A notebook of omnibus runs: `runs` = [(heading, text, argv, figure folder or None)]; each cell runs main(argv)
+    and shows the report: every figure under its own caption (and written, with the caption, to the figure folder),
+    or, with supporting=True, the studies' own further pages and tables."""
     cells = [md(f"# {title}\n\n{intro}\n\n{RULES}"),
              code(f"import sys\nsys.path[:0] = [{HERE!r}, {PACKAGE!r}]      # this worktree's studies and its ngtagger package\nimport matplotlib\nmatplotlib.use('Agg')\n"
                   "import spix_combinatorics_omnibus as OM\nimport omnibus_support as OSU")]
-    for heading, text, argv in runs:
+    for heading, text, argv, figdir in runs:
         cells.append(md(f"## {heading}\n\n{text}\n\nArguments: `{' '.join(argv)}`"))
-        cells.append(code(f"report = OM.main({argv!r})\nOSU.show_report(report, supporting={supporting})"))
+        cells.append(code(f"report = OM.main({argv!r})\nOSU.show_report(report, supporting={supporting}, figdir={figdir!r})"))
     return write(cells, out, stem)
 
 
-def build_runners(out, pre4, kalman, geometry, work):
+def build_runners(out, pre4, kalman, geometry, work, figures, sample):
+    """`figures`: the folder the section figures are written to (sections_pre4/ and kalman_v2p6pre2/ in it);
+    `sample`: the inputs' sample in words (both nanos are the same file of the campaign, in two builds)."""
     w = lambda name: os.path.join(work, name)            # noqa: E731
-    build = "CMSSW v2p6pre2 (older build; the one sample that still has the Kalman refit hit table)"
-    kal = ["-i", kalman, "--variants", "canonical", "--geometry", geometry, "--label", build]
+    fp, fk = (os.path.join(figures, d) if figures else None for d in ("sections_pre4", "kalman_v2p6pre2"))
+    build = "CMSSW v2p6pre2 (older build: the one sample that still has the Kalman refit's per-crossing table)"
+    kal = ["-i", kalman, "--variants", "canonical", "--geometry", geometry, "--label", f"{sample}, {build}"]
+    pre = ["-i", pre4, "--label", f"{sample}, CMSSW v2p6pre4"]
+    how = ("Each figure has its own caption above it: what is plotted, the one thing to read, and the input. The "
+           "figure's title states the result, with the numbers of this run.")
     return [
         runner(out, "omnibus_0_common_opening", "Omnibus section 0: the common opening",
-               "The clusters' angles against the true ones, and the OT track every refit starts from. Input: one "
-               f"validation-role TTbar nano of CMSSW v2p6pre4, `{pre4}`.",
-               [("0. Angle response and the OT track's resolution and pulls",
-                 "The pre4 nano carries no Kalman refit table, so the track-parameter study shows the OT track alone here; "
-                 "the Kalman variant's own resolution and pulls are in the 1a notebook.",
-                 ["-i", pre4, "-o", w("nb_0"), "--sections", "0"])]),
+               "What every refit starts from: the resolution of the clusters' two local angles, and the resolution of "
+               f"the OT track. Input: {sample}, CMSSW v2p6pre4, `{pre4}`. {how}",
+               [("0. Angle resolution and the OT track's resolution",
+                 "Angle resolution first (core and full RMS of emitted minus true, against the true angle), then how "
+                 "well each estimate follows the truth per surface. The pre4 nano carries no Kalman refit table, so "
+                 "the track-parameter figures show the OT track alone here; the Kalman variant's are in the 1a notebook.",
+                 pre + ["-o", w("nb_0"), "--sections", "0"], fp)]),
         runner(out, "omnibus_1a_kalman", "Omnibus section 1a: seedlessRefit, first variant (the Kalman refit)",
-               f"**Older build.** Every figure here is from ONE sample of {build}: `{kalman}` (TTbar, validation role, "
-               "100 events). The pre4 nanos no longer carry this variant's per-crossing table "
-               "(`L1TSmartPixelsRefitHit`). Every figure is stamped with the build.\n\n"
-               "**Own cluster after the outer updates.** The panels 'IL1 after 3 accepted outer updates' read the "
-               "producer's own stored projections and widths: nothing is emulated. The Python replay of the Kalman "
-               "updates does NOT reproduce this build's stored refit (its gate fails on every surface; the informed "
-               "projection row says so), so no emulated containment is shown and none should be quoted.",
-               [("Resolution and pulls of the Kalman variant; 1a. projections, containment, cluster selection, covariance",
-                 "The OT track and the Kalman refit against the truth; the naive projection; the own-cluster containment on IL1 "
-                 "before and after the outer updates (stored refit table): **after the 3 outer updates the running projection "
-                 "contains the own cluster on IL1 almost always (99.9 %), while the OT-only projection's ellipse misses about "
-                 "12 %** — each accepted outer cluster shortens the extrapolation and the stored covariance still covers the "
-                 "projection's true scatter; then the cluster selection per surface and the covariance check.",
-                 kal + ["-o", w("nb_1a"), "--sections", "0,1a", "--skip", "angle response"]),
-                ("Appendix A. Sigma cones around the projection", "Supporting detail of the Kalman variant.",
-                 kal + ["-o", w("nb_1a_A"), "--sections", "A"])]),
+               f"**Older build.** Every figure here is from ONE sample: {sample}, {build}: `{kalman}` (100 events). The "
+               "pre4 nanos no longer carry this variant's per-crossing table (`L1TSmartPixelsRefitHit`). Every caption "
+               f"names the build. {how}\n\n"
+               "**Own cluster after the outer updates.** The figures 'After 3 outer clusters ...' read the producer's "
+               "own stored projections and widths: nothing is emulated. The Python replay of the Kalman updates does "
+               "NOT reproduce this build's stored refit (its check fails on every surface; the informed projection "
+               "study says so and shows nothing), so no emulated containment is shown and none should be quoted.",
+               [("Resolution of the Kalman variant; 1a. projections, containment, cluster selection, covariance",
+                 "In order: the Kalman refit against the OT track it starts from; the naive projection (the OT track "
+                 "alone); the own-cluster containment on IL1 before and after the outer updates; the cluster selection "
+                 "per surface; whether the stated σ can be trusted.",
+                 kal + ["-o", w("nb_1a"), "--sections", "0,1a", "--skip", "angle response"], fk),
+                ("Appendix A. Clusters inside a box of the projection's σ, before and after the Kalman updates",
+                 "Supporting detail of the Kalman variant: the number of candidate clusters and the size of the "
+                 "projection's σ, for the OT track alone and for the Kalman state.",
+                 kal + ["-o", w("nb_1a_A"), "--sections", "A"], fk)]),
         runner(out, "omnibus_2_parallelFit", "Omnibus section 2: parallelFit (IT-only seeds)",
                "Seeding is on hold: these studies are maintained, not developed. Barrel only by design. The seed menu runs "
                "with the **cuts open (no calibrated cut set)**: deriving a cut set is a design input, not done here. Input: "
-               f"`{pre4}`, its first 20 events (the seed census of the menu: 10 events; with the cuts open it takes about "
-               "90 s and up to 3.6 GB per event, so the numbers are few-event indications, not measurements).",
-               [("2. Hough examples, seed-mode confusion, seed composition, seed menu per build", "",
-                 ["-i", pre4, "-o", w("nb_2"), "--sections", "2", "--max-events", "20", "--menu-nev", "10", "--menu-chunk", "4",
-                  "--menu-cache", w("menu_cache")])]),
+               f"{sample}, CMSSW v2p6pre4, `{pre4}`, its first 20 events (the seed census of the menu: 10 events; with the "
+               "cuts open it takes about 90 s and up to 3.6 GB per event, so the numbers are few-event indications, not "
+               f"measurements). {how}",
+               [("2. Hough picture, overlap of the seed types, pairs beyond the triplet, seed menus of the 15 detector scenarios",
+                 "", pre + ["-o", w("nb_2"), "--sections", "2", "--max-events", "20", "--menu-nev", "10", "--menu-chunk", "4",
+                            "--menu-cache", w("menu_cache")], fp)]),
         runner(out, "omnibus_3_jointFit", "Omnibus section 3: jointFit (IT + OT seeding)",
-               f"Seeding is on hold: maintained, not developed. Barrel only by design. Input: `{pre4}`. The study reads its "
-               "own stated number of events (40), which fits in memory beside the other jobs; it peaked at 6.7 GB on 100.",
-               [("3. Combined IT + OT seeding", "", ["-i", pre4, "-o", w("nb_3"), "--sections", "3", "--itot-nev", "40"])]),
+               f"Seeding is on hold: maintained, not developed. Barrel only by design. Input: {sample}, CMSSW v2p6pre4, "
+               f"`{pre4}`. The study reads its own stated number of events (40), which fits in memory beside the other "
+               f"jobs; it peaked at 6.7 GB on 100. {how}",
+               [("3. Seed pairs across the inner and outer tracker", "",
+                 pre + ["-o", w("nb_3"), "--sections", "3", "--itot-nev", "40"], fp)]),
         runner(out, "omnibus_appendix_detail", "Omnibus appendix: supporting detail of sections 0, 1a and 2",
-               "The same studies as the section notebooks, here with each study's own further figures and tables: the angle "
-               "response per surface and angle, the naive projection per class and surface, the replay tables, resolution "
-               f"tables, the first Hough cells. Sections 0 and 2 on the pre4 nano `{pre4}`; 1a on the one sample of {build}.",
-               [("Section 0 in detail (pre4 nano)", "", ["-i", pre4, "-o", w("nb_d0"), "--sections", "0"]),
+               "The same studies as the section notebooks, here with each study's own further pages and tables: the angle "
+               "response per surface, angle and |η|, the track-parameter resolution and pulls against pT, the naive "
+               "projection per kind of track and surface, the first Hough cells. These are working pages of several "
+               "panels each; every page has a caption above it saying what it shows and how to read it. Sections 0 and 2 "
+               f"on the pre4 nano `{pre4}`; 1a on the one sample of {build}.",
+               [("Section 0 in detail (pre4 nano)", "", pre + ["-o", w("nb_d0"), "--sections", "0"], None),
                 ("Sections 0 (track parameters) and 1a in detail (older sample)", "",
-                 kal + ["-o", w("nb_d1a"), "--sections", "0,1a", "--skip", "angle response"]),
-                ("Section 2 in detail: Hough cells", "", ["-i", pre4, "-o", w("nb_d2"), "--sections", "2", "--only", "hough",
-                                                         "--max-events", "20"])], supporting=True),
+                 kal + ["-o", w("nb_d1a"), "--sections", "0,1a", "--skip", "angle response"], None),
+                ("Section 2 in detail: Hough cells and the overlap of the seed types in eight selections", "",
+                 pre + ["-o", w("nb_d2"), "--sections", "2", "--skip", "seed menu", "seed composition",
+                        "--max-events", "20"], None)], supporting=True),
         runner(out, "omnibus_appendices", "Omnibus appendices B, C and D",
                f"Supporting and retired studies. B and C run on the pre4 nano `{pre4}`; the studies that need the Kalman "
-               f"refit's per-crossing table (sector bin sizing in B, most of D) run on the one sample of {build}, `{kalman}`, "
-               "and are stamped with it. Appendix A is in the 1a notebook.",
-               [("Appendix B and C on the pre4 nano", "Studies that need the Kalman table are recorded as skipped here.",
-                 ["-i", pre4, "-o", w("nb_BC"), "--sections", "B,C"]),
-                ("Appendix B (sector bin sizing) and D on the older sample",
+               f"refit's per-crossing table (the fixed-grid sizing in B, most of D) run on the one sample of {build}, "
+               f"`{kalman}`, and their captions name it. Appendix A is in the 1a notebook. {how}",
+               [("Appendix B and C on the pre4 nano", "Studies that need the Kalman table are recorded as not shown here.",
+                 pre + ["-o", w("nb_BC"), "--sections", "B,C"], fp),
+                ("Appendix B (fixed-grid sizing) and D on the older sample",
                  "Appendix D: the 7 retired studies, kept until their removal is confirmed.",
-                 kal + ["-o", w("nb_BD_kalman"), "--sections", "B,D", "--skip", "z0 resolution"])])]
+                 kal + ["-o", w("nb_BD_kalman"), "--sections", "B,D", "--skip", "z0 resolution"], fk)])]
 
 
 def build(points, out, chain, compare=None):
@@ -232,6 +248,9 @@ if __name__ == "__main__":
     ap.add_argument("--kalman-nano", default=None)
     ap.add_argument("--geometry", default=None)
     ap.add_argument("--work", default=None, help="where the runner notebooks' studies write their JSON and caches")
+    ap.add_argument("--figures", default=None,
+                    help="where the section figures are written, each with its caption (sections_pre4/, kalman_v2p6pre2/)")
+    ap.add_argument("--sample", default="the input", help="the two nanos' sample in words, for the captions")
     a = ap.parse_args()
     if a.brgbl_point:
         print(build(a.brgbl_point, a.out, a.brgbl_chain, a.brgbl_compare))
@@ -239,5 +258,5 @@ if __name__ == "__main__":
         import omnibus_support as OSU
         if OSU.is_sealed(a.pre4_nano) or OSU.is_sealed(a.kalman_nano):
             raise SystemExit("a sealed file")
-        for p in build_runners(a.out, a.pre4_nano, a.kalman_nano, a.geometry, a.work):
+        for p in build_runners(a.out, a.pre4_nano, a.kalman_nano, a.geometry, a.work, a.figures, a.sample):
             print(p)

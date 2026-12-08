@@ -54,8 +54,8 @@ CLASSES = ("prompt", "b/c daughters", "displaced")
 OT_TRKMVA1 = 14                                       # column of the OT track's trkMVA1 in ot_feat
 NBOOT = 100
 # the project's fixed colours (displaced_corrections/dc_common.py): one per entity in every figure
-C_OT, C_FIT, C_CORR, C_ALT = "#52514e", "#2a78d6", "#eb6834", "#1baf7a"
-INK, INK2, SURFACE, GRID = "#0b0b0b", "#52514e", "#fcfcfb", "#e4e3df"
+C_OT, C_FIT, C_CORR, C_ALT = OSU.C_OT, OSU.C_FIT, OSU.C_CORR, OSU.C_ALT
+INK, INK2, SURFACE, GRID = OSU.INK, OSU.INK2, OSU.SURFACE, OSU.GRID
 _POINTS = {}
 
 
@@ -184,15 +184,7 @@ def roc_band(score, label, event_id, grid, nboot=NBOOT, seed=1):
 
 
 # ------------------------------------------------------------------------------------------------ figure helpers
-def style(ax):
-    ax.set_facecolor(SURFACE)
-    ax.grid(True, color=GRID, lw=0.6)
-    ax.set_axisbelow(True)
-    for sp in ("top", "right"):
-        ax.spines[sp].set_visible(False)
-    for sp in ("left", "bottom"):
-        ax.spines[sp].set_color(INK2)
-    ax.tick_params(colors=INK2, labelsize=8)
+style = OSU.style          # the omnibus's one figure style
 
 
 class Panel:
@@ -227,9 +219,7 @@ class Panel:
         return paths[0]
 
 
-def _wrap(text, width):
-    import textwrap
-    return "\n".join(textwrap.fill(line, width) for line in text.split("\n"))
+_wrap = OSU.wrap
 
 
 def _title(ax, text):
